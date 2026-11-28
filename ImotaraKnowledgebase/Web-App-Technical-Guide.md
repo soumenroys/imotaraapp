@@ -101,6 +101,7 @@ The v1.2.7 release was dominated by a 5-pass **NGO/org licensing security audit*
 
 ### 27–28 Nov 2026 — safety, language and wording (web live)
 - **Built-in (fallback) crisis replies** — `lib/ai/orchestrator/runImotara.ts`: crisis is checked FIRST with `isCrisisTier2` (the crisis card's detector) + each language's romanised words, in all 22 languages; the reply is a caring line → the person's OWN helpline (`crisisHelplineLine`, `crisisResources`; unlisted country ⇒ findahelpline.com, never India's number) → one question. The old 240-char cap cut the helpline every time. The app's offline engine mirrors the same tables (`imotara-mobile/src/lib/safety/crisisLocalReply.ts`) — change BOTH together.
+- **Curly apostrophes (29 Nov 2026):** iPhone/Mac Smart Punctuation types ’ for ' — "I don’t want to live anymore" showed NO crisis card. Every crisis pattern (shared `keywordMaps.ts` in BOTH repos + the page/screen tier-1 patterns) is built through `anyApostrophe()`, and `isCrisisTier2` straightens the text first. Test: `crisisCurlyApostrophe.test.ts` (both repos).
 - **Reply language** — `lib/imotara/respondRemote.ts`: kana before kanji (Japanese ≠ Chinese, also in `/api/respond`); `detectRomanUrduOrArabizi` for the reply language only (not TTS/Connect).
 - **No "AI" in user-visible text** (owner rule, #176) — say "companion"; `src/__tests__/noAiWordInUserText.test.ts` guards pages, help and blog titles.
 

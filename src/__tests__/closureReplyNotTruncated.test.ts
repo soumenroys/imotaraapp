@@ -42,9 +42,11 @@ describe("🔴 a non-English send-off gets the same headroom as any other reply"
     });
 
     it("every Indian language gets it", () => {
-        for (const l of ["hi", "bn", "ta", "te", "mr", "gu", "pa", "kn", "ml", "or", "ur"]) {
+        for (const l of ["hi", "bn", "ta", "te", "mr", "gu", "pa", "kn", "ml", "ur"]) {
             expect(budget("light", true, l), l).toBe(168);
         }
+        // #198: Odia needs ~3x the tokens per letter — its send-off gets the Odia scale too.
+        expect(budget("light", true, "or")).toBe(312);
     });
 
     it("the foreign languages too", () => {
@@ -63,15 +65,20 @@ describe("⚖️ what must NOT have changed", () => {
     it("a closure reply is still much shorter than a normal one", () => {
         // Removing the cap would 'fix' truncation by deleting the feature.
         expect(budget("light", true, "bn")).toBeLessThan(budget("light", false, "bn"));
-        expect(budget("deep", false, "bn")).toBe(448);
+        expect(budget("deep", false, "bn")).toBe(588);
     });
 
-    it("normal replies keep exactly the budgets they had", () => {
-        expect(budget("light", false, "en")).toBe(200);
-        expect(budget("moderate", false, "en")).toBe(220);
-        expect(budget("deep", false, "en")).toBe(320);
-        expect(budget("light", false, "bn")).toBe(280);
-        expect(budget("moderate", false, "bn")).toBe(308);
+    it("normal replies: #198 (28 Nov 2026) room measured from 178 unlimited replies — never lower than before", () => {
+        expect(budget("light", false, "en")).toBe(260);
+        expect(budget("moderate", false, "en")).toBe(320);
+        expect(budget("deep", false, "en")).toBe(420);
+        expect(budget("light", false, "bn")).toBe(364);
+        expect(budget("moderate", false, "bn")).toBe(448);
+        expect(budget("light", false, "or")).toBe(676);
+        // ⛔ never below the pre-#198 budgets (a lower limit would cut replies that finish today)
+        for (const [d, old] of [["light", 200], ["moderate", 220], ["deep", 320]] as const) {
+            for (const l of ["en", "bn", "hi", "ta", "or", "ja", "ar"]) expect(budget(d, false, l), `${d} ${l}`).toBeGreaterThanOrEqual(l === "en" ? old : Math.round(old * 1.4));
+        }
     });
 
     it("the closure prompt still asks for a short, question-free send-off", () => {

@@ -15,6 +15,12 @@ describe("findScriptSlips — flags what the 28 Nov tests found", () => {
   it("Arabic letters inside a Gujarati reply", () => {
     expect(findScriptSlips("કામનું દબાણ ખરેખર થકવી નાખે છે. خاص કરીને ડેડલાઈન્સ નજીક હોય ત્યારે.")).toEqual(["خاص"]);
   });
+  it("letters from a script none of our languages use (Thai inside Gujarati, 28 Nov)", () => {
+    expect(findScriptSlips("ઘરમાં ઝઘડો થયો—એบ้านમાં એવી વાત બધા વખતે સરળ નથી હોતી.")).toEqual(["บ้าน"]);
+  });
+  it("Japanese kana glued to a Latin word inside Gujarati is flagged too", () => {
+    expect(findScriptSlips("પરીક્ષા પહેલાં ડર સામાન્ય છે, ખાસ કરીને જ્યારે તૈયારીનુંプレsure હોય.")).toEqual(["プレ", "sure"]);
+  });
   it("several pieces come back in reading order", () => {
     expect(findScriptSlips("आज बहुत especially थकान है, फिर भी plan बनाओ और आराम करो।")).toEqual(["especially", "plan"]);
   });

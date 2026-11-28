@@ -86,8 +86,12 @@ export function findScriptSlips(text: string): string[] {
   let runAt = 0;
   let i = 0;
   for (const ch of text) {
-    const g = /\p{L}/u.test(ch) ? groupOf(ch) : null;
-    if (g && g.name !== own.name) { if (!run) runAt = i; run += ch; }
+    // Any letter that is not Latin (handled above) and not the reply's own script — including scripts
+    // none of our languages use (28 Nov test: Thai "บ้าน" inside a Gujarati reply).
+    const isLetter = /\p{L}/u.test(ch) && !/[A-Za-z]/.test(ch);
+    const g = isLetter ? groupOf(ch) : null;
+    if (isLetter && !SHARED_MARKS.test(ch) && (g === null || g.name !== own.name)) { if (!run) runAt = i; run += ch; }
+    else if (run && /\p{M}/u.test(ch)) run += ch; // a mark belongs to the letter before it (Thai tone marks)
     else { if (run) found.push({ at: runAt, s: run }); run = ""; }
     i += ch.length;
   }

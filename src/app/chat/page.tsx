@@ -2565,7 +2565,9 @@ export default function ChatPage() {
     const el = composerRef.current;
     if (!el) return;
     el.style.height = "0px";
-    el.style.height = Math.min(200, el.scrollHeight) + "px";
+    // + the border (offsetHeight − clientHeight): without it the box was 2px short of its own text and showed a
+    // scrollbar on a one-line message (seen 29 Nov with the mic inside the box).
+    el.style.height = Math.min(200, el.scrollHeight + (el.offsetHeight - el.clientHeight)) + "px";
   }, [mounted, draft]);
 
   const runSync = useCallback(async () => {
@@ -5220,23 +5222,6 @@ export default function ChatPage() {
               {/* Mobile-only secondary button row — shown above textarea on small screens
                   (#185: on every screen size in voice mode, where the text row is replaced) */}
               <div className={`mb-2 flex items-center gap-2 ${voicePanelShown ? "" : "sm:hidden"}`}>
-                {mounted && !voicePanelShown && ((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition) && (
-                  <button
-                    type="button"
-                    onClick={toggleVoice}
-                    title={isListening ? "Stop listening" : handsfree ? "Speak — will send automatically" : "Speak your message"}
-                    aria-label={isListening ? "Stop voice input" : "Start voice input"}
-                    className={`inline-flex h-10 w-10 items-center justify-center rounded-2xl border transition ${
-                      isListening
-                        ? "border-rose-400/50 bg-rose-500/20 text-rose-300 animate-pulse"
-                        : handsfree
-                          ? "border-violet-400/50 bg-violet-500/20 text-violet-300"
-                          : "border-white/15 bg-white/5 text-zinc-400"
-                    }`}
-                  >
-                    {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-                  </button>
-                )}
                 <button
                   type="button"
                   onClick={() => setShowBreathing((v) => !v)}
@@ -5323,35 +5308,38 @@ export default function ChatPage() {
               {/* Main composer row — textarea + desktop secondary buttons + send */}
               {!voicePanelShown && (
               <div className="flex items-end gap-2">
-                <textarea
-                  ref={composerRef}
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  onKeyDown={onKeyDown}
-                  placeholder={composerPlaceholder}
-                  aria-label={`Message ${companionDisplayName || "Imotara"}`}
-                  suppressHydrationWarning
-                  rows={1}
-                  className="max-h-[200px] flex-1 resize-none rounded-2xl border border-white/15 bg-black/40 px-4 py-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-indigo-400/70 focus:ring-1 focus:ring-indigo-500/60"
-                />
+                <div className="relative flex-1">
+                  <textarea
+                    ref={composerRef}
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    onKeyDown={onKeyDown}
+                    placeholder={composerPlaceholder}
+                    aria-label={`Message ${companionDisplayName || "Imotara"}`}
+                    suppressHydrationWarning
+                    rows={1}
+                    className="max-h-[200px] w-full resize-none rounded-2xl border border-white/15 bg-black/40 py-3 ps-4 pe-12 placeholder:truncate text-sm text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-indigo-400/70 focus:ring-1 focus:ring-indigo-500/60"
+                  />
+                  {/* Mic INSIDE the box (owner, 29 Nov 2026, layout A): it fills the box — speak, then edit. */}
+                  {mounted && ((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition) && (
+                    <button
+                      type="button"
+                      onClick={toggleVoice}
+                      title={isListening ? "Stop listening" : handsfree ? "Speak — will send automatically" : "Speak your message"}
+                      aria-label={isListening ? "Stop voice input" : "Start voice input"}
+                      className={`absolute bottom-1.5 end-1.5 inline-flex h-8 w-8 items-center justify-center rounded-full transition ${
+                        isListening
+                          ? "bg-rose-500/20 text-rose-300 animate-pulse"
+                          : handsfree
+                            ? "bg-violet-500/20 text-violet-300 hover:bg-violet-500/30"
+                            : "text-zinc-400 hover:bg-white/10 hover:text-zinc-200"
+                      }`}
+                    >
+                      {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                    </button>
+                  )}
+                </div>
                 {/* Desktop-only: secondary buttons inline in composer row */}
-                {mounted && ((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition) && (
-                  <button
-                    type="button"
-                    onClick={toggleVoice}
-                    title={isListening ? "Stop listening" : handsfree ? "Speak — will send automatically" : "Speak your message"}
-                    aria-label={isListening ? "Stop voice input" : "Start voice input"}
-                    className={`hidden sm:inline-flex h-11 w-11 items-center justify-center rounded-2xl border transition ${
-                      isListening
-                        ? "border-rose-400/50 bg-rose-500/20 text-rose-300 animate-pulse"
-                        : handsfree
-                          ? "border-violet-400/50 bg-violet-500/20 text-violet-300 hover:bg-violet-500/30"
-                          : "border-white/15 bg-white/5 text-zinc-400 hover:bg-white/10 hover:text-zinc-200"
-                    }`}
-                  >
-                    {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-                  </button>
-                )}
                 <button
                   type="button"
                   onClick={() => setShowBreathing((v) => !v)}
@@ -5389,26 +5377,28 @@ export default function ChatPage() {
                 >
                   <Heart className="h-4 w-4" />
                 </button>
-                {/* Send — or, while the box is EMPTY in typing mode, "Talk": switches to voice mode (owner, 29 Nov
-                    2026: no extra line under the box). The small mic stays: speak, then edit. */}
+                {/* ONE round button (layout A, owner 29 Nov 2026): while the box is EMPTY in typing mode it is "talk
+                    out loud" — switches to voice mode (waveform); with text it is Send (arrow). */}
                 {mounted && speechSupported && inputMode === "type" && !draft.trim() && !isListening ? (
                   <button
                     onClick={() => chooseInputMode("voice")}
                     aria-label={voiceUi.useVoice}
                     title={voiceUi.useVoice}
-                    className="im-cta-bg inline-flex h-11 items-center gap-2 rounded-2xl border border-white/15 px-4 text-sm font-medium text-white shadow-lg transition hover:brightness-110"
+                    className="im-cta-bg inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 text-white shadow-lg transition hover:brightness-110"
                     type="button"
                   >
-                    <AudioLines className="h-4 w-4" /> {voiceUi.talk}
+                    <AudioLines className="h-5 w-5" />
                   </button>
                 ) : (
                   <button
                     onClick={() => sendMessage()}
                     disabled={analyzing || !draft.trim() || streamingReply.length > 0}
-                    className="im-cta-bg inline-flex h-11 items-center gap-2 rounded-2xl border border-white/15 px-4 text-sm font-medium text-white shadow-lg transition hover:brightness-110 hover:-translate-y-0.5 duration-150 disabled:opacity-50"
+                    aria-label="Send"
+                    title="Send"
+                    className="im-cta-bg inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 text-white shadow-lg transition hover:brightness-110 disabled:opacity-50"
                     type="button"
                   >
-                    <Send className="h-4 w-4" /> Send
+                    <Send className="h-4 w-4" />
                   </button>
                 )}
               </div>

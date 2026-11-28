@@ -3666,6 +3666,12 @@ export async function POST(req: Request) {
         isFirstUserTurn
           ? "FIRST MESSAGE RULE: This is the user's very first message in this conversation. Do NOT tell a story, myth, parable or anecdote in this reply — be fully present with exactly what they said. Stories can come later in the conversation. Only exception: they explicitly ask for advice or what to do."
           : "ENCOURAGEMENT EXCEPTION: Even in lighter or moderately emotional moments, a brief uplifting story or anecdote can warm the conversation and plant a seed of hope. Use it like a friend who says 'oh, that reminds me of something...'",
+        // #194 (owner, 28 Nov 2026): only 3–7% come back on a 2nd day — the first reply gives
+        // them nothing to come back to. One gentle open thread, first message only; never in a
+        // crisis or on a goodbye (and casual openers never reach this block).
+        isFirstUserTurn && !isCrisisAdjacent && !isClosureIntent
+          ? "FIRST REPLY — INVITE NOW, AND LEAVE A THREAD FOR LATER: Because this is their first message, end with ONE short closing line that does both: keep the door open to keep talking now, as you normally would, AND give them something to come back to later — for example: 'Tell me more if you like — or come back tomorrow and tell me how the talk with your mom went.' Tie the later part to something they actually mentioned (tonight, tomorrow, the talk, the exam); if nothing fits, say they can come back and pick this up anytime. Never replace the invitation to talk now with the later part. Keep it light and optional: no pressure, no homework, never promise that you will contact them, and never mention the app, reminders or notifications. One line only — the reply must not get longer than it would otherwise be."
+          : "",
         isFirstUserTurn
           ? ""
           : "HUMOR EXCEPTION: A witty parable, a gently ironic story, or a funny historical anecdote can be used to inject levity when someone has been dealing with something difficult across multiple turns. Laughter is also medicine.",

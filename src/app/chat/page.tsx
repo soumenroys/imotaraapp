@@ -83,6 +83,7 @@ import { isWithinLaunchOffer } from "@/lib/imotara/license";
 import CheckInInviteCard from "@/components/imotara/CheckInInviteCard";
 import ExitQuestionCard from "@/components/imotara/ExitQuestionCard";
 import { EXIT_Q_KEY, isGoodbye, shouldAskExitQuestion } from "@/lib/imotara/exitQuestionStrings";
+import { DIFFERENT_TIP_KEY, FEELING_HINT_KEY, getDifferentStrings, parseDifferentTipState, pickDifferentTip, shouldShowFeelingHint } from "@/lib/imotara/imotaraDifferentStrings";
 import { shouldShowWelcomeBack, welcomeBackText, isSessionTopic, type LastSession, type SessionTopic } from "@/lib/imotara/welcomeBackTopic";
 import { getInviteState, setInviteState, shouldOfferInvite } from "@/lib/imotara/checkInInviteStrings";
 import { isRtlLang } from "@/lib/lang/rtlLangs";
@@ -1055,6 +1056,25 @@ export default function ChatPage() {
   const [inviteLang, setInviteLang] = useState<string | null>(null);
   // 🌿 #16 C: the "Welcome back" card for this visit (decided once, on arrival).
   const [welcomeBack, setWelcomeBack] = useState<LastSession | null>(null);
+
+  // #214 ② (owner, 29 Nov 2026): "Why Imotara is different" — one tip, decided in code
+  // (lib/imotara/imotaraDifferentStrings): never on the first day, at most once a day, every 3 days
+  // after the first round of six. Counted as shown only when it is actually on screen.
+  const [differentTip, setDifferentTip] = useState<{ idx: number; lang: string } | null>(null);
+  const [differentTipClosed, setDifferentTipClosed] = useState(false);
+  const differentTipRecordedRef = useRef(false);
+  useEffect(() => {
+    try {
+      const d = new Date();
+      const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const state = parseDifferentTipState(localStorage.getItem(DIFFERENT_TIP_KEY));
+      if (!state) { localStorage.setItem(DIFFERENT_TIP_KEY, JSON.stringify({ first: today, last: "", shown: 0 })); return; }
+      const idx = pickDifferentTip(state, today);
+      if (idx === null) return;
+      const pref = getImotaraProfile()?.user?.preferredLang;
+      setDifferentTip({ idx, lang: welcomeLang(pref ? String(pref) : null) });
+    } catch { /* no storage ⇒ could not keep "once a day" ⇒ never */ }
+  }, []);
   // #129: a check-in reminder was tapped — the service worker opens /chat?src=checkin.
   useEffect(() => { try { if (new URLSearchParams(window.location.search).get("src") === "checkin") tallyFunnel("checkin_opened"); } catch { /* ignore */ } }, []);
   // #129: anonymous funnel count — the card was shown (once per device per day).
@@ -1955,6 +1975,8 @@ export default function ChatPage() {
   // #191 (owner, 28 Nov 2026): one gentle question, once per device ⇒ lib/imotara/exitQuestionStrings.
   // On a goodbye, or from the person's 4th message — never after a crisis, never beside another card.
   const [exitQ, setExitQ] = useState<{ lang: string; msgId: string } | null>(null);
+  // #214 ④: the exit question never lands under the reply that carries the feeling hint.
+  const feelingHintMsgIdRef = useRef<string | null>(null);
   // Only right after a reply that arrived in THIS visit — never under yesterday's reply on reopening.
   const pageOpenedAtRef = useRef(Date.now());
   useEffect(() => {
@@ -1973,7 +1995,7 @@ export default function ChatPage() {
       userMessageCount: userTexts.length,
       saidGoodbye: isGoodbye(userTexts[userTexts.length - 1] ?? ""),
       crisisInThread,
-      otherCardShowing: Boolean(inviteLang) || handoffMsgId === last.id || Boolean(welcomeBack),
+      otherCardShowing: Boolean(inviteLang) || handoffMsgId === last.id || Boolean(welcomeBack) || feelingHintMsgIdRef.current === last.id,
     });
     if (!ask) return;
     // The check-in invite is decided a moment AFTER a reply (it waits on a lookup) — give it that
@@ -1988,6 +2010,40 @@ export default function ChatPage() {
   }, [activeThread, exitQ, inviteLang, handoffMsgId, welcomeBack]);
   const inviteLangRef = useRef<string | null>(null);
   useEffect(() => { inviteLangRef.current = inviteLang; }, [inviteLang]);
+
+  // #214 ④ (owner, 29 Nov 2026): ONE grey line, once per device — only when a calm / happy feeling
+  // was noticed ("Only when not distressed"); never after a crisis, never beside another card,
+  // only under a reply from THIS visit. It waits behind the exit question and the check-in invite.
+  const [feelingHint, setFeelingHint] = useState<{ lang: string; msgId: string } | null>(null);
+  useEffect(() => {
+    if (feelingHint || !activeThread) return;
+    const msgs = activeThread.messages ?? [];
+    const last = msgs[msgs.length - 1];
+    if (!last || last.role !== "assistant" || last.isQuotaNotice || !last.content) return;
+    if (!last.createdAt || last.createdAt < pageOpenedAtRef.current) return;
+    const userTexts = msgs.filter((m) => m.role === "user").map((m) => m.content ?? "");
+    const crisisInThread = userTexts.some((t) =>
+      isCrisisTier2(t) || CRISIS_TIER1_RE.test(t) || CRISIS_INDIC_TIER1_RE.test(t) || CRISIS_ROMAN_INDIC_TIER1_RE.test(t));
+    let seen = true;
+    try { seen = Boolean(localStorage.getItem(FEELING_HINT_KEY)); } catch { seen = true; }
+    const show = shouldShowFeelingHint({
+      seen,
+      emotion: last.debugEmotion,
+      crisisInThread,
+      otherCardShowing: Boolean(inviteLang) || handoffMsgId === last.id || Boolean(welcomeBack) || exitQ?.msgId === last.id,
+      userMessageCount: userTexts.length,
+    });
+    if (!show) return;
+    const timer = setTimeout(() => {
+      if (inviteLangRef.current) return;
+      try { localStorage.setItem(FEELING_HINT_KEY, new Date().toISOString().slice(0, 10)); } catch { return; }
+      const pref = getImotaraProfile()?.user?.preferredLang;
+      feelingHintMsgIdRef.current = last.id;
+      setFeelingHint({ lang: pref && String(pref) !== "auto" ? String(pref) : (detectScriptLang(userTexts[userTexts.length - 1] ?? "") ?? "en"), msgId: last.id });
+      tallyFunnel("feeling_hint_shown");
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, [activeThread, feelingHint, inviteLang, handoffMsgId, welcomeBack, exitQ]);
 
   // #91 (7 Nov 2026): a mood tapped on the home page arrives already written in
   // the box, in the person's language — they only press send. Never sent for
@@ -2365,18 +2421,39 @@ export default function ChatPage() {
   }, [openCapsuleMenu]);
 
   // Banner priority queue — max 1 Tier-2 banner visible at once
-  const activeTier2Banner = useMemo((): "returnGreeting" | "dailyCheckin" | "trialCountdown" | "sessionGreeting" | "milestoneLoop" | "weeklyRecap" | "collectivePulse" | "growNudge" | null => {
+  const activeTier2Banner = useMemo((): "returnGreeting" | "dailyCheckin" | "trialCountdown" | "sessionGreeting" | "differentTip" | "milestoneLoop" | "weeklyRecap" | "collectivePulse" | "growNudge" | null => {
     if (showReturnGreeting && returnGreetingShow) return "returnGreeting";
     if (showDailyCheckin && dailyCheckinShow) return "dailyCheckin";
     if (showTrialBanner && license.expiresAt) return "trialCountdown";
     if (sessionGreeting) return "sessionGreeting";
+    // #214 ②: ⛔ never beside the crisis card
+    if (differentTip && !differentTipClosed && !crisisCard) return "differentTip";
     if (milestoneLoop && milestoneShow) return "milestoneLoop";
     if (weeklyRecap && !weeklyRecapDismissed && weeklyRecapSettingEnabled) return "weeklyRecap";
     if (collectivePulse && !pulseDismissed && collectivePulseShow) return "collectivePulse";
     const userMsgCount = activeThread?.messages.filter((m) => m.role === "user").length ?? 0;
     if (!growNudgeDismissed && userMsgCount >= 3 && !analyzing) return "growNudge";
     return null;
-  }, [showReturnGreeting, returnGreetingShow, showDailyCheckin, dailyCheckinShow, showTrialBanner, license.expiresAt, sessionGreeting, milestoneLoop, milestoneShow, weeklyRecap, weeklyRecapDismissed, weeklyRecapSettingEnabled, collectivePulse, pulseDismissed, collectivePulseShow, growNudgeDismissed, activeThread?.messages, analyzing]);
+  }, [showReturnGreeting, returnGreetingShow, showDailyCheckin, dailyCheckinShow, showTrialBanner, license.expiresAt, sessionGreeting, milestoneLoop, milestoneShow, weeklyRecap, weeklyRecapDismissed, weeklyRecapSettingEnabled, collectivePulse, pulseDismissed, collectivePulseShow, growNudgeDismissed, activeThread?.messages, analyzing, differentTip, differentTipClosed, crisisCard]);
+
+  // #214 ②: record the tip only once it has STAYED on screen (1.5 s). Seen 29 Nov: it won the queue
+  // for a moment before the daily check-in loaded and took the slot — and that moment counted.
+  // A loser in the queue keeps its turn.
+  useEffect(() => {
+    if (!mounted || activeTier2Banner !== "differentTip" || differentTipRecordedRef.current) return;
+    const timer = setTimeout(() => {
+      differentTipRecordedRef.current = true;
+      try {
+        const state = parseDifferentTipState(localStorage.getItem(DIFFERENT_TIP_KEY));
+        if (!state) return;
+        const d = new Date();
+        const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        localStorage.setItem(DIFFERENT_TIP_KEY, JSON.stringify({ ...state, last: today, shown: state.shown + 1 }));
+        tallyFunnel("different_tip_shown");
+      } catch { /* ignore */ }
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [activeTier2Banner, mounted]);
 
   /**
    * One card above the composer, at most (UX-22).
@@ -4408,6 +4485,22 @@ export default function ChatPage() {
             ref={listRef}
             className="relative z-10 h-full overflow-y-auto px-4 py-4 sm:px-6"
           >
+            {/* #214 ② "Why Imotara is different" — one tip, closable. Drawn OUTSIDE the message list so it also shows on an empty
+                conversation (seen 29 Nov: inside the list it was counted but never drawn). */}
+            {mounted && activeTier2Banner === "differentTip" && differentTip && (() => {
+              const t = getDifferentStrings(differentTip.lang);
+              return (
+                <div dir={isRtlLang(differentTip.lang) ? "rtl" : "ltr"} className="animate-fade-in mx-auto mb-4 flex max-w-3xl items-start gap-3 rounded-2xl border border-indigo-400/20 bg-indigo-500/10 px-4 py-3 text-sm text-zinc-800 dark:text-zinc-100 backdrop-blur-sm" role="note">
+                  <span className="mt-0.5 text-lg" aria-hidden="true">✨</span>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium text-indigo-700 dark:text-indigo-200">{t.tipTitle}</p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">{t.tips[differentTip.idx]}</p>
+                  </div>
+                  <button type="button" onClick={() => { setDifferentTipClosed(true); tallyFunnel("different_tip_close"); }} aria-label={t.close} className="shrink-0 p-0.5 text-zinc-500 transition hover:text-zinc-300">✕</button>
+                </div>
+              );
+            })()}
+
             {/* EN-3 — Daily micro check-in pulse (once per day) */}
             {mounted && activeTier2Banner === "dailyCheckin" && (
               <div {...capsuleHold("dailyCheckin")} className="mx-auto mb-4 max-w-3xl">
@@ -4844,6 +4937,13 @@ export default function ChatPage() {
                     lang={exitQ.lang}
                     onDone={(thanks) => { setExitQ({ lang: exitQ.lang, msgId: "__done__" }); if (thanks) setChatToast({ message: thanks, type: "info" }); }}
                   />
+                )}
+
+                {/* #214 ④ One-time line — under its reply, never inside one; only while that reply is the last */}
+                {feelingHint && activeThread?.messages?.[activeThread.messages.length - 1]?.id === feelingHint.msgId && (
+                  <p dir={isRtlLang(feelingHint.lang) ? "rtl" : "ltr"} className="animate-fade-in px-1 ps-10 text-[12px] leading-relaxed text-zinc-500 dark:text-zinc-400" role="note">
+                    {getDifferentStrings(feelingHint.lang).hint}
+                  </p>
                 )}
 
                 {/* #9: Typing indicator — shows while Imotara is composing a reply */}

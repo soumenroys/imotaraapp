@@ -92,6 +92,13 @@ Steps:
 3. Tapping a choice shows "Thank you — that helps." The answer is counted **anonymously** (which choice only — no words, no identity), visible on the admin Funnel card as "Exit question …" rows.
 4. Mobile apps: not yet (next app release).
 
+### 3a-4. "Not a general chatbot" — how Imotara shows what makes it different (web, since 29 Nov 2026)
+1. **Welcome screen:** under "A private space…", one line: **"Not a general chatbot. Imotara is made for how you feel: it notices emotions, puts your safety first, and talks with you in your language."** (22 languages). The line saying replies come from software stays.
+2. **"Why Imotara is different" tip** at the top of Chat — one short tip, ✕ to close. Never on the first day; at most once a day; six tips in a fixed order (feelings, help numbers for your country, 22 languages by text or voice, companion name and way of talking, gentle questions, check-ins); after all six, one every 3 days. It never shows beside the crisis card and waits its turn behind other top-of-chat banners (only one shows at a time).
+3. **One-time line under a reply:** *"Imotara noticed how you're feeling, not just your words. A general chatbot would only answer the words."* Shown once per device, only when a **calm or happy** feeling was noticed — never with sadness, fear, anger, loneliness or stress, never in a conversation with a crisis signal, never beside another card.
+4. All counted anonymously on the admin Funnel card ("'Why Imotara is different' tip shown", "→ Tip closed", "Feeling hint shown").
+5. **Support:** "how do I stop the tip?" ⇒ ✕ closes it for the day; it comes back only now and then. Mobile apps: next app release.
+
 ### 3b. Voice input (microphone)
 1. Tap the **microphone** button in the composer. **On web** the tooltip reads **Speak your message** (or **Speak — will send automatically** in hands-free mode); while active it shows **Stop listening**.
 2. The first time, allow microphone access when the browser/OS prompts. **On web**, if you blocked it you'll see **"Microphone access denied — allow it in your browser settings."**

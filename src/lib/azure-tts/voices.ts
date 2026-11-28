@@ -200,3 +200,44 @@ export const AZURE_LOCALE: Record<string, string> = {
     pt: "pt-BR", ru: "ru-RU", id: "id-ID", he: "he-IL",
     de: "de-DE", ja: "ja-JP",
 };
+
+/**
+ * 🔊 LOUDNESS LIFT (owner, 29 Nov 2026 — "some replies sounded very faint, some were clear").
+ *
+ * Measured, not guessed: every voice × delivery (plain / each emotion style), synthesized from three real
+ * reply excerpts per language exactly as /api/tts builds them, then EBU R128 integrated loudness.
+ * Range before: −25.0 to −17.1 LUFS (median −20.5) — e.g. Hindi plain −17.5 but Hindi "sad" −20.7,
+ * Kannada −22.9, English male "sad" −25.0. That spread is what was heard as faint vs clear.
+ *
+ * ⛔ LIFT ONLY, never lower: entries below −20 LUFS are raised toward −20, capped so the measured true
+ *    peak keeps 1.5 dB headroom (standard Neural voices, stable) or 3 dB (MAI-Voice-2 voices — generative,
+ *    every rendition differs; a 1 dB cap let one clip reach +0.3 dBTP). Everything else is untouched.
+ * ⛔ Re-measure before changing a voice name here — the key is the exact voice + style.
+ * Key: `${voice}|${style ?? "plain"}` → SSML <prosody volume>.
+ */
+export const TTS_LOUDNESS_LIFT: Readonly<Record<string, string>> = {
+    "ar-SA-HamedNeural|plain": "+15%",
+    "ar-SA-ZariyahNeural|plain": "+16%",
+    "bn-IN-BashkarNeural|plain": "+25%",
+    "bn-IN-TanishaaNeural|plain": "+21%",
+    "de-DE-Mia:MAI-Voice-2|softvoice": "+14%",
+    "en-US-Olivia:MAI-Voice-2|softvoice": "+21%",
+    "fr-FR-Marc:MAI-Voice-2|plain": "+23%",
+    "fr-FR-Soleil:MAI-Voice-2|plain": "+40%",
+    "he-IL-HilaNeural|plain": "+15%",
+    "hi-IN-Kavya:MAI-Voice-2|softvoice": "+14%",
+    "kn-IN-GaganNeural|plain": "+25%",
+    "kn-IN-SapnaNeural|plain": "+39%",
+    "ml-IN-MidhunNeural|plain": "+44%",
+    "ml-IN-SobhanaNeural|plain": "+19%",
+    "ru-RU-Masha:MAI-Voice-2|excited": "+36%",
+    "ru-RU-Masha:MAI-Voice-2|saddisappointed": "+10%",
+    "ta-IN-ValluvarNeural|plain": "+35%",
+    "te-IN-ShrutiNeural|plain": "+14%",
+    "ur-PK-AsadNeural|plain": "+36%",
+    "ur-PK-UzmaNeural|plain": "+32%",
+};
+
+export function loudnessLift(voice: string, style?: string): string | undefined {
+    return TTS_LOUDNESS_LIFT[`${voice}|${style ?? "plain"}`];
+}

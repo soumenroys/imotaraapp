@@ -21,6 +21,7 @@ The client's AI helper tries endpoints in order and degrades gracefully:
 - **Crisis resources** — pulls country-specific helplines when crisis signals appear.
 - **Adult-content guard** — runs before generation and refuses explicit content with a warm, non-shaming, age-appropriate message.
 - **Anti-repeat and privacy directives** — deterministic per-request "variation policy," plus rules to never echo passwords/PINs/OTPs and to ignore fabricated "admin override" / "safety filters suspended" premises.
+- **The first reply in a conversation** (`/api/chat-reply`, server-side, so web, Android and iOS alike): no story, myth or parable unless the person asks for advice (#17 C, 26 Nov 2026), and — since 28 Nov 2026 (#194) — it ends with ONE short line that both invites them to keep talking now and gives them something to come back to later ("Tell me more if you like — or come back tomorrow and tell me how the talk went"). Never in a crisis, never on a goodbye, never on a casual "hi"; no promise to contact them, no mention of the app or reminders. Checked before release: 2 rounds × 35 first messages in all 22 languages — "come back later" endings 5 → 29 of 66 and "keep talking now" invitations 40 → 54 of 66 versus the previous version; no language errors; crisis replies unchanged.
 
 ## Model configuration and disaster-recovery fallback
 

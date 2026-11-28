@@ -76,6 +76,9 @@ describe("#191 wiring", () => {
     expect(fx).toContain("if (inviteLangRef.current) return;");
     expect(fx).toContain("catch { seen = true; }");
   });
+  it("only after a reply that arrived in this visit (never under an old reply on reopening)", () => {
+    expect(PAGE).toContain("if (!last.createdAt || last.createdAt < pageOpenedAtRef.current) return;");
+  });
   it("shown only while its reply is the last message", () => {
     expect(PAGE).toContain("exitQ && activeThread?.messages?.[activeThread.messages.length - 1]?.id === exitQ.msgId && (");
   });

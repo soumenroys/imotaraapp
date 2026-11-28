@@ -1931,11 +1931,14 @@ export default function ChatPage() {
   // #191 (owner, 28 Nov 2026): one gentle question, once per device ⇒ lib/imotara/exitQuestionStrings.
   // On a goodbye, or from the person's 4th message — never after a crisis, never beside another card.
   const [exitQ, setExitQ] = useState<{ lang: string; msgId: string } | null>(null);
+  // Only right after a reply that arrived in THIS visit — never under yesterday's reply on reopening.
+  const pageOpenedAtRef = useRef(Date.now());
   useEffect(() => {
     if (exitQ || !activeThread) return;
     const msgs = activeThread.messages ?? [];
     const last = msgs[msgs.length - 1];
     if (!last || last.role !== "assistant" || last.isQuotaNotice || !last.content) return;
+    if (!last.createdAt || last.createdAt < pageOpenedAtRef.current) return;
     const userTexts = msgs.filter((m) => m.role === "user").map((m) => m.content ?? "");
     const crisisInThread = userTexts.some((t) =>
       isCrisisTier2(t) || CRISIS_TIER1_RE.test(t) || CRISIS_INDIC_TIER1_RE.test(t) || CRISIS_ROMAN_INDIC_TIER1_RE.test(t));

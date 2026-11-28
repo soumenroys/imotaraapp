@@ -13,6 +13,7 @@
 // Response shape:
 //   Same as ImotaraAIResponse from aiClient: { text, meta }
 
+import { nameAllowedThisReply, nameInstruction, clientLocalTime, timeInstruction } from "@/lib/imotara/replyNameAndTime";
 import { NextResponse } from "next/server";
 import { callImotaraAI, streamImotaraAI } from "@/lib/imotara/aiClient";
 import type { ImotaraAIResponse } from "@/lib/imotara/aiClient";
@@ -772,7 +773,15 @@ export async function POST(req: Request) {
     // reply rather than a worse one). It must never decide how GOOD one is.
     // replyQualityIsTierBlind.test.ts fails the build if it comes back.
 
+    // 🔑 Name cooldown (owner, 29 Nov 2026) — decided in code, see replyNameAndTime.ts. On a reply where the
+    // name is held back, the app's "preferred name" line is left out of what the model reads too.
+    const priorReplies = rawMessages.filter((m) => m?.role === "assistant").length;
+    const nameAllowed = nameAllowedThisReply(priorReplies);
+    const isNameLine = (m: { role?: string; content?: unknown }) =>
+      m.role === "system" && typeof m.content === "string" && m.content.startsWith("The user's preferred name is:");
+
     let conversationText = recent
+      .filter((m) => nameAllowed || !isNameLine(m))
       .map((m) => {
         const label =
           m.role === "user"
@@ -931,9 +940,9 @@ export async function POST(req: Request) {
       ? (langInstructionMap[resolvedLang] ?? `Respond in the same language as the user's current message (detected: ${resolvedLang}).`)
       : "LANGUAGE: Always respond in English. Even if the user's messages contain text in another script or language, reply in English only — do not mirror their non-English script.";
 
-    const nameHint = preferredName
-      ? `The user's preferred name is: ${preferredName}.\nUse it naturally (not every line).\n`
-      : "";
+    const nameHint = nameInstruction(preferredName, nameAllowed);
+    // 🔑 The person's local time (owner, 29 Nov 2026: "a quiet afternoon" at 3:50 at night) — see replyNameAndTime.ts.
+    const timeHint = timeInstruction(clientLocalTime(body), nameAllowed); // same first-then-every-4th rhythm
 
     // Gender instruction: grammatical agreement, verb conjugation, and honorifics
     const genderLines: string[] = [];
@@ -3671,6 +3680,7 @@ export async function POST(req: Request) {
       arcDepthHint,
       emotionHint,
       nameHint,
+      timeHint,
       closureHint,
       recentUserBlock
         ? "Recent user messages (last 3):\n" + recentUserBlock

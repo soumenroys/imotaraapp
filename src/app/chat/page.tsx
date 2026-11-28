@@ -25,6 +25,7 @@ import {
   Mic,
   MicOff,
   Keyboard,
+  AudioLines,
   Search,
   X as XIcon,
   Star,
@@ -5277,42 +5278,45 @@ export default function ChatPage() {
 
               {/* 🎤 #185 Voice first — replaces the text row in voice mode (only while the box is empty). */}
               {voicePanelShown && (
-                <div className="flex flex-col items-center gap-2 py-1" dir={isRtlLang(voiceUiLang) ? "rtl" : undefined}>
+                // One compact row (owner, 29 Nov 2026: give the messages the room): type · big mic · speaker.
+                <div className="flex items-center justify-center gap-8" dir={isRtlLang(voiceUiLang) ? "rtl" : undefined}>
                   <button
                     type="button"
-                    onClick={toggleVoice}
-                    disabled={analyzing && !isListening}
-                    aria-label={isListening ? voiceUi.listening : voiceUi.tap}
-                    className={`inline-flex h-16 w-16 items-center justify-center rounded-full border shadow-lg transition disabled:opacity-50 ${
-                      isListening
-                        ? "border-rose-400/60 bg-rose-500/25 text-rose-200 animate-pulse"
-                        : "im-cta-bg border-white/20 text-white hover:brightness-110"
-                    }`}
+                    onClick={() => { if (isListening) toggleVoice(); chooseInputMode("type"); }}
+                    aria-label={voiceUi.typeInstead}
+                    title={voiceUi.typeInstead}
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-white/5 text-zinc-300 hover:bg-white/10"
                   >
-                    {isListening ? <MicOff className="h-7 w-7" /> : <Mic className="h-7 w-7" />}
+                    <Keyboard className="h-4 w-4" />
                   </button>
-                  <span className="text-xs text-zinc-300">{isListening ? voiceUi.listening : voiceUi.tap}</span>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-col items-center">
                     <button
                       type="button"
-                      onClick={() => { if (isListening) toggleVoice(); chooseInputMode("type"); }}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs text-zinc-300 hover:bg-white/10"
-                    >
-                      <Keyboard className="h-3.5 w-3.5" /> {voiceUi.typeInstead}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={toggleVoiceReadAloud}
-                      aria-pressed={voiceReadAloud}
-                      title={voiceReadAloud ? voiceUi.speakerOn : voiceUi.speakerOff}
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition ${
-                        voiceReadAloud ? "border-violet-400/40 bg-violet-500/15 text-violet-200" : "border-white/15 bg-white/5 text-zinc-400"
+                      onClick={toggleVoice}
+                      disabled={analyzing && !isListening}
+                      aria-label={isListening ? voiceUi.listening : voiceUi.tap}
+                      className={`inline-flex h-14 w-14 items-center justify-center rounded-full border shadow-lg transition disabled:opacity-50 ${
+                        isListening
+                          ? "border-rose-400/60 bg-rose-500/25 text-rose-200 animate-pulse"
+                          : "im-cta-bg border-white/20 text-white hover:brightness-110"
                       }`}
                     >
-                      {voiceReadAloud ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
-                      {voiceReadAloud ? voiceUi.speakerOn : voiceUi.speakerOff}
+                      {isListening ? <MicOff className="h-6 w-6" /> : <Mic className="h-6 w-6" />}
                     </button>
+                    <span className="mt-1 text-[11px] text-zinc-300">{isListening ? voiceUi.listening : voiceUi.tap}</span>
                   </div>
+                  <button
+                    type="button"
+                    onClick={toggleVoiceReadAloud}
+                    aria-pressed={voiceReadAloud}
+                    aria-label={voiceReadAloud ? voiceUi.speakerOn : voiceUi.speakerOff}
+                    title={voiceReadAloud ? voiceUi.speakerOn : voiceUi.speakerOff}
+                    className={`inline-flex h-11 w-11 items-center justify-center rounded-full border transition ${
+                      voiceReadAloud ? "border-violet-400/40 bg-violet-500/15 text-violet-200" : "border-white/15 bg-white/5 text-zinc-400"
+                    }`}
+                  >
+                    {voiceReadAloud ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+                  </button>
                 </div>
               )}
 
@@ -5385,27 +5389,29 @@ export default function ChatPage() {
                 >
                   <Heart className="h-4 w-4" />
                 </button>
-                <button
-                  onClick={() => sendMessage()}
-                  disabled={analyzing || !draft.trim() || streamingReply.length > 0}
-                  className="im-cta-bg inline-flex h-11 items-center gap-2 rounded-2xl border border-white/15 px-4 text-sm font-medium text-white shadow-lg transition hover:brightness-110 hover:-translate-y-0.5 duration-150 disabled:opacity-50"
-                  type="button"
-                >
-                  <Send className="h-4 w-4" /> Send
-                </button>
-              </div>
-              )}
-              {/* #185: from typing, one tap back to voice (only where speech can work). */}
-              {mounted && speechSupported && inputMode === "type" && !draft.trim() && (
-                <div className="mt-1.5 flex justify-center">
+                {/* Send — or, while the box is EMPTY in typing mode, "Talk": switches to voice mode (owner, 29 Nov
+                    2026: no extra line under the box). The small mic stays: speak, then edit. */}
+                {mounted && speechSupported && inputMode === "type" && !draft.trim() && !isListening ? (
                   <button
-                    type="button"
                     onClick={() => chooseInputMode("voice")}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] text-zinc-400 hover:bg-white/10 hover:text-zinc-200"
+                    aria-label={voiceUi.useVoice}
+                    title={voiceUi.useVoice}
+                    className="im-cta-bg inline-flex h-11 items-center gap-2 rounded-2xl border border-white/15 px-4 text-sm font-medium text-white shadow-lg transition hover:brightness-110"
+                    type="button"
                   >
-                    <Mic className="h-3 w-3" /> {voiceUi.useVoice}
+                    <AudioLines className="h-4 w-4" /> {voiceUi.talk}
                   </button>
-                </div>
+                ) : (
+                  <button
+                    onClick={() => sendMessage()}
+                    disabled={analyzing || !draft.trim() || streamingReply.length > 0}
+                    className="im-cta-bg inline-flex h-11 items-center gap-2 rounded-2xl border border-white/15 px-4 text-sm font-medium text-white shadow-lg transition hover:brightness-110 hover:-translate-y-0.5 duration-150 disabled:opacity-50"
+                    type="button"
+                  >
+                    <Send className="h-4 w-4" /> Send
+                  </button>
+                )}
+              </div>
               )}
             </div>
             {/* Crisis note — and who is replying. 🔑 Owner, 30 Oct 2026: Imotara is

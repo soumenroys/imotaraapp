@@ -26,6 +26,7 @@ import {
   MicOff,
   Keyboard,
   AudioLines,
+  X,
   Search,
   X as XIcon,
   Star,
@@ -85,7 +86,7 @@ import { EXIT_Q_KEY, isGoodbye, shouldAskExitQuestion } from "@/lib/imotara/exit
 import { shouldShowWelcomeBack, welcomeBackText, isSessionTopic, type LastSession, type SessionTopic } from "@/lib/imotara/welcomeBackTopic";
 import { getInviteState, setInviteState, shouldOfferInvite } from "@/lib/imotara/checkInInviteStrings";
 import { isRtlLang } from "@/lib/lang/rtlLangs";
-import { getVoiceFirstStrings, initialInputMode, INPUT_MODE_KEY, VOICE_READ_ALOUD_KEY, voiceReadAloudOn, type InputMode } from "@/lib/imotara/voiceFirstStrings";
+import { getVoiceFirstStrings, initialInputMode, INPUT_MODE_KEY, VOICE_READ_ALOUD_KEY, voiceReadAloudOn, type InputMode, VOICE_LANG_ASKED_KEY, LANG_NATIVE_NAMES, needsVoiceLangChoice } from "@/lib/imotara/voiceFirstStrings";
 import { alreadySubscribed, pushPossible } from "@/lib/imotara/enableDailyCheckIn";
 import { signedInCookiePresent } from "@/lib/imotara/guestChatIdentity";
 import useLicense from "@/hooks/useLicense";
@@ -110,6 +111,7 @@ import {
   getImotaraProfile,
   isCompanionContextEnabled,
   type ImotaraProfileV1,
+  type SupportedLang,
 } from "@/lib/imotara/profile";
 import { deriveResponseToneFromToneContext, buildEmotionMemorySummary } from "@/lib/imotara/promptProfile";
 import {
@@ -1274,6 +1276,23 @@ export default function ChatPage() {
     // Cursor into the box on desktop only: on a phone, focusing it makes iOS Safari zoom the page
     // (seen 28 Nov in the iPhone simulator) — there the person taps the box themselves, as before.
     if (m === "type") { try { if (!window.matchMedia("(pointer: coarse)").matches) setTimeout(() => composerRef.current?.focus(), 0); } catch { /* no matchMedia */ } }
+  }
+  // 🔑 Owner, 29 Nov 2026: ask ONCE, at the first mic tap with no language chosen, which language will be
+  // spoken — with "Auto" the recogniser was told to expect English (en-US) and the app's model guessed between
+  // similar Indian languages. The answer becomes the person's language (profile.user.preferredLang).
+  const [askVoiceLang, setAskVoiceLang] = useState(false);
+  function pickVoiceLang(code: string | null) {
+    try {
+      if (code) {
+        const prof = (getImotaraProfile() ?? {}) as ImotaraProfileV1;
+        const next = { ...prof, user: { ...(prof.user ?? {}), preferredLang: code as SupportedLang } } as ImotaraProfileV1;
+        localStorage.setItem("imotara.profile.v1", JSON.stringify(next));
+        window.dispatchEvent(new CustomEvent("imotara:profile-updated", { detail: next }));
+      }
+      localStorage.setItem(VOICE_LANG_ASKED_KEY, "1");
+    } catch { /* private mode: still start listening */ }
+    setAskVoiceLang(false);
+    toggleVoice(); // same tap: Safari only opens the microphone from a user gesture
   }
   function toggleVoiceReadAloud() {
     const v = !voiceReadAloudRef.current;
@@ -3552,6 +3571,13 @@ export default function ChatPage() {
       return;
     }
 
+    // First mic tap with no language chosen: ask which language will be spoken (once; see pickVoiceLang).
+    if (!askVoiceLang) {
+      let asked: string | null = null;
+      try { asked = localStorage.getItem(VOICE_LANG_ASKED_KEY); } catch { asked = "1"; }
+      if (needsVoiceLangChoice(getImotaraProfile()?.user?.preferredLang ?? "", asked)) { setAskVoiceLang(true); return; }
+    }
+
     // #185: a tap while a reply is being read means "let me speak" — stop the reading first,
     // so this session is not muted by speakingRef (which would drop every word they say).
     if (speakingRef.current && stopAutoSpeech()) speakingRef.current = false;
@@ -5301,6 +5327,30 @@ export default function ChatPage() {
                   <Heart className="h-4 w-4" />
                 </button>
               </div>
+
+              {/* 🔑 Asked once — which language will be spoken (owner, 29 Nov 2026). */}
+              {askVoiceLang && (
+                <div className="mb-2 rounded-2xl border border-white/10 bg-black/40 p-3" dir={isRtlLang(voiceUiLang) ? "rtl" : undefined}>
+                  <div className="mb-2 flex items-center gap-2">
+                    <span className="flex-1 text-sm font-medium text-zinc-100">{voiceUi.whichLang}</span>
+                    <button type="button" onClick={() => setAskVoiceLang(false)} aria-label="Close" className="rounded-full p-1 text-zinc-400 hover:bg-white/10">
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {LANG_NATIVE_NAMES.map((l) => (
+                      <button key={l.code} type="button" onClick={() => pickVoiceLang(l.code)}
+                        className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-sm text-zinc-100 hover:bg-white/10">
+                        {l.name}
+                      </button>
+                    ))}
+                    <button type="button" onClick={() => pickVoiceLang(null)}
+                      className="rounded-full border border-white/10 px-3 py-1 text-sm text-zinc-400 hover:bg-white/10">
+                      {voiceUi.mixedLang}
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* 🎤 #185 Voice first — replaces the text row in voice mode (only while the box is empty). */}
               {voicePanelShown && (

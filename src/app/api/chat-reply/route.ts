@@ -18,6 +18,7 @@ import { callImotaraAI, streamImotaraAI } from "@/lib/imotara/aiClient";
 import type { ImotaraAIResponse } from "@/lib/imotara/aiClient";
 import { getClientIp, checkPersistentIpRateLimit } from "@/lib/imotara/ipRateLimit";
 import { isRomanizedInput } from "@/lib/imotara/scriptDetection";
+import { repairScriptSlips } from "@/lib/imotara/scriptSlipRepair";
 import { isCrisisTier2, LONELY_WANTS_COMPANY_REGEX } from "@/lib/emotion/keywordMaps";
 import { verifiedStoriesFor } from "@/lib/ai/orchestrator/mythologyEngine";
 import { deriveAnalyticsEmotion } from "@/lib/emotion/analyticsEmotion";
@@ -3936,10 +3937,15 @@ export async function POST(req: Request) {
               );
             }
           } catch { /* stream ended or model error — client will use what arrived */ }
+          let finalStreamed = streamed;
           if (truncated && streamed.trim()) {
             const clean = endCleanly(streamed);
-            if (clean !== streamed) controller.enqueue(encoder.encode(`data: ${JSON.stringify({ replace: clean })}\n\n`));
+            if (clean !== streamed) finalStreamed = clean;
           }
+          // #197: repair a script slip (rare); sent with the same replace message as a clean ending.
+          const repairedStream = await repairScriptSlips(finalStreamed, { lastUserMsg, crisis: isCrisisAdjacent, romanizedInput: isRomanInput });
+          if (repairedStream) finalStreamed = repairedStream;
+          if (finalStreamed !== streamed) controller.enqueue(encoder.encode(`data: ${JSON.stringify({ replace: finalStreamed })}\n\n`));
           controller.enqueue(encoder.encode("data: [DONE]\n\n"));
           controller.close();
         },
@@ -4035,6 +4041,9 @@ export async function POST(req: Request) {
         intent: arc.depth !== "light" ? "emotional" : undefined,
       });
       finalText = (formatted || candidate).trim();
+      // #197: repair a script slip (rare) — only the flagged words, or nothing at all.
+      const repairedFinal = await repairScriptSlips(finalText, { lastUserMsg, crisis: isCrisisAdjacent, romanizedInput: isRomanInput });
+      if (repairedFinal) finalText = repairedFinal;
     }
 
     // Normal successful path (same response shape)

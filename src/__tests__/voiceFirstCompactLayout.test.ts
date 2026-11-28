@@ -17,11 +17,15 @@ describe("compact voice layout", () => {
     expect(PAGE).toContain('<div className="flex items-center justify-center gap-8" dir={isRtlLang(voiceUiLang) ? "rtl" : undefined}>');
     expect(PAGE).not.toContain('<div className="flex flex-col items-center gap-2 py-1"');
   });
-  it("typing mode: no extra line — 'Talk' replaces Send only while the box is empty; the small mic stays", () => {
+  it("layout A: the mic is INSIDE the box; ONE round button — waveform when empty, send arrow with text", () => {
+    const box = PAGE.slice(PAGE.indexOf('<div className="relative flex-1">'), PAGE.indexOf("{/* Desktop-only: secondary buttons inline in composer row */}"));
+    expect(box).toContain("<textarea");
+    expect(box).toContain('aria-label={isListening ? "Stop voice input" : "Start voice input"}');
+    expect(PAGE.match(/aria-label=\{isListening \? "Stop voice input" : "Start voice input"\}/g)).toHaveLength(1); // one dictation mic only
     expect(PAGE).toContain('{mounted && speechSupported && inputMode === "type" && !draft.trim() && !isListening ? (');
-    expect(PAGE).toContain("<AudioLines className=\"h-4 w-4\" /> {voiceUi.talk}");
+    expect(PAGE).toContain('<AudioLines className="h-5 w-5" />');
+    expect(PAGE).toContain('aria-label="Send"');
     expect(PAGE).not.toContain("<Mic className=\"h-3 w-3\" /> {voiceUi.useVoice}");
-    expect(PAGE).toContain('title={isListening ? "Stop listening" : handsfree ? "Speak — will send automatically" : "Speak your message"}');
   });
   it("the Send button's own rule is unchanged", () => {
     expect(PAGE).toContain("disabled={analyzing || !draft.trim() || streamingReply.length > 0}");

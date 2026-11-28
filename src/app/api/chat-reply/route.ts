@@ -267,16 +267,23 @@ export function replyTokenBudget(
     // #17 B (26 Nov 2026): closure 80 → 120. Live logs showed English goodbyes still cut
     // at 80 (2 in one day). 120 leaves room for the "1-2 short sentences" the closure
     // prompt asks for; brevity comes from that prompt, and it stays well under a normal reply.
+    // #198 (owner, 28 Nov 2026): 200/220/320 → 260/320/420. The limit is never shown to the model —
+    // it is only the hard stop — so a higher limit changes no reply except one that used to be CUT.
+    // Measured with no limit (178 replies, 22 languages): English used up to 94% of its old limit
+    // (5 English replies were cut on 27–28 Nov in production), Bengali deep 113%. With these numbers
+    // the longest measured reply in each language uses ≤ ~75%. Closure stays 120 (short by prompt).
     const base = isClosureIntent
         ? 120
         : depth === "deep"
-            ? 320
+            ? 420
             : depth === "moderate"
-                ? 220
-                : 200;
+                ? 320
+                : 260;
     // Non-English Unicode scripts (Bengali, Hindi, Tamil, etc.) require
     // significantly more tokens per unit of meaning than English — scale up
-    // to prevent mid-sentence cutoff.
+    // to prevent mid-sentence cutoff. Odia needs ~3x the tokens per letter of the other Indian
+    // scripts (measured 28 Nov: 0.98 vs ~0.36 tokens per character) — its replies were cut.
+    if (resolvedLang === "or") return Math.round(base * 2.6);
     return (resolvedLang && resolvedLang !== "en") ? Math.round(base * 1.4) : base;
 }
 

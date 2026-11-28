@@ -79,6 +79,8 @@ import { getChatToneCopy } from "@/lib/imotara/chatTone";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { isWithinLaunchOffer } from "@/lib/imotara/license";
 import CheckInInviteCard from "@/components/imotara/CheckInInviteCard";
+import ExitQuestionCard from "@/components/imotara/ExitQuestionCard";
+import { EXIT_Q_KEY, isGoodbye, shouldAskExitQuestion } from "@/lib/imotara/exitQuestionStrings";
 import { shouldShowWelcomeBack, welcomeBackText, isSessionTopic, type LastSession, type SessionTopic } from "@/lib/imotara/welcomeBackTopic";
 import { getInviteState, setInviteState, shouldOfferInvite } from "@/lib/imotara/checkInInviteStrings";
 import { isRtlLang } from "@/lib/lang/rtlLangs";
@@ -1925,6 +1927,40 @@ export default function ChatPage() {
     setHandoffMsgId(last.id);
     tallyFunnel("app_handoff_shown");
   }, [activeThread, handoffMsgId, inviteLang]);
+
+  // #191 (owner, 28 Nov 2026): one gentle question, once per device ⇒ lib/imotara/exitQuestionStrings.
+  // On a goodbye, or from the person's 4th message — never after a crisis, never beside another card.
+  const [exitQ, setExitQ] = useState<{ lang: string; msgId: string } | null>(null);
+  useEffect(() => {
+    if (exitQ || !activeThread) return;
+    const msgs = activeThread.messages ?? [];
+    const last = msgs[msgs.length - 1];
+    if (!last || last.role !== "assistant" || last.isQuotaNotice || !last.content) return;
+    const userTexts = msgs.filter((m) => m.role === "user").map((m) => m.content ?? "");
+    const crisisInThread = userTexts.some((t) =>
+      isCrisisTier2(t) || CRISIS_TIER1_RE.test(t) || CRISIS_INDIC_TIER1_RE.test(t) || CRISIS_ROMAN_INDIC_TIER1_RE.test(t));
+    let seen = true;
+    try { seen = Boolean(localStorage.getItem(EXIT_Q_KEY)); } catch { seen = true; } // no storage ⇒ could not keep "once" ⇒ never
+    const ask = shouldAskExitQuestion({
+      seen,
+      userMessageCount: userTexts.length,
+      saidGoodbye: isGoodbye(userTexts[userTexts.length - 1] ?? ""),
+      crisisInThread,
+      otherCardShowing: Boolean(inviteLang) || handoffMsgId === last.id || Boolean(welcomeBack),
+    });
+    if (!ask) return;
+    // The check-in invite is decided a moment AFTER a reply (it waits on a lookup) — give it that
+    // moment, and if it appears, step aside: never two cards at once.
+    const timer = setTimeout(() => {
+      if (inviteLangRef.current) return;
+      try { localStorage.setItem(EXIT_Q_KEY, new Date().toISOString().slice(0, 10)); } catch { return; }
+      const pref = getImotaraProfile()?.user?.preferredLang;
+      setExitQ({ lang: pref && String(pref) !== "auto" ? String(pref) : (detectScriptLang(userTexts[userTexts.length - 1] ?? "") ?? "en"), msgId: last.id });
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [activeThread, exitQ, inviteLang, handoffMsgId, welcomeBack]);
+  const inviteLangRef = useRef<string | null>(null);
+  useEffect(() => { inviteLangRef.current = inviteLang; }, [inviteLang]);
 
   // #91 (7 Nov 2026): a mood tapped on the home page arrives already written in
   // the box, in the person's language — they only press send. Never sent for
@@ -4722,6 +4758,14 @@ export default function ChatPage() {
                   <CheckInInviteCard
                     lang={inviteLang}
                     onDone={(toast) => { setInviteLang(null); if (toast) setChatToast(toast); }}
+                  />
+                )}
+
+                {/* 💬 #191 One-time question — under the replies, never inside one; only while its reply is the last */}
+                {exitQ && activeThread?.messages?.[activeThread.messages.length - 1]?.id === exitQ.msgId && (
+                  <ExitQuestionCard
+                    lang={exitQ.lang}
+                    onDone={(thanks) => { setExitQ({ lang: exitQ.lang, msgId: "__done__" }); if (thanks) setChatToast({ message: thanks, type: "info" }); }}
                   />
                 )}
 

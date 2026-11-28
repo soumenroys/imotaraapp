@@ -8,6 +8,8 @@ import type { FunnelSummary } from "@/lib/analytics/funnelSummary";
 const LABEL: Record<string, string> = {
   invite_shown: "Check-in invite shown", invite_accepted: "Invite accepted", invite_declined: "Invite declined",
   invite_no_push: "Invite not possible — browser can't notify", invite_no_identity: "Invite not possible — no identity", invite_already_on: "Invite skipped — check-in already on",
+  input_mode_voice: "Message box switched to voice", input_mode_type: "Message box switched to typing",
+  exitq_shown: "Exit question shown", exitq_better_replies: "→ Replies that understand me better", exitq_voice: "→ Talking by voice", exitq_memory: "→ Remembering what I said", exitq_checkin: "→ A daily check-in", exitq_other: "→ Something else", exitq_not_now: "→ Not now",
   welcome_shown: "Welcome-back shown", welcome_pick: "Welcome-back → Pick up", welcome_fresh: "Welcome-back → Start fresh",
   checkin_opened: "Check-in reminder opened", upgrade_view: "Upgrade page viewed", checkout_start: "Checkout started",
   purchase_ok: "Payment done", purchase_cancel: "Checkout closed / failed", quota_hit: "Daily free limit reached",

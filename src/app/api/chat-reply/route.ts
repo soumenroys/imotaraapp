@@ -19,6 +19,7 @@ import type { ImotaraAIResponse } from "@/lib/imotara/aiClient";
 import { getClientIp, checkPersistentIpRateLimit } from "@/lib/imotara/ipRateLimit";
 import { isRomanizedInput } from "@/lib/imotara/scriptDetection";
 import { repairScriptSlips } from "@/lib/imotara/scriptSlipRepair";
+import { isClosureMessage } from "@/lib/imotara/closureIntent";
 import { isCrisisTier2, LONELY_WANTS_COMPANY_REGEX } from "@/lib/emotion/keywordMaps";
 import { verifiedStoriesFor } from "@/lib/ai/orchestrator/mythologyEngine";
 import { deriveAnalyticsEmotion } from "@/lib/emotion/analyticsEmotion";
@@ -423,95 +424,10 @@ export async function POST(req: Request) {
       isLonelyOrWantsCompany &&
       connectIsOffered(body?.connectVisible, await anyApprovedCompanion());
 
-    // Normalize message for detection
-    const normalizedMsg = lastUserMsg
-      .toLowerCase()
-      .replace(/[^\p{L}\p{N}\s]/gu, " ")
-      .replace(/\s+/g, " ")
-      .trim();
-
-    const isClosureIntent =
-      normalizedMsg.length > 0 &&
-      (// English
-        normalizedMsg.includes("talk later") ||
-        normalizedMsg.includes("chat later") ||
-        normalizedMsg.includes("see you") ||
-        normalizedMsg.includes("bye") ||
-        normalizedMsg.includes("good night") ||
-        normalizedMsg.includes("gn") ||
-        normalizedMsg.includes("brb") ||
-        normalizedMsg.includes("ttyl") ||
-        normalizedMsg.includes("catch you") ||
-        normalizedMsg.includes("going for a walk") ||
-        normalizedMsg.includes("going out") ||
-        normalizedMsg.includes("will talk later") ||
-        // Hindi / Roman Indic
-        normalizedMsg.includes("kal milte") ||
-        normalizedMsg.includes("baad mein baat") ||
-        normalizedMsg.includes("shubh ratri") ||
-        normalizedMsg.includes("jaata hoon") ||
-        normalizedMsg.includes("jaati hoon") ||
-        normalizedMsg.includes("alvida") ||
-        normalizedMsg.includes("phir milenge") ||
-        normalizedMsg.includes("chalte hain") ||
-        // Bengali Roman
-        normalizedMsg.includes("pore kotha") ||
-        normalizedMsg.includes("shubho ratri") ||
-        normalizedMsg.includes("kal bolbo") ||
-        // Tamil Roman
-        normalizedMsg.includes("appuram pesalam") ||
-        normalizedMsg.includes("poga poren") ||
-        normalizedMsg.includes("innaikku poren") ||
-        // Spanish
-        normalizedMsg.includes("hasta luego") ||
-        normalizedMsg.includes("hasta pronto") ||
-        normalizedMsg.includes("buenas noches") ||
-        normalizedMsg.includes("me voy") ||
-        normalizedMsg.includes("nos vemos") ||
-        // French
-        normalizedMsg.includes("bonne nuit") ||
-        normalizedMsg.includes("a bientot") ||
-        normalizedMsg.includes("a plus") ||
-        normalizedMsg.includes("je m en vais") ||
-        normalizedMsg.includes("on se parle") ||
-        // Portuguese
-        normalizedMsg.includes("ate logo") ||
-        normalizedMsg.includes("ate mais") ||
-        normalizedMsg.includes("boa noite") ||
-        normalizedMsg.includes("vou indo") ||
-        // Indonesian
-        normalizedMsg.includes("sampai jumpa") ||
-        normalizedMsg.includes("selamat malam") ||
-        normalizedMsg.includes("nanti ya") ||
-        normalizedMsg.includes("dah dulu") ||
-        normalizedMsg.includes("pamit dulu") ||
-        // Arabic / Urdu script (raw message — normalizedMsg strips non-letter chars)
-        lastUserMsg.includes("إلى اللقاء") ||
-        lastUserMsg.includes("وداعاً") ||
-        lastUserMsg.includes("مع السلامة") ||
-        lastUserMsg.includes("تصبح على خير") ||
-        lastUserMsg.includes("خداحافظ") ||     // Urdu goodbye
-        lastUserMsg.includes("اللہ حافظ") ||   // Urdu Allah hafiz
-        // Chinese
-        lastUserMsg.includes("再见") ||
-        lastUserMsg.includes("晚安") ||
-        lastUserMsg.includes("先这样") ||
-        lastUserMsg.includes("待会见") ||
-        lastUserMsg.includes("回头见") ||
-        // Russian
-        normalizedMsg.includes("do svidaniya") ||
-        normalizedMsg.includes("poka") ||
-        lastUserMsg.includes("до свидания") ||
-        lastUserMsg.includes("пока") ||
-        lastUserMsg.includes("спокойной ночи") ||
-        lastUserMsg.includes("увидимся") ||
-        // Japanese
-        lastUserMsg.includes("またね") ||
-        lastUserMsg.includes("さようなら") ||
-        lastUserMsg.includes("おやすみ") ||
-        // Hebrew
-        lastUserMsg.includes("להתראות") ||
-        lastUserMsg.includes("לילה טוב"));
+    // #199 (28 Nov 2026): whole words, native scripts, never in a crisis ⇒ lib/imotara/closureIntent.ts
+    // (was an inline SUBSTRING check: "gn" matched sign / ignore / design, and "bye … I want to die"
+    // was answered with a question-free send-off).
+    const isClosureIntent = isClosureMessage(lastUserMsg, { crisis: isCrisisAdjacent });
 
     const closureHint = isClosureIntent
       ? [

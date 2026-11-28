@@ -409,7 +409,24 @@ export async function respondRemote(input: {
             signal: AbortSignal.timeout(apiTimeoutMs),
         });
 
-        if (aiRes.ok && aiRes.body) {
+        // #199 (28 Nov 2026): a goodbye reply is not streamed — the server answers with JSON. This
+        // reader only understood the stream, so every goodbye on the website fell through to the
+        // template fallback ("Mm. I'm here with you."). Read the JSON reply as the reply.
+        const isJsonReply = (aiRes.headers.get("content-type") ?? "").includes("application/json");
+        if (aiRes.ok && isJsonReply) {
+            try {
+                const data = (await aiRes.json()) as { text?: unknown; meta?: { from?: string } };
+                const jsonText = typeof data?.text === "string" ? data.text.trim() : "";
+                if (jsonText && data?.meta?.from !== "quota_exceeded" && !isBadPlaceholderText(jsonText)) {
+                    input.onChunk?.(jsonText);
+                    return {
+                        message: jsonText,
+                        followUp: "",
+                        meta: { styleContract: "1.0", blueprint: "1.0", analysisSource: "cloud" } as any,
+                    };
+                }
+            } catch { /* unreadable ⇒ fall through to the template, as before */ }
+        } else if (aiRes.ok && aiRes.body) {
             const reader = aiRes.body.getReader();
             const decoder = new TextDecoder();
             let buffer = "";

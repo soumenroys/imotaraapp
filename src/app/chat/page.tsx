@@ -1460,6 +1460,12 @@ export default function ChatPage() {
   // no dep array — update the ref after every render so it's always current
   useEffect(() => { sendMessageRef.current = sendMessage; });
   const [streamingReply, setStreamingReply] = useState<string>("");
+  // #200 (28 Nov 2026): the streamed reply is redrawn once per screen frame. A redraw still queued
+  // when the reply finishes used to fire AFTER the "finished" clear and put the text back — leaving
+  // Send locked (disabled while streamingReply is non-empty). Each reply gets a run number; a clear
+  // moves the number on, so a late redraw from a finished reply is ignored.
+  const streamRunRef = useRef(0);
+  const clearStreamingReply = useCallback(() => { streamRunRef.current++; setStreamingReply(""); }, []);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [renameError, setRenameError] = useState("");
@@ -2890,6 +2896,7 @@ export default function ChatPage() {
               // Also dismiss undo on first token (too late to undo once reply starts).
               let rafId: ReturnType<typeof requestAnimationFrame> | null = null;
               let firstToken = true;
+              const myRun = ++streamRunRef.current;
               return (partial: string) => {
                 if (firstToken && partial) {
                   firstToken = false;
@@ -2897,7 +2904,7 @@ export default function ChatPage() {
                   if (undoAbortRef.current === abortCtrl) { setPendingUndo(null); undoAbortRef.current = null; }
                 }
                 if (rafId !== null) cancelAnimationFrame(rafId);
-                rafId = requestAnimationFrame(() => { rafId = null; setStreamingReply(partial); });
+                rafId = requestAnimationFrame(() => { rafId = null; if (streamRunRef.current === myRun) setStreamingReply(partial); });
               };
             })(),
           );
@@ -2941,7 +2948,7 @@ export default function ChatPage() {
             tallyFunnel("quota_hit"); // #129 anonymous funnel count
           }
         } catch (err) {
-          setStreamingReply("");
+          clearStreamingReply();
           console.warn("[imotara] /api/respond failed, falling back:", err);
         }
       }
@@ -2987,7 +2994,7 @@ export default function ChatPage() {
         // arrives gradually, not all at once), so the delay is removed rather
         // than reworked. The streamed text simply becomes the committed
         // message in place, with no gap between the two state updates.
-        setStreamingReply("");
+        clearStreamingReply();
         setThreads((prev) =>
           prev.map((t) =>
             t.id === threadId
@@ -3141,7 +3148,7 @@ export default function ChatPage() {
       // a different reply source (local template) — any partial text left
       // over from a stream that didn't produce a usable final message (e.g.
       // empty response, no exception thrown) should not linger in the bubble.
-      setStreamingReply("");
+      clearStreamingReply();
 
       const assistantMsg: Message = {
         id: uid(),
@@ -3644,7 +3651,7 @@ export default function ChatPage() {
     // Abort in-flight reply so it isn't added after the user message is removed
     undoAbortRef.current?.abort();
     undoAbortRef.current = null;
-    setStreamingReply("");
+    clearStreamingReply();
     const { messageId, threadId } = pendingUndo;
     setPendingUndo(null);
     setThreads((prev) =>

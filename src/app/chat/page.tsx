@@ -2296,6 +2296,47 @@ export default function ChatPage() {
     sendCrisisShownReport(report, guestChatToken);
   }, [crisisCard, crisisTier, crisisCountryResources, activeId]);
 
+  // 🔑 Owner, 29 Nov 2026: a LONG-PRESS (phones) or RIGHT-CLICK (computers) anywhere on a capsule opens the
+  // same menu as its ⋮. Hold 450 ms; moving the finger (a scroll) cancels. The click that follows a hold is
+  // swallowed, so a hold on a chip/button inside opens the menu INSTEAD of pressing it, and the click-away
+  // closer below does not shut the menu that just opened. ⛔ Not on the Undo strip (a slow Undo must undo).
+  const capsuleHoldRef = useRef<{ t: ReturnType<typeof setTimeout> | null; x: number; y: number; firedAt: number }>({ t: null, x: 0, y: 0, firedAt: 0 });
+  const cancelCapsuleHold = () => {
+    if (capsuleHoldRef.current.t) clearTimeout(capsuleHoldRef.current.t);
+    capsuleHoldRef.current.t = null;
+  };
+  const capsuleHold = (key: string) => ({
+    // iOS Safari would otherwise select the word under the finger and show Copy / Look Up on the hold.
+    style: { WebkitUserSelect: "none", userSelect: "none", WebkitTouchCallout: "none" } as React.CSSProperties,
+    onContextMenu: (e: React.MouseEvent) => {
+      e.preventDefault();
+      cancelCapsuleHold();
+      capsuleHoldRef.current.firedAt = Date.now();
+      setOpenCapsuleMenu(key);
+    },
+    onTouchStart: (e: React.TouchEvent) => {
+      cancelCapsuleHold();
+      const t = e.touches[0];
+      capsuleHoldRef.current.x = t?.clientX ?? 0;
+      capsuleHoldRef.current.y = t?.clientY ?? 0;
+      capsuleHoldRef.current.t = setTimeout(() => {
+        capsuleHoldRef.current.t = null;
+        capsuleHoldRef.current.firedAt = Date.now();
+        setOpenCapsuleMenu(key);
+        try { navigator.vibrate?.(10); } catch { /* not supported */ }
+      }, 450);
+    },
+    onTouchMove: (e: React.TouchEvent) => {
+      const t = e.touches[0];
+      if (t && (Math.abs(t.clientX - capsuleHoldRef.current.x) > 10 || Math.abs(t.clientY - capsuleHoldRef.current.y) > 10)) cancelCapsuleHold();
+    },
+    onTouchEnd: cancelCapsuleHold,
+    onTouchCancel: cancelCapsuleHold,
+    onClickCapture: (e: React.MouseEvent) => {
+      if (Date.now() - capsuleHoldRef.current.firedAt < 700) { e.preventDefault(); e.stopPropagation(); }
+    },
+  });
+
   // Close open capsule menu on click-away
   useEffect(() => {
     if (!openCapsuleMenu) return;
@@ -4343,7 +4384,7 @@ export default function ChatPage() {
           >
             {/* EN-3 — Daily micro check-in pulse (once per day) */}
             {mounted && activeTier2Banner === "dailyCheckin" && (
-              <div className="mx-auto mb-4 max-w-3xl">
+              <div {...capsuleHold("dailyCheckin")} className="mx-auto mb-4 max-w-3xl">
                 <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-sky-400/20 bg-sky-900/10 px-4 py-3">
                   <span className="me-1 shrink-0 text-xs font-medium text-sky-300/80">How are you right now?</span>
                   {[
@@ -4492,7 +4533,7 @@ export default function ChatPage() {
 
                 {/* Return check-in banner — shown after >24h since last message */}
                 {activeTier2Banner === "returnGreeting" && (
-                  <div className="animate-fade-in mb-3 flex items-start gap-3 rounded-2xl border border-indigo-400/20 bg-indigo-500/10 px-4 py-3 text-sm text-zinc-100 backdrop-blur-sm">
+                  <div {...capsuleHold("returnGreeting")} className="animate-fade-in mb-3 flex items-start gap-3 rounded-2xl border border-indigo-400/20 bg-indigo-500/10 px-4 py-3 text-sm text-zinc-100 backdrop-blur-sm">
                     <span className="mt-0.5 text-lg" aria-hidden="true">💙</span>
                     <div className="flex-1 min-w-0">
                       <p className="font-medium text-indigo-200">Welcome back</p>
@@ -4563,7 +4604,7 @@ export default function ChatPage() {
                   const daysLeft = Math.ceil((new Date(license.expiresAt).getTime() - Date.now()) / 86_400_000);
                   if (daysLeft <= 0) return null;
                   return (
-                    <div className="animate-fade-in mb-3 flex items-start gap-3 rounded-2xl border border-amber-400/20 bg-amber-500/10 px-4 py-3 text-sm text-zinc-100 backdrop-blur-sm">
+                    <div {...capsuleHold("trialCountdown")} className="animate-fade-in mb-3 flex items-start gap-3 rounded-2xl border border-amber-400/20 bg-amber-500/10 px-4 py-3 text-sm text-zinc-100 backdrop-blur-sm">
                       <span className="mt-0.5 text-lg" aria-hidden="true">⏳</span>
                       <div className="flex-1 min-w-0">
                         <p className="font-medium text-amber-200">
@@ -4594,7 +4635,7 @@ export default function ChatPage() {
 
                 {/* NF-1 — Emotional Milestone Celebration */}
                 {activeTier2Banner === "milestoneLoop" && milestoneLoop && (
-                  <div className="flex justify-start animate-fade-in">
+                  <div {...capsuleHold("milestone")} className="flex justify-start animate-fade-in">
                     <div className="max-w-[82%] rounded-2xl border border-emerald-400/30 bg-gradient-to-br from-emerald-900/40 to-teal-900/30 px-4 py-3 text-sm backdrop-blur-md">
                       <p className="text-emerald-300 font-medium mb-0.5">You closed a loop ✦</p>
                       <p className="text-zinc-300 text-xs leading-relaxed">
@@ -4618,7 +4659,7 @@ export default function ChatPage() {
 
                 {/* NF-5 — Anonymous Collective Pulse */}
                 {activeTier2Banner === "collectivePulse" && collectivePulse && (
-                  <div className="flex justify-start animate-fade-in">
+                  <div {...capsuleHold("collectivePulse")} className="flex justify-start animate-fade-in">
                     <div className="im-inline-card max-w-[82%] rounded-2xl border border-indigo-400/20 bg-gradient-to-br from-slate-800/60 to-indigo-950/40 px-4 py-2.5 text-xs backdrop-blur-md">
                       <p className="text-zinc-400 leading-relaxed">
                         <span className="text-indigo-300 font-medium">{collectivePulse.heavyPercent}% of people</span> are carrying something heavy today. You&apos;re not alone.
@@ -4641,7 +4682,7 @@ export default function ChatPage() {
 
                 {/* UX-4 — emotion continuation greeting */}
                 {activeTier2Banner === "sessionGreeting" && sessionGreeting && (
-                  <div className="flex justify-start animate-fade-in gap-1">
+                  <div {...capsuleHold("sessionGreeting")} className="flex justify-start animate-fade-in gap-1">
                     <div className="im-inline-card max-w-[82%] rounded-2xl bg-gradient-to-br from-slate-700/60 to-slate-800/60 px-4 py-3 text-sm text-zinc-200 border border-white/10">
                       {sessionGreeting}
                     </div>
@@ -4822,7 +4863,7 @@ export default function ChatPage() {
               const emotionLabel = dominant.charAt(0).toUpperCase() + dominant.slice(1);
               const reflectionSeed = analysis.reflectionSeedCard?.prompts?.[0] ?? analysis.reflections?.[0]?.text ?? null;
               return (
-                <div className="mx-auto mb-1 max-w-3xl animate-fade-in rounded-2xl border border-indigo-400/20 bg-gradient-to-br from-indigo-500/10 via-sky-500/7 to-emerald-500/7 px-4 py-3">
+                <div {...capsuleHold("toneReflection")} className="mx-auto mb-1 max-w-3xl animate-fade-in rounded-2xl border border-indigo-400/20 bg-gradient-to-br from-indigo-500/10 via-sky-500/7 to-emerald-500/7 px-4 py-3">
                   <div className="flex items-center justify-between mb-2">
                     <p className="text-[10px] font-semibold uppercase tracking-widest text-indigo-400/70">
                       Tone Reflection
@@ -4866,7 +4907,7 @@ export default function ChatPage() {
 
           {/* Mood glimpse — local emotion hint from latest user message */}
           {activeCard === "moodGlimpse" && latestMoodHint && (
-            <div className="mx-auto mb-1 max-w-3xl rounded-2xl border border-white/10 bg-white/5 px-4 py-2.5 backdrop-blur-md">
+            <div {...capsuleHold("moodGlimpse")} className="mx-auto mb-1 max-w-3xl rounded-2xl border border-white/10 bg-white/5 px-4 py-2.5 backdrop-blur-md">
               <div className="flex items-center justify-between mb-1">
                 <p className="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Mood glimpse</p>
                 <div className="relative">
@@ -4888,7 +4929,7 @@ export default function ChatPage() {
 
           {/* #6: Weekly mood recap banner */}
           {activeTier2Banner === "weeklyRecap" && weeklyRecap && (
-            <div className="mx-auto mb-1 flex max-w-3xl items-start justify-between gap-3 rounded-2xl border border-indigo-400/20 bg-indigo-500/10 px-4 py-2.5 text-xs text-indigo-200">
+            <div {...capsuleHold("weeklyRecap")} className="mx-auto mb-1 flex max-w-3xl items-start justify-between gap-3 rounded-2xl border border-indigo-400/20 bg-indigo-500/10 px-4 py-2.5 text-xs text-indigo-200">
               <span>{weeklyRecap}</span>
               <div className="flex shrink-0 items-center gap-2">
                 <a href="/grow" className="font-semibold underline underline-offset-2 hover:text-indigo-100 transition">
@@ -4912,7 +4953,7 @@ export default function ChatPage() {
 
           {/* #8: Reflection bridge — nudge to Grow after 3+ user messages */}
           {activeTier2Banner === "growNudge" && (
-            <div className="mx-auto mb-1 flex max-w-3xl items-center justify-between gap-3 rounded-2xl border border-emerald-400/15 bg-emerald-500/8 px-4 py-2 text-xs text-emerald-300">
+            <div {...capsuleHold("growNudge")} className="mx-auto mb-1 flex max-w-3xl items-center justify-between gap-3 rounded-2xl border border-emerald-400/15 bg-emerald-500/8 px-4 py-2 text-xs text-emerald-300">
               <span>You&apos;ve been opening up — would a short reflection help?</span>
               <div className="flex shrink-0 items-center gap-2">
                 <a href="/grow" className="font-semibold underline underline-offset-2 hover:text-emerald-200 transition">
@@ -5155,7 +5196,7 @@ export default function ChatPage() {
             )}
             {/* #11: Sentiment seed chips — quick-tap mood hints for active conversations */}
             {sentimentChipsEnabled && !sentimentChipsDismissedSession && activeThread && activeThread.messages.length > 0 && !draft.trim() && (
-              <div className="mx-auto mb-2 flex max-w-3xl flex-wrap items-center gap-1.5">
+              <div {...capsuleHold("sentimentChips")} className="mx-auto mb-2 flex max-w-3xl flex-wrap items-center gap-1.5">
                 {(SENTIMENT_SEEDS_BY_LANG[preferredLang] ?? SENTIMENT_SEEDS_BY_LANG.en).map((seed) => (
                   <button
                     key={seed}
@@ -5192,7 +5233,7 @@ export default function ChatPage() {
             )}
             {/* UX-3 — contextual unsent-letter hint */}
             {showUnsentHint && unsentHintShow && (
-              <div className="mx-auto mb-2 max-w-3xl flex items-center gap-3 animate-fade-in rounded-xl border border-violet-500/25 bg-violet-500/8 px-3.5 py-2 text-xs text-violet-200/85">
+              <div {...capsuleHold("unsentHint")} className="mx-auto mb-2 max-w-3xl flex items-center gap-3 animate-fade-in rounded-xl border border-violet-500/25 bg-violet-500/8 px-3.5 py-2 text-xs text-violet-200/85">
                 <span className="shrink-0">✉️</span>
                 <span className="flex-1 leading-snug">
                   Sounds like there&apos;s something you might want to say to someone.{" "}

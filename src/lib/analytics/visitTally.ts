@@ -57,6 +57,14 @@ export const FUNNEL_STEPS = {
     // #185 Voice first (owner 28 Nov 2026): the person switched the message box to voice / to typing.
     input_mode_voice: 29,
     input_mode_type: 30,
+    // #191 exit question (owner 28 Nov 2026): shown once per device · which choice · or "not now". Never the words.
+    exitq_shown: 31,
+    exitq_better_replies: 32,
+    exitq_voice: 33,
+    exitq_memory: 34,
+    exitq_checkin: 35,
+    exitq_other: 36,
+    exitq_not_now: 37,
 } as const;
 export type FunnelStep = keyof typeof FUNNEL_STEPS;
 export type TallyKind = (typeof TALLY_KINDS)[number];

@@ -86,6 +86,12 @@ Steps:
 6. Hands-free, Auto-read and Confirm before sending work as before. Hands-free and Confirm still come first when they are on.
 7. **Support:** "it sends before I can edit" ⇒ switch on **Confirm before sending**, or use **Type instead**. "It talks out loud" ⇒ tap the speaker switch so it reads **Replies not read aloud**. Mobile apps: not yet (planned for the next app release).
 
+### 3a-3. The one-time question (web, since 28 Nov 2026)
+1. Once per device, Imotara may ask under a reply: **"One quick question: what would make Imotara more useful for you?"** with five choices — *Replies that understand me better*, *Talking by voice*, *Remembering what I said*, *A daily check-in*, *Something else* — and **Not now** (22 languages).
+2. It appears when the person says goodbye, or from their 4th message — only right after a reply in the current visit, never after a crisis, and never while the check-in invite or another card is showing.
+3. Tapping a choice shows "Thank you — that helps." The answer is counted **anonymously** (which choice only — no words, no identity), visible on the admin Funnel card as "Exit question …" rows.
+4. Mobile apps: not yet (next app release).
+
 ### 3b. Voice input (microphone)
 1. Tap the **microphone** button in the composer. **On web** the tooltip reads **Speak your message** (or **Speak — will send automatically** in hands-free mode); while active it shows **Stop listening**.
 2. The first time, allow microphone access when the browser/OS prompts. **On web**, if you blocked it you'll see **"Microphone access denied — allow it in your browser settings."**

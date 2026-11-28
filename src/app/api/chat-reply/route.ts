@@ -942,7 +942,7 @@ export async function POST(req: Request) {
 
     const nameHint = nameInstruction(preferredName, nameAllowed);
     // 🔑 The person's local time (owner, 29 Nov 2026: "a quiet afternoon" at 3:50 at night) — see replyNameAndTime.ts.
-    const timeHint = timeInstruction(clientLocalTime(body));
+    const timeHint = timeInstruction(clientLocalTime(body), nameAllowed); // same first-then-every-4th rhythm
 
     // Gender instruction: grammatical agreement, verb conjugation, and honorifics
     const genderLines: string[] = [];

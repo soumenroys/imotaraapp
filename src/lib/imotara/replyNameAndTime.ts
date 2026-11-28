@@ -40,12 +40,16 @@ export function clientLocalTime(body: unknown): { hour: number; minute: number }
     return { hour: h, minute: m };
 }
 
-export function timeInstruction(t: { hour: number; minute: number } | null): string {
+export function timeInstruction(t: { hour: number; minute: number } | null, mayMention = true): string {
     if (!t) {
         return "TIME: You do NOT know the person's local time. Never say or assume morning / afternoon / evening / night (or 'today' weather or light) unless THEY said it.\n";
     }
     const h12 = t.hour % 12 === 0 ? 12 : t.hour % 12;
     const ampm = t.hour < 12 ? "AM" : "PM";
     const hhmm = `${h12}:${String(t.minute).padStart(2, "0")} ${ampm}`;
-    return `TIME: It is about ${hhmm} where the person is — ${partOfDay(t.hour)}. If you mention the time of day it must match this; you do not have to mention it.\n`;
+    // Same rhythm as the name (29 Nov 2026 test: with the time known, EVERY reply said "so late at night"):
+    // the part of day may be mentioned on the first reply and every 4th; in between it is known, never raised.
+    return mayMention
+        ? `TIME: It is about ${hhmm} where the person is — ${partOfDay(t.hour)}. If you mention the time of day it must match this; you do not have to mention it.\n`
+        : `TIME: It is about ${hhmm} where the person is — ${partOfDay(t.hour)}. Do NOT mention the time of day in this reply (it was brought up recently) — but never contradict it.\n`;
 }

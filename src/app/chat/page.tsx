@@ -120,6 +120,7 @@ import {
   isSadText,
   isStressText,
   isCrisisTier2,
+  anyApostrophe,
   EN_FELT_HEAVY_RE,
   EN_FELT_A_LOT_RE,
   HI_ANGER_REGEX, TA_ANGER_REGEX, TE_ANGER_REGEX, GU_ANGER_REGEX, KN_ANGER_REGEX, ML_ANGER_REGEX,
@@ -499,15 +500,16 @@ function isAppMessage(m: Message): m is AppMessage {
 }
 
 // #20: Tiered crisis detection — English
-const CRISIS_TIER1_RE =
+const CRISIS_TIER1_RE_RAW =
   /\b(hopeless|helpless|worthless|nothing matters|give up|can'?t take (it|this) anymore|breaking down|falling apart|no one cares|all alone|empty inside|numbing|numb(ing)?|disappear|feel like a burden|i'?m a burden|everyone (would be )?better off without me|don'?t deserve to (live|be here|exist)|trapped|feel(ing)? trapped|no way out|no escape|can'?t see a future|no future for me|thinking about (death|ending|disappearing)|thoughts of (death|ending it)|pointless|life is pointless)\b/i;
+const CRISIS_TIER1_RE = anyApostrophe(CRISIS_TIER1_RE_RAW); // ’ = ' (iPhone Smart Punctuation)
 
 // #20: Indian language crisis signals — Unicode script (hi/mr Devanagari, bn, ta, te, kn, ml, gu, pa)
 
 // #20: Indian language crisis signals — romanised (very common in Indian chat)
 
 // #20: Indian language tier-1 (distress but not immediate crisis) — Unicode
-const CRISIS_INDIC_TIER1_RE = new RegExp(
+const CRISIS_INDIC_TIER1_RE_RAW = new RegExp(
   [
     // Hindi
     "उम्मीद नहीं","बेकार हूं","निराश हूं","थक गया","थक गई","कोई परवाह नहीं","सब बेकार है",
@@ -533,10 +535,12 @@ const CRISIS_INDIC_TIER1_RE = new RegExp(
     "আমি বোঝা","কোনো পথ নেই",
   ].join("|"),
 );
+const CRISIS_INDIC_TIER1_RE = anyApostrophe(CRISIS_INDIC_TIER1_RE_RAW); // ’ = ' (iPhone Smart Punctuation)
 
 // #20: Romanised Indian tier-1
-const CRISIS_ROMAN_INDIC_TIER1_RE =
+const CRISIS_ROMAN_INDIC_TIER1_RE_RAW =
   /umeed\s+nahi|bekaar\s+hoon|nirash\s+hoon|thak\s+gay[ao]|koi\s+parwah\s+nahi|asha\s+nahi|hotas\s+hoon|ekla\s+hoon|akela\s+hoon|akeli\s+hoon/i;
+const CRISIS_ROMAN_INDIC_TIER1_RE = anyApostrophe(CRISIS_ROMAN_INDIC_TIER1_RE_RAW); // ’ = ' (iPhone Smart Punctuation)
 
 // #4: Localized crisis banner texts (EN + 10 Indian languages)
 

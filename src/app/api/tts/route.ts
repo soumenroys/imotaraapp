@@ -12,7 +12,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, type User } from "@supabase/supabase-js";
 import { getAzureConfig } from "@/lib/azure-tts/regionRouter";
-import { resolveVoice, resolveStyle, resolveProsody, AZURE_LOCALE, AZURE_VOICES } from "@/lib/azure-tts/voices";
+import { resolveVoice, resolveStyle, resolveProsody, AZURE_LOCALE, AZURE_VOICES, loudnessLift } from "@/lib/azure-tts/voices";
 import { supabaseUserServer } from "@/lib/supabase/userServer";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getClientIp, checkPersistentIpRateLimit } from "@/lib/imotara/ipRateLimit";
@@ -313,11 +313,17 @@ export async function POST(req: NextRequest) {
     // resolveProsody's much smaller deltas only ever apply when a real
     // emotion was actually detected, never unconditionally.
     const escapedText = escapeXml(text.trim());
+    // 🔊 Loudness lift (29 Nov 2026, measured — see TTS_LOUDNESS_LIFT): raises only the quiet voice/style
+    // combinations toward the others. Prosody deliveries measured the same as plain, so they use its lift.
+    const styleLift = style ? loudnessLift(voice, style) : undefined;
+    const plainLift = loudnessLift(voice);
+    const plainXml = plainLift ? `<prosody volume="${plainLift}">${escapedText}</prosody>` : escapedText;
     const bodyXml = style
-        ? `<mstts:express-as style="${style}" styledegree="1.4">${escapedText}</mstts:express-as>`
+        ? `<mstts:express-as style="${style}" styledegree="1.4">${styleLift ? `<prosody volume="${styleLift}">${escapedText}</prosody>` : escapedText}</mstts:express-as>`
         : prosody
-        ? `<prosody rate="${prosody.rate}" pitch="${prosody.pitch}">${escapedText}</prosody>`
-        : escapedText;
+        ? `<prosody rate="${prosody.rate}" pitch="${prosody.pitch}"${plainLift ? ` volume="${plainLift}"` : ""}>${escapedText}</prosody>`
+        : plainXml;
+    const hadEmotionWrapper = !!(style || prosody);
 
     // Reply audio is synthesized one sentence-chunk at a time (see
     // splitIntoSpeechChunks / playChunkedTTS-style pipelined playback on both
@@ -374,14 +380,14 @@ export async function POST(req: NextRequest) {
     // ⛔ Only retried when there was a wrapper to drop. A plain request that
     // failed will fail again, and retrying it would double the latency of
     // every genuine outage for nothing.
-    if (!azureRes.ok && bodyXml !== escapedText) {
+    if (!azureRes.ok && hadEmotionWrapper) {
         const firstErr = await azureRes.text().catch(() => "");
         console.warn(
             `[tts] Azure ${azureRes.status} with the emotion wrapper (voice=${voice} style=${style ?? "none"}) — ` +
             `retrying plain: ${firstErr.slice(0, 200)}`,
         );
         try {
-            azureRes = await synthesize(escapedText);
+            azureRes = await synthesize(plainXml);
         } catch (err) {
             console.error("[tts] Azure retry fetch failed:", err);
             return NextResponse.json({ error: "TTS service unavailable" }, { status: 502 });

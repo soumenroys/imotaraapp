@@ -69,7 +69,9 @@ try {
     // 27 Nov 2026: llms.txt is read by assistants and repeated verbatim — it said 1.6.9 while
     // 1.7.3 was live, because nobody bumps it by hand. ⇒ bumped here with everything else.
     applyEdits(path.join(WEB_ROOT, "public", "llms.txt"), [
-      [/- Current version: [\d.]+ on web, Android and iOS\./, `- Current version: ${version} on web, Android and iOS.`, "llms.txt current version"],
+      // 29 Nov 2026: the line may name the stores separately while one is still in review
+      // ("1.7.7 on web and Android; the iOS App Store update to 1.7.7 is in review.") — match the whole line.
+      [/- Current version: [^\n]+/, `- Current version: ${version} on web, Android and iOS.`, "llms.txt current version"],
     ]),
     applyEdits(path.join(MOBILE_ROOT, "package.json"), [
       [/"version":\s*"[\d.]+"/, `"version": "${version}"`, "mobile package.json version"],

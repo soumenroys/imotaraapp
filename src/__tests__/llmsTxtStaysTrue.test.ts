@@ -136,8 +136,14 @@ describe("llms.txt says what Imotara is not", () => {
 describe("llms.txt names the version that is actually live", () => {
     it("matches package.json", () => {
         const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")) as { version: string };
-        const m = LLMS.match(/- Current version: ([\d.]+) on web, Android and iOS\./);
-        expect(m?.[1]).toBe(pkg.version);
+        // 29 Nov 2026: while one store is still reviewing, the line names the stores separately
+        // ("1.7.7 on web and Android; the iOS App Store update to 1.7.7 is in review.") — every
+        // version number on the line must still be package.json's.
+        const line = LLMS.match(/- Current version: [^\n]+/)?.[0] ?? "";
+        expect(line).toMatch(/^- Current version: [\d.]+ on web/);
+        const versions = line.match(/\d+\.\d+\.\d+/g) ?? [];
+        expect(versions.length).toBeGreaterThan(0);
+        for (const v of versions) expect(v).toBe(pkg.version);
     });
     it("the bump script updates that line", () => {
         const bump = fs.readFileSync(path.join(ROOT, "scripts/bump-version.mjs"), "utf8");

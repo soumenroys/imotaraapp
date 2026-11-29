@@ -21,7 +21,7 @@ import { getClientIp, checkPersistentIpRateLimit } from "@/lib/imotara/ipRateLim
 import { isRomanizedInput } from "@/lib/imotara/scriptDetection";
 import { repairScriptSlips } from "@/lib/imotara/scriptSlipRepair";
 import { isClosureMessage } from "@/lib/imotara/closureIntent";
-import { isCrisisTier2, LONELY_WANTS_COMPANY_REGEX } from "@/lib/emotion/keywordMaps";
+import { isCrisisTier2, LONELY_WANTS_COMPANY_REGEX, straightApostrophes } from "@/lib/emotion/keywordMaps";
 import { verifiedStoriesFor } from "@/lib/ai/orchestrator/mythologyEngine";
 import { deriveAnalyticsEmotion } from "@/lib/emotion/analyticsEmotion";
 
@@ -356,6 +356,12 @@ export async function POST(req: Request) {
         rawMessages = [{ role: "user", content: cleaned }];
       }
     }
+
+    // #204 (29 Nov 2026): ’ ‘ ʼ ＇ → ' in the person's messages before ANY pattern reads them (iPhone Smart
+    // Punctuation). Also covers app versions released before the app straightened it at send time.
+    rawMessages = rawMessages.map((m) =>
+      m && m.role === "user" && typeof m.content === "string" ? { ...m, content: straightApostrophes(m.content) } : m,
+    );
 
     // Keep only last few turns for context, and ensure valid shapes
     const recent = rawMessages

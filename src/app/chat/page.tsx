@@ -149,7 +149,8 @@ import { noteFirstMessageForGa } from "@/lib/analytics/gaEvent";
 import { moodStarter } from "@/lib/imotara/homeMoods";
 import BillingIssueBanner from "@/components/imotara/BillingIssueBanner";
 import { CRISIS_BANNER_BY_LANG } from "@/lib/safety/crisisCopy";
-import { isSoftDistress22 } from "@/lib/safety/softDistress22"; // #222: the gentle card in all 22 languages
+import { isSoftDistress22 } from "@/lib/safety/softDistress22";
+import { MOOD_GLIMPSE, moodGlimpseLabel, moodGlimpseText, type MoodGlimpseKey } from "@/lib/imotara/moodGlimpse"; // #205 // #222: the gentle card in all 22 languages
 import { detectCountryCode } from "@/lib/safety/detectCountry";
 import { getCrisisResourcesForCountry } from "@/lib/safety/crisisResources";
 import { buildCrisisShownReport, crisisShownKey, sendCrisisShownReport } from "@/lib/safety/reportCrisisShown";
@@ -579,8 +580,9 @@ const SENTIMENT_SEEDS_BY_LANG: Record<string, [string, string, string]> = {
   zh: ["心里很沉重", "想倾诉一下", "只是自言自语"],
 };
 
-// Mood glimpse — local emotion hint from latest user message text
-function getLocalMoodHint(text: string, companionName = "Imotara"): string | null {
+// Mood glimpse — local emotion hint from latest user message text.
+// #205 (29 Nov 2026): returns a KEY; the line is shown in the person's language (lib/imotara/moodGlimpse.ts).
+export function getLocalMoodHint(text: string): MoodGlimpseKey | null {
   const raw = String(text ?? "");
   const lower = raw.toLowerCase();
 
@@ -597,30 +599,37 @@ function getLocalMoodHint(text: string, companionName = "Imotara"): string | nul
 
   if (isConfusedText(raw) || CONFUSED_EN_REGEX.test(lower) ||
       /\b(stuck|lost|confused|don't know|dont know|no idea|numb|not sure what to do)\b/.test(lower))
-    return "You sound a bit stuck or unsure. It's okay to take time to untangle things.";
+    return "stuck";
   if (isSadText(raw) || EN_FELT_HEAVY_RE.test(raw) ||
       /\b(sad|down|lonely|tired|upset|hurt|empty|depressed|blue|cry|crying|hopeless)\b/.test(lower))
-    return `You seem a bit low. It's okay to feel this way — ${companionName} is here with you.`;
+    return "low";
   if (isStressText(raw) || EN_FELT_A_LOT_RE.test(raw) ||
       /\b(worry|worried|anxious|scared|panic|nervous|stressed|overwhelmed|afraid|fear)\b/.test(lower))
-    return "It sounds like something is making you feel tense or worried.";
+    return "tense";
   if (BN_ANGER_REGEX.test(raw) || /\b(angry|mad|frustrated|annoyed|irritated|furious|rage|hate)\b/.test(lower))
-    return "It sounds like something has really upset or frustrated you.";
+    return "upset";
   // Positive states — multilingual, and never negated. This branch was English
   // only outside gratitude, so খুশি / खुश / 开心 / feliz matched nothing, and
   // "I'm not happy" landed here as light-and-hope. See detectPositiveText.
   const positive = detectPositiveText(raw);
+  // #205 (29 Nov 2026): "Estoy sola y sin esperanza" (alone and WITHOUT hope) read "esperanza" as hope ⇒ the card
+  // said "I notice a little light or hope". ⛔ A message with crisis / soft-distress words never gets joy / hope.
+  const distressed = isCrisisTier2(raw) || CRISIS_TIER1_RE.test(raw) || CRISIS_INDIC_TIER1_RE.test(raw) ||
+    CRISIS_ROMAN_INDIC_TIER1_RE.test(raw) || isSoftDistress22(raw);
+  if (positive && distressed) return "low";
   if (positive === "joy")
-    return "I can sense some joy or lightness in what you're sharing.";
+    return "joy";
   if (positive)
-    return "I can sense a little bit of light or hope in what you're saying.";
+    return "light";
 
-  if (emojiSignals.sad) return `You seem a bit low. It's okay to feel this way — ${companionName} is here with you.`;
-  if (emojiSignals.anxious) return "It sounds like something is making you feel tense or worried.";
-  if (emojiSignals.angry) return "It sounds like something has really upset or frustrated you.";
-  if (emojiSignals.stuck) return "You sound a bit stuck or unsure. It's okay to take time to untangle things.";
-  if (emojiSignals.happy) return "I can sense a little bit of light or hope in what you're saying.";
+  if (emojiSignals.sad) return "low";
+  if (emojiSignals.anxious) return "tense";
+  if (emojiSignals.angry) return "upset";
+  if (emojiSignals.stuck) return "stuck";
+  if (emojiSignals.happy) return distressed ? "low" : "light";
 
+  // #205: distress words the feeling lists don't know (e.g. Arabic بالوحدة) still get the gentle "low" line.
+  if (distressed) return "low";
   return null;
 }
 
@@ -2143,8 +2152,17 @@ export default function ChatPage() {
 
   const latestMoodHint = useMemo(() => {
     if (!latestUserMessage) return null;
-    return getLocalMoodHint(latestUserMessage.content, companionDisplayName || "Imotara");
-  }, [latestUserMessage]);
+    const key = getLocalMoodHint(latestUserMessage.content);
+    if (!key) return null;
+    // #205: the language the crisis card would use — stated choice, else what they wrote, else the browser's.
+    const glimpseLang = crisisBannerLangFor(
+      statedLang,
+      [latestUserMessage.content ?? ""],
+      (l) => Boolean(MOOD_GLIMPSE[l]),
+      typeof navigator !== "undefined" ? navigator.language : null,
+    );
+    return { text: moodGlimpseText(key, glimpseLang, companionDisplayName || "Imotara"), label: moodGlimpseLabel(glimpseLang), lang: glimpseLang };
+  }, [latestUserMessage, statedLang, companionDisplayName]);
 
   // ── Companion auto-reactions — fires when new bot messages arrive ────────────
   // Placed here (after activeThread) so activeThread can be a proper dependency.
@@ -5060,7 +5078,7 @@ export default function ChatPage() {
           {activeCard === "moodGlimpse" && latestMoodHint && (
             <div {...capsuleHold("moodGlimpse")} className="mx-auto mb-1 max-w-3xl rounded-2xl border border-white/10 bg-white/5 px-4 py-2.5 backdrop-blur-md">
               <div className="flex items-center justify-between mb-1">
-                <p className="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Mood glimpse</p>
+                <p className="text-[10px] font-semibold uppercase tracking-widest text-zinc-500" lang={latestMoodHint.lang} dir={crisisBannerDir(latestMoodHint.lang)}>{latestMoodHint.label}</p>
                 <div className="relative">
                   <button type="button" onClick={(e) => { e.stopPropagation(); setOpenCapsuleMenu(p => p === "moodGlimpse" ? null : "moodGlimpse"); }} className="text-zinc-600 hover:text-zinc-400 transition p-0.5" aria-label="More options">
                     <MoreVertical className="h-3.5 w-3.5" />
@@ -5074,7 +5092,7 @@ export default function ChatPage() {
                   )}
                 </div>
               </div>
-              <p className="text-xs text-zinc-300 leading-relaxed">{latestMoodHint}</p>
+              <p className="text-xs text-zinc-300 leading-relaxed" lang={latestMoodHint.lang} dir={crisisBannerDir(latestMoodHint.lang)}>{latestMoodHint.text}</p>
             </div>
           )}
 

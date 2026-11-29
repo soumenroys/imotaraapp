@@ -19,10 +19,14 @@ const REPLY = strip(read("src/app/api/chat-reply/route.ts"));
 const SAFETY = read("src/lib/imotara/replySafetyRules.ts");
 
 describe("chat page: companion-voice strings follow the chosen name", () => {
-    it("the low-mood hint helper takes the name and both sad hints use it", () => {
-        expect(CHAT).toMatch(/function getLocalMoodHint\(text: string, companionName = "Imotara"\)/);
-        expect((CHAT.match(/— \$\{companionName\} is here with you\./g) ?? []).length).toBe(2);
-        expect(CHAT).toMatch(/getLocalMoodHint\(latestUserMessage\.content, companionDisplayName \|\| "Imotara"\)/);
+    it("the low-mood hint uses the chosen name — in every language (#205: the line is translated now)", () => {
+        // getLocalMoodHint returns a KEY; the line comes from lib/imotara/moodGlimpse.ts with the name filled in.
+        expect(CHAT).toMatch(/export function getLocalMoodHint\(text: string\): MoodGlimpseKey \| null/);
+        expect(CHAT).toMatch(/moodGlimpseText\(key, glimpseLang, companionDisplayName \|\| "Imotara"\)/);
+        const GLIMPSE = read("src/lib/imotara/moodGlimpse.ts");
+        const lows = GLIMPSE.match(/^\s+low: ".*"/gm) ?? [];
+        expect(lows.length).toBe(22);
+        for (const l of lows) expect(l).toContain("{name}");
     });
 
     it.each([

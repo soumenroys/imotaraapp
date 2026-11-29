@@ -63,6 +63,8 @@ describe("#204 wired at every place a message enters the website", () => {
     expect(fix).toBeLessThan(r.indexOf("const isCrisisReply ="));
   });
   it("/api/analyze — every input's text", () => {
-    expect(read("src/app/api/analyze/route.ts")).toContain("text: straightApostrophes(x.text)");
+    const r = read("src/app/api/analyze/route.ts");
+    expect(r).toContain("text: straightApostrophes(x.text)");
+    expect(r).toContain("content: straightApostrophes(x.content)"); // the website sends `content` (gap found 29 Nov)
   });
 });

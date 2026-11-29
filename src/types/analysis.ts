@@ -84,7 +84,9 @@ export type MoodSnapshot = {
 
 // Short, UI-friendly summary for the Mood Summary Card
 export type MoodSummary = {
-  headline: string;   // e.g., “Mostly calm with moments of joy”
+  headline: string;   // e.g., “Mostly calm with moments of joy” (English fallback)
+  /** #220 (owner, 29 Nov 2026): which mood line — the page shows it in the person's language ⇒ lib/imotara/moodHeadlines.ts */
+  headlineKey?: string;
   details?: string;   // one-liner: “Positivity trended up this evening.”
 };
 

@@ -84,6 +84,8 @@ import CheckInInviteCard from "@/components/imotara/CheckInInviteCard";
 import ExitQuestionCard from "@/components/imotara/ExitQuestionCard";
 import { EXIT_Q_KEY, isGoodbye, shouldAskExitQuestion } from "@/lib/imotara/exitQuestionStrings";
 import { DIFFERENT_TIP_KEY, FEELING_HINT_KEY, getDifferentStrings, parseDifferentTipState, pickDifferentTip, shouldShowFeelingHint } from "@/lib/imotara/imotaraDifferentStrings";
+import { analysisLang } from "@/lib/imotara/analysisLines";
+import { MOOD_HEADLINES, moodHeadlineText } from "@/lib/imotara/moodHeadlines";
 import { shouldShowWelcomeBack, welcomeBackText, isSessionTopic, type LastSession, type SessionTopic } from "@/lib/imotara/welcomeBackTopic";
 import { getInviteState, setInviteState, shouldOfferInvite } from "@/lib/imotara/checkInInviteStrings";
 import { isRtlLang } from "@/lib/lang/rtlLangs";
@@ -2893,6 +2895,19 @@ export default function ChatPage() {
     try { return window.localStorage.getItem("imotara.teen_mode.v1") === "true"; } catch { return false; }
   }, []);
 
+  // #220 (owner, 29 Nov 2026): the header pill + tone card show a MOOD line in the person's language
+  // (same language choice as the Teen Insight lines, #218) — not "Captured N message(s)".
+  const moodPill = useMemo(() => {
+    const msgs = activeThread?.messages ?? [];
+    const lastUser = [...msgs].reverse().find((m) => m.role === "user")?.content ?? "";
+    const lang = analysisLang(lastUser, mounted ? getImotaraProfile()?.user?.preferredLang : null);
+    const sum = analysis?.summary as { headline?: string; headlineKey?: string } | undefined;
+    return {
+      headline: sum?.headline ? moodHeadlineText(sum.headlineKey, lang, sum.headline) : "",
+      none: MOOD_HEADLINES[lang].none,
+    };
+  }, [analysis, activeThread?.messages, mounted]);
+
   const teenInsight = useMemo(() => {
     if (!teenModeEnabled) return null;
     if (!analysis?.summary) return null;
@@ -4337,13 +4352,13 @@ export default function ChatPage() {
                       {analysis?.summary?.headline ? (
                         <span
                           className="inline-flex h-7 w-full max-w-[300px] items-center overflow-hidden rounded-full border border-white/15 bg-white/5 px-3 text-xs text-zinc-100"
-                          title={analysis.summary.headline}
+                          title={moodPill.headline}
                         >
-                          <span className="w-full truncate text-center">{analysis.summary.headline}</span>
+                          <span className="w-full truncate text-center">{moodPill.headline}</span>
                         </span>
                       ) : (
                         <span className="inline-flex h-7 w-full max-w-[300px] items-center justify-center rounded-full border border-dashed border-white/20 bg-black/30 px-3 text-xs text-zinc-400">
-                          No analysis yet
+                          {moodPill.none}
                         </span>
                       )}
                       <div className="h-9 w-full max-w-[300px]">
@@ -5015,7 +5030,7 @@ export default function ChatPage() {
                     <span className="text-base">{emoji}</span>
                     <span className="text-[11px] font-medium text-indigo-300">{emotionLabel}</span>
                   </div>
-                  <p className="text-xs text-zinc-300 leading-relaxed">{analysis.summary.headline}</p>
+                  <p className="text-xs text-zinc-300 leading-relaxed">{moodPill.headline}</p>
                   {analysis.summary.details && (
                     <p className="mt-0.5 text-[11px] text-zinc-500">{analysis.summary.details}</p>
                   )}

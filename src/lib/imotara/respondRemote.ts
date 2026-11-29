@@ -363,9 +363,13 @@ export async function respondRemote(input: {
         ? (ctx as Record<string, unknown>).crossThreadContext as string
         : undefined;
 
+    // The person's local clock — so a reply never calls 3:50 at night "a quiet afternoon" (owner, 29 Nov 2026).
+    const nowLocal = new Date();
     const chatReplyBody = JSON.stringify({
         messages,
         lang,
+        clientLocalHour: nowLocal.getHours(),
+        clientLocalMinute: nowLocal.getMinutes(),
         ...(tone ? { tone } : {}),
         ...(toneCtx?.user?.ageRange ? { userAge: toneCtx.user.ageRange } : {}),
         ...(toneCtx?.companion?.ageRange ? { companionAge: toneCtx.companion.ageRange } : {}),

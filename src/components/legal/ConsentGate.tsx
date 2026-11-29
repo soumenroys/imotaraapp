@@ -20,6 +20,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getConsentCopy } from "@/lib/legal/consentCopy";
+import { getDifferentStrings } from "@/lib/imotara/imotaraDifferentStrings";
 import {
     TERMS_ACCEPTANCE_KEY,
     buildAcceptance,
@@ -68,6 +69,7 @@ export default function ConsentGate({ lang, countryCode, onAccepted }: Props) {
     if (needed !== true) return null;
 
     const copy = getConsentCopy(lang);
+    const different = getDifferentStrings(lang);
     const rtl = isRtlLang(lang);
     const resources = getCrisisResourcesForCountry(countryCode);
     const emergency = resources?.emergency;
@@ -157,6 +159,13 @@ export default function ConsentGate({ lang, countryCode, onAccepted }: Props) {
                         distress reads is not a legal shield. */}
                     <p className="mb-3.5 text-center text-[15.5px] leading-relaxed text-zinc-700 dark:text-zinc-200">
                         {copy.warm}
+                    </p>
+
+                    {/* #214 (owner, 29 Nov 2026): from the very first open — this is not a
+                        general chat window. Honest wording: says "made for how you feel",
+                        never "not software" (the line below still says who writes replies). */}
+                    <p className="mb-3.5 text-center text-[14px] font-medium leading-relaxed text-[var(--im-accent)]">
+                        {different.welcome}
                     </p>
 
                     {/* The disclaimer. ⛔ Demoted in WEIGHT only — still explicit,

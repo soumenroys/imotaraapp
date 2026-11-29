@@ -65,6 +65,10 @@ export const FUNNEL_STEPS = {
     exitq_checkin: 35,
     exitq_other: 36,
     exitq_not_now: 37,
+    // #214 (29 Nov 2026): "Why Imotara is different" tip shown / closed, and the one-time feeling hint
+    different_tip_shown: 38,
+    different_tip_close: 39,
+    feeling_hint_shown: 40,
 } as const;
 export type FunnelStep = keyof typeof FUNNEL_STEPS;
 export type TallyKind = (typeof TALLY_KINDS)[number];

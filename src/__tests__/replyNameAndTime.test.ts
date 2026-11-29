@@ -46,6 +46,41 @@ describe("time: the person's local clock, never a guess", () => {
   it("the website sends its local hour and minute; the route uses it", () => {
     expect(REMOTE).toContain("clientLocalHour: nowLocal.getHours(),");
     expect(REMOTE).toContain("clientLocalMinute: nowLocal.getMinutes(),");
-    expect(ROUTE).toContain("const timeHint = timeInstruction(clientLocalTime(body), nameAllowed);");
+    expect(ROUTE).toContain("const timeHint = timeInstruction(clientLocalTime(body), nameAllowed, asksAboutTime(lastUserMsg));");
+  });
+});
+
+// #215 (owner, 29 Nov 2026): a DIRECT question about the time is always answered from the real clock —
+// even on the replies where the #211 rhythm says not to raise the time of day (they dodged or said "evening" at 12:23).
+import { asksAboutTime } from "@/lib/imotara/replyNameAndTime";
+describe("#215 asked about the time", () => {
+  const ASKS: Record<string, string> = {
+    en: "Sorry, I lost track — what time is it where I am?", hi: "मैं भूल गया, अभी कितने बजे हैं?", mr: "मी विसरलो, आत्ता किती वाजले?",
+    bn: "ভুলে গেছি, এখন কটা বাজে?", ta: "மறந்துவிட்டேன், இப்போது மணி என்ன?", te: "మర్చిపోయాను, ఇప్పుడు ఎన్ని గంటలు అయింది?",
+    kn: "ಮರೆತುಹೋಯಿತು, ಈಗ ಎಷ್ಟು ಗಂಟೆ?", ml: "ഞാൻ മറന്നു, ഇപ്പോൾ സമയം എത്ര ആയി?", gu: "હું ભૂલી ગયો, અત્યારે કેટલા વાગ્યા?",
+    pa: "ਮੈਂ ਭੁੱਲ ਗਿਆ, ਹੁਣ ਕਿੰਨੇ ਵਜੇ ਹਨ?", or: "ମୁଁ ଭୁଲିଗଲି, ଏବେ କେତେ ବାଜିଲା?", ur: "میں بھول گیا، ابھی کتنے بجے ہیں؟",
+    ar: "نسيت، كم الساعة الآن عندي؟", he: "שכחתי, מה השעה אצלי עכשיו?", de: "Wie spät ist es bei mir?", ja: "今の時間帯って朝？夜？",
+    es: "¿Qué hora es donde estoy?", fr: "Quelle heure est-il chez moi ?", pt: "Que horas são aqui?", ru: "Который час у меня?",
+    zh: "我这里现在几点了？", id: "Sekarang jam berapa di sini?", hinglish: "abhi kitne baje hain?",
+  };
+  it.each(Object.entries(ASKS))("%s: a direct question is recognised", (_k, q) => expect(asksAboutTime(q)).toBe(true));
+  it("ordinary messages are not (incl. Arabic 'any time', 'tonight', 'no time')", () => {
+    for (const t of ["أنا هنا إذا احتجتني في أي وقت.", "I don't have time for this", "We are celebrating tonight", "How was your day?", "আজ রাতে ঘুম আসছে না", "", null])
+      expect([t, asksAboutTime(t)]).toEqual([t, false]);
+  });
+  it("asked ⇒ the instruction tells the model to ANSWER from the clock, even off-rhythm", () => {
+    const s = timeInstruction({ hour: 12, minute: 23 }, false, true);
+    expect(s).toContain("12:23 PM");
+    expect(s).toContain("afternoon");
+    expect(s).toContain("answer that from this");
+    expect(s).toContain("carry on exactly as you normally would");
+    expect(s).not.toContain("Do NOT mention");
+  });
+  it("not asked ⇒ exactly the #211 behaviour (unchanged)", () => {
+    expect(timeInstruction({ hour: 3, minute: 50 }, false, false)).toBe(timeInstruction({ hour: 3, minute: 50 }, false));
+    expect(timeInstruction(null, true, true)).toContain("do NOT know");
+  });
+  it("the route passes the latest message", () => {
+    expect(ROUTE).toContain("timeInstruction(clientLocalTime(body), nameAllowed, asksAboutTime(lastUserMsg))");
   });
 });

@@ -13,7 +13,7 @@
 // Response shape:
 //   Same as ImotaraAIResponse from aiClient: { text, meta }
 
-import { nameAllowedThisReply, nameInstruction, clientLocalTime, timeInstruction } from "@/lib/imotara/replyNameAndTime";
+import { nameAllowedThisReply, nameInstruction, clientLocalTime, timeInstruction, asksAboutTime } from "@/lib/imotara/replyNameAndTime";
 import { NextResponse } from "next/server";
 import { callImotaraAI, streamImotaraAI } from "@/lib/imotara/aiClient";
 import type { ImotaraAIResponse } from "@/lib/imotara/aiClient";
@@ -942,7 +942,7 @@ export async function POST(req: Request) {
 
     const nameHint = nameInstruction(preferredName, nameAllowed);
     // 🔑 The person's local time (owner, 29 Nov 2026: "a quiet afternoon" at 3:50 at night) — see replyNameAndTime.ts.
-    const timeHint = timeInstruction(clientLocalTime(body), nameAllowed); // same first-then-every-4th rhythm
+    const timeHint = timeInstruction(clientLocalTime(body), nameAllowed, asksAboutTime(lastUserMsg)); // same first-then-every-4th rhythm; #215 a direct question is always answered
 
     // Gender instruction: grammatical agreement, verb conjugation, and honorifics
     const genderLines: string[] = [];

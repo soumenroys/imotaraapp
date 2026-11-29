@@ -149,6 +149,7 @@ import { noteFirstMessageForGa } from "@/lib/analytics/gaEvent";
 import { moodStarter } from "@/lib/imotara/homeMoods";
 import BillingIssueBanner from "@/components/imotara/BillingIssueBanner";
 import { CRISIS_BANNER_BY_LANG } from "@/lib/safety/crisisCopy";
+import { isSoftDistress22 } from "@/lib/safety/softDistress22"; // #222: the gentle card in all 22 languages
 import { detectCountryCode } from "@/lib/safety/detectCountry";
 import { getCrisisResourcesForCountry } from "@/lib/safety/crisisResources";
 import { buildCrisisShownReport, crisisShownKey, sendCrisisShownReport } from "@/lib/safety/reportCrisisShown";
@@ -697,7 +698,7 @@ function detectCrisisTier(messages: Message[]): CrisisTier {
     (t) =>
       CRISIS_TIER1_RE.test(t) ||
       CRISIS_INDIC_TIER1_RE.test(t) ||
-      CRISIS_ROMAN_INDIC_TIER1_RE.test(t),
+      CRISIS_ROMAN_INDIC_TIER1_RE.test(t) || isSoftDistress22(t),
   ).length;
   if (tier1Count >= 2) return 2;
   if (tier1Count >= 1) return 1;
@@ -1112,7 +1113,7 @@ export default function ChatPage() {
       setWelcomeBack(null); // they are talking again — the card has done its job
       const userTexts = msgs.filter((m) => m.role === "user").map((m) => m.content ?? "");
       const crisis = userTexts.some((t) =>
-        isCrisisTier2(t) || CRISIS_TIER1_RE.test(t) || CRISIS_INDIC_TIER1_RE.test(t) || CRISIS_ROMAN_INDIC_TIER1_RE.test(t));
+        isCrisisTier2(t) || CRISIS_TIER1_RE.test(t) || CRISIS_INDIC_TIER1_RE.test(t) || CRISIS_ROMAN_INDIC_TIER1_RE.test(t) || isSoftDistress22(t));
       const prev = readLastSession();
       const keepTopic = prev && prev.threadId === threadId && !crisis ? prev.topic : null;
       const saved: LastSession = { threadId, topic: keepTopic, at: Date.now(), userMessages: userTexts.length, crisis };
@@ -1137,7 +1138,7 @@ export default function ChatPage() {
     try {
       const userTexts = msgs.filter((m) => m.role === "user").map((m) => m.content ?? "");
       const crisisInThread = userTexts.some((t) =>
-        isCrisisTier2(t) || CRISIS_TIER1_RE.test(t) || CRISIS_INDIC_TIER1_RE.test(t) || CRISIS_ROMAN_INDIC_TIER1_RE.test(t));
+        isCrisisTier2(t) || CRISIS_TIER1_RE.test(t) || CRISIS_INDIC_TIER1_RE.test(t) || CRISIS_ROMAN_INDIC_TIER1_RE.test(t) || isSoftDistress22(t));
       const state = getInviteState();
       // #16 A: a guest counts too, when their anonymous identity can be found.
       const hasIdentity = signedInCookiePresent(document.cookie) || Boolean(await guestChatToken());
@@ -1532,6 +1533,10 @@ export default function ChatPage() {
   const avatarAudioRef = useRef<HTMLAudioElement | null>(null);
   // SSR-safe preferred language — always "en" on server, real value after mount
   const [preferredLang, setPreferredLang] = useState<string>("en");
+  // #222 (owner, 29 Nov 2026): the language the person actually CHOSE — null when they chose none.
+  // ⛔ Never `preferredLang` for the crisis card: its "en" default read as a stated choice, so every
+  // person who never picked a language got the card in English, whatever they wrote.
+  const [statedLang, setStatedLang] = useState<string | null>(null);
   useEffect(() => {
     function syncName(p?: ImotaraProfileV1 | null) {
       const c = p?.companion;
@@ -1541,6 +1546,7 @@ export default function ChatPage() {
         setCompanionDisplayName(null);
       }
       setPreferredLang(p?.user?.preferredLang ?? "en");
+      setStatedLang(p?.user?.preferredLang ?? null);
 
       // User avatar pin
       const uGender = p?.user?.gender;
@@ -1990,7 +1996,7 @@ export default function ChatPage() {
     if (!last.createdAt || last.createdAt < pageOpenedAtRef.current) return;
     const userTexts = msgs.filter((m) => m.role === "user").map((m) => m.content ?? "");
     const crisisInThread = userTexts.some((t) =>
-      isCrisisTier2(t) || CRISIS_TIER1_RE.test(t) || CRISIS_INDIC_TIER1_RE.test(t) || CRISIS_ROMAN_INDIC_TIER1_RE.test(t));
+      isCrisisTier2(t) || CRISIS_TIER1_RE.test(t) || CRISIS_INDIC_TIER1_RE.test(t) || CRISIS_ROMAN_INDIC_TIER1_RE.test(t) || isSoftDistress22(t));
     let seen = true;
     try { seen = Boolean(localStorage.getItem(EXIT_Q_KEY)); } catch { seen = true; } // no storage ⇒ could not keep "once" ⇒ never
     const ask = shouldAskExitQuestion({
@@ -2026,7 +2032,7 @@ export default function ChatPage() {
     if (!last.createdAt || last.createdAt < pageOpenedAtRef.current) return;
     const userTexts = msgs.filter((m) => m.role === "user").map((m) => m.content ?? "");
     const crisisInThread = userTexts.some((t) =>
-      isCrisisTier2(t) || CRISIS_TIER1_RE.test(t) || CRISIS_INDIC_TIER1_RE.test(t) || CRISIS_ROMAN_INDIC_TIER1_RE.test(t));
+      isCrisisTier2(t) || CRISIS_TIER1_RE.test(t) || CRISIS_INDIC_TIER1_RE.test(t) || CRISIS_ROMAN_INDIC_TIER1_RE.test(t) || isSoftDistress22(t));
     let seen = true;
     try { seen = Boolean(localStorage.getItem(FEELING_HINT_KEY)); } catch { seen = true; }
     const show = shouldShowFeelingHint({
@@ -2344,7 +2350,7 @@ export default function ChatPage() {
     const minTier = setting === "conservative" ? 2 : 1;
     if (crisisTier < minTier) return null;
     const lang = crisisBannerLangFor(
-      preferredLang,
+      statedLang,
       (activeThread?.messages ?? [])
         .filter(isAppMessage)
         .filter((m) => m.role === "user")
@@ -2354,7 +2360,7 @@ export default function ChatPage() {
       typeof navigator !== "undefined" ? navigator.language : null,
     );
     return { lang };
-  }, [crisisTier, preferredLang, activeThread?.messages]);
+  }, [crisisTier, statedLang, activeThread?.messages]);
 
   // #105: report what the card showed (language, tier, country, line ids) —
   // once per conversation per tier/language/country. ⛔ Never message text.
@@ -5139,7 +5145,9 @@ export default function ChatPage() {
                   : "border-amber-400/30 bg-amber-500/10 text-amber-200"
               }`}>
                 <p>
-                  {crisisTier === 2 ? txt.tier2 : txt.tier1}{" "}
+                  {crisisTier === 2 ? txt.tier2 : txt.tier1}
+                  {/* #222: no space after Japanese / Chinese commas (、，) — a space there reads as a typo */}
+                  {/[、，]$/.test(crisisTier === 2 ? txt.tier2 : txt.tier1) ? "" : " "}
                   {/* 🔴 A directory line (findahelpline.com, used for every
                       country without its own numbers) carries a `url`, and a
                       `tel:` built from it dials nothing. Never collapse these
@@ -5160,12 +5168,17 @@ export default function ChatPage() {
                   ) : (
                     <a
                       href={`tel:${primaryLine.contact.replace(/[^\d+]/g, "")}`}
+                      // #222: isolate "Samaritans (116 123)" so an Arabic / Hebrew / Urdu card keeps the name,
+                      // number and brackets in order (unisolated, the number and full stop drifted)
+                      dir="auto"
                       className="font-semibold underline underline-offset-2 hover:opacity-80"
                     >
                       {primaryLine.label} ({primaryLine.contact})
                     </a>
                   )}
-                  {crisisTier === 2 ? ". I\u2019m still here too." : " can help."}
+                  {/* #222 (29 Nov 2026): these closing words were ENGLISH in all 22 languages, and a link line
+                      read "…support is available 24/7 can help." — now from the same language entry. */}
+                  {crisisTier === 2 ? txt.stillHere : primaryLine.url ? txt.end : txt.canHelp}
                 </p>
               </div>
             );
@@ -6251,7 +6264,7 @@ const ANGER_RES = [BN_ANGER_REGEX, HI_ANGER_REGEX, TA_ANGER_REGEX, TE_ANGER_REGE
   ML_ANGER_REGEX, PA_ANGER_REGEX, OR_ANGER_REGEX, MR_ANGER_REGEX, JP_ANGER_REGEX, HE_ANGER_REGEX, AR_ANGER_REGEX, DE_ANGER_REGEX];
 const EN_ANGER_RE = /\b(angry|anger|furious|mad at|irritated|annoyed|rage|frustrated|pissed)\b/i;
 const RETURNING_DETECTORS: FeelingDetectors = {
-  isCrisis: (t) => isCrisisTier2(t) || CRISIS_TIER1_RE.test(t) || CRISIS_INDIC_TIER1_RE.test(t) || CRISIS_ROMAN_INDIC_TIER1_RE.test(t),
+  isCrisis: (t) => isCrisisTier2(t) || CRISIS_TIER1_RE.test(t) || CRISIS_INDIC_TIER1_RE.test(t) || CRISIS_ROMAN_INDIC_TIER1_RE.test(t) || isSoftDistress22(t),
   isSad: (t) => isSadText(t),
   isStressed: (t) => isStressText(t) || /\b(anxious|anxiety|worried|worry|nervous|panic|stressed|overwhelmed|scared)\b/i.test(t),
   isAngry: (t) => EN_ANGER_RE.test(t) || ANGER_RES.some((re) => { re.lastIndex = 0; return re.test(t); }),

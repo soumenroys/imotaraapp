@@ -54,6 +54,7 @@ import { compatibilityGate } from "@/lib/ai/compat/compatibilityGate";
 import { createHash } from "crypto";
 import type { EmotionAnalysis } from "@/lib/ai/emotion/emotionTypes";
 import { normalizeEmotion } from "@/lib/ai/emotion/normalizeEmotion";
+import { ANALYSIS_LINES, analysisLang } from "@/lib/imotara/analysisLines";
 import { getClientIp, checkPersistentIpRateLimit } from "@/lib/imotara/ipRateLimit";
 import {
   straightApostrophes,
@@ -118,11 +119,6 @@ import {
   isConfusedText,
 } from "@/lib/emotion/keywordMaps";
 
-import {
-  EN_LANG_HINT_REGEX,
-  ROMAN_BN_LANG_HINT_REGEX,
-  ROMAN_HI_LANG_HINT_REGEX,
-} from "@/lib/emotion/keywordMaps";
 
 type AnalyzeRequestBody = {
   // Primary (current) contract
@@ -333,43 +329,12 @@ export async function POST(req: Request) {
         .slice()
         .reverse()
         .find((x: any) => x?.role === "user")?.content ??
+      // #218 (29 Nov 2026): a caller that sends no role at all (older clients, direct API use) got
+      // "No input yet" — read the newest message instead, unless some message IS marked as the assistant's.
+      (inputs.some((x: any) => x?.role) ? "" : String(inputs[inputs.length - 1]?.text ?? inputs[inputs.length - 1]?.content ?? "")) ??
       "";
 
-    function detectLanguageBase(text: string): "en" | "hi" | "bn" {
-      const t = String(text ?? "").trim();
-
-      // 1) Script-based first (most reliable)
-      if (/[\u0980-\u09FF]/.test(t)) return "bn";
-
-      // Devanagari LETTERS only (exclude danda "।" + generic marks)
-      if (/[\u0904-\u0939\u0958-\u0963\u0971-\u097F]/.test(t)) return "hi";
-
-      // 2) Romanized detection using centralized regex (keywordMaps.ts)
-      const countHits = (re: RegExp) =>
-        (t.match(new RegExp(re.source, "gi")) ?? []).length;
-
-      const romanBnHits = countHits(ROMAN_BN_LANG_HINT_REGEX);
-      if (romanBnHits >= 2) return "bn";
-
-      const romanHiHits = countHits(ROMAN_HI_LANG_HINT_REGEX);
-      if (romanHiHits >= 2) return "hi";
-
-      // 3) Strong English detection (prevent “unclear → hi drift”)
-      const englishHits = countHits(EN_LANG_HINT_REGEX);
-      const latinLetters = (t.match(/[A-Za-z]/g) ?? []).length;
-      const totalLetters = (
-        t.match(
-          /[A-Za-z\u0980-\u09FF\u0904-\u0939\u0958-\u0963\u0971-\u097F]/g,
-        ) ?? []
-      ).length;
-
-      const looksEnglish =
-        totalLetters > 0 &&
-        latinLetters / totalLetters > 0.75 &&
-        englishHits >= 2;
-
-      return looksEnglish ? "en" : "hi";
-    }
+    // #218: detectLanguageBase() removed — it fell back to HINDI for anything not clearly English. ⇒ analysisLang()
 
     function stableVariantIndex(seed: string, modulo: number): number {
       if (modulo <= 0) return 0;
@@ -670,6 +635,11 @@ export async function POST(req: Request) {
     );
     const responseBlueprint = getResponseBlueprint({ tone: responseTone });
 
+    // #218: the language of the short lines — the person's chosen language, else the script, else English (never Hindi by default)
+    const analysisLangForLines = analysisLang(lastUserText, (body as any)?.toneContext?.user?.preferredLang ?? (body as any)?.lang);
+    const analysisLinesFor = ANALYSIS_LINES[analysisLangForLines];
+    const toneKeyForLines: "coach" | "supportive" = responseTone === "coach" ? "coach" : "supportive"; // calm used the supportive lines
+
     const result: AnalysisResult = {
       summary: {
         headline: lastUserText
@@ -679,178 +649,9 @@ export async function POST(req: Request) {
         intensity: summaryIntensity,
         tone: responseTone,
 
-        // ✅ Humanized + tone-aware: deterministic variety based on latest user text
-        adviceShort: (() => {
-          const langBase = detectLanguageBase(lastUserText);
-          const idx = stableVariantIndex(`${langBase}:${lastUserText}`, 4);
-
-          const toneKey: "coach" | "supportive" | "calm" =
-            responseTone === "coach"
-              ? "coach"
-              : responseTone === "supportive"
-                ? "supportive"
-                : "calm";
-
-          const bank: Record<
-            "en" | "hi" | "bn",
-            Record<"coach" | "supportive" | "calm", readonly string[]>
-          > = {
-            en: {
-              coach: [
-                "Hey. I’m here with you. If you’d like, we could gently pick one small thing to move forward on.",
-                "We don’t have to solve everything. Would it feel okay to choose one tiny step we could take together?",
-                "We can go at your pace. Is there one small thing we could make a little easier right now?",
-                "If it feels right, we could choose just one simple next step and start there.",
-              ],
-              supportive: [
-                "I’m here with you. What’s the main thing weighing on you right now?",
-                "Thank you for sharing that. What feeling is strongest at this moment?",
-                "Let’s take it gently. What happened just before you started feeling this way?",
-                "Do you want comfort first, or a practical next step—what would help most right now?",
-              ],
-              calm: [
-                "I’m here with you. What’s the main thing weighing on you right now?",
-                "Thank you for sharing that. What feeling is strongest at this moment?",
-                "Let’s take it gently. What happened just before you started feeling this way?",
-                "Do you want comfort first, or a practical next step—what would help most right now?",
-              ],
-            },
-
-            hi: {
-              coach: [
-                "ठीक है — चलिए इसे एक छोटे कदम में बदलते हैं। अभी सबसे बड़ी रुकावट क्या लग रही है?",
-                "हम इसे संभाल सकते हैं। अगले 2 मिनट में आप कौन-सा छोटा-सा कदम उठा सकते हैं?",
-                "मैं आपके साथ हूँ — और हम आगे बढ़ेंगे। आज सबसे पहले किस चीज़ को आसान बनाएं?",
-                "अगर आज सिर्फ एक प्राथमिकता चुननी हो, तो वो क्या होनी चाहिए?",
-              ],
-              supportive: [
-                "मैं आपके साथ हूँ। अभी सबसे ज़्यादा क्या भारी लग रहा है?",
-                "बताने के लिए धन्यवाद। इस समय सबसे तेज़ भावना कौन-सी है?",
-                "चलिए धीरे-धीरे चलते हैं। ये भावना शुरू होने से ठीक पहले क्या हुआ था?",
-                "आपको अभी क्या ज्यादा मदद करेगा—थोड़ा सुकून या कोई छोटा-सा अगला कदम?",
-              ],
-              calm: [
-                "मैं आपके साथ हूँ। अभी सबसे ज़्यादा क्या भारी लग रहा है?",
-                "बताने के लिए धन्यवाद। इस समय सबसे तेज़ भावना कौन-सी है?",
-                "चलिए धीरे-धीरे चलते हैं। ये भावना शुरू होने से ठीक पहले क्या हुआ था?",
-                "आपको अभी क्या ज्यादा मदद करेगा—थोड़ा सुकून या कोई छोटा-सा अगला कदम?",
-              ],
-            },
-
-            bn: {
-              coach: [
-                "ঠিক আছে — চলুন এটাকে একটা ছোট পদক্ষেপে নামাই। এখন সবচেয়ে বড় বাধাটা কী মনে হচ্ছে?",
-                "এটা আমরা সামলাতে পারব। পরের ২ মিনিটে আপনি কোন ছোট কাজটা করতে পারেন?",
-                "আমি আপনার পাশে আছি — আর আমরা এগোবো। আজ প্রথমে কোন জিনিসটা সহজ করি?",
-                "আজ যদি শুধু একটা অগ্রাধিকার ঠিক করতে হয়—সেটা কী হবে?",
-              ],
-              supportive: [
-                "আমি আপনার পাশে আছি। এই মুহূর্তে সবচেয়ে বেশি কী আপনাকে ভারী লাগছে?",
-                "বলেছেন বলে ধন্যবাদ। এখন সবচেয়ে শক্তিশালী অনুভূতিটা কী?",
-                "চলুন ধীরে ধীরে এগোই। এটা শুরু হওয়ার ঠিক আগে কী হয়েছিল?",
-                "এখন আপনার জন্য কী বেশি দরকার—একটু সান্ত্বনা, নাকি ছোট একটা পরের পদক্ষেপ?",
-              ],
-              calm: [
-                "আমি আপনার পাশে আছি। এই মুহূর্তে সবচেয়ে বেশি কী আপনাকে ভারী লাগছে?",
-                "বলেছেন বলে ধন্যবাদ। এখন সবচেয়ে শক্তিশালী অনুভূতিটা কী?",
-                "চলুন ধীরে ধীরে এগোই। এটা শুরু হওয়ার ঠিক আগে কী হয়েছিল?",
-                "এখন আপনার জন্য কী বেশি দরকার—একটু সান্ত্বনা, নাকি ছোট একটা পরের পদক্ষেপ?",
-              ],
-            },
-          };
-
-          return (
-            bank[langBase][toneKey][idx] ??
-            bank.en[toneKey][idx] ??
-            bank.en[toneKey][0]
-          );
-        })(),
-
-        reflection: (() => {
-          const langBase = detectLanguageBase(lastUserText);
-          const idx = stableVariantIndex(`r:${langBase}:${lastUserText}`, 4);
-
-          const toneKey: "coach" | "supportive" | "calm" =
-            responseTone === "coach"
-              ? "coach"
-              : responseTone === "supportive"
-                ? "supportive"
-                : "calm";
-
-          const bank: Record<
-            "en" | "hi" | "bn",
-            Record<"coach" | "supportive" | "calm", readonly string[]>
-          > = {
-            en: {
-              coach: [
-                "What’s the smallest version of progress you’d accept in the next 10 minutes?",
-                "What’s one obstacle we can remove or reduce *today*?",
-                "If you did one brave little thing right now, what would it be?",
-                "What would a ‘good enough’ next step look like—super small, super doable?",
-              ],
-              supportive: [
-                "If you could change just one thing about today, what would you change first?",
-                "What do you wish someone would understand about what you’re going through?",
-                "Where do you feel this most—mind, chest, stomach, shoulders?",
-                "What would make the next 10 minutes feel a little safer or lighter?",
-              ],
-              calm: [
-                "If you could change just one thing about today, what would you change first?",
-                "What do you wish someone would understand about what you’re going through?",
-                "Where do you feel this most—mind, chest, stomach, shoulders?",
-                "What would make the next 10 minutes feel a little safer or lighter?",
-              ],
-            },
-
-            hi: {
-              coach: [
-                "अगले 10 मिनट में ‘छोटी-सी प्रगति’ कैसी दिखेगी?",
-                "आज कौन-सी एक रुकावट हम थोड़ा कम कर सकते हैं?",
-                "अगर अभी एक छोटा-सा साहसी कदम लें, तो वो क्या होगा?",
-                "‘बस इतना काफी है’ वाला अगला कदम कैसा होगा—बहुत छोटा, बहुत आसान?",
-              ],
-              supportive: [
-                "अगर आज की बस एक चीज़ बदल सकते, तो सबसे पहले क्या बदलते?",
-                "आप क्या चाहते हैं कि लोग आपकी इस स्थिति के बारे में समझें?",
-                "ये भावना शरीर में कहाँ सबसे ज़्यादा महसूस हो रही है—छाती, पेट, कंधे, या मन में?",
-                "अगले 10 मिनट थोड़ा आसान लगें—उसके लिए क्या मदद करेगा?",
-              ],
-              calm: [
-                "अगर आज की बस एक चीज़ बदल सकते, तो सबसे पहले क्या बदलते?",
-                "आप क्या चाहते हैं कि लोग आपकी इस स्थिति के बारे में समझें?",
-                "ये भावना शरीर में कहाँ सबसे ज़्यादा महसूस हो रही है—छाती, पेट, कंधे, या मन में?",
-                "अगले 10 मिनट थोड़ा आसान लगें—उसके लिए क्या मदद करेगा?",
-              ],
-            },
-
-            bn: {
-              coach: [
-                "পরের ১০ মিনিটে ‘ছোট্ট অগ্রগতি’ বলতে আপনার কাছে কী বোঝায়?",
-                "আজ কোন একটা বাধা আমরা একটু কমাতে পারি?",
-                "এখন যদি একটুখানি সাহসী ছোট পদক্ষেপ নেন, সেটা কী হবে?",
-                "‘এটুকু হলেই চলবে’—এমন পরের পদক্ষেপটা কেমন হতে পারে?",
-              ],
-              supportive: [
-                "আজকের শুধু একটা জিনিস বদলাতে পারলে—প্রথমে কী বদলাতেন?",
-                "আপনি চান মানুষ আপনার এই অবস্থাটা নিয়ে কী বুঝুক?",
-                "এই অনুভূতিটা শরীরে কোথায় সবচেয়ে বেশি টের পাচ্ছেন—বুক, পেট, কাঁধ, না মাথায়?",
-                "আগের ১০ মিনিট একটু হালকা লাগার জন্য কী করলে ভালো হতে পারে?",
-              ],
-              calm: [
-                "আজকের শুধু একটা জিনিস বদলাতে পারলে—প্রথমে কী বদলাতেন?",
-                "আপনি চান মানুষ আপনার এই অবস্থাটা নিয়ে কী বুঝুক?",
-                "এই অনুভূতিটা শরীরে কোথায় সবচেয়ে বেশি টের পাচ্ছেন—বুক, পেট, কাঁধ, না মাথায়?",
-                "আগের ১০ মিনিট একটু হালকা লাগার জন্য কী করলে ভালো হতে পারে?",
-              ],
-            },
-          };
-
-          return (
-            bank[langBase][toneKey][idx] ??
-            bank.en[toneKey][idx] ??
-            bank.en[toneKey][0]
-          );
-        })(),
+        // #218 (owner, 29 Nov 2026): all 22 languages, never a wrong-language line ⇒ lib/imotara/analysisLines.ts
+        adviceShort: analysisLinesFor.advice[toneKeyForLines][stableVariantIndex(`${analysisLangForLines}:${lastUserText}`, 4)],
+        reflection: analysisLinesFor.reflection[toneKeyForLines][stableVariantIndex(`r:${analysisLangForLines}:${lastUserText}`, 4)],
       },
 
       // ✅ REQUIRED by your client validator
@@ -858,26 +659,7 @@ export async function POST(req: Request) {
 
       reflectionSeedCard:
         (perMessage.length ?? 0) % 2 === 0
-          ? {
-            prompts: [
-              [
-                "What feeling is most present right now?",
-                "What would ‘support’ look like in the next 24 hours?",
-              ],
-              [
-                "What part of this hurts the most?",
-                "What would help you feel safe right now?",
-              ],
-              [
-                "What do you want to be true by tonight?",
-                "What’s one small thing you can do in the next hour?",
-              ],
-              [
-                "What are you afraid might happen next?",
-                "If you could ask for one thing, what would it be?",
-              ],
-            ][(perMessage.length ?? 0) % 4],
-          }
+          ? { prompts: [...analysisLinesFor.seeds[(perMessage.length ?? 0) % 4]] }
           : undefined,
     } as any;
 

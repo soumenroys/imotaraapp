@@ -56,6 +56,7 @@ import type { EmotionAnalysis } from "@/lib/ai/emotion/emotionTypes";
 import { normalizeEmotion } from "@/lib/ai/emotion/normalizeEmotion";
 import { ANALYSIS_LINES, analysisLang } from "@/lib/imotara/analysisLines";
 import { MOOD_HEADLINES, moodKeyFor } from "@/lib/imotara/moodHeadlines";
+import { extraFeeling } from "@/lib/emotion/analyzeFeelingsExtra";
 import { getClientIp, checkPersistentIpRateLimit } from "@/lib/imotara/ipRateLimit";
 import {
   straightApostrophes,
@@ -537,6 +538,12 @@ export async function POST(req: Request) {
 
       if (/\b(scared|afraid|fear|terrified)\b/.test(t))
         return { emotion: asEmotion("fear"), intensity: 0.65 };
+
+      // #221 (owner, 29 Nov 2026): languages with no feeling words here at all (es/fr/pt/ru/zh/id/ur) and
+      // missing "lonely" words (mr/bn/pa/ar) — 19 of 44 clearly distressed test messages came back neutral.
+      // Analyze-only list ⇒ lib/emotion/analyzeFeelingsExtra.ts
+      const extra = extraFeeling(raw);
+      if (extra) return { emotion: asEmotion(extra), intensity: 0.65 };
 
       // ✅ Confusion / scattered focus (centralized)
       // EN + HI + BN are maintained in keywordMaps.ts for consistency.

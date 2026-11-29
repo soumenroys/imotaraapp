@@ -16,6 +16,7 @@ import type { ResponseTone } from "@/lib/ai/response/responseBlueprint";
 import { buildBridgeDirectiveForTone } from "@/lib/imotara/promptProfile";
 
 import {
+  straightApostrophes,
   EN_LANG_HINT_REGEX,
   ROMAN_BN_LANG_HINT_REGEX,
   ROMAN_HI_LANG_HINT_REGEX,
@@ -854,8 +855,10 @@ export async function POST(req: Request) {
       : "") ??
     "";
 
-  const message =
-    typeof rawMessage === "string" ? rawMessage : String(rawMessage ?? "");
+  // #204 (29 Nov 2026): ’ → ' before any pattern reads it (iPhone Smart Punctuation) — incl. isCrisisReply below.
+  const message = straightApostrophes(
+    typeof rawMessage === "string" ? rawMessage : String(rawMessage ?? ""),
+  );
 
   // ── Adult content safety gate (server-side) ───────────────────────────
   if (detectAdultContent(message)) {

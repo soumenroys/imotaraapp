@@ -125,6 +125,7 @@ import {
   isStressText,
   isCrisisTier2,
   anyApostrophe,
+  straightApostrophes,
   EN_FELT_HEAVY_RE,
   EN_FELT_A_LOT_RE,
   HI_ANGER_REGEX, TA_ANGER_REGEX, TE_ANGER_REGEX, GU_ANGER_REGEX, KN_ANGER_REGEX, ML_ANGER_REGEX,
@@ -3438,7 +3439,10 @@ export default function ChatPage() {
     // ✅ Guard: don't allow sending a new user message while assistant reply is generating
     if (analyzing) return;
 
-    const text = (override ?? draft).trim();
+    // #204 (29 Nov 2026): ’ ‘ ʼ ＇ → ' ONCE, where the message enters. iPhone/Mac Smart Punctuation types
+    // "I’m lonely", and ~90 feeling / tone / local-reply patterns were written with a plain ' — so the
+    // feeling was missed. Crisis patterns accept both (#201); everything else now sees the plain form.
+    const text = straightApostrophes((override ?? draft).trim());
     if (!text) return;
     if (text.length > 2000) return; // enforced by UI counter; silently block
 

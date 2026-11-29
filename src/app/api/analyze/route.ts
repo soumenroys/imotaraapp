@@ -56,6 +56,7 @@ import type { EmotionAnalysis } from "@/lib/ai/emotion/emotionTypes";
 import { normalizeEmotion } from "@/lib/ai/emotion/normalizeEmotion";
 import { getClientIp, checkPersistentIpRateLimit } from "@/lib/imotara/ipRateLimit";
 import {
+  straightApostrophes,
   BN_SAD_REGEX,
   BN_STRESS_REGEX,
   BN_ANGER_REGEX,
@@ -169,7 +170,10 @@ export async function POST(req: Request) {
       body.analysisMode = "local";
     }
 
-    const inputs = Array.isArray(body?.inputs) ? body.inputs : [];
+    // #204 (29 Nov 2026): ’ → ' in every input's text before any pattern reads it (iPhone Smart Punctuation).
+    const inputs = (Array.isArray(body?.inputs) ? body.inputs : []).map((x: any) =>
+      x && typeof x.text === "string" ? { ...x, text: straightApostrophes(x.text) } : x,
+    );
     const windowSize =
       typeof body?.options?.windowSize === "number"
         ? body.options.windowSize

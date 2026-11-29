@@ -1,4 +1,5 @@
 // src/lib/imotara/analyzeLocal.ts
+import { moodKeyFor } from "./moodHeadlines";
 import type {
   AnalyzeLocal,
   AnalysisInput,
@@ -295,6 +296,7 @@ export const analyzeLocal: AnalyzeLocal = async (inputs, options) => {
     Math.max(1, perMessage.length);
 
   const headline = summarize(snapshot.dominant, avgPolarity);
+  const headlineKey = moodKeyFor(snapshot.dominant, avgPolarity); // #220: shown in the person's language
   const details = oneLineDetail(avgPolarity);
 
   // Reflections
@@ -305,7 +307,7 @@ export const analyzeLocal: AnalyzeLocal = async (inputs, options) => {
   const result: AnalysisResult = {
     perMessage,
     snapshot,
-    summary: { headline, details },
+    summary: { headline, headlineKey, details },
     reflections,
     computedAt,
     // Back-compat mirrors for simpler consumers

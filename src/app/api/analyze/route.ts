@@ -55,6 +55,7 @@ import { createHash } from "crypto";
 import type { EmotionAnalysis } from "@/lib/ai/emotion/emotionTypes";
 import { normalizeEmotion } from "@/lib/ai/emotion/normalizeEmotion";
 import { ANALYSIS_LINES, analysisLang } from "@/lib/imotara/analysisLines";
+import { MOOD_HEADLINES, moodKeyFor } from "@/lib/imotara/moodHeadlines";
 import { getClientIp, checkPersistentIpRateLimit } from "@/lib/imotara/ipRateLimit";
 import {
   straightApostrophes,
@@ -167,13 +168,14 @@ export async function POST(req: Request) {
     }
 
     // #204 (29 Nov 2026): ’ → ' in every input's text before any pattern reads it (iPhone Smart Punctuation).
+    // 29 Nov 2026: the website sends `content` (not `text`) — both are straightened.
     const inputs = (Array.isArray(body?.inputs) ? body.inputs : []).map((x: any) =>
-      x && typeof x.text === "string" ? { ...x, text: straightApostrophes(x.text) } : x,
+      !x ? x : {
+        ...x,
+        ...(typeof x.text === "string" ? { text: straightApostrophes(x.text) } : {}),
+        ...(typeof x.content === "string" ? { content: straightApostrophes(x.content) } : {}),
+      },
     );
-    const windowSize =
-      typeof body?.options?.windowSize === "number"
-        ? body.options.windowSize
-        : 10;
     let supabaseAdmin: any = null;
     try {
       supabaseAdmin = getSupabaseAdmin();
@@ -642,9 +644,9 @@ export async function POST(req: Request) {
 
     const result: AnalysisResult = {
       summary: {
-        headline: lastUserText
-          ? `Captured ${Math.min(windowSize, inputs.length)} message(s)`
-          : "No input yet",
+        // #220 (owner, 29 Nov 2026): a mood line in the person's language, not "Captured N message(s)"
+        headline: MOOD_HEADLINES[analysisLangForLines][lastUserText ? moodKeyFor(summaryPrimaryEmotion) : "none"],
+        headlineKey: lastUserText ? moodKeyFor(summaryPrimaryEmotion) : "none",
         primaryEmotion: summaryPrimaryEmotion,
         intensity: summaryIntensity,
         tone: responseTone,

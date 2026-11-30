@@ -19,6 +19,7 @@ import { adminAuthorized } from "@/app/api/admin/_auth";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import type { ClientPlatform } from "@/lib/imotara/clientPlatform";
 import { teamUserIds } from "@/lib/admin/teamAccounts";
+import { readReplyCostRate, summariseReplyCost } from "@/lib/admin/replyCost";
 
 export const dynamic = "force-dynamic";
 
@@ -131,6 +132,10 @@ export async function GET(req: NextRequest) {
   // The list lives in app_settings "team_accounts" (never in this public repo).
   const team = await teamUserIds(getSupabaseAdmin());
   const beforeTeam = rows.length;
+  // #180: team replies are on the provider's bill, so the cost box shows them apart.
+  const teamReplyCount = team.size > 0
+    ? rows.filter((r) => team.has(r.user_id) && r.event_type === "chat_reply").length
+    : 0;
   if (team.size > 0) rows = rows.filter((r) => !team.has(r.user_id));
   const teamExcluded = { accounts: team.size, events: beforeTeam - rows.length };
 
@@ -223,6 +228,14 @@ export async function GET(req: NextRequest) {
     byPlatform:  d.byPlatform,
   }));
 
+  // ── #180 Cost of replies (estimate: our count × the cost per reply measured from the bill) ──
+  const replyCost = summariseReplyCost(
+    rows,
+    await readReplyCostRate(getSupabaseAdmin()),
+    [...daily.keys()],
+    teamReplyCount,
+  );
+
   const shape = (m: Map<string, { events: number; users: Set<string> }>) =>
     [...m.entries()]
       .map(([key, v]) => ({ key, events: v.events, users: v.users.size }))
@@ -243,6 +256,7 @@ export async function GET(req: NextRequest) {
     emotions:    [...emotions.entries()].map(([emotion, count]) => ({ emotion, count }))
                    .sort((a, b) => b.count - a.count).slice(0, 12),
     retention:   retention.slice(-30),
+    replyCost,
     meta: {
       platformReady,
       truncated,

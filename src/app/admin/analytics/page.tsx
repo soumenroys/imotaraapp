@@ -21,6 +21,7 @@ import { Insights } from "@/app/admin/_components/Insights";
 import FunnelCard from "@/app/admin/_components/FunnelCard";
 import { LineChart, Donut, SplitBar, RetentionCurve } from "@/app/admin/_components/charts";
 import { insightsFor, pooledRetention } from "@/lib/admin/insights";
+import type { ReplyCostSummary } from "@/lib/admin/replyCost";
 
 type Series = { date: string; events: number; activeUsers: number; byPlatform: Record<string, number> };
 type Bucket = { key: string; events: number; users: number };
@@ -35,6 +36,8 @@ type Data = {
   byPlatform:  Bucket[];
   emotions:    { emotion: string; count: number }[];
   retention:   Cohort[];
+  /** #180 — absent from an older API build; the card is then simply not shown. */
+  replyCost?:  ReplyCostSummary;
   meta: { platformReady: boolean; truncated: boolean; note: string; teamExcluded?: { accounts: number; events: number } };
 };
 
@@ -76,6 +79,62 @@ function Bars({ rows, labels, colors }: {
         </div>
       ))}
     </div>
+  );
+}
+
+const inr = (n: number | null, digits = 0) =>
+  n === null ? "—" : `₹${n.toLocaleString("en-IN", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+
+/**
+ * #180 (owner, 30 Nov 2026): what replies cost us — per reply, per conversation, per person — so a jump in
+ * the bill shows here the same day. ESTIMATE: our reply count × the cost per reply measured from the bill.
+ */
+function ReplyCostCard({ c }: { c: ReplyCostSummary }) {
+  return (
+    <Card
+      title="What replies cost"
+      hint="Estimate: replies counted here × the cost of one reply measured from the provider's bill (live key only, test keys left out). A conversation ends after 30 minutes without a reply."
+    >
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Tile label="One reply" value={inr(c.inrPerReply, 2)} sub={`$${c.rate.usdPerReply.toFixed(4)}`} tone="indigo" />
+        <Tile
+          label="One conversation"
+          value={inr(c.inrPerConversation, 2)}
+          sub={c.repliesPerConversation === null ? "no conversations" : `${c.repliesPerConversation} replies on average`}
+          tone="sky"
+        />
+        <Tile
+          label="One person, this window"
+          value={inr(c.inrPerPerson, 2)}
+          sub={`${c.people} ${c.people === 1 ? "person" : "people"}`}
+          tone="emerald"
+        />
+        <Tile label="All replies, this window" value={inr(c.costInr)} sub={`$${c.costUsd.toFixed(2)} · ${c.replies.toLocaleString()} replies`} />
+      </div>
+
+      {c.perPerson && (
+        <p className="mt-3 text-sm text-zinc-400">
+          Replies per person: typical <span className="tabular-nums text-zinc-200">{c.perPerson.median}</span> · 9 in 10 people
+          send up to <span className="tabular-nums text-zinc-200">{c.perPerson.p90}</span> · busiest{" "}
+          <span className="tabular-nums text-zinc-200">{c.perPerson.max}</span> ({inr(c.busiestPersonInr)}).
+        </p>
+      )}
+
+      <div className="mt-4">
+        <LineChart
+          lines={[{ label: "Cost per day (₹)", color: "#f59e0b", points: c.daily.map((d) => d.costInr) }]}
+          xFirst={c.daily[0]?.date}
+          xLast={c.daily[c.daily.length - 1]?.date}
+        />
+      </div>
+
+      <p className="mt-3 text-xs leading-relaxed text-zinc-500">
+        Rate measured {c.rate.measuredOn} ({c.rate.basis}), ₹{c.rate.inrPerUsd} = $1. It covers everything the live key
+        pays for (replies, voice input, letters), spread over replies.
+        {c.teamReplies > 0 && <> Team and test accounts: {c.teamReplies.toLocaleString()} replies ≈ {inr(c.teamCostInr)}, not included above.</>}
+        {" "}Not yet a per-reply meter: exact counts per reply come later.
+      </p>
+    </Card>
   );
 }
 
@@ -187,6 +246,8 @@ export default function AdminAnalyticsPage() {
               {data.meta.teamExcluded.events === 1 ? "" : "s"} in this window.
             </p>
           )}
+
+          {data.replyCost && <ReplyCostCard c={data.replyCost} />}
 
           <Card title="New and returning" hint="Everyone active in this window, split by whether we had seen them before.">
             <SplitBar

@@ -150,6 +150,7 @@ import { moodStarter } from "@/lib/imotara/homeMoods";
 import BillingIssueBanner from "@/components/imotara/BillingIssueBanner";
 import { CRISIS_BANNER_BY_LANG } from "@/lib/safety/crisisCopy";
 import { isSoftDistress22 } from "@/lib/safety/softDistress22";
+import { ttsLangWithPunjabi } from "@/lib/azure-tts/punjabiRomanVoice"; // #205
 import { MOOD_GLIMPSE, moodGlimpseLabel, moodGlimpseText, type MoodGlimpseKey } from "@/lib/imotara/moodGlimpse"; // #205 // #222: the gentle card in all 22 languages
 import { detectCountryCode } from "@/lib/safety/detectCountry";
 import { getCrisisResourcesForCountry } from "@/lib/safety/crisisResources";
@@ -6482,7 +6483,9 @@ function resolveTTSLang(text: string): string {
   // reply gets the matching-language voice instead of always falling through
   // to the static profile setting (which is frequently stale/unset).
   const fromRomanHints = detectLangFromRomanHints(text);
-  if (fromRomanHints !== "en" && LANG_TO_BCP47[fromRomanHints]) return LANG_TO_BCP47[fromRomanHints];
+  // #205 (30 Nov 2026): Punjabi in English letters was read in a HINDI voice (1 of 3) ⇒ read-aloud only.
+  const voiceLang = ttsLangWithPunjabi(fromRomanHints, text);
+  if (voiceLang !== "en" && LANG_TO_BCP47[voiceLang]) return LANG_TO_BCP47[voiceLang];
   // 3. Fall back to the user's saved preferredLang in their profile
   try {
     const raw = localStorage.getItem("imotara.profile.v1");

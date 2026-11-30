@@ -18,7 +18,22 @@ import { HOME_MOODS } from "@/lib/imotara/homeMoods";
 import { tallyFunnel } from "@/lib/analytics/visitTallyClient";
 import { gaEvent } from "@/lib/analytics/gaEvent";
 
-export default function FirstMessageBox({ from, openers = true, moods = false }: { from: string; openers?: boolean; moods?: boolean }) {
+/** #186 (30 Nov 2026): the box's own words, so a blog post in Hindi / Arabic / … can show it in that language. */
+export type FirstMessageCopy = { label: string; placeholder: string; send: string; footer: string };
+const EN_COPY: FirstMessageCopy = {
+  label: "What's on your mind?",
+  placeholder: "Type it the way you'd say it…",
+  send: "Send",
+  footer: "Free · no sign-up · Send opens the chat and sends it; a mood just starts the sentence for you.",
+};
+
+export default function FirstMessageBox({ from, openers = true, moods = false, copy, lang, dir }: {
+  from: string; openers?: boolean; moods?: boolean;
+  /** Overrides for the visible words (defaults: English, as on the home page). */
+  copy?: Partial<FirstMessageCopy>;
+  lang?: string; dir?: "ltr" | "rtl";
+}) {
+  const c: FirstMessageCopy = { ...EN_COPY, ...copy };
   const [text, setText] = useState("");
   const ref = useRef<HTMLTextAreaElement>(null);
   const router = useRouter();
@@ -48,9 +63,11 @@ export default function FirstMessageBox({ from, openers = true, moods = false }:
       className="mt-7"
       onSubmit={(e) => { e.preventDefault(); go(); }}
       aria-label="Say the first thing"
+      lang={lang}
+      dir={dir}
     >
       <label htmlFor={`first-message-${from}`} className="text-sm font-medium text-zinc-200">
-        What&apos;s on your mind?
+        {c.label}
       </label>
       <div className="mt-3 flex items-end gap-2 rounded-2xl border border-white/15 bg-white/5 p-2 focus-within:ring-2 focus-within:ring-sky-400/60">
         <textarea
@@ -63,7 +80,7 @@ export default function FirstMessageBox({ from, openers = true, moods = false }:
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); go(); }
           }}
-          placeholder="Type it the way you'd say it…"
+          placeholder={c.placeholder}
           className="min-h-[3rem] flex-1 resize-none bg-transparent px-2 py-1.5 text-base text-zinc-50 placeholder:text-zinc-500 focus:outline-none"
         />
         <button
@@ -71,7 +88,7 @@ export default function FirstMessageBox({ from, openers = true, moods = false }:
           disabled={!ready}
           className="shrink-0 rounded-full bg-gradient-to-r from-indigo-500 via-sky-500 to-emerald-400 px-4 py-2 text-sm font-medium text-white shadow transition hover:brightness-110 disabled:opacity-40"
         >
-          Send
+          {c.send}
         </button>
       </div>
       {openers && (
@@ -107,7 +124,7 @@ export default function FirstMessageBox({ from, openers = true, moods = false }:
           </div>
         </div>
       )}
-      <p className="mt-3 text-xs text-zinc-400">Free · no sign-up · Send opens the chat and sends it; a mood just starts the sentence for you.</p>
+      <p className="mt-3 text-xs text-zinc-400">{c.footer}</p>
     </form>
   );
 }

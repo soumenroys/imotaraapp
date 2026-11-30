@@ -1,5 +1,7 @@
 // src/app/blog/[slug]/page.tsx
 import Link from "next/link";
+import FirstMessageBox from "@/components/imotara/FirstMessageBox";
+import { blogChatCta } from "@/lib/blog/blogChatCta";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import {
@@ -385,6 +387,17 @@ export default async function BlogPostPage({
         <div className="imotara-glass-soft rounded-2xl px-5 py-6 shadow-md backdrop-blur-md sm:px-8 sm:py-8">
           <Content lang={showEnglish ? "en" : undefined} />
         </div>
+
+        {/* #186 (30 Nov 2026): one way into the chat, in the language the post is read in ⇒ lib/blog/blogChatCta.ts */}
+        {(() => {
+          const cta = blogChatCta(showEnglish ? "en" : meta.languageCode);
+          return (
+            <section aria-label={cta.heading} lang={cta.lang} dir={cta.dir} className="imotara-glass-soft rounded-2xl px-5 py-6 shadow-md backdrop-blur-md sm:px-8">
+              <h2 className="text-base font-semibold text-zinc-100">{cta.heading}</h2>
+              <FirstMessageBox from={`blog:${meta.slug}`} openers={false} copy={cta} lang={cta.lang} dir={cta.dir} />
+            </section>
+          );
+        })()}
 
         {/* Tags */}
         {meta.tags.length > 0 && (

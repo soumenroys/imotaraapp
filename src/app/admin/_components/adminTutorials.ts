@@ -147,7 +147,7 @@ export const ADMIN_TUTORIALS: Record<string, Tutorial> = {
         do: "Read the insights first; they say what the numbers mean and what to do.",
         then: "Each one shows the figure it came from, so you can disagree with it.",
       },
-      { do: "Then the charts: daily activity, where it happened, what people did.", then: "Shape matters more than any single day — one quiet Sunday is not a trend." },
+      { do: "Then “What replies cost” (₹ per reply, conversation, person — estimated from the bill) and the charts.", then: "Shape matters more than one day. Act on a sudden cost rise." },
       {
         do: "“Do they come back?” is the question that matters most.",
         then: "Each row is the people who first appeared on that day. A dash means that group is not old enough to answer yet.",

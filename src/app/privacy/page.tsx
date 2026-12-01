@@ -283,9 +283,10 @@ export default function PrivacyPage() {
               Automated Responses &amp; Processing
             </h2>
             <p className="mt-3 text-sm leading-7 text-zinc-300">
-              Imotara uses artificial intelligence models to generate reflective and supportive
-              responses to the messages you choose to enter. By default, your message text is sent to{" "}
-              a service provider that generates the reply (based in the USA), or to a second
+              Imotara&apos;s replies are generated automatically by language software, not written by a
+              person. The software produces reflective and supportive responses to the messages you
+              choose to enter. By default, your message text is sent to{" "}
+              Imotara&apos;s service provider that generates the reply (based in the USA), or to a second
               provider if the first is unavailable or too slow to answer.
               Only your message text is sent — your name, account identifier and device
               information are not attached. If you choose replies made on your phone in Settings,
@@ -514,7 +515,7 @@ export default function PrivacyPage() {
               here and, when appropriate, notify you in-app or via email.
             </p>
             <p className="mt-2 text-xs text-zinc-400">
-              Effective date: Nov 1, 2025 • Last updated: Nov 15, 2026
+              Effective date: Nov 1, 2025 • Last updated: Dec 1, 2026
             </p>
           </section>
 

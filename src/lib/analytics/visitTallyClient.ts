@@ -41,6 +41,10 @@ export function daysBetween(fromDay: string, toDay: string): number {
 function load(): State {
     try { return JSON.parse(localStorage.getItem(KEY) ?? "{}") as State; } catch { return {}; }
 }
+/** The device's first day with Imotara (its own calendar), or null if unknown. Read-only; ⛔ never sent anywhere. */
+export function firstVisitDay(): string | null {
+    return load().firstDay ?? null;
+}
 function save(s: State) {
     try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode: nothing is kept, nothing is sent twice */ }
 }

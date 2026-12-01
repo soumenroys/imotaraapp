@@ -135,7 +135,8 @@ import {
 } from "@/lib/emotion/keywordMaps";
 import { returningFeeling, returningLangOf, returningLine, type FeelingDetectors } from "@/lib/imotara/returningLine";
 import { detectAdultContent, buildAdultSafetyRefusal } from "@/lib/safety/adultContentGuard";
-import { noteMessageSent, tallyFunnel } from "@/lib/analytics/visitTallyClient";
+import { firstVisitDay, localDay, noteMessageSent, tallyFunnel } from "@/lib/analytics/visitTallyClient";
+import { SHARE_LINE_KEY, isThanks, shareCopy, shareImotara, shouldOfferShare } from "@/lib/growth/shareImotara";
 import { readShowConnect } from "@/lib/imotara/connectVisibility";
 // Web → app handoff (owner 21 Nov 2026, options A + B). Store links match the
 // site's structured data (lib/broadcast/markup.ts) minus the /in/ storefront,
@@ -1070,6 +1071,9 @@ export default function ChatPage() {
   const [inviteLang, setInviteLang] = useState<string | null>(null);
   // 🌿 #16 C: the "Welcome back" card for this visit (decided once, on arrival).
   const [welcomeBack, setWelcomeBack] = useState<LastSession | null>(null);
+  // #196 (owner, 1 Dec 2026): "Share Imotara" — one quiet line under a reply after ❤️ or a thank-you.
+  const [shareLine, setShareLine] = useState<{ lang: string; msgId: string } | null>(null);
+  const offerShareRef = useRef<(msgId: string) => void>(() => {});
 
   // #214 ② (owner, 29 Nov 2026): "Why Imotara is different" — one tip, decided in code
   // (lib/imotara/imotaraDifferentStrings): never on the first day, at most once a day, every 3 days
@@ -1780,6 +1784,8 @@ export default function ChatPage() {
       return next;
     });
     syncMessageMetaToRemote(messageId, { reaction: finalEmoji });
+    // #196 ①: a ❤️ on the newest reply ⇒ maybe the "Share Imotara" line under it (all the rules live in offerShare).
+    if (finalEmoji === "❤️") offerShareRef.current(messageId);
   }
 
   // ── Companion auto-reactions (web) ────────────────────────────────────────
@@ -2014,7 +2020,7 @@ export default function ChatPage() {
       userMessageCount: userTexts.length,
       saidGoodbye: isGoodbye(userTexts[userTexts.length - 1] ?? ""),
       crisisInThread,
-      otherCardShowing: Boolean(inviteLang) || handoffMsgId === last.id || Boolean(welcomeBack) || feelingHintMsgIdRef.current === last.id,
+      otherCardShowing: Boolean(inviteLang) || handoffMsgId === last.id || Boolean(welcomeBack) || feelingHintMsgIdRef.current === last.id || shareLine?.msgId === last.id,
     });
     if (!ask) return;
     // The check-in invite is decided a moment AFTER a reply (it waits on a lookup) — give it that
@@ -2026,7 +2032,7 @@ export default function ChatPage() {
       setExitQ({ lang: pref && String(pref) !== "auto" ? String(pref) : (detectScriptLang(userTexts[userTexts.length - 1] ?? "") ?? "en"), msgId: last.id });
     }, 1500);
     return () => clearTimeout(timer);
-  }, [activeThread, exitQ, inviteLang, handoffMsgId, welcomeBack]);
+  }, [activeThread, exitQ, inviteLang, handoffMsgId, welcomeBack, shareLine]);
   const inviteLangRef = useRef<string | null>(null);
   useEffect(() => { inviteLangRef.current = inviteLang; }, [inviteLang]);
 
@@ -2049,7 +2055,7 @@ export default function ChatPage() {
       seen,
       emotion: last.debugEmotion,
       crisisInThread,
-      otherCardShowing: Boolean(inviteLang) || handoffMsgId === last.id || Boolean(welcomeBack) || exitQ?.msgId === last.id,
+      otherCardShowing: Boolean(inviteLang) || handoffMsgId === last.id || Boolean(welcomeBack) || exitQ?.msgId === last.id || shareLine?.msgId === last.id,
       userMessageCount: userTexts.length,
     });
     if (!show) return;
@@ -2062,7 +2068,7 @@ export default function ChatPage() {
       tallyFunnel("feeling_hint_shown");
     }, 2500);
     return () => clearTimeout(timer);
-  }, [activeThread, feelingHint, inviteLang, handoffMsgId, welcomeBack, exitQ]);
+  }, [activeThread, feelingHint, inviteLang, handoffMsgId, welcomeBack, exitQ, shareLine]);
 
   // #91 (7 Nov 2026): a mood tapped on the home page arrives already written in
   // the box, in the person's language — they only press send. Never sent for
@@ -2463,6 +2469,47 @@ export default function ChatPage() {
     if (!growNudgeDismissed && userMsgCount >= 3 && !analyzing) return "growNudge";
     return null;
   }, [showReturnGreeting, returnGreetingShow, showDailyCheckin, dailyCheckinShow, showTrialBanner, license.expiresAt, sessionGreeting, milestoneLoop, milestoneShow, weeklyRecap, weeklyRecapDismissed, weeklyRecapSettingEnabled, collectivePulse, pulseDismissed, collectivePulseShow, growNudgeDismissed, activeThread?.messages, analyzing, differentTip, differentTipClosed, crisisCard]);
+
+  // #196 "Share Imotara" (owner, 1 Dec 2026: ① ❤️ or ② thank-you, whichever first) ⇒ lib/growth/shareImotara.
+  // Under the NEWEST reply only, from THIS visit; ⛔ crisis anywhere in the conversation, first day, beside another
+  // card (invite, app handoff, welcome-back, exit question, feeling hint, the "different" tip); once per 30 days.
+  offerShareRef.current = (msgId: string) => {
+    try {
+      if (shareLine) return;
+      const msgs = activeThread?.messages ?? [];
+      const last = msgs[msgs.length - 1];
+      if (!last || last.id !== msgId || last.role !== "assistant" || last.isQuotaNotice || !last.content) return;
+      if (!last.createdAt || last.createdAt < pageOpenedAtRef.current) return;
+      const userTexts = msgs.filter((m) => m.role === "user").map((m) => m.content ?? "");
+      const crisisInThread = userTexts.some((t) =>
+        isCrisisTier2(t) || CRISIS_TIER1_RE.test(t) || CRISIS_INDIC_TIER1_RE.test(t) || CRISIS_ROMAN_INDIC_TIER1_RE.test(t) || isSoftDistress22(t));
+      let lastShownDay: string | null = null;
+      try { lastShownDay = localStorage.getItem(SHARE_LINE_KEY); } catch { return; } // no storage ⇒ cannot keep "30 days" ⇒ never
+      const offer = shouldOfferShare({
+        lastShownDay,
+        firstDay: firstVisitDay(),
+        today: localDay(Date.now()),
+        crisisInThread: crisisInThread || Boolean(crisisCard),
+        otherCardShowing: Boolean(inviteLangRef.current) || handoffMsgId === msgId || Boolean(welcomeBack)
+          || exitQ?.msgId === msgId || feelingHint?.msgId === msgId || activeTier2Banner === "differentTip",
+      });
+      if (!offer) return;
+      localStorage.setItem(SHARE_LINE_KEY, localDay(Date.now()));
+      const pref = getImotaraProfile()?.user?.preferredLang;
+      setShareLine({ lang: pref && String(pref) !== "auto" ? String(pref) : (detectScriptLang(userTexts[userTexts.length - 1] ?? "") ?? "en"), msgId });
+      tallyFunnel("share_shown");
+    } catch { /* never in the way of the conversation */ }
+  };
+  // ② a thank-you: once its reply has arrived. Waits like the other lines, so the check-in invite can claim the spot first.
+  useEffect(() => {
+    if (shareLine || !activeThread) return;
+    const msgs = activeThread.messages ?? [];
+    const last = msgs[msgs.length - 1];
+    const prev = msgs[msgs.length - 2];
+    if (!last || last.role !== "assistant" || !prev || prev.role !== "user" || !isThanks(prev.content)) return;
+    const timer = setTimeout(() => offerShareRef.current(last.id), 3000);
+    return () => clearTimeout(timer);
+  }, [activeThread, shareLine]);
 
   // #214 ②: record the tip only once it has STAYED on screen (1.5 s). Seen 29 Nov: it won the queue
   // for a moment before the daily check-in loaded and took the slot — and that moment counted.
@@ -4989,6 +5036,28 @@ export default function ChatPage() {
                     {getDifferentStrings(feelingHint.lang).hint}
                   </p>
                 )}
+
+                {/* #196 "Share Imotara" — one quiet line under its reply, only while that reply is the last */}
+                {shareLine && activeThread?.messages?.[activeThread.messages.length - 1]?.id === shareLine.msgId && (() => {
+                  const sc = shareCopy(shareLine.lang);
+                  return (
+                    <div dir={sc.dir} lang={sc.lang} className="animate-fade-in flex flex-wrap items-center gap-x-2 gap-y-1 px-1 ps-10 text-[12px] leading-relaxed text-zinc-500 dark:text-zinc-400" role="note">
+                      <span>{sc.line}</span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          tallyFunnel("share_click");
+                          const r = await shareImotara(sc.lang);
+                          if (r === "copied") setChatToast({ message: sc.copied, type: "info" });
+                        }}
+                        className="font-medium text-indigo-500 hover:underline dark:text-indigo-300"
+                      >
+                        {sc.button}
+                      </button>
+                      <button type="button" onClick={() => setShareLine({ lang: shareLine.lang, msgId: "__done__" })} aria-label="Dismiss" className="rounded px-1 text-zinc-400 hover:text-zinc-200">×</button>
+                    </div>
+                  );
+                })()}
 
                 {/* #9: Typing indicator — shows while Imotara is composing a reply */}
                 {analyzing && !pendingUndo && (

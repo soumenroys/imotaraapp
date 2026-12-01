@@ -54,10 +54,10 @@ describe("#222 ordinary sentences — including the tricky words — do NOT", ()
 
 describe("#222 wiring — the same union everywhere the gentle card's words are used", () => {
   const SRC = fs.readFileSync(path.join(process.cwd(), "src/app/chat/page.tsx"), "utf8");
-  it("every tier-1 check also asks isSoftDistress22 (card, welcome-back, invite, exit question, hint, returning line)", () => {
+  it("every tier-1 check also asks isSoftDistress22 (card, welcome-back, invite, exit question, hint, returning line, #196 share line)", () => {
     const uses = SRC.split("CRISIS_ROMAN_INDIC_TIER1_RE.test(t)").length - 1;
     const withNew = SRC.split("CRISIS_ROMAN_INDIC_TIER1_RE.test(t) || isSoftDistress22(t)").length - 1;
-    expect(uses).toBe(6);
+    expect(uses).toBe(7); // #196 (1 Dec 2026) added the share line's check
     expect(withNew).toBe(uses);
   });
 });

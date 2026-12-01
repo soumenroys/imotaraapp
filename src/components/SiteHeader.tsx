@@ -10,6 +10,8 @@ import { APP_ROUTES } from "@/lib/appRoutes";
 import useLicense from "@/hooks/useLicense";
 import { prettyTier } from "@/types/license";
 import { readShowConnect, SHOW_CONNECT_EVENT, SHOW_CONNECT_KEY } from "@/lib/imotara/connectVisibility";
+import { shareCopy, shareImotara } from "@/lib/growth/shareImotara";
+import { tallyFunnel } from "@/lib/analytics/visitTallyClient";
 
 // Primary nav — always visible on desktop (daily actions only)
 const PRIMARY_LINKS = [
@@ -186,6 +188,15 @@ export default function SiteHeader() {
     setMobileOpen(false);
   }, [pathname]);
 
+  // #196: the friend's message in the visitor's language when we have it (English otherwise); a toast when the link is copied.
+  const [shareToast, setShareToast] = useState<string | null>(null);
+  async function shareFromMenu() {
+    tallyFunnel("share_menu_click");
+    const lang = typeof navigator !== "undefined" ? navigator.language : "en";
+    const r = await shareImotara(lang);
+    if (r === "copied") { setShareToast(shareCopy(lang).copied); setTimeout(() => setShareToast(null), 3000); }
+  }
+
   const moreLinks: MoreItem[] = [
     ...(orgHref ? [{ href: orgHref, label: "🏢 Organisation" }] : []),
     ...(mounted && !user ? [{ href: "/settings", label: "🔑 Sign in" }] : []),
@@ -201,6 +212,11 @@ export default function SiteHeader() {
   return (
     <>
       {searchOpen && <GlobalSearch onClose={() => setSearchOpen(false)} />}
+      {shareToast && (
+        <div role="status" className="fixed inset-x-0 bottom-6 z-[70] mx-auto w-fit max-w-[90vw] rounded-full bg-zinc-900/90 px-4 py-2 text-sm text-zinc-50 shadow-lg dark:bg-zinc-100 dark:text-zinc-900">
+          {shareToast}
+        </div>
+      )}
 
       {/* Mobile backdrop — sits behind the drawer, tap it to close */}
       {mobileOpen && (
@@ -272,6 +288,11 @@ export default function SiteHeader() {
 
               {moreOpen && (
                 <div className="absolute end-0 top-full mt-1.5 min-w-[160px] rounded-2xl border border-zinc-200 bg-white py-1.5 shadow-lg dark:border-zinc-700/60 dark:bg-zinc-900/90">
+                  {/* #196 (owner, 1 Dec 2026): always here — share without being asked */}
+                  <button type="button" onClick={() => { setMoreOpen(false); void shareFromMenu(); }}
+                    className="block w-full px-4 py-2 text-start text-xs text-zinc-700 transition-colors hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-50">
+                    💌 {shareCopy("en").menu}
+                  </button>
                   {moreLinks.map((item, idx) => {
                     if (item.kind === "group") {
                       return (
@@ -463,6 +484,11 @@ export default function SiteHeader() {
                 );
               })}
               <div className="my-1 border-t border-white/10 dark:border-zinc-700/40" />
+              {/* #196: Share Imotara — mobile drawer */}
+              <button type="button" onClick={() => { setMobileOpen(false); void shareFromMenu(); }}
+                className="rounded-xl px-3 py-2 text-start text-sm text-zinc-700 transition-colors hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-white/5">
+                💌 {shareCopy("en").menu}
+              </button>
               {/* Overflow links + groups */}
               {moreLinks.map((item, idx) => {
                 if (item.kind === "group") {

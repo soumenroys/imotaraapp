@@ -69,6 +69,11 @@ export const FUNNEL_STEPS = {
     different_tip_shown: 38,
     different_tip_close: 39,
     feeling_hint_shown: 40,
+    // #196 (owner 1 Dec 2026): 'Share Imotara' — the line under a reply shown · its button · the menu item · a visitor who arrived by a shared link
+    share_shown: 41,
+    share_click: 42,
+    share_menu_click: 43,
+    share_arrival: 44,
 } as const;
 export type FunnelStep = keyof typeof FUNNEL_STEPS;
 export type TallyKind = (typeof TALLY_KINDS)[number];

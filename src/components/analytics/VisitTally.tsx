@@ -10,7 +10,7 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { isUntrackedPath } from "@/lib/analytics/ga";
-import { noteVisit, reportVisit } from "@/lib/analytics/visitTallyClient";
+import { noteVisit, reportVisit, tallyFunnel } from "@/lib/analytics/visitTallyClient";
 
 export default function VisitTally() {
     const pathname = usePathname();
@@ -19,6 +19,8 @@ export default function VisitTally() {
     useEffect(() => {
         if (untracked) return;
         noteVisit();
+        // #196: a visitor who came through a shared "Share Imotara" link (?from=share) — counted once a day, nothing else.
+        try { if (new URLSearchParams(window.location.search).get("from") === "share") tallyFunnel("share_arrival"); } catch { /* never in the way */ }
         const onHide = () => { if (document.visibilityState === "hidden") reportVisit(); };
         document.addEventListener("visibilitychange", onHide);
         window.addEventListener("pagehide", onHide);

@@ -129,6 +129,14 @@ The breathing screen also opens automatically if Imotara senses you're in real d
 2. Type a keyword ("voice", "breathing", "delete") or a whole sentence — Imotara will find the matching setting.
 3. Tap a result to jump straight to that section.
 
+## Sharing Imotara with someone
+
+If Imotara helped and you think it could help someone you know, you can send them a link:
+
+- **On web:** open the **···** menu at the top and choose **💌 Share Imotara**. After a reply you liked (a ❤️, or when you say thank you), a quiet line under that reply may also offer it — at most once a month, never after a difficult conversation, and you can close it with ×.
+- **What your friend receives:** a short note — *"Thought this might help: Imotara — a private, quiet place to talk about how you feel, in 22 languages. Free to try"* — and the link. It does **not** say that you use Imotara and never includes anything from your conversations.
+- The iOS and Android apps get the same option in their next update.
+
 ## Need help?
 
 - **On web:** **Settings → How to use Imotara** has quick guide cards plus links to the **Full guide**, **Privacy policy**, and **Terms**.

@@ -30,7 +30,7 @@ const FALSE = [
 
 // True sentences from the same drafts — the check must leave them alone.
 const TRUE = [
-  "Conversations are saved securely in their own Imotara account, and the employer never sees them.",
+  "Conversations stay in the browser or on the phone, and the employer never sees them.",
   "A copy is also kept on the device so it opens quickly.",
   "Nothing is shared with the institution.",
   "If you speak, the audio is sent securely to be turned into text, so you’ll need a connection for that.",
@@ -38,8 +38,7 @@ const TRUE = [
 ];
 
 describe("the facts the writers are given", () => {
-  // 🔄 #94 (14 Nov 2026): web backup is opt-in, the app still backs up automatically
-  // until its next release ⇒ the writers make NO storage claim at all.
+  // 🔄 #94 (14 Nov 2026): backup is opt-in on web and app ⇒ the writers make NO storage claim at all.
   it("forbid any claim about where history is stored, and say each message is sent for the reply", () => {
     expect(FACTS).toMatch(/Make NO claim about WHERE chat history is stored/);
     expect(FACTS).not.toMatch(/SAVED in the person's Imotara account/);
@@ -61,13 +60,17 @@ describe("the mail check", () => {
   });
 });
 
-describe("🔴 #127: the mail check refuses 'history stays on the device'", () => {
+describe("🔴 #94: the mail check refuses 'only on the device' and 'saved in their account'", () => {
   it.each([
-    "Chat history stays on the device by default, and the employer never sees conversations.",
-    "Their history stays on the device unless the user chooses otherwise.",
-  ])("refused: %s", (s) => {
+    ["Their history is kept only on the device, and the employer never sees conversations.", /only on the phone/],
+    ["Conversations are saved securely in their own Imotara account.", /saved in their account/],
+  ])("refused: %s", (s, why) => {
     const body = `Hello {{name|there}},\n\n${s}\n\nWhat do you think?\n\n— Suchismita Sen, Imotara`;
-    expect(checkMailStyle("A subject", body).join(" ")).toMatch(/history stays on the phone/);
+    expect(checkMailStyle("A subject", body).join(" ")).toMatch(why);
+  });
+
+  it("leaves alone: backup is off unless they switch it on", () => {
+    const body = `Hello {{name|there}},\n\nConversations stay in their browser or on their phone, and cloud backup is off unless they switch it on.\n\nWhat do you think?\n\n— Suchismita Sen, Imotara`;
+    expect(checkMailStyle("A subject", body).join(" ")).not.toMatch(/only on the phone|saved in their account|nothing leaves/);
   });
 });
-

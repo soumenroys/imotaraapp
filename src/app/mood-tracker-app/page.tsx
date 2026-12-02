@@ -42,7 +42,7 @@ export const metadata: Metadata = {
 const faqs = [
   {
     q: "What is a private mood tracker app?",
-    a: "A private mood tracker app lets you log how you feel each day without sharing that data with advertisers or third parties. Imotara saves your entries securely in your account, never shows them to anyone and never sells them — your feelings stay yours.",
+    a: "A private mood tracker app lets you log how you feel each day without sharing that data with advertisers or third parties. Imotara keeps your entries in your browser or on your phone (cloud backup is off unless you switch it on), never shows them to anyone and never sells them — your feelings stay yours.",
   },
   {
     q: "How does Imotara help me talk about my feelings?",

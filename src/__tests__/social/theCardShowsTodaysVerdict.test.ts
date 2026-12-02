@@ -16,15 +16,17 @@ const REFUSED_TODAY = {
   subject: "Typed or spoken: where your words go",
   body:
     "Type or speak — either way, your words go to our secure servers so Imotara can reply, and your chat " +
-    "history stays on your phone. You can choose on-device replies in Settings. #privacy",
+    "history is kept only on your phone. #privacy",
 };
+// 2 Dec 2026 (#94): the original draft said "history stays on your phone" — TRUE again since backup
+// became opt-in, so the fixture now carries a claim that is still false today ("only on your phone").
 
 describe("#154 the review card shows today's word check, not the one from writing day", () => {
   it("the exact 15 Nov X draft is refused today, by the privacy list", () => {
     const now = gateNowFor(REFUSED_TODAY);
     expect(now?.ok).toBe(false);
     expect(now?.findings.map((f) => f.list)).toContain("privacy");
-    expect(now?.findings[0].matched).toMatch(/history stays on your phone/);
+    expect(now?.findings[0].matched).toMatch(/only on your phone/);
   });
 
   it("the accurate rewrite passes", () => {

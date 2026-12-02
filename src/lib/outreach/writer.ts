@@ -17,7 +17,7 @@
 
 import { callImotaraAI } from "@/lib/imotara/aiClient";
 import { FACTS } from "@/lib/social/writer";
-import { checkVoice, NOTHING_SENT, STORED_ON_DEVICE } from "@/lib/social/voiceGate";
+import { checkVoice, NOTHING_SENT, STORED_ON_DEVICE, savedInAccountClaim } from "@/lib/social/voiceGate";
 import { templatesFor } from "@/lib/broadcast/templates";
 import { SITE } from "@/lib/broadcast/templates/types";
 import { AUDIENCE_LABEL, STEP_LABEL, type Audience, type StepId } from "@/lib/outreach/sequence";
@@ -53,7 +53,7 @@ const STEP_BRIEF: Record<StepId, string> = {
 export const AUDIENCE_FOCUS: Record<Audience, { cares: string; lead: string; avoid: string }> = {
   individuals: {
     cares: "a private place to say how they really feel, in their own words and language, at any hour, without being judged or tracked",
-    lead: "privacy (no ads, no tracking, nothing sold; history saved securely in their own account, which they can delete anytime) · 22 languages incl. 11 Indian · type or speak · remembers what mattered last time · no feed, streaks or badges · free to start",
+    lead: "privacy (no ads, no tracking, nothing sold; they can delete everything anytime) · 22 languages incl. 11 Indian · type or speak · remembers what mattered last time · no feed or followers · free to start",
     avoid: "Do not lecture about mental health. Write to one person.",
   },
   ngos: {
@@ -112,9 +112,10 @@ export function checkMailStyle(subject: string, body: string): string[] {
    * sentence saying nothing leaves the phone is false — the writer drew it
    * from the true one on 28 Oct, in 4 of 20 drafts ⇒ storedIsNotSent.
    */
-  if (NOTHING_SENT.test(hay)) out.push("Says nothing leaves the phone — false: each message is sent to an AI service for the reply. Say conversations are saved securely in their Imotara account.");
-  // 🔴 #127 (11 Nov 2026): history is saved in the account BY DEFAULT ⇒ "stays on the phone", "local-first", "backup is opt-in", "works offline" are false or off-limits.
-  if (STORED_ON_DEVICE.test(hay)) out.push("Says history stays on the phone (or sells offline) — false: chat history is saved in the account by default. Say conversations are saved securely in their Imotara account.");
+  if (NOTHING_SENT.test(hay)) out.push("Says nothing leaves the phone — false: each message goes to our service providers for the reply. Say conversations stay in their browser or on their phone, and cloud backup is off unless they switch it on.");
+  // 🔴 #94 (14 Nov 2026, replaced #127): backup is OPT-IN ⇒ "only on your device", "local-first", "works offline" stay off-limits; "saved in their account" (by default) is false.
+  if (STORED_ON_DEVICE.test(hay)) out.push("Says history is only on the phone (or sells offline) — false: each message goes to our service providers for the reply. Say conversations stay in their browser or on their phone, and cloud backup is off unless they switch it on.");
+  if (savedInAccountClaim(hay.toLowerCase())) out.push("Says history is saved in their account — false by default: cloud backup is off unless they switch it on. Say conversations stay in their browser or on their phone.");
   const links = body.match(/https?:\/\/\S+/g) ?? [];
   if (links.length > 1) out.push("At most one link.");
   if (links.some((l) => !l.startsWith(SITE))) out.push(`The only link allowed is ${SITE}.`);

@@ -140,7 +140,7 @@ Was there something specific that put you off? That's useful for me to know.
 It's a fair question to ask before telling something personal to an app, so here is the plain answer.
 
 - There are no ads in Imotara, so nothing about you is worth selling
-- Your conversations are saved securely in your Imotara account — signing in simply lets you pick them up on another device
+- Your conversations stay in your browser or on your phone; cloud backup is off unless you switch it on — then signing in lets you pick them up on another device
 - To reply, your messages go to our service providers
 - You can delete your account and everything in it, and that means deleted
 

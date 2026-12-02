@@ -39,8 +39,12 @@ describe("🔴 the social gate refuses 'nothing leaves your phone'", () => {
   });
 
   it.each([
-    // #127 (11 Nov 2026): the TRUE wording now — history is saved in the account
-    "Your conversations are saved securely in your Imotara account. To reply, messages go to our service providers.",
+    // #94 (14 Nov 2026): the TRUE wording — backup is opt-in on web and app
+    "Your conversations stay in your browser or on your phone; cloud backup is off unless you switch it on. To reply, messages go to our service providers.",
+    "Cloud backup is opt-in.",
+    "Your history stays on your device unless you choose to sync.",
+    "Nothing you say is shown to anyone else, and cloud backup stays off unless you switch it on.",
+    "If you turn on cloud backup, your conversations are saved securely in your Imotara account.",
     "A copy is also kept on your device so it opens quickly.",
     "Nothing to set up, no account needed to start.",
     // true: other PEOPLE never get your words
@@ -58,7 +62,8 @@ describe("🔴 the social gate refuses 'nothing leaves your phone'", () => {
 
   it("the reviewer is told what to write instead", () => {
     const f = checkVoice("Nothing is sent anywhere.", "en").findings.find((x) => x.list === "privacy")!;
-    expect(f.because).toMatch(/saved securely in your Imotara account/);
+    expect(f.because).toMatch(/cloud backup is off unless you switch it on/);
+    expect(f.because).not.toMatch(/\bAI\b|Imotara account/);
   });
 
   it("not English ⇒ said to be unchecked, never pretended", () => {
@@ -71,21 +76,18 @@ describe("🔴 the social gate refuses 'nothing leaves your phone'", () => {
 });
 
 /**
- * 🔴 #127 (11 Nov 2026): history is saved in the account BY DEFAULT (web POSTs every message;
- * the app auto-syncs) — so "history stays on the phone" is FALSE, and offline is never sold.
- * These sentences were "allowed" until today; each must now be refused.
+ * 🔴 #94 (14 Nov 2026) replaced #127: backup is OPT-IN, so "history stays in your browser /
+ * on your phone" is TRUE (allowed above). Still refused: "only on your device", "local-first",
+ * offline sold as a feature — and, since 2 Dec, "saved in your Imotara account" as the default.
  */
-describe("🔴 the social gate refuses 'history stays on the device' and selling offline", () => {
+describe("🔴 the social gate refuses 'only on your device', selling offline, and 'saved in your account'", () => {
   it.each([
-    "You can leave a thought unfinished and pick it up days later — Imotara will still remember what you meant. Your conversations are stored on your phone unless you switch on cloud backup.",
     "If you never switch on cloud backup, your conversations are stored only on your phone. They stay right where you left them, even if the signal drops.",
-    "Your chat history stays on your phone. To reply, your messages go to our secure servers.",
-    "Your history stays on your device unless you choose to sync.",
-    "It is kept on your phone by default, with no cloud backup unless you go looking for it in the settings.",
     "Imotara is local-first.",
-    "Cloud backup is opt-in.",
     "Type how you feel, even offline — and get a reply.",
     "Imotara works offline.",
+    "Your conversations are saved securely in your Imotara account. To reply, messages go to our service providers.",
+    "Everything you write is stored in your own account.",
   ])("refused: %s", (post) => {
     expect(checkVoice(post, "en").findings.filter((f) => f.list === "privacy").length).toBeGreaterThan(0);
   });

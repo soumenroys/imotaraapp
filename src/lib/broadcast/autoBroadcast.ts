@@ -45,7 +45,7 @@ export const DEFAULT_AUTO: AutoSettings = { enabled: false, dayOfMonth: 5, hourI
 
 /** One theme a month, in this order — rotated in code, never left to the model ⇒ trap_a_menu_handed_to_a_model_is_not_a_rotation. */
 export const THEMES: { id: string; brief: string }[] = [
-  { id: "privacy", brief: "Privacy: no ads, no tracking, nothing sold; conversations are saved securely in your own Imotara account, and you can delete the account and everything in it anytime in Settings." },
+  { id: "privacy", brief: "Privacy: no ads, no tracking, nothing sold; conversations stay in your browser or on your phone, cloud backup is off unless you switch it on, and you can delete everything anytime in Settings." },
   { id: "languages", brief: "Your own language: 22 languages, eleven of them Indian, typed or spoken." },
   { id: "nothing-to-keep-up", brief: "No feed, no streaks, no badges — nothing to keep up with." },
   { id: "remembers", brief: "It remembers what mattered last time, so you need not start again." },

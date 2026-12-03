@@ -618,3 +618,13 @@ export function verifiedStoriesFor(
     });
     return out;
 }
+
+/**
+ * #228: the checked stories each language can be handed, read-only — so the
+ * reply-variety marker table can be tested against EVERY story (a story with
+ * no marker could never be recognised as told, and would repeat).
+ */
+export function checkedStoriesForLang(lang: string): readonly string[] {
+    const pools = CULTURE_POOLS[LANG_PRIMARY[lang] ?? "indian"];
+    return (Object.keys(pools) as MythSignal[]).flatMap((s) => pools[s]);
+}

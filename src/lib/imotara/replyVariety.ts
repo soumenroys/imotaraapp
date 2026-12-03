@@ -385,3 +385,26 @@ export function recordReplyUsage(record: unknown, reply: string, now: number = D
 export function recentKeys(record: unknown, kind: VarietyKind, now: number = Date.now()): string[] {
   return sanitiseVarietyRecord(record, now)[kind].map((e) => e.k);
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// #228 step 3 — what the prompt is told (only when the switch is on).
+// ⛔ SURFACE ONLY (owner, 3 Dec 2026): opening words and quote authors. It never
+// names a tool, never changes the order (state → validate → one tool by the
+// ladder), and the route never adds it on a crisis turn. Stories are handled
+// by exclusion in the story list, not by this line.
+// ─────────────────────────────────────────────────────────────────────────────
+export function varietyStoryKeys(record: unknown, sessionAssistantTexts: readonly string[], now: number = Date.now()): string[] {
+  return [...new Set([...sessionAssistantTexts.flatMap(detectStoryKeys), ...recentKeys(record, "story", now)])];
+}
+
+export function varietyPromptNote(record: unknown, sessionAssistantTexts: readonly string[], now: number = Date.now()): string {
+  const recentFirst = [...sessionAssistantTexts].reverse();
+  const openers = [...new Set([...recentFirst.map(openerKey).filter(Boolean), ...recentKeys(record, "opener", now)])].slice(0, 6);
+  const authors = [...new Set([...recentFirst.flatMap(detectQuoteAuthors), ...recentKeys(record, "quote", now)])].slice(0, 6);
+  if (!openers.length && !authors.length) return "";
+  return [
+    "VARIETY WITH THIS PERSON (surface only — it never changes which tool you choose or the order above; if anything here conflicts with a rule above, the rule above wins):",
+    openers.length ? `- Your recent replies to this person opened with: ${openers.map((o) => `"${o}…"`).join(", ")}. Open this reply a different way.` : "",
+    authors.length ? `- Quotes you already shared with this person: ${authors.join(", ")}. If a quote truly fits, choose a different author; no quote is fine.` : "",
+  ].filter(Boolean).join("\n");
+}

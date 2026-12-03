@@ -601,6 +601,11 @@ export function verifiedStoriesFor(
     lang: string,
     seed: number,
     alreadyUsed: readonly string[] = [],
+    // #228 (only when the reply-variety switch is on; default = behaviour unchanged):
+    //   wholeWord — "rama" no longer hides every "Ramayana" story
+    //   keepCount — if exclusions leave a feeling short, top it up from the excluded
+    //               ones, so a person is NEVER offered fewer stories than before.
+    opts: { wholeWord?: boolean; keepCount?: boolean } = {},
 ): { theme: string; text: string }[] | null {
     // ✅ 26 Oct 2026: EVERY language now gets its own tradition's CHECKED pool.
     // Until then only English + the Indian languages did; Arabic, Urdu, Chinese,
@@ -610,7 +615,16 @@ export function verifiedStoriesFor(
     const used = alreadyUsed.map((u) => u.toLowerCase());
     const out: { theme: string; text: string }[] = [];
     (Object.keys(pools) as MythSignal[]).forEach((signal, k) => {
-        const pool = pools[signal].filter((t) => !used.some((u) => u && t.toLowerCase().includes(u)));
+        const hit = (t: string, u: string) => {
+            if (!u) return false;
+            const lt = t.toLowerCase();
+            if (!opts.wholeWord) return lt.includes(u);
+            const esc = u.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            return new RegExp(`(^|[^\\p{L}\\p{N}])${esc}(?![\\p{L}\\p{N}])`, "u").test(lt);
+        };
+        let pool = pools[signal].filter((t) => !used.some((u) => hit(t, u)));
+        if (opts.keepCount && pool.length < Math.min(2, pools[signal].length))
+            pool = [...pool, ...pools[signal].filter((t) => !pool.includes(t))].slice(0, Math.min(2, pools[signal].length));
         // ⚠️ TWO per feeling: with one, grief over a father was handed King
         // Bharata's deer as its only "sad" story — true, but a poor fit.
         for (let j = 0; j < Math.min(2, pool.length); j++)

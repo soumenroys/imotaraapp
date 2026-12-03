@@ -95,9 +95,4 @@ describe("save", () => {
   });
 });
 
-describe("nothing is wired into the reply yet (step 2 stores only)", () => {
-  it("chat-reply does not import the store", () => {
-    const route = readFileSync(join(process.cwd(), "src/app/api/chat-reply/route.ts"), "utf8");
-    expect(route).not.toMatch(/replyVarietyStore/);
-  });
-});
+// (step 3 wired it into chat-reply behind the switch — see replyVarietyWiring.test.ts)

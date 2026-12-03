@@ -14,7 +14,7 @@
 //   Same as ImotaraAIResponse from aiClient: { text, meta }
 
 import { nameAllowedThisReply, nameInstruction, clientLocalTime, timeInstruction, asksAboutTime } from "@/lib/imotara/replyNameAndTime";
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { callImotaraAI, streamImotaraAI } from "@/lib/imotara/aiClient";
 import type { ImotaraAIResponse } from "@/lib/imotara/aiClient";
 import { getClientIp, checkPersistentIpRateLimit } from "@/lib/imotara/ipRateLimit";
@@ -23,6 +23,8 @@ import { repairScriptSlips } from "@/lib/imotara/scriptSlipRepair";
 import { isClosureMessage } from "@/lib/imotara/closureIntent";
 import { isCrisisTier2, LONELY_WANTS_COMPANY_REGEX, straightApostrophes } from "@/lib/emotion/keywordMaps";
 import { verifiedStoriesFor } from "@/lib/ai/orchestrator/mythologyEngine";
+import { varietyStoryKeys, varietyPromptNote, type VarietyRecord } from "@/lib/imotara/replyVariety";
+import { isReplyVarietyOn, loadVarietyRecord, saveReplyUsage, type VarietyDb } from "@/lib/imotara/replyVarietyStore";
 import { deriveAnalyticsEmotion } from "@/lib/emotion/analyticsEmotion";
 
 // This route had no rate limiting of any kind before — see
@@ -49,6 +51,12 @@ import {
 } from "@/lib/imotara/replySafetyRules";
 import { anyApprovedCompanion, connectIsOffered } from "@/lib/imotara/connectAvailability";
 import { resolveUserTier } from "@/lib/imotara/org";
+
+/** #228: run work after the response is sent; outside a request scope (tests) just start it. Never throws. */
+function scheduleAfterReply(work: () => Promise<unknown>): void {
+  const run = () => work().catch(() => undefined);
+  try { after(run); } catch { void run(); }
+}
 
 type ChatReplyRequest = {
   /** Stable per-device id for signed-out visitors, so a guest in crisis is
@@ -643,6 +651,14 @@ export async function POST(req: Request) {
 
     if (authResult.status === "fulfilled") authedUserId = authResult.value;
 
+    // #228 REPLY VARIETY — ⛔ OFF unless IMOTARA_REPLY_VARIETY=on; never on a crisis
+    // turn; never chooses or reorders a therapeutic tool (owner, 3 Dec 2026). With the
+    // switch off nothing below runs and the prompt is byte-identical (replyVarietyWiring.test).
+    const varietyOn = isReplyVarietyOn() && !!authedUserId && !isCrisisAdjacent;
+    const varietyLoad: Promise<VarietyRecord | null> = varietyOn
+      ? loadVarietyRecord(getSupabaseAdmin() as unknown as VarietyDb, authedUserId)
+      : Promise.resolve(null);
+
     // A forged/unsigned bearer token decodes to a `provisionalUserId` guess
     // but never passes real signature verification, so authedUserId stays
     // "". `verified` confirms the SPECULATIVE fetches above (keyed on
@@ -908,7 +924,13 @@ export async function POST(req: Request) {
     // ⚠️ Seeded by the conversation, so the same chat gets the same four stories
     // turn to turn (stable), while different chats see different ones.
     const lastUserText = [...allMessages].reverse().find((m) => m?.role === "user")?.content ?? "";
-    const verifiedStories = verifiedStoriesFor(resolvedLang || "en", String(lastUserText).length * 31 + allMessages.length, usedFigures);
+    const varietyRecord = varietyOn ? await varietyLoad : null;
+    const verifiedStories = varietyOn
+      // #228: this chat's stories (any script) + this person's last 30 days; whole names; never fewer offered.
+      ? verifiedStoriesFor(resolvedLang || "en", String(lastUserText).length * 31 + allMessages.length,
+          [...new Set([...usedFigures.map((f) => f.toLowerCase()), ...varietyStoryKeys(varietyRecord, assistantTexts)])],
+          { wholeWord: true, keepCount: true })
+      : verifiedStoriesFor(resolvedLang || "en", String(lastUserText).length * 31 + allMessages.length, usedFigures);
 
     if (isCrisisAdjacent) {
       const isMobile = (req.headers.get("Authorization") ?? "").startsWith("Bearer ");
@@ -3704,6 +3726,7 @@ export async function POST(req: Request) {
       // the only thing preventing it was `!isCrisisAdjacent` in a flag
       // computed 3,300 lines earlier. The precedence now lives with the text.
       safetyEndReminders({ isCrisisAdjacent, isLonelyOrWantsCompany, connectOffered }, "full"),
+      varietyOn ? varietyPromptNote(varietyRecord, assistantTexts) : "",
       "Now write " + effectiveCompanionName + "'s next reply — warm, specific to what the user said, and feels like a natural continuation. CRITICAL: Always finish your last sentence completely — never end mid-sentence or mid-word.",
     ]
       .filter(Boolean)
@@ -3824,6 +3847,16 @@ export async function POST(req: Request) {
       const encoder = new TextEncoder();
 
       const resolvedCountry = edgeCountry(req);
+      // #228: record what the streamed reply used — after it is sent, never on its path.
+      let resolveStreamedReply: (t: string) => void = () => {};
+      if (varietyOn) {
+        const streamedReply = new Promise<string>((r) => { resolveStreamedReply = r; });
+        scheduleAfterReply(async () => {
+          // ⏱️ a stream cut off before its end must not keep this waiting: give up after 2 min (saves nothing).
+          const text = await Promise.race([streamedReply, new Promise<string>((r) => setTimeout(() => r(""), 120_000))]);
+          await saveReplyUsage(getSupabaseAdmin() as unknown as VarietyDb, authedUserId, varietyRecord, text);
+        });
+      }
       const readable = new ReadableStream({
         async start(controller) {
           // 🔑 First, before any words: the country hint. Clients that do not know this
@@ -3887,6 +3920,7 @@ export async function POST(req: Request) {
           if (finalStreamed !== streamed) controller.enqueue(encoder.encode(`data: ${JSON.stringify({ replace: finalStreamed })}\n\n`));
           controller.enqueue(encoder.encode("data: [DONE]\n\n"));
           controller.close();
+          if (varietyOn) resolveStreamedReply(finalStreamed);
         },
       });
 
@@ -3983,6 +4017,12 @@ export async function POST(req: Request) {
       // #197: repair a script slip (rare) — only the flagged words, or nothing at all.
       const repairedFinal = await repairScriptSlips(finalText, { lastUserMsg, crisis: isCrisisAdjacent, romanizedInput: isRomanInput });
       if (repairedFinal) finalText = repairedFinal;
+    }
+
+    // #228: record what this reply used — after it is sent, never on its path.
+    if (varietyOn) {
+      const savedText = finalText;
+      scheduleAfterReply(() => saveReplyUsage(getSupabaseAdmin() as unknown as VarietyDb, authedUserId, varietyRecord, savedText));
     }
 
     // Normal successful path (same response shape)

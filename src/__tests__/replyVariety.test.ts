@@ -157,3 +157,28 @@ describe("per-person record (labels only, capped)", () => {
     expect(sanitiseVarietyRecord({ story: [{ k: 5 }, { k: "arjuna", at: t0 }] }, t0).story).toEqual([{ k: "arjuna", at: t0 }]);
   });
 });
+
+describe("#228 step 4 — offered stories are all different (switch on only)", async () => {
+  const { verifiedStoriesFor } = await import("@/lib/ai/orchestrator/mythologyEngine");
+  const { checkedStoryIdentity } = await import("@/lib/imotara/replyVariety");
+  it.each(["en", "es", "zh", "ar", "ru", "ja", "he"])("%s: no two offered stories share a story, over 300 seeds", (lang) => {
+    for (let seed = 0; seed < 300; seed++) {
+      const list = verifiedStoriesFor(lang, seed, [], { wholeWord: true, keepCount: true, distinct: checkedStoryIdentity })!;
+      const keys = list.flatMap((v) => checkedStoryIdentity(v.text));
+      expect(new Set(keys).size, `${lang} seed ${seed}`).toBe(keys.length);
+      // never fewer DIFFERENT stories than the old pick gave
+      const old = verifiedStoriesFor(lang, seed, []);
+      expect(list.length).toBeGreaterThanOrEqual(new Set(old!.map((v) => v.text)).size);
+    }
+  });
+  it("switch off: the old pick is unchanged (default options)", () => {
+    const a = verifiedStoriesFor("en", 11, ["Karna"]);
+    const b = verifiedStoriesFor("en", 11, ["Karna"], {});
+    expect(b).toEqual(a);
+  });
+  it("one story per chat: detected in any script", async () => {
+    const { storyAlreadyToldThisChat } = await import("@/lib/imotara/replyVariety");
+    expect(storyAlreadyToldThisChat(["That sounds hard.", "মহাভারতে অর্জুন বসে পড়েছিলেন।"])).toBe(true);
+    expect(storyAlreadyToldThisChat(["That sounds hard.", "What has been the hardest part?"])).toBe(false);
+  });
+});

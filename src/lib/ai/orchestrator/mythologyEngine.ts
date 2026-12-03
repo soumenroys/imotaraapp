@@ -605,7 +605,10 @@ export function verifiedStoriesFor(
     //   wholeWord — "rama" no longer hides every "Ramayana" story
     //   keepCount — if exclusions leave a feeling short, top it up from the excluded
     //               ones, so a person is NEVER offered fewer stories than before.
-    opts: { wholeWord?: boolean; keepCount?: boolean } = {},
+    //   distinct  — identity keys of a story; the offered stories are all DIFFERENT
+    //               (Nachiketa is in all four feelings; with a 5-story pool the two
+    //               picks for a feeling could even be the same story).
+    opts: { wholeWord?: boolean; keepCount?: boolean; distinct?: (text: string) => readonly string[] } = {},
 ): { theme: string; text: string }[] | null {
     // ✅ 26 Oct 2026: EVERY language now gets its own tradition's CHECKED pool.
     // Until then only English + the Indian languages did; Arabic, Urdu, Chinese,
@@ -614,6 +617,7 @@ export function verifiedStoriesFor(
     const pools = CULTURE_POOLS[LANG_PRIMARY[lang] ?? "indian"];
     const used = alreadyUsed.map((u) => u.toLowerCase());
     const out: { theme: string; text: string }[] = [];
+    const takenKeys = new Set<string>();
     (Object.keys(pools) as MythSignal[]).forEach((signal, k) => {
         const hit = (t: string, u: string) => {
             if (!u) return false;
@@ -627,8 +631,24 @@ export function verifiedStoriesFor(
             pool = [...pool, ...pools[signal].filter((t) => !pool.includes(t))].slice(0, Math.min(2, pools[signal].length));
         // ⚠️ TWO per feeling: with one, grief over a father was handed King
         // Bharata's deer as its only "sad" story — true, but a poor fit.
-        for (let j = 0; j < Math.min(2, pool.length); j++)
-            out.push({ theme: SIGNAL_THEME[signal], text: pool[(seed + k * 7 + j * 5) % pool.length]! });
+        if (!opts.distinct) {
+            for (let j = 0; j < Math.min(2, pool.length); j++)
+                out.push({ theme: SIGNAL_THEME[signal], text: pool[(seed + k * 7 + j * 5) % pool.length]! });
+            return;
+        }
+        // distinct: the usual two picks first, then the rest of the pool in order.
+        const first = (seed + k * 7) % pool.length;
+        const order = [first, (seed + k * 7 + 5) % pool.length, ...pool.map((_, i) => (first + 1 + i) % pool.length)];
+        let picked = 0;
+        for (const i of order) {
+            if (picked >= Math.min(2, pool.length)) break;
+            const text = pool[i]!;
+            const keys = opts.distinct(text);
+            if (out.some((o) => o.text === text) || keys.some((key) => takenKeys.has(key))) continue;
+            keys.forEach((key) => takenKeys.add(key));
+            out.push({ theme: SIGNAL_THEME[signal], text });
+            picked++;
+        }
     });
     return out;
 }

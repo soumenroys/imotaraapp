@@ -408,3 +408,17 @@ export function varietyPromptNote(record: unknown, sessionAssistantTexts: readon
     authors.length ? `- Quotes you already shared with this person: ${authors.join(", ")}. If a quote truly fits, choose a different author; no quote is fine.` : "",
   ].filter(Boolean).join("\n");
 }
+
+/** Identity keys of a CHECKED (English) story text — whole-word marker keys it contains. */
+export function checkedStoryIdentity(text: string): string[] {
+  const lt = String(text ?? "").toLowerCase();
+  return STORY_MARKERS.filter((m) => {
+    const esc = m.key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(^|[^\\p{L}\\p{N}])${esc}(?![\\p{L}\\p{N}])`, "u").test(lt);
+  }).map((m) => m.key);
+}
+
+/** #228 owner choice A (3 Dec 2026): at most ONE story per conversation. */
+export function storyAlreadyToldThisChat(sessionAssistantTexts: readonly string[]): boolean {
+  return sessionAssistantTexts.some((t) => detectStoryKeys(t).length > 0);
+}

@@ -22,6 +22,12 @@ const T = "reply_variety";
 const deep = PROMPT_CASES.find((c) => c.name === "en-deep-story")!;
 const bnStory = PROMPT_CASES.find((c) => c.name === "bn-story")!;
 const crisis = PROMPT_CASES.find((c) => c.name === "crisis")!;
+/** Signed in, two turns, no story told yet in this chat. */
+const noStoryYet = { name: "en-no-story-yet", signedIn: true, body: { lang: "en", messages: [
+  { role: "user" as const, content: "Work has been crushing me for weeks" },
+  { role: "assistant" as const, content: "Weeks of that wears anyone down. What has been the hardest part?" },
+  { role: "user" as const, content: "I feel like I'm never enough, no matter what I do" } ] } };
+const offered = (p: string) => p.split("\n").filter((l) => l.startsWith("CHECKED STORY "));
 
 /** Remove the two parts variety may change; everything else must be identical. */
 const withoutVarietyParts = (p: string) =>
@@ -92,20 +98,28 @@ describe("2. switch ON — only the story list and one surface line change", () 
     expect(on.indexOf("VARIETY WITH THIS PERSON")).toBeGreaterThan(on.indexOf("Full recent chat context"));
     expect(on.indexOf("VARIETY WITH THIS PERSON")).toBeLessThan(on.lastIndexOf("next reply — warm"));
   });
-  it("stories this person heard (any script, any visit) are not offered again", async () => {
+  it("owner A: ONE story per conversation — once told (any script), none is offered", async () => {
     fakeRows[T] = { record };
-    const on = await promptWith("on", deep);
-    const offered = on.split("\n").filter((l) => l.startsWith("CHECKED STORY "));
-    expect(offered.some((l) => /Arjuna|Nachiketa|Karna was born/.test(l))).toBe(false);
-    const bnOn = await promptWith("on", bnStory); // the earlier reply told অর্জুন in Bengali
-    expect(bnOn.split("\n").filter((l) => l.startsWith("CHECKED STORY ")).some((l) => /Arjuna/.test(l))).toBe(false);
-  });
-  it("never FEWER stories offered than with the switch off", async () => {
-    fakeRows[T] = { record };
-    for (const c of [deep, bnStory]) {
-      const n = (p: string) => p.split("\n").filter((l) => l.startsWith("CHECKED STORY ")).length;
-      expect(n(await promptWith("on", c))).toBeGreaterThanOrEqual(n(await promptWith(undefined, c)));
+    for (const c of [deep, bnStory]) { // English Arjuna / Bengali অর্জুন already told in this chat
+      const on = await promptWith("on", c);
+      expect(offered(on)).toEqual([]);
+      expect(on).toContain("The ONLY stories you may tell are the checked ones below"); // ⇒ none
+      expect(on).toContain("tell no story");
     }
+  });
+  it("before any story: what this person heard on other days is not offered again", async () => {
+    fakeRows[T] = { record };
+    const on = offered(await promptWith("on", noStoryYet));
+    expect(on.length).toBeGreaterThan(0);
+    expect(on.some((l) => /Arjuna|Nachiketa/.test(l))).toBe(false);
+  });
+  it("before any story: never FEWER offered than with the switch off, and all different", async () => {
+    const { checkedStoryIdentity } = await import("@/lib/imotara/replyVariety");
+    fakeRows[T] = { record };
+    const on = offered(await promptWith("on", noStoryYet));
+    expect(on.length).toBeGreaterThanOrEqual(offered(await promptWith(undefined, noStoryYet)).length);
+    const keys = on.flatMap((l) => checkedStoryIdentity(l.replace(/^CHECKED STORY \d+ \(fits: [^)]*\): /, "")));
+    expect(new Set(keys).size).toBe(keys.length);
   });
   it("'Rama' no longer hides the Ramayana stories (whole names)", async () => {
     const { verifiedStoriesFor } = await import("@/lib/ai/orchestrator/mythologyEngine");

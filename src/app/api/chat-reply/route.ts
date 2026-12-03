@@ -23,7 +23,7 @@ import { repairScriptSlips } from "@/lib/imotara/scriptSlipRepair";
 import { isClosureMessage } from "@/lib/imotara/closureIntent";
 import { isCrisisTier2, LONELY_WANTS_COMPANY_REGEX, straightApostrophes } from "@/lib/emotion/keywordMaps";
 import { verifiedStoriesFor } from "@/lib/ai/orchestrator/mythologyEngine";
-import { varietyStoryKeys, varietyPromptNote, type VarietyRecord } from "@/lib/imotara/replyVariety";
+import { varietyStoryKeys, varietyPromptNote, checkedStoryIdentity, storyAlreadyToldThisChat, type VarietyRecord } from "@/lib/imotara/replyVariety";
 import { isReplyVarietyOn, loadVarietyRecord, saveReplyUsage, type VarietyDb } from "@/lib/imotara/replyVarietyStore";
 import { deriveAnalyticsEmotion } from "@/lib/emotion/analyticsEmotion";
 
@@ -926,10 +926,15 @@ export async function POST(req: Request) {
     const lastUserText = [...allMessages].reverse().find((m) => m?.role === "user")?.content ?? "";
     const varietyRecord = varietyOn ? await varietyLoad : null;
     const verifiedStories = varietyOn
-      // #228: this chat's stories (any script) + this person's last 30 days; whole names; never fewer offered.
-      ? verifiedStoriesFor(resolvedLang || "en", String(lastUserText).length * 31 + allMessages.length,
-          [...new Set([...usedFigures.map((f) => f.toLowerCase()), ...varietyStoryKeys(varietyRecord, assistantTexts)])],
-          { wholeWord: true, keepCount: true })
+      // #228 (owner A, 3 Dec): ONE story per conversation — once told, none is offered
+      // (the prompt's own rule "the ONLY stories you may tell are the checked ones below"
+      // then means none). Otherwise: this chat's stories (any script) + this person's last
+      // 30 days left out; whole names; never fewer offered; all different.
+      ? (storyAlreadyToldThisChat(assistantTexts) || usedFigures.length > 0
+          ? []
+          : verifiedStoriesFor(resolvedLang || "en", String(lastUserText).length * 31 + allMessages.length,
+              varietyStoryKeys(varietyRecord, assistantTexts),
+              { wholeWord: true, keepCount: true, distinct: checkedStoryIdentity }))
       : verifiedStoriesFor(resolvedLang || "en", String(lastUserText).length * 31 + allMessages.length, usedFigures);
 
     if (isCrisisAdjacent) {

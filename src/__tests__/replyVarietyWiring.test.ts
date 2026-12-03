@@ -24,15 +24,16 @@ const bnStory = PROMPT_CASES.find((c) => c.name === "bn-story")!;
 const crisis = PROMPT_CASES.find((c) => c.name === "crisis")!;
 /** Signed in, two turns, no story told yet in this chat. */
 const noStoryYet = { name: "en-no-story-yet", signedIn: true, body: { lang: "en", messages: [
-  { role: "user" as const, content: "Work has been crushing me for weeks" },
+  { role: "user" as const, content: "Work has been so stressful, I'm exhausted every night" },
   { role: "assistant" as const, content: "Weeks of that wears anyone down. What has been the hardest part?" },
-  { role: "user" as const, content: "I feel like I'm never enough, no matter what I do" } ] } };
+  { role: "user" as const, content: "I feel hopeless, like I'm never enough, no matter what I do" } ] } };
 const offered = (p: string) => p.split("\n").filter((l) => l.startsWith("CHECKED STORY "));
 
 /** Remove the two parts variety may change; everything else must be identical. */
 const withoutVarietyParts = (p: string) =>
   p.split("\n").filter((l) => !l.startsWith("CHECKED STORY ")).join("\n")
-    .replace(/VARIETY WITH THIS PERSON[^\n]*\n(?:- [^\n]*\n?)*/g, "");
+    .replace(/VARIETY WITH THIS PERSON[^\n]*\n(?:- [^\n]*\n?)*/g, "")
+    .replace(/ENDING FOR THIS REPLY[^\n]*\n?/g, "");
 
 const record = {
   v: 1,
@@ -134,6 +135,35 @@ describe("2. switch ON — only the story list and one surface line change", () 
     expect(ramayanaOthers(old)).toBe(0);           // the old bug: all hidden
     expect(ramayanaOthers(fixed)).toBe(2);         // Sita + Hanuman back (Dasharatha's story names Rama ⇒ rightly out)
     expect(fixed.some((t) => /^In the Ramayana, Rama lived/.test(t))).toBe(false); // the Rama story itself stays out
+  });
+});
+
+describe("2b. the ending (owner A, step 5)", () => {
+  const endingLine = (p: string) => p.split("\n").find((l) => l.startsWith("ENDING FOR THIS REPLY")) ?? "";
+  it("a deeper chat gets ONE ending line, after the safety reminder, before the final instruction", async () => {
+    fakeRows[T] = { record };
+    const on = await promptWith("on", noStoryYet);
+    expect(on.split("\n").filter((l) => l.startsWith("ENDING FOR THIS REPLY"))).toHaveLength(1);
+    expect(on.indexOf("ENDING FOR THIS REPLY")).toBeLessThan(on.lastIndexOf("next reply — warm"));
+    expect(on.indexOf("ENDING FOR THIS REPLY")).toBeGreaterThan(on.indexOf("Full recent chat context"));
+  });
+  it("the previous reply ended with a question ⇒ this one is not told to ask one", async () => {
+    const on = await promptWith("on", noStoryYet); // "What has been the hardest part?"
+    expect(endingLine(on)).not.toMatch(/end with ONE open, gentle question/);
+  });
+  it("no ending line for a goodbye, light chat or crisis", async () => {
+    for (const name of ["closure", "casual", "crisis"]) {
+      const c = PROMPT_CASES.find((x) => x.name === name)!;
+      expect(endingLine(await promptWith("on", { ...c, signedIn: true })), name).toBe("");
+    }
+  });
+  it("the chosen ending is saved (label only) so the next visit gets a different one", async () => {
+    process.env.IMOTARA_REPLY_VARIETY = "on";
+    await runChatReply(noStoryYet.body, { signedIn: true });
+    await vi.waitFor(() => expect(fakeWrites.some((w) => w.table === T)).toBe(true));
+    const row = fakeWrites.find((w) => w.table === T)!.row as { record: { ending: { k: string }[] } };
+    expect(row.record.ending).toHaveLength(1);
+    expect(["question", "reflection", "step"]).toContain(row.record.ending[0]!.k);
   });
 });
 

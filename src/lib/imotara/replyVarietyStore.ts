@@ -15,6 +15,7 @@ import {
   recordReplyUsage,
   sanitiseVarietyRecord,
   type VarietyRecord,
+  type ReplyEnding,
 } from "@/lib/imotara/replyVariety";
 
 export const REPLY_VARIETY_TABLE = "reply_variety";
@@ -78,10 +79,11 @@ export async function saveReplyUsage(
   previous: VarietyRecord | null,
   replyText: string,
   now: number = Date.now(),
+  ending?: ReplyEnding | null,
 ): Promise<VarietyRecord | null> {
   if (!userId || !UUID.test(userId) || !String(replyText ?? "").trim()) return null;
   try {
-    const record = recordReplyUsage(previous, replyText, now);
+    const record = recordReplyUsage(previous, replyText, now, ending);
     const { error } = await db
       .from(REPLY_VARIETY_TABLE)
       .upsert({ user_id: userId, record, updated_at: new Date(now).toISOString() }, { onConflict: "user_id" });

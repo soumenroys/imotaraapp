@@ -23,7 +23,7 @@ import { repairScriptSlips } from "@/lib/imotara/scriptSlipRepair";
 import { isClosureMessage } from "@/lib/imotara/closureIntent";
 import { isCrisisTier2, LONELY_WANTS_COMPANY_REGEX, straightApostrophes } from "@/lib/emotion/keywordMaps";
 import { verifiedStoriesFor } from "@/lib/ai/orchestrator/mythologyEngine";
-import { varietyStoryKeys, varietyPromptNote, checkedStoryIdentity, storyAlreadyToldThisChat, type VarietyRecord } from "@/lib/imotara/replyVariety";
+import { varietyStoryKeys, varietyPromptNote, checkedStoryIdentity, storyAlreadyToldThisChat, chooseReplyEnding, replyEndingNote, type VarietyRecord } from "@/lib/imotara/replyVariety";
 import { isReplyVarietyOn, loadVarietyRecord, saveReplyUsage, type VarietyDb } from "@/lib/imotara/replyVarietyStore";
 import { deriveAnalyticsEmotion } from "@/lib/emotion/analyticsEmotion";
 
@@ -936,6 +936,11 @@ export async function POST(req: Request) {
               varietyStoryKeys(varietyRecord, assistantTexts),
               { wholeWord: true, keepCount: true, distinct: checkedStoryIdentity }))
       : verifiedStoriesFor(resolvedLang || "en", String(lastUserText).length * 31 + allMessages.length, usedFigures);
+    // #228 step 5 (owner A): the ENDING only, rotated in code — not for light chat or a goodbye
+    // (crisis already excluded by varietyOn). The chosen tool and every rule still win.
+    const replyEnding = varietyOn && arc.depth !== "light" && !isClosureIntent && !isLightCasual
+      ? chooseReplyEnding(varietyRecord, assistantTexts, allMessages.filter((m) => m?.role === "user").length)
+      : null;
 
     if (isCrisisAdjacent) {
       const isMobile = (req.headers.get("Authorization") ?? "").startsWith("Bearer ");
@@ -3731,7 +3736,7 @@ export async function POST(req: Request) {
       // the only thing preventing it was `!isCrisisAdjacent` in a flag
       // computed 3,300 lines earlier. The precedence now lives with the text.
       safetyEndReminders({ isCrisisAdjacent, isLonelyOrWantsCompany, connectOffered }, "full"),
-      varietyOn ? varietyPromptNote(varietyRecord, assistantTexts) : "",
+      varietyOn ? [varietyPromptNote(varietyRecord, assistantTexts), replyEnding ? replyEndingNote(replyEnding) : ""].filter(Boolean).join("\n") : "",
       "Now write " + effectiveCompanionName + "'s next reply — warm, specific to what the user said, and feels like a natural continuation. CRITICAL: Always finish your last sentence completely — never end mid-sentence or mid-word.",
     ]
       .filter(Boolean)
@@ -3859,7 +3864,7 @@ export async function POST(req: Request) {
         scheduleAfterReply(async () => {
           // ⏱️ a stream cut off before its end must not keep this waiting: give up after 2 min (saves nothing).
           const text = await Promise.race([streamedReply, new Promise<string>((r) => setTimeout(() => r(""), 120_000))]);
-          await saveReplyUsage(getSupabaseAdmin() as unknown as VarietyDb, authedUserId, varietyRecord, text);
+          await saveReplyUsage(getSupabaseAdmin() as unknown as VarietyDb, authedUserId, varietyRecord, text, undefined, replyEnding);
         });
       }
       const readable = new ReadableStream({
@@ -4027,7 +4032,7 @@ export async function POST(req: Request) {
     // #228: record what this reply used — after it is sent, never on its path.
     if (varietyOn) {
       const savedText = finalText;
-      scheduleAfterReply(() => saveReplyUsage(getSupabaseAdmin() as unknown as VarietyDb, authedUserId, varietyRecord, savedText));
+      scheduleAfterReply(() => saveReplyUsage(getSupabaseAdmin() as unknown as VarietyDb, authedUserId, varietyRecord, savedText, undefined, replyEnding));
     }
 
     // Normal successful path (same response shape)

@@ -153,7 +153,7 @@ describe("per-person record (labels only, capped)", () => {
     expect(recentKeys(many, "quote", t0 + 60).length).toBe(VARIETY_LIMITS.perKind);
   });
   it("survives junk stored data", () => {
-    expect(sanitiseVarietyRecord("garbage", t0)).toEqual({ v: 1, story: [], quote: [], opener: [] });
+    expect(sanitiseVarietyRecord("garbage", t0)).toEqual({ v: 1, story: [], quote: [], opener: [], ending: [] });
     expect(sanitiseVarietyRecord({ story: [{ k: 5 }, { k: "arjuna", at: t0 }] }, t0).story).toEqual([{ k: "arjuna", at: t0 }]);
   });
 });
@@ -180,5 +180,32 @@ describe("#228 step 4 — offered stories are all different (switch on only)", a
     const { storyAlreadyToldThisChat } = await import("@/lib/imotara/replyVariety");
     expect(storyAlreadyToldThisChat(["That sounds hard.", "মহাভারতে অর্জুন বসে পড়েছিলেন।"])).toBe(true);
     expect(storyAlreadyToldThisChat(["That sounds hard.", "What has been the hardest part?"])).toBe(false);
+  });
+});
+
+describe("#228 step 5 — the ending rotates, nothing else", async () => {
+  const { chooseReplyEnding, replyEndingNote, endsWithQuestion, recordReplyUsage, REPLY_ENDINGS } = await import("@/lib/imotara/replyVariety");
+  const t0 = Date.UTC(2026, 11, 3);
+  it("detects a question ending in any script", () => {
+    for (const q of ["What feels heaviest?", "তোমার কী মনে হয়?", "क्या हुआ?", "ما الذي يثقل عليك؟", "你怎么看？", "Was denkst du?\u201d"]) expect(endsWithQuestion(q), q).toBe(true);
+    for (const n of ["That makes sense.", "এটা স্বাভাবিক।", "Take one slow breath."]) expect(endsWithQuestion(n), n).toBe(false);
+  });
+  it("never the ending this person got last time", () => {
+    for (const last of REPLY_ENDINGS) {
+      const rec = recordReplyUsage(null, "ok", t0 - 1000, last);
+      for (let turn = 0; turn < 12; turn++) expect(chooseReplyEnding(rec, [], turn, t0)).not.toBe(last);
+    }
+  });
+  it("never a question right after a reply that ended with one", () => {
+    for (let turn = 0; turn < 12; turn++) expect(chooseReplyEnding(null, ["How long has it felt like this?"], turn, t0)).not.toBe("question");
+  });
+  it("all three endings come up across turns", () => {
+    const seen = new Set(Array.from({ length: 9 }, (_, t) => chooseReplyEnding(null, [], t, t0)));
+    expect([...seen].sort()).toEqual(["question", "reflection", "step"]);
+  });
+  it("the line defers to the tool and every rule; a step repeats the grief/flood/crisis guard", () => {
+    for (const e of REPLY_ENDINGS) expect(replyEndingNote(e)).toMatch(/only if your chosen tool does not already decide how the reply ends — the tool and every rule above win/);
+    expect(replyEndingNote("step")).toMatch(/never when they are grieving, flooded or in crisis/);
+    expect(replyEndingNote("reflection")).toMatch(/no advice and no question/);
   });
 });

@@ -330,16 +330,16 @@ export function openerKey(reply: string): string {
 // Per-person record — LABELS only (story keys, author names, opening words),
 // never the user's text. Capped by count and age.
 // ─────────────────────────────────────────────────────────────────────────────
-export type VarietyKind = "story" | "quote" | "opener";
+export type VarietyKind = "story" | "quote" | "opener" | "ending";
 export type VarietyEntry = { k: string; at: number };
 export type VarietyRecord = { v: 1 } & Record<VarietyKind, VarietyEntry[]>;
 
 export const VARIETY_LIMITS = { perKind: 20, maxAgeDays: 30 } as const;
-const KINDS: readonly VarietyKind[] = ["story", "quote", "opener"];
+const KINDS: readonly VarietyKind[] = ["story", "quote", "opener", "ending"];
 const DAY_MS = 86_400_000;
 
 export function emptyVarietyRecord(): VarietyRecord {
-  return { v: 1, story: [], quote: [], opener: [] };
+  return { v: 1, story: [], quote: [], opener: [], ending: [] };
 }
 
 /** Accept anything (stored JSON may be old, partial or tampered) and return a clean, capped record. */
@@ -370,13 +370,14 @@ function capRecord(rec: VarietyRecord, now: number): VarietyRecord {
 /** What one reply used, ready to record. */
 export function usageOfReply(reply: string): Record<VarietyKind, string[]> {
   const op = openerKey(reply);
-  return { story: detectStoryKeys(reply), quote: detectQuoteAuthors(reply), opener: op ? [op] : [] };
+  return { story: detectStoryKeys(reply), quote: detectQuoteAuthors(reply), opener: op ? [op] : [], ending: [] };
 }
 
 /** Add one reply's usage to a record (newest first, deduplicated, capped). Pure. */
-export function recordReplyUsage(record: unknown, reply: string, now: number = Date.now()): VarietyRecord {
+export function recordReplyUsage(record: unknown, reply: string, now: number = Date.now(), ending?: ReplyEnding | null): VarietyRecord {
   const rec = sanitiseVarietyRecord(record, now);
   const used = usageOfReply(reply);
+  if (ending && (REPLY_ENDINGS as readonly string[]).includes(ending)) used.ending = [ending];
   for (const kind of KINDS) for (const k of used[kind]) rec[kind].push({ k: k.slice(0, 64), at: now });
   return capRecord(rec, now);
 }
@@ -421,4 +422,40 @@ export function checkedStoryIdentity(text: string): string[] {
 /** #228 owner choice A (3 Dec 2026): at most ONE story per conversation. */
 export function storyAlreadyToldThisChat(sessionAssistantTexts: readonly string[]): boolean {
   return sessionAssistantTexts.some((t) => detectStoryKeys(t).length > 0);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// #228 step 5 (owner A, 3 Dec 2026) — vary only the ENDING of a reply, in code.
+// ⛔ Acknowledgement first and the chosen tool are untouched: the line says the
+// tool and every rule above win. Never used on crisis turns (route), goodbyes or
+// light chat (route), and "a small step" repeats the existing grief/flood guard.
+// ─────────────────────────────────────────────────────────────────────────────
+export const REPLY_ENDINGS = ["question", "reflection", "step"] as const;
+export type ReplyEnding = (typeof REPLY_ENDINGS)[number];
+
+/** Did this reply end with a question mark (any script)? */
+export function endsWithQuestion(reply: string): boolean {
+  return /[?？؟;՞]\s*["'”’»)\]]*\s*$/u.test(String(reply ?? "").trim());
+}
+
+/**
+ * Choose this reply's ending: never the one this person got last time, never a
+ * question right after a reply that ended with one; rotated by turn number.
+ */
+export function chooseReplyEnding(record: unknown, sessionAssistantTexts: readonly string[], userTurnCount: number, now: number = Date.now()): ReplyEnding {
+  const lastRecorded = recentKeys(record, "ending", now)[0];
+  const lastReply = sessionAssistantTexts[sessionAssistantTexts.length - 1] ?? "";
+  let options: ReplyEnding[] = REPLY_ENDINGS.filter((e) => e !== lastRecorded);
+  if (endsWithQuestion(lastReply)) options = options.filter((e) => e !== "question");
+  if (!options.length) options = ["reflection"];
+  return options[Math.abs(userTurnCount) % options.length]!;
+}
+
+export function replyEndingNote(ending: ReplyEnding): string {
+  const how: Record<ReplyEnding, string> = {
+    question: "end with ONE open, gentle question about what they shared.",
+    reflection: "end with a short, warm reflection — no advice and no question.",
+    step: "end with ONE small, concrete step they could take — but never when they are grieving, flooded or in crisis; then end with a warm close instead.",
+  };
+  return `ENDING FOR THIS REPLY (only if your chosen tool does not already decide how the reply ends — the tool and every rule above win): ${how[ending]}`;
 }

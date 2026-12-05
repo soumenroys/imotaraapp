@@ -27,6 +27,8 @@
 // falls back to the original romanized text, so this can only ever match
 // or improve on today's behavior, never make it worse.
 
+import { modelRequestFields, sendWithModelChain } from "@/lib/imotara/openaiModelChain";
+
 export const TTS_TRANSLITERATION_LANGS = new Set(["bn", "gu", "te", "kn", "ml", "ur", "or"]);
 
 const LANG_NAME: Record<string, string> = {
@@ -82,20 +84,24 @@ Rules:
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 10_000);
   try {
-    const res = await fetch(`${openAIBaseUrl()}/v1/chat/completions`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-      signal: ctrl.signal,
-      body: JSON.stringify({
-        model: process.env.IMOTARA_AI_MODEL || "gpt-4.1-mini",
-        temperature: 0,
-        messages: [
-          { role: "system", content: system },
-          { role: "user", content: text },
-        ],
+    // Owner 5 Dec 2026: a retired model moves on to the next one set in advance (openaiModelChain).
+    // gpt-4.x keeps temperature 0 as before; the 4000 cap is far above any reply's length.
+    const res = await sendWithModelChain((model) =>
+      fetch(`${openAIBaseUrl()}/v1/chat/completions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+        signal: ctrl.signal,
+        body: JSON.stringify({
+          model,
+          ...modelRequestFields(model, 4000, 0),
+          messages: [
+            { role: "system", content: system },
+            { role: "user", content: text },
+          ],
+        }),
       }),
-    });
-    if (!res.ok) return null;
+    );
+    if (!res || !res.ok) return null;
     const data = await res.json();
     const result: string = data?.choices?.[0]?.message?.content?.trim() ?? "";
     if (!result) return null;

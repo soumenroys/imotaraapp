@@ -12,6 +12,7 @@
 
 import { endCleanly } from "@/lib/imotara/response/endCleanly";
 import { alertKindForOpenAIError } from "./openaiAlertKind";
+import { currentOpenAIModel, isModelRetiredError, markOpenAIModelRetired, modelRequestFields } from "./openaiModelChain";
 import { aiKeyFor, type AIFeature } from "@/lib/imotara/aiKeys";
 
 import nodemailer from "nodemailer";
@@ -158,13 +159,14 @@ const GEMINI_MIN_OUTPUT_TOKENS = 1200;
 // "total outage" alert inside the same 5-minute window — so the one state
 // worth waking up for (no working engine, users receiving canned templates)
 // was the state least likely to ever be reported.
-type AlertKind = "openai_down" | "openai_slow" | "total_outage" | "gemini_model_retired";
+type AlertKind = "openai_down" | "openai_slow" | "total_outage" | "gemini_model_retired" | "openai_model_retired";
 
 const _lastAlertAt: Record<AlertKind, number> = {
   openai_down: 0,
   openai_slow: 0,
   total_outage: 0,
   gemini_model_retired: 0,
+  openai_model_retired: 0,
 };
 
 // #117: an abort/timeout is "slow", not "down" ⇒ ./openaiAlertKind.ts
@@ -488,7 +490,8 @@ async function callImotaraAIPrimary(
   options: CallImotaraAIOptions = {},
 ): Promise<ImotaraAIResponse> {
   const apiKey = aiKeyFor("openai", options.feature);
-  const model = process.env.IMOTARA_AI_MODEL || "gpt-4.1-mini";
+  // Owner 5 Dec 2026: the in-use model, or the next one chosen in advance once it is retired.
+  const model = currentOpenAIModel();
 
   // A missing OPENAI_API_KEY used to return empty text immediately, with no
   // Gemini attempt and no alert — while streamImotaraAI, for the identical
@@ -500,6 +503,10 @@ async function callImotaraAIPrimary(
     void sendOutageAlert("OPENAI_API_KEY not set — falling back to Gemini", "openai_down");
     // No OpenAI at all ⇒ Gemini is the PRIMARY here, not a fallback, so it
     // gets the primary slice rather than a leftover.
+    return callGeminiAI(prompt, { ...options, abortMs: planBudget(options.clientBudgetMs).primaryMs });
+  }
+  if (!model) {
+    void sendOutageAlert("Every configured OpenAI model is retired — Gemini backup is answering", "openai_model_retired");
     return callGeminiAI(prompt, { ...options, abortMs: planBudget(options.clientBudgetMs).primaryMs });
   }
 
@@ -563,8 +570,7 @@ async function callImotaraAIPrimary(
           { role: "system", content: systemPrompt },
           { role: "user", content: prompt },
         ],
-        max_tokens: maxTokens,
-        temperature,
+        ...modelRequestFields(model, maxTokens, temperature),
         prompt_cache_key: promptCacheKey(options.feature),
       }),
       signal: controller.signal,
@@ -582,7 +588,17 @@ async function callImotaraAIPrimary(
         errText.slice(0, 400),
       );
       const openaiReason = `HTTP ${response.status}: ${errText.slice(0, 200)}`;
-      void sendOutageAlert(openaiReason);
+      // Owner 5 Dec 2026: "this model no longer exists" ⇒ move to the next model chosen in advance.
+      if (isModelRetiredError(response.status, errText)) {
+        const next = markOpenAIModelRetired(model);
+        void sendOutageAlert(
+          `OpenAI model "${model}" is retired — ${next ? `switched to "${next}"` : "no next model is set, so the Gemini backup is answering"}. ${openaiReason}`,
+          "openai_model_retired",
+        );
+        if (next) return callImotaraAIPrimary(prompt, { ...options, abortMs: remainingBudgetMs(Date.now() - tStart) });
+      } else {
+        void sendOutageAlert(openaiReason);
+      }
       if (!plan.fallbackEnabled || options.noFallback) {
         // Budget decision, not an outage: the client will not wait long enough
         // for a second engine, so attempting one would burn money on a reply
@@ -940,6 +956,8 @@ async function sendOutageAlert(
   const logLine =
     kind === "total_outage"
       ? `[imotara][alert] TOTAL OUTAGE — no working AI engine (OpenAI and Gemini both failed). Users are getting template replies. Reason: ${reason}`
+      : kind === "openai_model_retired"
+        ? `[imotara][alert] OpenAI reply model retired — moved to the next model set in advance. Update IMOTARA_AI_MODEL. Reason: ${reason}`
       : kind === "gemini_model_retired"
         ? `[imotara][alert] Gemini model retired — rolling alias took over. Update GEMINI_MODEL. Reason: ${reason}`
         : kind === "openai_slow"
@@ -981,6 +999,8 @@ async function sendOutageAlert(
       to: "info@imotara.com",
       subject: isTotal
         ? "🚨 CRITICAL: No working AI engine — users are getting template replies"
+        : kind === "openai_model_retired"
+          ? "🟠 ACTION NEEDED: OpenAI reply model retired — moved to the next model; update IMOTARA_AI_MODEL"
         : kind === "gemini_model_retired"
           ? "🟠 ACTION NEEDED: Gemini model retired — update GEMINI_MODEL"
           : kind === "openai_slow"
@@ -993,6 +1013,22 @@ async function sendOutageAlert(
            waiting and the <strong>Gemini backup</strong> (${GEMINI_MODEL}) answered instead.</p>
         <p><strong>This is not an outage.</strong> OpenAI answered with no error; the
            person still got a real reply. Nothing to do unless these arrive often.</p>
+        <p><strong>Reason:</strong> ${reason.replace(/</g, "&lt;")}</p>
+        <p><strong>Time (UTC):</strong> ${new Date().toISOString()}</p>
+        <hr>
+        <p style="color:#888;font-size:12px;">
+          Alerts are throttled to one per 5 minutes per kind per server instance.
+        </p>
+      `
+        : kind === "openai_model_retired"
+        ? `
+        <h2 style="color:#cc7000;">🟠 OpenAI reply model retired</h2>
+        <p>OpenAI answered that the reply model no longer exists, so Imotara moved
+           <strong>automatically</strong> to the next model set in advance
+           (<code>IMOTARA_AI_MODEL_NEXT</code>; if none was left, the Gemini backup answers).</p>
+        <p><strong>Users still get replies.</strong> But the new model has not had our
+           22-language quality check, so please: run the quality test, then set
+           <code>IMOTARA_AI_MODEL</code> in Vercel to the model you choose and redeploy.</p>
         <p><strong>Reason:</strong> ${reason.replace(/</g, "&lt;")}</p>
         <p><strong>Time (UTC):</strong> ${new Date().toISOString()}</p>
         <hr>
@@ -1400,8 +1436,10 @@ async function* streamImotaraAIPrimary(
   options: CallImotaraAIOptions = {},
 ): AsyncGenerator<string, void, unknown> {
   const apiKey = aiKeyFor("openai", options.feature);
-  const model = process.env.IMOTARA_AI_MODEL || "gpt-4.1-mini";
-  if (!apiKey) {
+  // Owner 5 Dec 2026: the in-use model, or the next one chosen in advance once it is retired.
+  const model = currentOpenAIModel();
+  if (!apiKey || !model) {
+    if (apiKey) void sendOutageAlert("Every configured OpenAI model is retired — Gemini backup is answering", "openai_model_retired");
     yield* streamGeminiAI(prompt, options);
     return;
   }
@@ -1443,8 +1481,7 @@ async function* streamImotaraAIPrimary(
           { role: "system", content: systemPrompt },
           { role: "user", content: prompt },
         ],
-        max_tokens: maxTokens,
-        temperature,
+        ...modelRequestFields(model, maxTokens, temperature),
         stream: true,
         prompt_cache_key: promptCacheKey(options.feature),
         // #231: one extra final chunk with token counts (choices: []) — no words, read below.
@@ -1457,7 +1494,21 @@ async function* streamImotaraAIPrimary(
 
     if (!response.ok || !response.body) {
       console.error(`[imotara][aiClient] stream HTTP ${response.status} or missing body`);
-      void sendOutageAlert(`Streaming HTTP ${response.status}`);
+      // Owner 5 Dec 2026: "this model no longer exists" ⇒ move to the next model chosen in advance.
+      const errText = response.ok ? "" : await safeReadText(response);
+      if (!response.ok && isModelRetiredError(response.status, errText)) {
+        const next = markOpenAIModelRetired(model);
+        void sendOutageAlert(
+          `OpenAI model "${model}" is retired (streaming) — ${next ? `switched to "${next}"` : "no next model is set, so the Gemini backup is answering"}. HTTP ${response.status}: ${errText.slice(0, 200)}`,
+          "openai_model_retired",
+        );
+        if (next) {
+          yield* streamImotaraAIPrimary(prompt, { ...options, abortMs: remainingBudgetMs(Date.now() - tStart) });
+          return;
+        }
+      } else {
+        void sendOutageAlert(`Streaming HTTP ${response.status}`);
+      }
       if (!plan.fallbackEnabled || options.noFallback) {
         console.warn(
           "[imotara][aiClient] stream fallback skipped — client budget " +

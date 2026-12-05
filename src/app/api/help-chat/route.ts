@@ -10,6 +10,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { retrieveHelpContext } from "@/lib/help/helpSearch";
 import { checkIpRateLimit, getClientIp } from "@/lib/imotara/ipRateLimit";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
+import { modelRequestFields, sendWithModelChain } from "@/lib/imotara/openaiModelChain";
 
 const MAX_QUESTION_CHARS = 600;
 const MAX_HISTORY_TURNS = 6;
@@ -116,7 +117,6 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const model = process.env.IMOTARA_AI_MODEL || "gpt-4.1-mini";
   const baseUrl = (process.env.IMOTARA_OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "");
 
   const messages = [
@@ -132,17 +132,20 @@ export async function POST(req: NextRequest) {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 25_000);
-    const res = await fetch(`${baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({ model, messages, temperature: 0.3, max_tokens: 700 }),
-      signal: controller.signal,
-    }).finally(() => clearTimeout(timer));
+    // Owner 5 Dec 2026: a retired model moves on to the next one set in advance (openaiModelChain).
+    const res = await sendWithModelChain((model) =>
+      fetch(`${baseUrl}/chat/completions`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({ model, messages, ...modelRequestFields(model, 700, 0.3) }),
+        signal: controller.signal,
+      }),
+    ).finally(() => clearTimeout(timer));
 
-    if (!res.ok) {
+    if (!res || !res.ok) {
       return NextResponse.json(
         { ok: false, error: "The help assistant is temporarily unavailable. Please try again shortly." },
         { status: 502 }

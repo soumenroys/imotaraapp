@@ -95,7 +95,15 @@ describe("🔴 the PRIMARY reply path keeps its sampling temperature", () => {
       .filter((b) => /messages:/.test(b));
     // one for callImotaraAIPrimary, one for streamImotaraAIPrimary
     expect(chatBodies.length).toBeGreaterThanOrEqual(2);
-    for (const body of chatBodies) expect(body).toMatch(/temperature,/);
+    // 5 Dec 2026 (owner A, model retirement): the body now sends the model-specific fields
+    // through modelRequestFields(model, maxTokens, temperature) — gpt-4.x still gets
+    // `temperature` (checked on the real request in openaiModelRetirement.test.ts and below).
+    for (const body of chatBodies) expect(body).toMatch(/temperature,|modelRequestFields\(model, maxTokens, temperature\)/);
+  });
+
+  it("modelRequestFields keeps temperature for the gpt-4.x reply model", async () => {
+    const { modelRequestFields } = await import("@/lib/imotara/openaiModelChain");
+    expect(modelRequestFields("gpt-4.1", 350, 0.7)).toMatchObject({ temperature: 0.7 });
   });
 });
 

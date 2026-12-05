@@ -6,7 +6,7 @@ export const metadata = {
   alternates: { canonical: "https://www.imotara.com/terms" },
   title: brandTitle("Terms of Service — Imotara"),
   description:
-    "The terms that govern your use of Imotara — responsibilities, disclaimers, and legal basics.",
+    "The terms for using Imotara: the minimum age is 13, and anyone under 18 needs a parent or guardian's consent. Also responsibilities, disclaimers and legal basics.",
 };
 
 export default function TermsPage() {
@@ -30,9 +30,14 @@ export default function TermsPage() {
       </section>
 
       {/* 1) Eligibility & Accounts */}
-      <section className="mt-8 imotara-glass-soft rounded-2xl p-6 shadow-md backdrop-blur-md">
+      {/* id="age": people search "Imotara age requirement" (Search Console,
+          5 Dec 2026) — the privacy page links here. */}
+      <section
+        id="age"
+        className="mt-8 imotara-glass-soft rounded-2xl p-6 shadow-md backdrop-blur-md"
+      >
         <h2 className="text-xl font-medium text-zinc-50">
-          1) Eligibility &amp; Accounts
+          1) Age requirement, eligibility &amp; accounts
         </h2>
         <p className="mt-3 text-sm leading-7 text-zinc-300">
           <strong className="font-medium text-zinc-100">

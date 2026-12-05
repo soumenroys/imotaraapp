@@ -249,6 +249,8 @@ export const ANSWER_PAGES: Record<AnswerSlug, AnswerPage> = {
             "racing thoughts before sleep",
             "cant sleep mind wont stop",
             "how to quiet your mind at bedtime",
+            "why do i overthink at night",
+            "how to stop racing thoughts at night",
         ],
         sections: [
             {
@@ -263,6 +265,16 @@ export const ANSWER_PAGES: Record<AnswerSlug, AnswerPage> = {
                 body: [
                     "Instructing yourself not to think about something requires monitoring whether you have stopped — which is thinking about it. Then you get annoyed at still being awake, and the annoyance is a second problem on top of the first.",
                     "Most of the distress of a sleepless night is not the thoughts. It is the arithmetic: how little sleep is left, how bad tomorrow will be.",
+                ],
+            },
+            {
+                // 🔑 5 Dec 2026, Search Console: "how to stop overthinking at night"
+                // 117 impressions in 3 months at position ~49 — the page was found
+                // but judged thin. This section answers the "how" before bedtime.
+                heading: "Give the worrying a time earlier in the evening",
+                body: [
+                    "Some thoughts only show up at night because night is the first time they get a turn. Giving them a turn earlier works better than refusing them later: fifteen minutes in the early evening, with a pen, where the only job is to worry on purpose and write down what comes.",
+                    "When the same thought arrives in bed, you can tell it, honestly, that it already had its time and has a place on the page. That is different from pushing it away. Give it a couple of weeks of doing this most days before you judge whether it helps.",
                 ],
             },
             {
@@ -283,6 +295,7 @@ export const ANSWER_PAGES: Record<AnswerSlug, AnswerPage> = {
         tryNow: [
             "Do a brain-dump an hour before bed — everything unresolved, in a list, no solutions required. The point is that the thought stops needing to hold itself open.",
             "If something has a next action, write the next action and nothing more. 'Email the landlord' is enough.",
+            "Pick fifteen minutes in the early evening as worry time. When a thought turns up in bed, remind yourself it has a slot tomorrow.",
             "In bed, give attention something dull to hold: counting backwards from 300 in threes, or describing a familiar walk in detail.",
             "Stop doing the arithmetic. Lying awake rested is not nothing, and one bad night is survivable — the panic about tomorrow costs more than the lost hour.",
         ],
@@ -456,6 +469,7 @@ export const ANSWER_PAGES: Record<AnswerSlug, AnswerPage> = {
         related: [
             { href: "/compare/ai-companion-vs-therapy", label: "Is a companion app the same as therapy?" },
             { href: "/answers/crying-for-no-reason", label: "Crying for no reason?" },
+            { href: "/answers/overthinking-before-sleep", label: "Overthinking at night" },
         ],
     },
 

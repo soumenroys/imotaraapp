@@ -11,7 +11,7 @@ export const metadata = {
   alternates: { canonical: "https://www.imotara.com/privacy" },
   title: brandTitle("Privacy Policy — Imotara"),
   description:
-    "How Imotara collects, stores, and protects your data — with consent, clarity, and control.",
+    "How Imotara collects, stores, and protects your data — with consent, clarity, and control. Imotara is for people aged 13 and over; under 18 needs a parent or guardian's consent.",
 };
 
 // Build label shown in privacy page footer — always read from package.json
@@ -405,11 +405,19 @@ export default function PrivacyPage() {
 
           {/* Children */}
           <section className="imotara-glass-soft rounded-2xl p-6 shadow-md backdrop-blur-md">
-            <h2 className="text-xl font-medium text-zinc-50">Children</h2>
+            <h2 className="text-xl font-medium text-zinc-50">Children and age</h2>
             <p className="mt-3 text-sm leading-7 text-zinc-300">
               Imotara is not directed to children under 13. If you believe a child has
               provided personal data, please contact us and we will take steps to delete
               it.
+            </p>
+            <p className="mt-3 text-sm leading-7 text-zinc-300">
+              The minimum age to use Imotara is 13. Anyone under 18 may use it only with
+              a parent or guardian&apos;s consent. The full rule is in{" "}
+              <Link href="/terms#age" className="underline underline-offset-2 hover:text-zinc-100">
+                the Terms of Service
+              </Link>
+              .
             </p>
           </section>
 
@@ -515,7 +523,7 @@ export default function PrivacyPage() {
               here and, when appropriate, notify you in-app or via email.
             </p>
             <p className="mt-2 text-xs text-zinc-400">
-              Effective date: Nov 1, 2025 • Last updated: Dec 1, 2026
+              Effective date: Nov 1, 2025 • Last updated: Dec 5, 2026
             </p>
           </section>
 

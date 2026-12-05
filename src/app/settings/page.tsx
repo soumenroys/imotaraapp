@@ -839,7 +839,7 @@ function ToneAndContextTile() {
                             <input
                                 value={userName}
                                 onChange={(e) => setUserName(e.target.value)}
-                                placeholder="e.g., Soumen"
+                                placeholder="e.g., Sam"
                                 maxLength={USER_NAME_MAX}
                                 onFocus={() => setUserNameFocused(true)}
                                 onBlur={() => setUserNameFocused(false)}

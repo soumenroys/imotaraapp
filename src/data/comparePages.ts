@@ -248,9 +248,11 @@ export const COMPARE_PAGES: Record<CompareSlug, ComparePage> = {
 
     "free-vs-paid-mental-health-apps": {
         slug: "free-vs-paid-mental-health-apps",
-        question: "Do you have to pay for a mental health app?",
+        // 🔑 5 Dec 2026, Search Console: still positions 58–74 for the cost searches — the title said
+        // "cost" but the heading and the first answer did not. Google weighs those most.
+        question: "What does a mental health app cost, and do you have to pay?",
         shortAnswer:
-            "No. A genuinely useful free tier is possible, and you should be suspicious of any app that blocks a conversation mid-sentence to sell you something. Imotara's free tier is permanent: twenty cloud replies a day, unlimited on-device replies, and all 22 languages, with no card required.",
+            "Companion and self-help apps are usually free to start, with an optional flat monthly or yearly plan; apps that connect you with a human therapist or counsellor charge for that person's time, per session, and cost far more. You do not have to pay to get real use from an app: Imotara's free tier is permanent, with twenty cloud replies a day, unlimited on-device replies and all 22 languages, and no card required.",
         // 🔑 30 Oct 2026, Search Console: "mental health app cost / price",
         // "therapy app cost", "counselling app cost / price" — all shown at
         // positions 63–77, all landing on a page that never said "cost".
@@ -262,6 +264,9 @@ export const COMPARE_PAGES: Record<CompareSlug, ComparePage> = {
             "mental health app price",
             "therapy app cost",
             "counselling app cost",
+            "counselling app price",
+            "counseling app cost",
+            "flat fee mental health app",
             "free mental health app",
             "mental health app no subscription",
             "mental health app without paying",
@@ -282,6 +287,13 @@ export const COMPARE_PAGES: Record<CompareSlug, ComparePage> = {
                 body: [
                     "There are broadly three kinds of price. Self-help and companion apps are usually free to start, with a paid plan charged monthly or yearly. Apps that connect you with a human therapist or counsellor charge for that person's time, per session or in bundles, which is why they cost far more. And some services are free because someone else pays — a government, a charity, or an advertiser.",
                     "These are different things, not cheaper and dearer versions of the same thing. If what you need is therapy, a cheaper app is not a substitute for it, and the price worth comparing is that of the human service. " + NOT_THERAPY + " Its free tier is permanent. Imotara Plus is one monthly or yearly plan, and the price for where you live is shown before you pay.",
+                ],
+            },
+            {
+                heading: "What a counselling or therapy app costs",
+                body: [
+                    "When an app connects you with a real counsellor or therapist, you are paying for a trained person's time, so the price follows the session: a single session, a bundle of sessions, or a weekly plan that includes messaging with the same person. That is why these apps cost many times more than a companion app, and why the price is worth it when what you need is therapy.",
+                    "Some services charge a flat fee up front instead of per session. Imotara Plus is a flat monthly or yearly fee, not a per-session charge, and the free tier costs nothing at all. Check what a flat fee includes before you pay: a named, qualified person, how often you can reach them, and what happens in an emergency.",
                 ],
             },
             {

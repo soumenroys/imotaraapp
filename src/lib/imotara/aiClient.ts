@@ -56,6 +56,13 @@ export type CallImotaraAIOptions = {
   onTruncated?: () => void;
 
   /**
+   * ⏱️ #231 (owner A, 5 Dec 2026): told how many input tokens the model read and how many
+   * came from OpenAI's prompt cache — NUMBERS ONLY, for the route's timing line. Never
+   * changes the request's content or the reply; a throwing callback is swallowed.
+   */
+  onUsage?: (u: { promptTokens: number; cachedTokens: number }) => void;
+
+  /**
    * How long the CLIENT is prepared to wait, in ms, as the client itself
    * reports it. See planBudget() for why the server needs to be told.
    * Omitted (older clients) ⇒ the previous fixed behaviour, unchanged.
@@ -356,8 +363,19 @@ type OpenAIChatResult = {
      */
     finish_reason?: string;
   }[];
-  usage?: { completion_tokens?: number };
+  usage?: { completion_tokens?: number; prompt_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } };
 };
+
+/** #231: hands the token counts to the caller; never allowed to affect the reply. */
+function reportUsage(
+  usage: { prompt_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } } | undefined,
+  onUsage: CallImotaraAIOptions["onUsage"],
+): void {
+  if (!usage || !onUsage) return;
+  try {
+    onUsage({ promptTokens: usage.prompt_tokens ?? 0, cachedTokens: usage.prompt_tokens_details?.cached_tokens ?? 0 });
+  } catch { /* counts only — never affects the reply */ }
+}
 
 /**
  * Resolve the base URL for OpenAI calls.
@@ -579,6 +597,7 @@ async function callImotaraAIPrimary(
     }
 
     const data = (await response.json()) as OpenAIChatResult;
+    reportUsage(data?.usage, options.onUsage);
 
     // Truncation is silent otherwise — see finish_reason on the type above.
     // console.warn, not an alert: a clipped reply is a quality signal to count,
@@ -1428,6 +1447,8 @@ async function* streamImotaraAIPrimary(
         temperature,
         stream: true,
         prompt_cache_key: promptCacheKey(options.feature),
+        // #231: one extra final chunk with token counts (choices: []) — no words, read below.
+        ...(options.onUsage ? { stream_options: { include_usage: true } } : {}),
       }),
       signal: controller.signal,
     });
@@ -1473,7 +1494,9 @@ async function* streamImotaraAIPrimary(
         try {
           const parsed = JSON.parse(data) as {
             choices?: { delta?: { content?: string | null }; finish_reason?: string | null }[];
+            usage?: { prompt_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } } | null;
           };
+          if (parsed.usage) reportUsage(parsed.usage, options.onUsage);
           // #17 B: the streaming path never said when it was cut — count it, and tell the route.
           if (parsed.choices?.[0]?.finish_reason === "length") {
             console.warn(`[imotara][aiClient] stream reply TRUNCATED at maxTokens (maxTokens=${maxTokens}, model=${model})`);

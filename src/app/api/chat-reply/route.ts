@@ -321,13 +321,18 @@ function edgeCountry(req: Request): string | null {
  * before the model, how long until the first word, the total. Never the words, never who.
  * Never allowed to affect the reply: a logging failure is swallowed.
  */
-function logReplyTiming(path: "stream" | "json", tStart: number, tModel: number, tFirst: number, tEnd: number): void {
+function logReplyTiming(
+  path: "stream" | "json", tStart: number, tModel: number, tFirst: number, tEnd: number,
+  usage?: { promptTokens: number; cachedTokens: number } | null,
+): void {
   try {
     if (process.env.NODE_ENV === "test") return;
     console.info(
       `[chat-reply] timing path=${path} before_model_ms=${tModel - tStart}` +
       (tFirst ? ` first_word_ms=${tFirst - tStart}` : "") +
-      ` total_ms=${tEnd - tStart}`,
+      ` total_ms=${tEnd - tStart}` +
+      // #231: how much of the prompt came from OpenAI's cache — counts only.
+      (usage ? ` prompt_tokens=${usage.promptTokens} cached_tokens=${usage.cachedTokens}` : ""),
     );
   } catch { /* never affects the reply */ }
 }
@@ -3941,6 +3946,7 @@ export async function POST(req: Request) {
           let truncated = false;
           const tModel = Date.now();
           let tFirst = 0;
+          let usage: { promptTokens: number; cachedTokens: number } | null = null;
           try {
             for await (const token of streamImotaraAI("Reply now.", {
               system: streamSystem,
@@ -3948,6 +3954,7 @@ export async function POST(req: Request) {
               temperature: replyTemperature,
               clientBudgetMs: clientBudgetFrom(req),
               onTruncated: () => { truncated = true; },
+              onUsage: (u) => { usage = u; },
             })) {
               /**
                * 🔴 THE ROMANIZED STRIP, ON THE PATH THAT ACTUALLY RUNS.
@@ -3983,7 +3990,7 @@ export async function POST(req: Request) {
               );
             }
           } catch { /* stream ended or model error — client will use what arrived */ }
-          logReplyTiming("stream", tStart, tModel, tFirst, Date.now());
+          logReplyTiming("stream", tStart, tModel, tFirst, Date.now(), usage);
           let finalStreamed = streamed;
           if (truncated && streamed.trim()) {
             const clean = endCleanly(streamed);
@@ -4009,14 +4016,16 @@ export async function POST(req: Request) {
     }
 
     const tModelJson = Date.now();
+    let usageJson: { promptTokens: number; cachedTokens: number } | null = null;
     const ai: ImotaraAIResponse = await callImotaraAI("Reply now.", {
       system: romanizedPrompt ?? prompt,
       maxTokens: romanizedPrompt ? Math.min(maxTokens, resolvedLang === "bn" ? 320 : 280) : maxTokens,
       temperature: replyTemperature,
       noQuestions: isClosureIntent,
       clientBudgetMs: clientBudgetFrom(req),
+      onUsage: (u) => { usageJson = u; },
     });
-    logReplyTiming("json", tStart, tModelJson, 0, Date.now());
+    logReplyTiming("json", tStart, tModelJson, 0, Date.now(), usageJson);
 
     // ✅ ROOT-CAUSE FIX:
     // If the AI client returns a placeholder/failure string, do NOT pass it through as a valid reply.

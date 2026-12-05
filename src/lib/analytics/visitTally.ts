@@ -74,6 +74,9 @@ export const FUNNEL_STEPS = {
     share_click: 42,
     share_menu_click: 43,
     share_arrival: 44,
+    // #184 (owner 5 Dec 2026): "Or remind me by email" — offered in the invite · said yes. Never the address.
+    invite_email_offered: 45,
+    invite_email_accepted: 46,
 } as const;
 export type FunnelStep = keyof typeof FUNNEL_STEPS;
 export type TallyKind = (typeof TALLY_KINDS)[number];

@@ -89,6 +89,8 @@ import { analysisLang } from "@/lib/imotara/analysisLines";
 import { MOOD_HEADLINES, moodHeadlineText } from "@/lib/imotara/moodHeadlines";
 import { shouldShowWelcomeBack, welcomeBackText, isSessionTopic, type LastSession, type SessionTopic } from "@/lib/imotara/welcomeBackTopic";
 import { getInviteState, setInviteState, shouldOfferInvite } from "@/lib/imotara/checkInInviteStrings";
+import { emailInviteOfferable } from "@/lib/imotara/checkInEmailStrings";
+import { isUnder18 } from "@/lib/checkinEmail/rules";
 import { isRtlLang } from "@/lib/lang/rtlLangs";
 import { getVoiceFirstStrings, initialInputMode, INPUT_MODE_KEY, VOICE_READ_ALOUD_KEY, voiceReadAloudOn, type InputMode, VOICE_LANG_ASKED_KEY, LANG_NATIVE_NAMES, needsVoiceLangChoice } from "@/lib/imotara/voiceFirstStrings";
 import { alreadySubscribed, pushPossible } from "@/lib/imotara/enableDailyCheckIn";
@@ -1070,6 +1072,8 @@ export default function ChatPage() {
   const [showAppLinks, setShowAppLinks] = useState(false);
   // 🌙 The one-time check-in invite ⇒ lib/imotara/checkInInviteStrings. Its language when shown.
   const [inviteLang, setInviteLang] = useState<string | null>(null);
+  // #184: how the invite can reach them — push (this browser can notify) and/or email (signed in).
+  const [inviteWays, setInviteWays] = useState<{ push: boolean; email: boolean }>({ push: true, email: false });
   // 🌿 #16 C: the "Welcome back" card for this visit (decided once, on arrival).
   const [welcomeBack, setWelcomeBack] = useState<LastSession | null>(null);
   // #196 (owner, 1 Dec 2026): "Share Imotara" — one quiet line under a reply after ❤️ or a thank-you.
@@ -1159,16 +1163,29 @@ export default function ChatPage() {
       const hasIdentity = signedInCookiePresent(document.cookie) || Boolean(await guestChatToken());
       const canPush = pushPossible();
       const offer = shouldOfferInvite({ state, userMessageCount: userTexts.length, crisisInThread, hasIdentity, pushPossible: canPush });
+      // #184: email is offered only to a SIGNED-IN person (not a guest), 18+ or age not given, never asked
+      // before. The server has the last word (guest, already said yes, unsubscribed, table missing).
+      const emailPossible = async () => signedInCookiePresent(document.cookie)
+        && !isUnder18(getImotaraProfile()?.user?.ageRange) && (await emailInviteOfferable());
+      let emailOk = false;
       if (!offer) {
         // #182 'measure first': would have been offered but cannot be — count why (anonymous, once a day).
         if (shouldOfferInvite({ state, userMessageCount: userTexts.length, crisisInThread, hasIdentity: true, pushPossible: true })) {
           tallyFunnel(!canPush ? "invite_no_push" : "invite_no_identity");
         }
-        return;
+        // #184: no notifications on this browser, but signed in ⇒ the card offers email only.
+        // Same rule as the invite itself (unseen, no crisis, a message sent) — only push is missing.
+        if (canPush || !shouldOfferInvite({ state, userMessageCount: userTexts.length, crisisInThread, hasIdentity: true, pushPossible: true })) return;
+        emailOk = await emailPossible();
+        if (!emailOk) return;
+      } else {
+        // Already receiving it on this browser — nothing to invite them to.
+        if (await alreadySubscribed()) { tallyFunnel("invite_already_on"); setInviteState("accepted"); return; }
+        emailOk = await emailPossible();
       }
-      // Already receiving it on this browser — nothing to invite them to.
-      if (await alreadySubscribed()) { tallyFunnel("invite_already_on"); setInviteState("accepted"); return; }
       inviteOfferedRef.current = true;
+      setInviteWays({ push: Boolean(offer), email: emailOk });
+      if (emailOk) tallyFunnel("invite_email_offered");
       const pref = getImotaraProfile()?.user?.preferredLang;
       setInviteLang(pref && String(pref) !== "auto" ? String(pref) : (detectScriptLang(userTexts[userTexts.length - 1] ?? "") ?? "en"));
     } catch { /* never let the invite get in the way of a reply */ }
@@ -5036,6 +5053,8 @@ export default function ChatPage() {
                 {inviteLang && (
                   <CheckInInviteCard
                     lang={inviteLang}
+                    push={inviteWays.push}
+                    email={inviteWays.email}
                     onDone={(toast) => { setInviteLang(null); if (toast) setChatToast(toast); }}
                   />
                 )}

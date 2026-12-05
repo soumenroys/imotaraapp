@@ -19,6 +19,8 @@
 // changes, this line is part of the change.
 
 export const CRON_DESCRIPTIONS: Record<string, string> = {
+  "/api/cron/checkin-email":
+    "Sends the one next-day check-in email to signed-in people who asked for it, never after a crisis card or to anyone under 18; does nothing unless IMOTARA_CHECKIN_EMAIL is on.",
   "/api/push/cron":
     "Sends a gentle re-engagement nudge to people who have been inactive — and only to them.",
   "/api/cron/exchange-rates":

@@ -9,12 +9,21 @@ import { isRtlLang } from "@/lib/lang/rtlLangs";
 import { formatHour, getInviteStrings, INVITE_HOURS, setInviteState } from "@/lib/imotara/checkInInviteStrings";
 import { enableDailyCheckIn } from "@/lib/imotara/enableDailyCheckIn";
 import { tallyFunnel } from "@/lib/analytics/visitTallyClient";
+import { getEmailInviteStrings, saveEmailConsent } from "@/lib/imotara/checkInEmailStrings";
+import { getImotaraProfile } from "@/lib/imotara/profile";
 
 export default function CheckInInviteCard(props: {
     lang?: string;
+    /** #184: offer "Or remind me by email" (signed in, 18+ or unknown age, not yet asked). */
+    email?: boolean;
+    /** #184: false when this browser cannot show notifications ⇒ the card offers email only. */
+    push?: boolean;
     onDone: (toast: { message: string; type: "info" | "error" } | null) => void;
 }) {
     const s = getInviteStrings(props.lang);
+    const e = getEmailInviteStrings(props.lang);
+    const push = props.push !== false;
+    const email = !!props.email;
     const rtl = isRtlLang(props.lang);
     const [busy, setBusy] = useState(false);
     // #129: anonymous funnel count — shown / accepted / declined (once per device per day).
@@ -40,6 +49,24 @@ export default function CheckInInviteCard(props: {
         }
     }
 
+    async function pickEmail() {
+        if (busy) return;
+        setBusy(true);
+        const r = await saveEmailConsent("invite", props.lang, getImotaraProfile()?.user?.ageRange);
+        setBusy(false);
+        if (r === "ok") {
+            decide("accepted");
+            tallyFunnel("invite_email_accepted");
+            props.onDone({ message: e.done, type: "info" });
+        } else if (r === "age") {
+            // Under 18: no email. Retire the card quietly, as a "not now".
+            decide("declined");
+            props.onDone(null);
+        } else {
+            props.onDone({ message: "Couldn't save the reminder just now — please try again later.", type: "error" });
+        }
+    }
+
     const chip = "rounded-xl px-3.5 py-2 text-[12px] font-semibold transition disabled:opacity-50";
     return (
         <div className="flex justify-start animate-fade-in px-1" dir={rtl ? "rtl" : "ltr"}>
@@ -48,8 +75,15 @@ export default function CheckInInviteCard(props: {
                 site drew dark text on a dark box (seen live, 25 Oct). */}
             <div className="im-quota-card w-full max-w-[82%] rounded-2xl border border-violet-500/25 bg-zinc-100 dark:bg-[#1e1028] p-4 shadow-lg">
                 <p className="text-[14px] font-medium text-zinc-800 dark:text-zinc-200">🌙 {s.q}</p>
-                <p className="mt-1.5 text-[12px] leading-relaxed text-zinc-500 dark:text-zinc-400">{s.sub}</p>
+                <p className="mt-1.5 text-[12px] leading-relaxed text-zinc-500 dark:text-zinc-400">{push ? s.sub : e.sub}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
+                    {!push && (
+                        <button disabled={busy} onClick={() => void pickEmail()}
+                            className={`${chip} bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:opacity-90`}>
+                            ✉️ {e.yes}
+                        </button>
+                    )}
+                    {push && <>
                     <button disabled={busy} onClick={() => void pick(INVITE_HOURS.evening)}
                         className={`${chip} bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:opacity-90`}>
                         🌙 {formatHour(INVITE_HOURS.evening, props.lang)}
@@ -62,6 +96,13 @@ export default function CheckInInviteCard(props: {
                         className={`${chip} border border-violet-500/35 text-zinc-800 dark:text-zinc-200 hover:bg-violet-500/10`}>
                         {s.choose}
                     </Link>
+                    {email && (
+                        <button disabled={busy} onClick={() => void pickEmail()}
+                            className={`${chip} border border-violet-500/35 text-zinc-800 dark:text-zinc-200 hover:bg-violet-500/10`}>
+                            ✉️ {e.btn}
+                        </button>
+                    )}
+                    </>}
                     <button disabled={busy} onClick={() => { decide("declined"); props.onDone(null); }}
                         className={`${chip} text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300`}>
                         {s.later}

@@ -1,5 +1,6 @@
 "use client";
 
+import CheckinEmailSetting from "@/components/imotara/CheckinEmailSetting";
 import { openSignIn } from "@/lib/auth/signInOptions";
 import React, { useEffect, useMemo, useState, useRef, useCallback, useSyncExternalStore } from "react";
 import Link from "next/link";
@@ -3609,6 +3610,9 @@ export default function SettingsPage() {
                     </>)}
                 </section>
                 )}
+
+                {/* #184 Check-in email (signed in only; off by default) */}
+                {mounted && <CheckinEmailSetting />}
 
                 {/* ── Chat behaviour preferences ──────────────────────── */}
                 <section className="imotara-glass-soft rounded-2xl px-4 py-4 sm:px-5 sm:py-5">

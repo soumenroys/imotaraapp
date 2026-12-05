@@ -324,7 +324,7 @@ export default function PrivacyPage() {
           <section className="imotara-glass-soft rounded-2xl p-6 shadow-md backdrop-blur-md">
             <h2 className="text-xl font-medium text-zinc-50">Email We Send You</h2>
             <p className="mt-3 text-sm leading-7 text-zinc-300">
-              We send two kinds of email, and they are governed differently.
+              We send three kinds of email, and they are governed differently.
             </p>
             <ul className="mt-3 list-disc space-y-2 pl-6 text-sm text-zinc-300">
               <li>
@@ -335,6 +335,12 @@ export default function PrivacyPage() {
               <li>
                 <strong>Updates and offers</strong> — occasional news about Imotara, sent{" "}
                 <strong>only with your consent</strong>. We do not buy, rent or scrape address lists.
+              </li>
+              <li id="checkin-email">
+                <strong>Check-in email</strong> — if you agree, we may send you a check-in email the day
+                after you talk with Imotara. You can stop it at any time in Settings or from the email
+                itself. It is off unless you turn it on, it is never sent to anyone under 18, and it never
+                includes anything you wrote. We keep a record of when and where you agreed.
               </li>
             </ul>
             <p className="mt-3 text-sm leading-7 text-zinc-300">

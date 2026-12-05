@@ -28,6 +28,7 @@ const state = vi.hoisted(() => ({
   rateLimit: "ok" as "ok" | "reject" | "throw",
   delay: 190,
   rpcCalls: 0,
+  rateLimitSettled: false,
 }));
 
 vi.mock("@/lib/imotara/aiClient", async () => (await import("./helpers/chatReplyHarness")).aiClientMock);
@@ -35,6 +36,7 @@ vi.mock("@/lib/imotara/ipRateLimit", () => ({
   getClientIp: () => "1.1.1.1",
   checkPersistentIpRateLimit: async () => {
     await new Promise((r) => setTimeout(r, state.delay));
+    state.rateLimitSettled = true;
     if (state.rateLimit === "throw") throw new Error("rate-limit store down");
     return state.rateLimit === "ok";
   },
@@ -137,7 +139,19 @@ describe("#231 the server's wait before the model", () => {
     expect(forged).toBe(2);   // early read (for the claimed id) ignored, read again for the real id
   }, 20_000);
 
-  it("the prompt is byte-identical whether the database is slow or instant", async () => {
+  it("a malformed request still lets the rate-limit check finish before answering (seen live 5 Dec)", async () => {
+    const { POST } = await import("@/app/api/chat-reply/route");
+    state.rateLimitSettled = false;
+    captured.length = 0;
+    const res = await POST(new Request("https://x/api/chat-reply", {
+      method: "POST", headers: { "content-type": "application/json" }, body: "not-json",
+    }));
+    expect(state.rateLimitSettled).toBe(true);
+    expect(((await res.json()) as { meta?: { from?: string } }).meta?.from).toBe("error");
+    expect(captured.length).toBe(0);
+  }, 20_000);
+
+    it("the prompt is byte-identical whether the database is slow or instant", async () => {
     const slow = await send("I feel really sad today");
     state.delay = 0;
     for (const t of TABLES) fakeDelayMs[t] = 0;

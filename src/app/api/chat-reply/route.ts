@@ -335,13 +335,14 @@ function logReplyTiming(path: "stream" | "json", tStart: number, tModel: number,
 export async function POST(req: Request) {
   // ⏱️ #231 (owner A, 5 Dec 2026): timing counts only — never words, never who.
   const tStart = Date.now();
+  let rateLimitP: Promise<boolean> | null = null;
   try {
     const ip = getClientIp(req);
     // ⚡ #231: the rate-limit check is a database round trip (Washington ↔ Seoul ≈ 0.2 s). It now
     // STARTS here and is awaited together with the identity / name / quota reads below — all
     // read-only — and decided BEFORE anything is written or any model is called. Same rule,
     // same 429, nothing paid or written for a rejected request. ⇒ replyServerWait.test.ts
-    const rateLimitP = checkPersistentIpRateLimit("chat-reply", ip, RATE_LIMIT_PER_MIN, 60);
+    rateLimitP = checkPersistentIpRateLimit("chat-reply", ip, RATE_LIMIT_PER_MIN, 60);
     rateLimitP.catch(() => {}); // a 400 return before the await must not leave an unhandled rejection
     const rateLimitRejected = () => {
       // 🔴 SAY SO. This return was silent, and so was the quota return below.
@@ -4134,6 +4135,11 @@ export async function POST(req: Request) {
     if (process.env.NODE_ENV !== "test") {
       console.error("[/api/chat-reply] unhandled error — client will show a template:", String(err));
     }
+
+    // #231 (5 Dec 2026, seen live): a request that fails BEFORE the rate-limit check is awaited
+    // (e.g. a malformed body) must still let that check finish — returning first froze it
+    // mid-flight and it logged "fetch failed" on the next request (and was never counted).
+    if (rateLimitP) await rateLimitP.catch(() => false);
 
     // Return a valid ImotaraAIResponse shape so the client can ignore it
     // (meta.from !== "openai") and fall back gracefully.

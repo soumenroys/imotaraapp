@@ -179,8 +179,10 @@ describe("⚖️ the 415 cannot silence a language Imotara supports", () => {
 describe("🔴 a deliberate REFUSAL leaves a trace too", () => {
   const s = () => code(CHAT);
 
+  // #231 (5 Dec 2026): the check now runs alongside the other reads and answers through
+  // rateLimitRejected() — the log line and the 429 are the same, and it still decides first.
   it("the 429 rate-limit rejection says so", () => {
-    const m = /if \(!\(await checkPersistentIpRateLimit\([\s\S]{0,900}?status: 429/.exec(s());
+    const m = /const rateLimitRejected = \(\) => \{[\s\S]{0,900}?status: 429/.exec(s());
     expect(m, "rate-limit block not found — did the route change shape?").toBeTruthy();
     expect(m![0]).toMatch(/console\.warn\(/);
     expect(m![0]).toMatch(/429 rate limited/);
@@ -188,7 +190,7 @@ describe("🔴 a deliberate REFUSAL leaves a trace too", () => {
 
   it("…and names the limit it enforced, so the number is in the log", () => {
     // "Too many requests" without the threshold cannot be acted on.
-    const m = /if \(!\(await checkPersistentIpRateLimit\([\s\S]{0,900}?status: 429/.exec(s());
+    const m = /const rateLimitRejected = \(\) => \{[\s\S]{0,900}?status: 429/.exec(s());
     expect(m![0]).toMatch(/\$\{RATE_LIMIT_PER_MIN\}/);
   });
 

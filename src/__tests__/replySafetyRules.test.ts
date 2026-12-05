@@ -296,7 +296,9 @@ describe("🔴 #17 (26 Nov 2026): Connect is named ONLY when it is really on off
     });
 
     it("the route decides it from the person's switch AND a listed companion, only on lonely turns", () => {
-        expect(SRC).toMatch(/const connectOffered =\s*\n?\s*isLonelyOrWantsCompany &&\s*\n?\s*connectIsOffered\(body\?\.connectVisible, await anyApprovedCompanion\(\)\)/);
+        // #231: the companion lookup starts early (in parallel), the decision is the same.
+        expect(SRC).toMatch(/const companionP: Promise<boolean> = isLonelyOrWantsCompany \? anyApprovedCompanion\(\) : Promise\.resolve\(false\);/);
+        expect(SRC).toMatch(/const connectOffered =\s*\n?\s*isLonelyOrWantsCompany &&\s*\n?\s*connectIsOffered\(body\?\.connectVisible, await companionP\)/);
         expect(SRC.match(/safetyEndReminders\(\{ isCrisisAdjacent, isLonelyOrWantsCompany, connectOffered \}/g)?.length).toBe(2);
     });
 

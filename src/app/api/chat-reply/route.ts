@@ -316,10 +316,34 @@ function edgeCountry(req: Request): string | null {
   return /^[A-Z]{2}$/.test(c) ? c : null;
 }
 
+/**
+ * ⏱️ #231 (owner A, 5 Dec 2026): one line per reply with TIMINGS ONLY — how long the server waited
+ * before the model, how long until the first word, the total. Never the words, never who.
+ * Never allowed to affect the reply: a logging failure is swallowed.
+ */
+function logReplyTiming(path: "stream" | "json", tStart: number, tModel: number, tFirst: number, tEnd: number): void {
+  try {
+    if (process.env.NODE_ENV === "test") return;
+    console.info(
+      `[chat-reply] timing path=${path} before_model_ms=${tModel - tStart}` +
+      (tFirst ? ` first_word_ms=${tFirst - tStart}` : "") +
+      ` total_ms=${tEnd - tStart}`,
+    );
+  } catch { /* never affects the reply */ }
+}
+
 export async function POST(req: Request) {
+  // ⏱️ #231 (owner A, 5 Dec 2026): timing counts only — never words, never who.
+  const tStart = Date.now();
   try {
     const ip = getClientIp(req);
-    if (!(await checkPersistentIpRateLimit("chat-reply", ip, RATE_LIMIT_PER_MIN, 60))) {
+    // ⚡ #231: the rate-limit check is a database round trip (Washington ↔ Seoul ≈ 0.2 s). It now
+    // STARTS here and is awaited together with the identity / name / quota reads below — all
+    // read-only — and decided BEFORE anything is written or any model is called. Same rule,
+    // same 429, nothing paid or written for a rejected request. ⇒ replyServerWait.test.ts
+    const rateLimitP = checkPersistentIpRateLimit("chat-reply", ip, RATE_LIMIT_PER_MIN, 60);
+    rateLimitP.catch(() => {}); // a 400 return before the await must not leave an unhandled rejection
+    const rateLimitRejected = () => {
       // 🔴 SAY SO. This return was silent, and so was the quota return below.
       // On 2026-10-10 a reply failed on a physical iPhone and the runtime logs
       // for the whole window were empty — which ruled nothing out, because a
@@ -333,7 +357,7 @@ export async function POST(req: Request) {
         );
       }
       return NextResponse.json({ error: "Too many requests. Please slow down." }, { status: 429 });
-    }
+    };
 
     const body = (await req.json()) as ChatReplyRequest | null;
     // Hoisted: the transcript labels and several prompt lines below need it
@@ -442,9 +466,8 @@ export async function POST(req: Request) {
     // THIS person — their Show Connect switch is on AND an approved companion
     // exists. Otherwise a lonely person was sent to a tab they could not see,
     // with nobody there. Looked up only on lonely turns (cached 5 min).
-    const connectOffered =
-      isLonelyOrWantsCompany &&
-      connectIsOffered(body?.connectVisible, await anyApprovedCompanion());
+    // ⚡ #231: looked up alongside the reads below instead of before them (same answer).
+    const companionP: Promise<boolean> = isLonelyOrWantsCompany ? anyApprovedCompanion() : Promise.resolve(false);
 
     // #199 (28 Nov 2026): whole words, native scripts, never in a crisis ⇒ lib/imotara/closureIntent.ts
     // (was an inline SUBSTRING check: "gn" matched sign / ignore / design, and "bye … I want to die"
@@ -483,7 +506,12 @@ export async function POST(req: Request) {
     // gated the entire auth+quota block by accident, which made
     // {"allowMemory": false} an unlimited-free-replies bypass — see
     // [[code_review_audit_2026_08_14]].
-    const provisionalUserId = extractSubFromBearer(req.headers.get("Authorization"));
+    // ⚡ #231: a web GUEST sends its anonymous token in x-imotara-guest-token (never Authorization).
+    // Its sub only STARTS the name / quota reads early — they are used only when the verified
+    // identity below matches it (`verified`), exactly as for the phone's Bearer token.
+    const provisionalUserId =
+      extractSubFromBearer(req.headers.get("Authorization")) ||
+      extractSubFromBearer(`Bearer ${(req.headers.get("x-imotara-guest-token") ?? "").trim()}`);
 
     // Check if the client already sent the preferred name in a system message.
     // Mobile always sends: { role: "system", content: "The user's preferred name is: ..." }
@@ -596,7 +624,8 @@ export async function POST(req: Request) {
     // tier-based reply constraint and nothing else. Both are gone, so enforce
     // mode no longer costs the reply path a tier lookup at all.)
 
-    const [authResult, memResult, quotaResult] = await Promise.allSettled([
+    const [rateLimitResult, authResult, memResult, quotaResult] = await Promise.allSettled([
+      rateLimitP,
       // ── auth verification (network call, ~100-300ms) ─────────────────────
       // Bearer token first (mobile never sends cookies — matches the
       // pattern already used correctly in history/route.ts, chat/messages,
@@ -656,6 +685,15 @@ export async function POST(req: Request) {
 
     ]);
 
+    // Decided here, before any write and before any model call — as before, a failing check
+    // throws to the outer catch, and a rejected one answers 429.
+    if (rateLimitResult.status === "rejected") throw rateLimitResult.reason;
+    if (!rateLimitResult.value) return rateLimitRejected();
+
+    const connectOffered =
+      isLonelyOrWantsCompany &&
+      connectIsOffered(body?.connectVisible, await companionP);
+
     if (authResult.status === "fulfilled") authedUserId = authResult.value;
 
     // #228 REPLY VARIETY — ⛔ OFF unless IMOTARA_REPLY_VARIETY=on; never on a crisis
@@ -696,17 +734,25 @@ export async function POST(req: Request) {
     if (authedUserId) {
       const quotaAdmin = getSupabaseAdmin();
 
+      // ⚡ #231: when the early reads can't be reused (a cookie sign-in), the name and the quota
+      // are fetched TOGETHER, not one after the other. Same reads, same fallbacks.
+      const needName = allowMemory && !verified && !nameFromPayload;
+      const [refetchedName, refetchedQuota] = await Promise.all([
+        needName ? fetchPreferredNameFor(authedUserId).catch(() => preferredName) : Promise.resolve(preferredName),
+        verified ? Promise.resolve(null) : fetchQuotaInfo(quotaAdmin, authedUserId).catch(() => null),
+      ]);
+
       if (allowMemory) {
         if (verified) {
           if (memResult.status === "fulfilled" && memResult.value) preferredName = memResult.value;
         } else if (!nameFromPayload) {
-          preferredName = await fetchPreferredNameFor(authedUserId).catch(() => preferredName);
+          preferredName = refetchedName;
         }
       }
 
       const quotaInfo: QuotaInfo | null = verified
         ? (quotaResult.status === "fulfilled" ? quotaResult.value : null)
-        : await fetchQuotaInfo(quotaAdmin, authedUserId).catch(() => null);
+        : refetchedQuota;
 
       if (quotaInfo) {
         const { licRow, usageCount } = quotaInfo;
@@ -3892,6 +3938,8 @@ export async function POST(req: Request) {
           // (both readers only take events carrying "t") and keep what they had, as before.
           let streamed = "";
           let truncated = false;
+          const tModel = Date.now();
+          let tFirst = 0;
           try {
             for await (const token of streamImotaraAI("Reply now.", {
               system: streamSystem,
@@ -3927,12 +3975,14 @@ export async function POST(req: Request) {
               const outToken = isRomanInput
                 ? token.replace(/[^\x00-\x7F]/g, " ")
                 : token;
+              if (!tFirst && outToken) tFirst = Date.now();
               streamed += outToken;
               controller.enqueue(
                 encoder.encode(`data: ${JSON.stringify({ t: outToken })}\n\n`),
               );
             }
           } catch { /* stream ended or model error — client will use what arrived */ }
+          logReplyTiming("stream", tStart, tModel, tFirst, Date.now());
           let finalStreamed = streamed;
           if (truncated && streamed.trim()) {
             const clean = endCleanly(streamed);
@@ -3957,6 +4007,7 @@ export async function POST(req: Request) {
       });
     }
 
+    const tModelJson = Date.now();
     const ai: ImotaraAIResponse = await callImotaraAI("Reply now.", {
       system: romanizedPrompt ?? prompt,
       maxTokens: romanizedPrompt ? Math.min(maxTokens, resolvedLang === "bn" ? 320 : 280) : maxTokens,
@@ -3964,6 +4015,7 @@ export async function POST(req: Request) {
       noQuestions: isClosureIntent,
       clientBudgetMs: clientBudgetFrom(req),
     });
+    logReplyTiming("json", tStart, tModelJson, 0, Date.now());
 
     // ✅ ROOT-CAUSE FIX:
     // If the AI client returns a placeholder/failure string, do NOT pass it through as a valid reply.

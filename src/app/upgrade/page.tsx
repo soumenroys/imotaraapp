@@ -54,10 +54,18 @@ const SUBSCRIPTION_PLANS = [
         annualId:  "plus_annual",
         monthlyPaise: paiseFor("plus_monthly"),
         annualPaise:  paiseFor("plus_annual"),
+        // #187 D1 (owner 5 Dec 2026): Plus sells what it GIVES, not a message count — value first,
+        // in plain words. Every line is a real Plus-only gate (featureGates MERGED_PAID_FEATURES);
+        // daily check-ins are free for everyone, so they are not listed here. No provider names.
         features: [
-            "Unlimited replies", "Unlimited cloud history",
-            "Azure Neural TTS", "Semantic history search", "Data export",
-            "Emotion trends & mood graphs", "Companion letters", "Growth arc tracking",
+            "Keeps all your conversations (free keeps 7 days)",
+            "A natural, warm voice for every reply",
+            "Mood trends — see how you've been over weeks",
+            "Personal letters from your companion",
+            "Your growth over time, in one place",
+            "Search everything you've talked about",
+            "Unlimited replies",
+            "Download your conversations",
             "Unlimited Connect history", "Priority support",
         ],
         cta: "Subscribe",
@@ -674,8 +682,8 @@ export default function UpgradePage() {
                                     free: false, plus: true, ent: true,
                                 },
                                 {
-                                    label: "Azure Neural TTS",
-                                    desc: "High-quality cloud-rendered speech via Azure Cognitive Services",
+                                    label: "Natural cloud voices",
+                                    desc: "High-quality, natural-sounding speech for every reply",
                                     free: false, plus: true, ent: true,
                                 },
                                 {

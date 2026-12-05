@@ -380,6 +380,10 @@ export async function respondRemote(input: {
         ...(typeof ctx.emotionMemory === "string" && ctx.emotionMemory ? { emotionMemory: ctx.emotionMemory } : {}),
         ...(userGender && userGender !== "prefer_not" && userGender !== "other" ? { userGender } : {}),
         ...(companionGender && companionGender !== "prefer_not" && companionGender !== "other" ? { companionGender } : {}),
+        // #229 (5 Dec 2026): only for a message from the mic / hands-free (page.tsx counts them).
+        ...(ctx.spoken === true && typeof ctx.spokenTurn === "number" && Number.isInteger(ctx.spokenTurn) && ctx.spokenTurn > 0
+            ? { spoken: true, spokenTurn: ctx.spokenTurn }
+            : {}),
         // #17 (26 Nov 2026): the reply may name Imotara Connect only when this person can see it.
         connectVisible: readShowConnect(),
     });

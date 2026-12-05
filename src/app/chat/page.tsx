@@ -60,6 +60,7 @@ import { runLocalAnalysis } from "@/lib/imotara/runLocalAnalysis";
 import { runAnalysisWithConsent } from "@/lib/imotara/runAnalysisWithConsent";
 import { runRespondWithConsent } from "@/lib/imotara/runRespondWithConsent";
 import { detectLangFromRomanHints } from "@/lib/imotara/respondRemote";
+import { nextSpokenState, spokenFields, type SpokenState } from "@/lib/imotara/spokenTurn";
 import { saveSample } from "@/lib/imotara/history";
 import { warmWelcomeBody } from "@/lib/imotara/warmWelcome";
 
@@ -1521,6 +1522,10 @@ export default function ChatPage() {
   // seconds or minutes old by the time the user speaks. Using a ref guarantees
   // onresult always calls the latest sendMessage with fresh state.
   const sendMessageRef = useRef<(override?: string) => void>(() => {});
+  // #229 (owner, 5 Dec 2026): set by the mic / hands-free paths just before they send, read
+  // once by sendMessage ⇒ the server keeps the first replies of a SPOKEN conversation short.
+  const pendingSpokenRef = useRef(false);
+  const spokenStateRef = useRef<SpokenState | null>(null);
   // no dep array — update the ref after every render so it's always current
   useEffect(() => { sendMessageRef.current = sendMessage; });
   const [streamingReply, setStreamingReply] = useState<string>("");
@@ -3045,6 +3050,7 @@ export default function ChatPage() {
     msgsForAnalysis: Message[],
     userMessageId: string,
     abortCtrl?: AbortController,
+    spokenExtra: { spoken?: true; spokenTurn?: number } = {}, // #229
   ) {
     const replyKey = `${threadId}:${userMessageId}`;
     if (lastReplyKeyRef.current === replyKey) {
@@ -3160,6 +3166,9 @@ export default function ChatPage() {
 
               // Cross-thread memory: compact summary of past conversation threads
               ...((() => { const c = buildCrossThreadContext(); return c ? { crossThreadContext: c } : {}; })()),
+
+              // #229: spoken + spokenTurn, only for a message from the mic / hands-free
+              ...spokenExtra,
             } as any,
             (() => {
               // RAF-throttle: update at most once per animation frame (~60fps)
@@ -3523,6 +3532,10 @@ export default function ChatPage() {
   }
 
   function sendMessage(override?: string) {
+    // #229: read the "spoken" mark ONCE and clear it before any early return, so it can
+    // never stick to a later typed message.
+    const spokenNow = pendingSpokenRef.current;
+    pendingSpokenRef.current = false;
     // ✅ Guard: don't allow sending a new user message while assistant reply is generating
     if (analyzing) return;
 
@@ -3532,6 +3545,9 @@ export default function ChatPage() {
     const text = straightApostrophes((override ?? draft).trim());
     if (!text) return;
     if (text.length > 2000) return; // enforced by UI counter; silently block
+    // #229: spoken messages in a row (a typed one or a 30-min pause starts over).
+    spokenStateRef.current = nextSpokenState(spokenStateRef.current, spokenNow, Date.now());
+    const spokenExtra = spokenFields(spokenStateRef.current, spokenNow);
 
     // Anonymous "messages per visit" tally — a count only, never the text
     // ⇒ lib/analytics/visitTallyClient.ts (owner, 31 Oct 2026).
@@ -3652,7 +3668,7 @@ export default function ChatPage() {
       }, 5000);
     }
 
-    void generateAssistantReply(targetId!, msgsForAnalysis, userMsg.id, undoAbortCtrl);
+    void generateAssistantReply(targetId!, msgsForAnalysis, userMsg.id, undoAbortCtrl, spokenExtra);
 
     setDraft("");
   }
@@ -3799,12 +3815,14 @@ export default function ChatPage() {
       // W-2: guard with analyzingRef.current so we don't double-send while a reply
       // is already in flight (the `analyzing` local capture would be stale here).
       if (handsfreeRef.current) {
+        pendingSpokenRef.current = !analyzingRef.current; // #229: marked only when it really sends
         if (!analyzingRef.current) sendMessageRef.current(transcript.trim());
       } else if (voiceConfirmEnabled) {
         // Show confirmation banner before inserting into draft
         setPendingVoiceTranscript(transcript.trim());
       } else if (inputModeRef.current === "voice") {
         // #185: in voice mode, speaking IS sending (as hands-free does for one turn).
+        pendingSpokenRef.current = !analyzingRef.current; // #229: marked only when it really sends
         if (!analyzingRef.current) sendMessageRef.current(transcript.trim());
       } else {
         setDraft((prev) => (prev.trim() ? `${prev} ${transcript.trim()}` : transcript.trim()));

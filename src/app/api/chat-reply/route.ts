@@ -25,6 +25,7 @@ import { isCrisisTier2, LONELY_WANTS_COMPANY_REGEX, straightApostrophes } from "
 import { verifiedStoriesFor } from "@/lib/ai/orchestrator/mythologyEngine";
 import { varietyStoryKeys, varietyPromptNote, checkedStoryIdentity, storyAlreadyToldThisChat, chooseReplyEnding, replyEndingNote, type VarietyRecord } from "@/lib/imotara/replyVariety";
 import { isReplyVarietyOn, loadVarietyRecord, saveReplyUsage, type VarietyDb } from "@/lib/imotara/replyVarietyStore";
+import { isSpokenOpeningOn, spokenStage, spokenLengthInstruction, spokenOpeningNote } from "@/lib/imotara/spokenOpening";
 import { deriveAnalyticsEmotion } from "@/lib/emotion/analyticsEmotion";
 
 // This route had no rate limiting of any kind before — see
@@ -95,6 +96,12 @@ type ChatReplyRequest = {
   // #17 (26 Nov 2026): the person's own Show Connect switch (#108, off by default).
   // Missing ⇒ treated as off — older app versions never name Connect.
   connectVisible?: boolean;
+
+  // #229 (owner, 5 Dec 2026): sent by the app / website when the message came from the mic.
+  // spokenTurn = spoken messages in a row in this conversation, this one included (the
+  // client counts — it sends only the last few messages). Missing ⇒ a normal reply.
+  spoken?: boolean;
+  spokenTurn?: number;
 
   // ✅ Rolling context: compact breadcrumb of user messages older than the 12-turn window
   olderContext?: string;
@@ -925,7 +932,7 @@ export async function POST(req: Request) {
     // turn to turn (stable), while different chats see different ones.
     const lastUserText = [...allMessages].reverse().find((m) => m?.role === "user")?.content ?? "";
     const varietyRecord = varietyOn ? await varietyLoad : null;
-    const verifiedStories = varietyOn
+    const verifiedStoriesPicked = varietyOn
       // #228 (owner A, 3 Dec): ONE story per conversation — once told, none is offered
       // (the prompt's own rule "the ONLY stories you may tell are the checked ones below"
       // then means none). Otherwise: this chat's stories (any script) + this person's last
@@ -936,6 +943,11 @@ export async function POST(req: Request) {
               varietyStoryKeys(varietyRecord, assistantTexts),
               { wholeWord: true, keepCount: true, distinct: checkedStoryIdentity }))
       : verifiedStoriesFor(resolvedLang || "en", String(lastUserText).length * 31 + allMessages.length, usedFigures);
+    // #229 (owner A, 5 Dec): early in a SPOKEN conversation — short replies, no story yet.
+    // OFF unless IMOTARA_SPOKEN_OPENING=on; never on a crisis turn or a goodbye.
+    const spokenOpening = isSpokenOpeningOn() ? spokenStage(body, { isCrisisAdjacent, isClosureIntent }) : null;
+    // An empty checked list = "tell none" (the prompt allows ONLY the checked stories).
+    const verifiedStories = spokenOpening && verifiedStoriesPicked ? [] : verifiedStoriesPicked;
     // #228 step 5 (owner A): the ENDING only, rotated in code — not for light chat or a goodbye
     // (crisis already excluded by varietyOn). The chosen tool and every rule still win.
     const replyEnding = varietyOn && arc.depth !== "light" && !isClosureIntent && !isLightCasual
@@ -1236,8 +1248,9 @@ export async function POST(req: Request) {
         : "";
 
     // Arc-aware response depth instruction
-    const lengthInstruction =
-      arc.depth === "deep"
+    const lengthInstruction = spokenOpening
+      ? spokenLengthInstruction(spokenOpening)
+      : arc.depth === "deep"
         ? "LENGTH: 3–5 sentences. Structure: (1) acknowledge what they've been carrying — specific, not generic. (2) offer an insight, reframe, or story — 1–2 sentences. (3) one concrete small step or warm close. Do not pad with filler. Every sentence must earn its place."
         : arc.depth === "moderate"
           ? "LENGTH: 2–3 sentences. Acknowledge specifically, then offer one perspective or small guidance. Do not just reflect back — add something."
@@ -3737,6 +3750,7 @@ export async function POST(req: Request) {
       // computed 3,300 lines earlier. The precedence now lives with the text.
       safetyEndReminders({ isCrisisAdjacent, isLonelyOrWantsCompany, connectOffered }, "full"),
       varietyOn ? [varietyPromptNote(varietyRecord, assistantTexts), replyEnding ? replyEndingNote(replyEnding) : ""].filter(Boolean).join("\n") : "",
+      spokenOpening ? spokenOpeningNote(spokenOpening, body!.spokenTurn as number) : "",
       "Now write " + effectiveCompanionName + "'s next reply — warm, specific to what the user said, and feels like a natural continuation. CRITICAL: Always finish your last sentence completely — never end mid-sentence or mid-word.",
     ]
       .filter(Boolean)

@@ -424,7 +424,7 @@ function BannerAdvanced() {
           <div className="bg-zinc-800 rounded-lg px-2 py-1.5">
             <p className="text-[8px] text-zinc-300 mb-1">🧠 Companion memory (8/12)</p>
             <div className="space-y-0.5">
-              {["Name: Soumen", "Works in tech", "Partner: Elina"].map(m => (
+              {["Name: Sam", "Works in tech", "Partner: Alex"].map(m => (
                 <div key={m} className="flex items-center justify-between">
                   <span className="text-[7px] text-zinc-400">{m}</span>
                   <span className="text-[7px] text-rose-400">×</span>

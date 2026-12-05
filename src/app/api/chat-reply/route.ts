@@ -630,6 +630,16 @@ export async function POST(req: Request) {
     // tier-based reply constraint and nothing else. Both are gone, so enforce
     // mode no longer costs the reply path a tier lookup at all.)
 
+    // ⚡ #228 (5 Dec 2026): the variety read starts HERE, beside the sign-in check, like the
+    // name / quota reads — started after it, it added one full database round trip (~300 ms
+    // median, measured) to every reply. Same rule as those reads: keyed on the UNVERIFIED
+    // provisionalUserId, used below ONLY if the verified identity matches; otherwise it is
+    // thrown away and read again for the real person. Switch off ⇒ nothing runs.
+    const varietyEarly: Promise<VarietyRecord | null> =
+      isReplyVarietyOn() && !isCrisisAdjacent && provisionalUserId
+        ? loadVarietyRecord(getSupabaseAdmin() as unknown as VarietyDb, provisionalUserId)
+        : Promise.resolve(null);
+
     const [rateLimitResult, authResult, memResult, quotaResult] = await Promise.allSettled([
       rateLimitP,
       // ── auth verification (network call, ~100-300ms) ─────────────────────
@@ -706,9 +716,11 @@ export async function POST(req: Request) {
     // turn; never chooses or reorders a therapeutic tool (owner, 3 Dec 2026). With the
     // switch off nothing below runs and the prompt is byte-identical (replyVarietyWiring.test).
     const varietyOn = isReplyVarietyOn() && !!authedUserId && !isCrisisAdjacent;
-    const varietyLoad: Promise<VarietyRecord | null> = varietyOn
-      ? loadVarietyRecord(getSupabaseAdmin() as unknown as VarietyDb, authedUserId)
-      : Promise.resolve(null);
+    const varietyLoad: Promise<VarietyRecord | null> = !varietyOn
+      ? Promise.resolve(null)
+      : authedUserId === provisionalUserId
+        ? varietyEarly
+        : loadVarietyRecord(getSupabaseAdmin() as unknown as VarietyDb, authedUserId);
 
     // A forged/unsigned bearer token decodes to a `provisionalUserId` guess
     // but never passes real signature verification, so authedUserId stays

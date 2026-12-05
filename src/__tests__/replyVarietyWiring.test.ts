@@ -15,6 +15,7 @@ vi.mock("@/lib/imotara/ipRateLimit", async () => (await import("./helpers/chatRe
 vi.mock("@/lib/supabaseServer", async () => (await import("./helpers/chatReplyHarness")).supabaseServerMock);
 import {
   runChatReply, HARNESS_NOW, HARNESS_USER, fakeRows, fakeWrites, fakeTables, fakeDelayMs, replyText,
+  fakeFilters, fakeEvents, fakeAuth, jwtFor,
 } from "./helpers/chatReplyHarness";
 import { PROMPT_CASES } from "./helpers/chatReplyCases";
 
@@ -48,7 +49,7 @@ beforeEach(() => {
   vi.spyOn(Math, "random").mockReturnValue(0.42);
   for (const k of Object.keys(fakeRows)) delete fakeRows[k];
   for (const k of Object.keys(fakeDelayMs)) delete fakeDelayMs[k];
-  fakeWrites.length = 0; fakeTables.length = 0;
+  fakeWrites.length = 0; fakeTables.length = 0; fakeFilters.length = 0; fakeEvents.length = 0; fakeAuth.delayMs = 0;
   replyText.value = "That sounds heavy. I'm here with you.";
   delete process.env.IMOTARA_REPLY_VARIETY;
 });
@@ -199,6 +200,39 @@ describe("3. never on a crisis turn, never without a person, never slower", () =
     expect(note).not.toContain("rumi");
     expect(note).not.toContain("that kind of");
   }, 10_000);
+});
+
+describe("3b. the read starts beside the sign-in check, not after it (5 Dec 2026, measured +300 ms)", () => {
+  const varietyReads = () => fakeFilters.filter(([t]) => t === T);
+  it("phone / guest token: ONE read, started before the sign-in check ends, and its record is used", async () => {
+    fakeRows[T] = { record };
+    fakeAuth.delayMs = 30;
+    process.env.IMOTARA_REPLY_VARIETY = "on";
+    const r = await runChatReply(deep.body, { signedIn: true, bearer: jwtFor(HARNESS_USER) });
+    expect(r.status).toBe(200);
+    expect(varietyReads()).toEqual([[T, "user_id", HARNESS_USER]]);
+    expect(fakeEvents.indexOf(`from:${T}`)).toBeLessThan(fakeEvents.indexOf("auth:done"));
+    expect(r.system).toContain("that kind of");
+  });
+  it("⛔ a forged sub claim: the early read is thrown away and the REAL person's record is read", async () => {
+    const victim = "11111111-2222-4333-8444-555555555555";
+    fakeRows[T] = { record };
+    process.env.IMOTARA_REPLY_VARIETY = "on";
+    const r = await runChatReply(deep.body, { signedIn: true, bearer: jwtFor(victim) });
+    expect(r.status).toBe(200);
+    expect(varietyReads().map(([, , v]) => v)).toEqual([victim, HARNESS_USER]);
+  });
+  it("switch off ⇒ no early read either", async () => {
+    fakeRows[T] = { record };
+    await runChatReply(deep.body, { signedIn: true, bearer: jwtFor(HARNESS_USER) });
+    expect(fakeTables).not.toContain(T);
+  });
+  it("crisis ⇒ no early read either", async () => {
+    fakeRows[T] = { record };
+    process.env.IMOTARA_REPLY_VARIETY = "on";
+    await runChatReply(crisis.body, { signedIn: true, bearer: jwtFor(HARNESS_USER) });
+    expect(fakeTables).not.toContain(T);
+  });
 });
 
 describe("4. saved afterwards — labels only", () => {

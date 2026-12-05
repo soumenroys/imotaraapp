@@ -14,6 +14,14 @@ export const fakeWrites: { table: string; op: string; row: unknown }[] = [];
 export const fakeTables: string[] = [];
 /** Delay (ms) before a table's read resolves — to test timeouts. */
 export const fakeDelayMs: Record<string, number> = {};
+/** Every .eq(column, value) filter, in order: [table, column, value]. */
+export const fakeFilters: [string, string, unknown][] = [];
+/** Order of events: "from:<table>" when a read starts, "auth:done" when sign-in check ends. */
+export const fakeEvents: string[] = [];
+/** Delay (ms) of the sign-in check (auth.getUser). */
+export const fakeAuth = { delayMs: 0 };
+/** A JWT-shaped bearer token whose (unverified) sub claim is `sub`. */
+export const jwtFor = (sub: string) => `h.${btoa(JSON.stringify({ sub }))}.s`;
 
 /** A query builder that accepts any chain and resolves to the table's fake row. */
 function builder(table: string): unknown {
@@ -28,6 +36,7 @@ function builder(table: string): unknown {
         const d = fakeDelayMs[table] ?? 0;
         if (d > 0) setTimeout(() => res(result()), d); else res(result());
       };
+      if (prop === "eq") return (col: string, val: unknown) => { fakeFilters.push([table, col, val]); return self; };
       if (prop === "upsert" || prop === "insert" || prop === "update" || prop === "delete")
         return (row: unknown) => { fakeWrites.push({ table, op: String(prop), row }); return self; };
       return () => self;
@@ -38,11 +47,18 @@ function builder(table: string): unknown {
 
 export function fakeAdmin() {
   return {
-    from: (t: string) => { fakeTables.push(t); return builder(t); },
+    from: (t: string) => { fakeTables.push(t); fakeEvents.push(`from:${t}`); return builder(t); },
     rpc: () => builder("__rpc"),
     auth: {
-      getUser: async (token: string) =>
-        token === "user-token" ? { data: { user: { id: HARNESS_USER, is_anonymous: false } }, error: null } : { data: { user: null }, error: null },
+      // "user-token" and any JWT-shaped token (h.<payload>.s) verify as HARNESS_USER — whatever
+      // the token's sub claim says (a forged claim decodes, but the check returns the real user).
+      getUser: async (token: string) => {
+        if (fakeAuth.delayMs > 0) await new Promise((r) => setTimeout(r, fakeAuth.delayMs));
+        fakeEvents.push("auth:done");
+        return token === "user-token" || /^h\.[^.]+\.s$/.test(token)
+          ? { data: { user: { id: HARNESS_USER, is_anonymous: false } }, error: null }
+          : { data: { user: null }, error: null };
+      },
       admin: { getUserById: async () => ({ data: { user: null }, error: null }) },
     },
   };
@@ -65,11 +81,11 @@ export const supabaseServerMock = {
 };
 
 /** POST to the real route; returns the captured system prompt ("" if the model was not called). */
-export async function runChatReply(body: Record<string, unknown>, opts: { signedIn?: boolean } = {}): Promise<{ status: number; system: string; json: unknown }> {
+export async function runChatReply(body: Record<string, unknown>, opts: { signedIn?: boolean; bearer?: string } = {}): Promise<{ status: number; system: string; json: unknown }> {
   const { POST } = await import("@/app/api/chat-reply/route");
   captured.length = 0;
   const headers: Record<string, string> = { "content-type": "application/json" };
-  if (opts.signedIn) headers.Authorization = "Bearer user-token";
+  if (opts.signedIn) headers.Authorization = `Bearer ${opts.bearer ?? "user-token"}`;
   const res = await POST(new Request("https://x/api/chat-reply", { method: "POST", headers, body: JSON.stringify(body) }));
   let json: unknown = null;
   try { json = await res.json(); } catch { /* stream or empty */ }

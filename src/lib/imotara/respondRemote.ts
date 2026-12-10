@@ -264,6 +264,28 @@ const MIN_SALVAGEABLE_REPLY_CHARS = 8;
  * a boundary, and a feature meant to protect reply quality would silently do
  * nothing for exactly the languages this product serves most.
  */
+/**
+ * #235 (owner, 10 Dec 2026): one count-only line when a website reply falls back
+ * to the template — platform + reason, nothing else (see /api/reply-fallback).
+ * Fire-and-forget: never awaited, never allowed to touch the reply.
+ */
+function reportReplyFallback(reason: "quota" | "timeout" | "unreachable" | "stall" | "server"): void {
+    try {
+        if (typeof window === "undefined") return;
+        void fetch("/api/reply-fallback", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                platform: "web",
+                reason,
+                connectivity: navigator.onLine === false ? "offline" : "online",
+                offlineKind: navigator.onLine === false ? "no_connection" : "none",
+            }),
+            keepalive: true,
+        }).catch(() => {});
+    } catch { /* counting must never touch the reply */ }
+}
+
 function trimToLastSentence(text: string): string {
   const t = text.trim();
   if (!t) return "";
@@ -399,6 +421,17 @@ export async function respondRemote(input: {
     // against the template engine — and the person had already WATCHED those
     // tokens render. (U9 of the 2026-10-09 audit.)
     let fullText = "";
+    // #235: why the cloud reply did not come, for the count-only line below.
+    let fallbackReason: "quota" | "timeout" | "unreachable" | "stall" | "server" = "server";
+    // 🔴 #235 (owner, 10 Dec 2026): this was `AbortSignal.timeout(apiTimeoutMs)`
+    // on the fetch, which also covers READING the body — so on a slow line a
+    // reply still arriving word by word was cut at 20s. The window is now
+    // "nothing arrived": until the response starts (this timer), then between
+    // chunks (the stall guard below, same length). A dead line still fails in
+    // apiTimeoutMs, exactly as before; a 60s cap stops an endless trickle.
+    const streamCtrl = new AbortController();
+    const connectTimer = setTimeout(() => streamCtrl.abort(new DOMException("timeout", "TimeoutError")), apiTimeoutMs);
+    const hardCapTimer = setTimeout(() => streamCtrl.abort(new DOMException("timeout", "TimeoutError")), Math.max(apiTimeoutMs, 60_000));
     try {
         // ── Streaming path (web) ────────────────────────────────────────────────
         // 🔑 A signed-out visitor's reply is recorded and counted like the phone's ⇒ guestChatIdentity.
@@ -414,8 +447,9 @@ export async function respondRemote(input: {
                 ...(guestToken ? { "x-imotara-guest-token": guestToken } : {}),
             },
             body: chatReplyBody,
-            signal: AbortSignal.timeout(apiTimeoutMs),
+            signal: streamCtrl.signal,
         });
+        clearTimeout(connectTimer); // the server answered — from here the stall guard decides
 
         // #199 (28 Nov 2026): a goodbye reply is not streamed — the server answers with JSON. This
         // reader only understood the stream, so every goodbye on the website fell through to the
@@ -425,6 +459,7 @@ export async function respondRemote(input: {
             try {
                 const data = (await aiRes.json()) as { text?: unknown; meta?: { from?: string } };
                 const jsonText = typeof data?.text === "string" ? data.text.trim() : "";
+                if (data?.meta?.from === "quota_exceeded") fallbackReason = "quota";
                 if (jsonText && data?.meta?.from !== "quota_exceeded" && !isBadPlaceholderText(jsonText)) {
                     input.onChunk?.(jsonText);
                     return {
@@ -441,15 +476,15 @@ export async function respondRemote(input: {
             let done = false;
 
             while (!done) {
-                // Per-chunk 20s stall guard: if no data arrives mid-stream, cancel and fall through.
-                // 20s matches the overall API timeout and gives slow networks enough headroom.
+                // Per-chunk stall guard: if no data arrives mid-stream, cancel and fall through.
+                // #235: same length as the API timeout setting (20s by default, as before).
                 let stallTimer: ReturnType<typeof setTimeout> | null = null;
                 let chunk: ReadableStreamReadResult<Uint8Array<ArrayBufferLike>>;
                 try {
                     chunk = await Promise.race([
                         reader.read(),
                         new Promise<never>((_, reject) => {
-                            stallTimer = setTimeout(() => reject(new Error("stream_stall")), 20_000);
+                            stallTimer = setTimeout(() => reject(new Error("stream_stall")), apiTimeoutMs);
                         }),
                     ]);
                 } catch (stallErr) {
@@ -510,6 +545,12 @@ export async function respondRemote(input: {
             }
         }
     } catch (err) {
+        const errName = String((err as { name?: string } | null)?.name ?? "");
+        const errMsg = String((err as { message?: string } | null)?.message ?? "");
+        fallbackReason = errMsg === "stream_stall" ? "stall"
+            : errName === "TimeoutError" || errName === "AbortError" ? "timeout"
+            : errName === "TypeError" ? "unreachable"
+            : "server";
         // ⛔ This was an EMPTY catch — no log in any environment. A stalled or
         // failed stream silently became a template reply and nothing recorded
         // that it had happened.
@@ -536,7 +577,14 @@ export async function respondRemote(input: {
                 meta: { styleContract: "1.0", blueprint: "1.0", analysisSource: "cloud" } as any,
             };
         }
+    } finally {
+        clearTimeout(connectTimer);
+        clearTimeout(hardCapTimer);
     }
+
+    // #235: one count-only line (platform + reason; no words, no id) so we can
+    // see how often the template is reached and why. Never awaited.
+    reportReplyFallback(fallbackReason);
 
     // ── Template fallback: /api/respond (runImotara, works offline) ───────────
     const res = await fetch("/api/respond", {

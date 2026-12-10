@@ -48,7 +48,10 @@ describe("🔴 a stalled stream no longer discards what it already had", () => {
     const s = code(R);
     // Scoped inside the try, the catch could not see it — which is exactly why
     // the reply was lost rather than kept.
-    expect(s).toMatch(/let fullText = "";\s*try \{/);
+    // #235 (10 Dec): the stream's timers are declared between the two — still
+    // OUTSIDE the try, which is what this guards.
+    expect(s).toMatch(/let fullText = "";[^]{0,1500}?\n    try \{/);
+    expect(s.indexOf('let fullText = "";')).toBeLessThan(s.indexOf('const aiRes = await fetch("/api/chat-reply'));
     expect(s).not.toMatch(/let buffer = "";\s*let fullText = "";/);
   });
 
@@ -59,7 +62,8 @@ describe("🔴 a stalled stream no longer discards what it already had", () => {
     const s = code(R);
     expect(s).toMatch(/streaming failed after \$\{fullText\.length\} chars/);
     const i = s.indexOf("streaming failed after");
-    expect(s.slice(Math.max(0, i - 200), i)).toMatch(/\} catch \(err\) \{/);
+    // #235: the catch first records WHY (for the count-only fallback line).
+    expect(s.slice(Math.max(0, i - 700), i)).toMatch(/\} catch \(err\) \{/);
   });
 
   it("🔑 a substantial partial reply is RETURNED, not thrown away", () => {

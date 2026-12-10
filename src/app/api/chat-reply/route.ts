@@ -25,7 +25,8 @@ import { isCrisisTier2, LONELY_WANTS_COMPANY_REGEX, straightApostrophes } from "
 import { verifiedStoriesFor } from "@/lib/ai/orchestrator/mythologyEngine";
 import { varietyStoryKeys, varietyPromptNote, checkedStoryIdentity, storyAlreadyToldThisChat, chooseReplyEnding, replyEndingNote, type VarietyRecord } from "@/lib/imotara/replyVariety";
 import { isReplyVarietyOn, loadVarietyRecord, saveReplyUsage, type VarietyDb } from "@/lib/imotara/replyVarietyStore";
-import { isSpokenOpeningOn, spokenStage, spokenLengthInstruction, spokenOpeningNote } from "@/lib/imotara/spokenOpening";
+import { isSpokenOpeningOn, spokenStage, spokenLengthInstruction, spokenOpeningNote, type SpokenStage } from "@/lib/imotara/spokenOpening";
+import { formatReplyTimingLine } from "@/lib/imotara/replyTiming";
 import { deriveAnalyticsEmotion } from "@/lib/emotion/analyticsEmotion";
 
 // This route had no rate limiting of any kind before — see
@@ -324,16 +325,12 @@ function edgeCountry(req: Request): string | null {
 function logReplyTiming(
   path: "stream" | "json", tStart: number, tModel: number, tFirst: number, tEnd: number,
   usage?: { promptTokens: number; cachedTokens: number } | null,
+  extra?: { spoken?: boolean; stage?: SpokenStage | null; replyChars?: number } | null,
 ): void {
   try {
     if (process.env.NODE_ENV === "test") return;
-    console.info(
-      `[chat-reply] timing path=${path} before_model_ms=${tModel - tStart}` +
-      (tFirst ? ` first_word_ms=${tFirst - tStart}` : "") +
-      ` total_ms=${tEnd - tStart}` +
-      // #231: how much of the prompt came from OpenAI's cache — counts only.
-      (usage ? ` prompt_tokens=${usage.promptTokens} cached_tokens=${usage.cachedTokens}` : ""),
-    );
+    // #229 (10 Dec): + spoken / stage / reply length — counts only (see replyTiming.ts).
+    console.info(formatReplyTimingLine(path, { start: tStart, model: tModel, first: tFirst, end: tEnd }, usage, extra));
   } catch { /* never affects the reply */ }
 }
 
@@ -4002,7 +3999,7 @@ export async function POST(req: Request) {
               );
             }
           } catch { /* stream ended or model error — client will use what arrived */ }
-          logReplyTiming("stream", tStart, tModel, tFirst, Date.now(), usage);
+          logReplyTiming("stream", tStart, tModel, tFirst, Date.now(), usage, { spoken: body?.spoken === true, stage: spokenOpening, replyChars: streamed.length });
           let finalStreamed = streamed;
           if (truncated && streamed.trim()) {
             const clean = endCleanly(streamed);
@@ -4037,7 +4034,7 @@ export async function POST(req: Request) {
       clientBudgetMs: clientBudgetFrom(req),
       onUsage: (u) => { usageJson = u; },
     });
-    logReplyTiming("json", tStart, tModelJson, 0, Date.now(), usageJson);
+    logReplyTiming("json", tStart, tModelJson, 0, Date.now(), usageJson, { spoken: body?.spoken === true, stage: spokenOpening, replyChars: (ai?.text ?? "").length });
 
     // ✅ ROOT-CAUSE FIX:
     // If the AI client returns a placeholder/failure string, do NOT pass it through as a valid reply.

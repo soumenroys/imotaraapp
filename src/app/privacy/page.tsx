@@ -529,7 +529,41 @@ export default function PrivacyPage() {
               here and, when appropriate, notify you in-app or via email.
             </p>
             <p className="mt-2 text-xs text-zinc-400">
-              Effective date: Nov 1, 2025 • Last updated: Dec 5, 2026
+              Effective date: Nov 1, 2025 • Last updated: Dec 12, 2026
+            </p>
+          </section>
+
+          {/* Grievance Officer — #241 (owner OK'd this exact text, 12 Dec 2026) */}
+          <section id="grievance-officer" className="imotara-glass-soft rounded-2xl p-6 shadow-md backdrop-blur-md">
+            <h2 className="text-xl font-medium text-zinc-50">Grievance Officer</h2>
+            <p className="mt-3 text-sm leading-7 text-zinc-300">
+              If you have a complaint about how Imotara handles your personal data, or about
+              anything else on Imotara, you can write to our Grievance Officer:
+            </p>
+            <p className="mt-3 text-sm leading-7 text-zinc-300">
+              Tapan Kumar Karmakar, Grievance Officer, M/S IMOTARA
+              <br />
+              Email:{" "}
+              <a
+                href="mailto:info@imotara.com?subject=Grievance"
+                className="underline decoration-indigo-300/70 underline-offset-4 hover:text-indigo-200"
+              >
+                info@imotara.com
+              </a>{" "}
+              (please put &ldquo;Grievance&rdquo; in the subject line)
+              <br />
+              Phone:{" "}
+              <a
+                href="tel:+917003969936"
+                className="underline decoration-indigo-300/70 underline-offset-4 hover:text-indigo-200"
+              >
+                +91 70039 69936
+              </a>
+            </p>
+            <p className="mt-3 text-sm leading-7 text-zinc-300">
+              We will acknowledge your complaint within 48 hours and aim to resolve it within
+              30 days. If you are in India and are not satisfied with our answer, you may also
+              approach the Data Protection Board of India.
             </p>
           </section>
 

@@ -4,7 +4,8 @@
 // here (see the note above the return). Callers wanting to start playback before a long reply
 // finishes synthesizing should chunk the text into multiple requests
 // themselves and pipeline them (see mobileTTS.ts's speakMessage()).
-// Web: called only when the browser lacks a native voice for the selected language.
+// Web: the speak button always tries this route first (chat/page.tsx playChunkedTTS) and falls
+// back to the browser voice only if it fails. A web guest is identified by x-imotara-guest-token (#230).
 // Mobile: speakMessage() (chat-reply playback) always calls this route first,
 // for every language including English, then falls back to native on-device
 // TTS only if this request fails — so English does reach this route on mobile.
@@ -200,6 +201,29 @@ export async function POST(req: NextRequest) {
         const { data: { user: cookieUser } } = await supabase.auth.getUser();
         user = cookieUser;
         console.log(`[tts] cookie auth done at +${Date.now() - tStart}ms user=${!!user}`);
+    }
+
+    // 🔑 #230 (10 Dec 2026): a WEB GUEST. Since 25 Oct the website gives a signed-out
+    // visitor an anonymous identity, but it travels in its OWN header
+    // (x-imotara-guest-token — lib/imotara/guestChatIdentity.ts) and was wired into chat
+    // replies only, never here. So every website guest got 401 on every chunk and heard
+    // the browser's own voice (silence or a wrong voice in languages the browser lacks),
+    // while a phone guest gets the natural voice. Same rule as chat-reply: read ONLY when
+    // nobody is signed in, and accepted ONLY when it really is anonymous — so it falls
+    // under the anonymous branch below (15/day + the per-IP anon limit), exactly like a
+    // phone guest. A signed-in person never reaches this.
+    if (!user) {
+        const guestToken = (req.headers.get("x-imotara-guest-token") ?? "").trim();
+        if (guestToken) {
+            const anon = createClient(
+                process.env.NEXT_PUBLIC_SUPABASE_URL!,
+                process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+                { auth: { persistSession: false, autoRefreshToken: false } },
+            );
+            const { data: { user: guestUser } } = await anon.auth.getUser(guestToken);
+            if (guestUser?.is_anonymous) user = guestUser;
+            console.log(`[tts] guest auth done at +${Date.now() - tStart}ms user=${!!user}`);
+        }
     }
 
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

@@ -94,7 +94,7 @@ import { isUnder18 } from "@/lib/checkinEmail/rules";
 import { isRtlLang } from "@/lib/lang/rtlLangs";
 import { getVoiceFirstStrings, initialInputMode, INPUT_MODE_KEY, VOICE_READ_ALOUD_KEY, voiceReadAloudOn, type InputMode, VOICE_LANG_ASKED_KEY, LANG_NATIVE_NAMES, needsVoiceLangChoice } from "@/lib/imotara/voiceFirstStrings";
 import { alreadySubscribed, pushPossible } from "@/lib/imotara/enableDailyCheckIn";
-import { signedInCookiePresent } from "@/lib/imotara/guestChatIdentity";
+import { existingGuestChatToken, signedInCookiePresent } from "@/lib/imotara/guestChatIdentity";
 import useLicense from "@/hooks/useLicense";
 import { adaptReflectionTone } from "@/lib/imotara/reflectionTone";
 import { getReflectionSeedCard } from "@/lib/imotara/reflectionSeedContract";
@@ -6781,6 +6781,12 @@ async function playChunkedTTS(
     }
   }
 
+  // 🔑 #230 (10 Dec 2026): a signed-out visitor's EXISTING guest identity rides along, so
+  // /api/tts treats them like a phone guest (natural voice, 15 replies/day, then the
+  // "sign in" nudge) instead of refusing every chunk with 401 and leaving them on the
+  // browser voice. Read ONCE per reply, never created here; null when signed in.
+  const guestToken = await existingGuestChatToken();
+
   // 🔑 chunkIndex: the anonymous daily quota counts REQUESTS, and a reply is
   // 3-4 of them, so "15 a day" delivered three to five spoken replies. The
   // server now counts only chunk 0, making the limit mean replies.
@@ -6794,7 +6800,7 @@ async function playChunkedTTS(
     try {
       const res = await fetch("/api/tts", {
         method:  "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(guestToken ? { "x-imotara-guest-token": guestToken } : {}) },
         body:    JSON.stringify({ text: chunkText, lang, gender, chunkIndex, ...(emotion ? { emotion } : {}) }),
         signal:  a.signal,
       });

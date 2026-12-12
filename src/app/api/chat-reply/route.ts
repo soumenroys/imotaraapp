@@ -26,7 +26,7 @@ import { verifiedStoriesFor } from "@/lib/ai/orchestrator/mythologyEngine";
 import { varietyStoryKeys, varietyPromptNote, checkedStoryIdentity, storyAlreadyToldThisChat, chooseReplyEnding, replyEndingNote, type VarietyRecord } from "@/lib/imotara/replyVariety";
 import { isReplyVarietyOn, loadVarietyRecord, saveReplyUsage, type VarietyDb } from "@/lib/imotara/replyVarietyStore";
 import { isSpokenOpeningOn, spokenStage, spokenLengthInstruction, spokenOpeningNote, type SpokenStage } from "@/lib/imotara/spokenOpening";
-import { formatReplyTimingLine } from "@/lib/imotara/replyTiming";
+import { formatReplyTimingLine, timedCheck, type CheckTimings } from "@/lib/imotara/replyTiming";
 import { deriveAnalyticsEmotion } from "@/lib/emotion/analyticsEmotion";
 
 // This route had no rate limiting of any kind before — see
@@ -325,7 +325,7 @@ function edgeCountry(req: Request): string | null {
 function logReplyTiming(
   path: "stream" | "json", tStart: number, tModel: number, tFirst: number, tEnd: number,
   usage?: { promptTokens: number; cachedTokens: number } | null,
-  extra?: { spoken?: boolean; stage?: SpokenStage | null; replyChars?: number } | null,
+  extra?: { spoken?: boolean; stage?: SpokenStage | null; replyChars?: number; checks?: CheckTimings | null } | null,
 ): void {
   try {
     if (process.env.NODE_ENV === "test") return;
@@ -337,6 +337,8 @@ function logReplyTiming(
 export async function POST(req: Request) {
   // ⏱️ #231 (owner A, 5 Dec 2026): timing counts only — never words, never who.
   const tStart = Date.now();
+  // #231 A (12 Dec): per-check durations for the timing line — numbers only, never who.
+  const checkMs: CheckTimings = {};
   let rateLimitP: Promise<boolean> | null = null;
   try {
     const ip = getClientIp(req);
@@ -344,7 +346,7 @@ export async function POST(req: Request) {
     // STARTS here and is awaited together with the identity / name / quota reads below — all
     // read-only — and decided BEFORE anything is written or any model is called. Same rule,
     // same 429, nothing paid or written for a rejected request. ⇒ replyServerWait.test.ts
-    rateLimitP = checkPersistentIpRateLimit("chat-reply", ip, RATE_LIMIT_PER_MIN, 60);
+    rateLimitP = timedCheck(checkPersistentIpRateLimit("chat-reply", ip, RATE_LIMIT_PER_MIN, 60), (ms) => { checkMs.ratelimitMs = ms; });
     rateLimitP.catch(() => {}); // a 400 return before the await must not leave an unhandled rejection
     const rateLimitRejected = () => {
       // 🔴 SAY SO. This return was silent, and so was the quota return below.
@@ -647,7 +649,7 @@ export async function POST(req: Request) {
       // make the verified-identity check below unsatisfiable for mobile
       // traffic and silently disable quota enforcement there, not just
       // close the spoofing hole.
-      (async () => {
+      timedCheck((async () => {
         const authHeader = req.headers.get("Authorization") ?? "";
         const bearerToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
         if (bearerToken) {
@@ -672,7 +674,7 @@ export async function POST(req: Request) {
           if (data?.user?.id && data.user.is_anonymous) return data.user.id;
         }
         return "";
-      })(),
+      })(), (ms) => { checkMs.authMs = ms; }),
 
       // ── memory fetch (skipped when name already in payload, or when the
       // caller opted out via allowMemory) ───────────────────────────────────
@@ -691,10 +693,10 @@ export async function POST(req: Request) {
       // decision and the token_balance decrement happen further below,
       // gated on the signature-verified authedUserId — never on this, and
       // never on allowMemory.
-      (async (): Promise<QuotaInfo> => {
+      timedCheck((async (): Promise<QuotaInfo> => {
         if (!provisionalUserId) return { licRow: null, usageCount: 0 };
         return fetchQuotaInfo(getSupabaseAdmin(), provisionalUserId);
-      })(),
+      })(), (ms) => { if (provisionalUserId) checkMs.quotaMs = ms; }),
 
     ]);
 
@@ -752,10 +754,12 @@ export async function POST(req: Request) {
       // ⚡ #231: when the early reads can't be reused (a cookie sign-in), the name and the quota
       // are fetched TOGETHER, not one after the other. Same reads, same fallbacks.
       const needName = allowMemory && !verified && !nameFromPayload;
+      const tSecond = Date.now();
       const [refetchedName, refetchedQuota] = await Promise.all([
         needName ? fetchPreferredNameFor(authedUserId).catch(() => preferredName) : Promise.resolve(preferredName),
         verified ? Promise.resolve(null) : fetchQuotaInfo(quotaAdmin, authedUserId).catch(() => null),
       ]);
+      if (!verified) checkMs.secondRoundMs = Date.now() - tSecond;
 
       if (allowMemory) {
         if (verified) {
@@ -3999,7 +4003,7 @@ export async function POST(req: Request) {
               );
             }
           } catch { /* stream ended or model error — client will use what arrived */ }
-          logReplyTiming("stream", tStart, tModel, tFirst, Date.now(), usage, { spoken: body?.spoken === true, stage: spokenOpening, replyChars: streamed.length });
+          logReplyTiming("stream", tStart, tModel, tFirst, Date.now(), usage, { spoken: body?.spoken === true, stage: spokenOpening, replyChars: streamed.length, checks: checkMs });
           let finalStreamed = streamed;
           if (truncated && streamed.trim()) {
             const clean = endCleanly(streamed);
@@ -4034,7 +4038,7 @@ export async function POST(req: Request) {
       clientBudgetMs: clientBudgetFrom(req),
       onUsage: (u) => { usageJson = u; },
     });
-    logReplyTiming("json", tStart, tModelJson, 0, Date.now(), usageJson, { spoken: body?.spoken === true, stage: spokenOpening, replyChars: (ai?.text ?? "").length });
+    logReplyTiming("json", tStart, tModelJson, 0, Date.now(), usageJson, { spoken: body?.spoken === true, stage: spokenOpening, replyChars: (ai?.text ?? "").length, checks: checkMs });
 
     // ✅ ROOT-CAUSE FIX:
     // If the AI client returns a placeholder/failure string, do NOT pass it through as a valid reply.

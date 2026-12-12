@@ -162,6 +162,7 @@ import { buildCrisisShownReport, crisisShownKey, sendCrisisShownReport } from "@
 import { getOrCreateAnonId } from "@/lib/legal/anonId";
 import { guestChatToken } from "@/lib/imotara/guestChatIdentity";
 import { hapticTap, hapticEmotion } from "@/lib/imotara/haptic";
+import { createSentenceGatherer, finalPiecesFrom, type SentenceGatherer } from "@/lib/imotara/handsfreeSentence";
 
 type Role = "user" | "assistant" | "system";
 type DebugEmotionSource = "analysis" | "fallback" | "unknown";
@@ -3713,6 +3714,20 @@ export default function ChatPage() {
   // A27 (2026-09-13): play=1 rec=0 for the whole of playback.
   const speakingRef = useRef(false);
 
+  // #249 (12 Dec 2026): hands-free gathers a sentence's pieces and sends them TOGETHER after a
+  // short pause — Chrome can finish "I" on its own, and sending that at once lost the rest.
+  // The same two rules are checked at SEND time: never while we are talking (our own voice),
+  // never while a reply is in flight (W-2). ⇒ handsfreeWholeSentence.test.ts
+  const handsfreeGatherRef = useRef<SentenceGatherer | null>(null);
+  if (handsfreeGatherRef.current === null) {
+    handsfreeGatherRef.current = createSentenceGatherer((text) => {
+      if (speakingRef.current) return;
+      pendingSpokenRef.current = !analyzingRef.current; // #229: marked only when it really sends
+      if (!analyzingRef.current) sendMessageRef.current(text);
+    });
+  }
+  useEffect(() => () => handsfreeGatherRef.current?.cancel(), []);
+
   // Set by toggleVoice for the live session: restarts recognition AND re-arms
   // the durSecs cap with the remaining time. Held in a ref because the speech
   // wrapper below runs outside toggleVoice and cannot see its locals.
@@ -3766,6 +3781,8 @@ export default function ChatPage() {
       const stopping = recognitionRef.current;
       recognitionRef.current = null;
       stopping?.stop();
+      // #249: words already said are still sent at once, as before the pause was added.
+      handsfreeGatherRef.current?.flush();
       setIsListening(false);
       setPendingVoiceTranscript(null); // dismiss any lingering confirm banner
       if (voiceAutoStopTimerRef.current) { clearTimeout(voiceAutoStopTimerRef.current); voiceAutoStopTimerRef.current = null; }
@@ -3826,14 +3843,15 @@ export default function ChatPage() {
       // "the app starts conversing with itself and storing it as the user's".
       if (speakingRef.current) return;
       const transcript: string = e.results[e.resultIndex]?.[0]?.transcript ?? "";
-      if (!transcript.trim()) return;
+      // #249: hands-free keeps EVERY finished piece of this event, not only the first.
+      const pieces = handsfreeRef.current ? finalPiecesFrom(e.results, e.resultIndex) : [];
+      if (!transcript.trim() && !pieces.length) return;
       resultReceivedThisSession = true;
       // W-5: handsfree takes precedence over voiceConfirm (matches mobile behaviour).
       // W-2: guard with analyzingRef.current so we don't double-send while a reply
-      // is already in flight (the `analyzing` local capture would be stale here).
+      // is already in flight — checked when the gathered sentence is sent (handsfreeGatherRef).
       if (handsfreeRef.current) {
-        pendingSpokenRef.current = !analyzingRef.current; // #229: marked only when it really sends
-        if (!analyzingRef.current) sendMessageRef.current(transcript.trim());
+        for (const p of pieces) handsfreeGatherRef.current?.add(p);
       } else if (voiceConfirmEnabled) {
         // Show confirmation banner before inserting into draft
         setPendingVoiceTranscript(transcript.trim());

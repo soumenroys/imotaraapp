@@ -28,7 +28,7 @@ describe("counter", () => {
 
 describe("wiring", () => {
   it("only the hands-free and voice-mode sends mark a message as spoken", () => {
-    const marked = /pendingSpokenRef\.current = !analyzingRef\.current;[^\n]*\n\s+if \(!analyzingRef\.current\) sendMessageRef\.current\(transcript\.trim\(\)\);/g;
+    const marked = /pendingSpokenRef\.current = !analyzingRef\.current;[^\n]*\n\s+if \(!analyzingRef\.current\) sendMessageRef\.current\((?:transcript\.trim\(\)|text)\);/g; // #249: hands-free sends the gathered `text`
     expect((PAGE.match(marked) ?? []).length).toBe(2);
     // nothing else ever sets it
     expect((PAGE.match(/pendingSpokenRef\.current = (?!false)/g) ?? []).length).toBe(2);

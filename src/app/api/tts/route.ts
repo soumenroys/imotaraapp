@@ -15,7 +15,6 @@ import { createClient, type User } from "@supabase/supabase-js";
 import { getAzureConfig, azureConfigForHdVoice } from "@/lib/azure-tts/regionRouter";
 import { hedgedFetch, HEDGE_AFTER_MS } from "@/lib/azure-tts/hedgedFetch";
 import { limitStreamBytes } from "@/lib/azure-tts/limitStreamBytes";
-import { sealTicket, openTicket, MAX_TICKET_TEXT, TICKET_TTL_MS, type TtsTicket } from "@/lib/azure-tts/ttsTicket";
 import { resolveVoice, resolveStyle, resolveProsody, AZURE_LOCALE, AZURE_VOICES, loudnessLift, speedToSsmlPercent, buildSpeechBody, isMultilingualHdVoice, standardVoiceBeforeHd, hdMaxBytes } from "@/lib/azure-tts/voices";
 import { supabaseUserServer } from "@/lib/supabase/userServer";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
@@ -146,32 +145,7 @@ async function ttsCountToday(userId: string): Promise<number> {
 // starts to pay for itself.
 
 export async function POST(req: NextRequest) {
-    return handleTts(req);
-}
-
-/**
- * 🎟️ Play-while-downloading (13 Dec 2026, see ttsTicket.ts): the app's audio player GETs the link a
- * `?ticket=1` POST returned. Every check already ran when the ticket was issued; the ticket is sealed, so
- * it cannot be forged or edited, and it expires in TICKET_TTL_MS.
- */
-export async function GET(req: NextRequest) {
-    const ticket = openTicket(req.nextUrl.searchParams.get("t") ?? "");
-    if (!ticket) {
-        return NextResponse.json({ error: "ticket_invalid_or_expired" }, { status: 410, headers: { "Cache-Control": "no-store" } });
-    }
-    const inner = new NextRequest(req.url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-vercel-ip-country": req.headers.get("x-vercel-ip-country") ?? "" },
-        body: JSON.stringify(ticket.body),
-    });
-    return handleTts(inner, ticket);
-}
-
-async function handleTts(req: NextRequest, ticket?: TtsTicket) {
     const tStart = Date.now();
-    // A ticket means this request already passed rate limit, sign-in and the guest daily limit.
-    let user: { id: string; is_anonymous?: boolean } | null = ticket ? { id: ticket.uid, is_anonymous: ticket.anon } : null;
-    if (!ticket) {
 
     const ip = getClientIp(req);
 
@@ -221,7 +195,7 @@ async function handleTts(req: NextRequest, ticket?: TtsTicket) {
         return NextResponse.json({ error: "Too many requests. Please slow down." }, { status: 429 });
     }
 
-    user = bearerUser;
+    let user: User | null = bearerUser;
     console.log(`[tts] rate-limit + bearer auth done at +${Date.now() - tStart}ms user=${!!user}`);
 
     if (!user) {
@@ -284,8 +258,6 @@ async function handleTts(req: NextRequest, ticket?: TtsTicket) {
     }
 
     console.log(`[tts] quota check done at +${Date.now() - tStart}ms anon=${!!user.is_anonymous}`);
-    } // end of the checks a ticket already passed
-    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     let body: { text?: string; lang?: string; gender?: string; emotion?: string; chunkIndex?: number; speed?: number };
     try {
@@ -348,28 +320,6 @@ async function handleTts(req: NextRequest, ticket?: TtsTicket) {
         return NextResponse.json(
             { error: "unsupported_language", lang: String(lang) },
             { status: 415 },
-        );
-    }
-
-    // 🎟️ Ticket request: every check above has passed — answer with a sealed link instead of audio.
-    // The guest's daily count is still recorded only when the audio is actually made (below).
-    if (!ticket && req.nextUrl.searchParams.get("ticket") === "1") {
-        if (text.length > MAX_TICKET_TEXT) {
-            return NextResponse.json({ error: "ticket_text_too_long" }, { status: 413 }); // client uses the plain POST
-        }
-        let t: string;
-        try {
-            t = sealTicket({
-                body: { text, lang, gender, emotion, chunkIndex: body.chunkIndex, speed: body.speed },
-                uid: user.id, anon: !!user.is_anonymous,
-            });
-        } catch (err) {
-            console.error("[tts] ticket could not be sealed:", err);
-            return NextResponse.json({ error: "ticket_unavailable" }, { status: 503 }); // client uses the plain POST
-        }
-        return NextResponse.json(
-            { url: `/api/tts?t=${t}`, speedApplied: typeof body.speed === "number" && isFinite(body.speed), expiresInMs: TICKET_TTL_MS },
-            { headers: { "Cache-Control": "no-store" } },
         );
     }
 
@@ -579,8 +529,7 @@ async function handleTts(req: NextRequest, ticket?: TtsTicket) {
         status:  200,
         headers: {
             "Content-Type":  "audio/mpeg",
-            // 24h — same text+voice = same audio. A ticket link is personal and single-use: never cached.
-            "Cache-Control": ticket ? "private, no-store" : "public, max-age=86400",
+            "Cache-Control": "public, max-age=86400", // 24h — same text+voice = same audio
             // Option A (13 Dec 2026): tells the client its speed is already IN the audio, so it must play
             // at 1.0 — no device stretch. Only when the client sent one; an old server never says it,
             // so a new app talking to it keeps stretching exactly as before.

@@ -164,6 +164,7 @@ import { getOrCreateAnonId } from "@/lib/legal/anonId";
 import { guestChatToken } from "@/lib/imotara/guestChatIdentity";
 import { hapticTap, hapticEmotion } from "@/lib/imotara/haptic";
 import { createSentenceGatherer, finalPiecesFrom, interimTextFrom, VOICE_MODE_SEND_PAUSE_MS, type SentenceGatherer } from "@/lib/imotara/handsfreeSentence";
+import { serverVoiceTurnsSupported, startVoiceTurnRecorder, type VoiceTurnRecorder } from "@/lib/imotara/voiceTurnRecorder";
 
 type Role = "user" | "assistant" | "system";
 type DebugEmotionSource = "analysis" | "fallback" | "unknown";
@@ -3754,6 +3755,13 @@ export default function ChatPage() {
   // the quiet limit counts from HERE — not from Chrome's own ~8 s restarts, which would reset it forever.
   const voiceLastActivityRef = useRef(0);
   const [voiceLiveText, setVoiceLiveText] = useState("");
+  // 13 Dec 2026 (owner): the conversation's speech goes to OUR transcriber (the phones' one), which
+  // detects the language itself — Chrome's recogniser cannot, and misheard local words.
+  const voiceRecorderRef = useRef<VoiceTurnRecorder | null>(null);
+  useEffect(() => () => { voiceRecorderRef.current?.stop(); voiceRecorderRef.current = null; }, []); // leaving the page closes the mic
+  const voiceTranscribingRef = useRef(false);
+  const [voiceTranscribing, setVoiceTranscribing] = useState(false);
+  const voiceLevelBarRef = useRef<HTMLDivElement | null>(null);
   const [voiceMicShut, setVoiceMicShut] = useState(false);   // a reply is being read (or about to be): mic shut
   const [voiceSpeaking, setVoiceSpeaking] = useState(false); // …and its sound has started
   useEffect(() => {
@@ -3762,7 +3770,7 @@ export default function ChatPage() {
   }, []);
   const voiceStatus = !isListening ? voiceUi.tap
     : voiceSpeaking ? voiceUi.speaking
-    : (analyzing || voiceMicShut) ? voiceUi.thinking
+    : (analyzing || voiceMicShut || voiceTranscribing) ? voiceUi.thinking
     : voiceUi.listening;
   const voiceGatherRef = useRef<SentenceGatherer | null>(null);
   if (voiceGatherRef.current === null) {
@@ -3827,6 +3835,95 @@ export default function ChatPage() {
   };
   const [pendingVoiceTranscript, setPendingVoiceTranscript] = useState<string | null>(null);
 
+  /** One spoken turn → our transcriber → sent like a typed message. */
+  async function transcribeVoiceTurn(blob: Blob) {
+    if (blob.size < 1200) return; // a click, not speech
+    voiceTranscribingRef.current = true;
+    setVoiceTranscribing(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", blob, "voice");
+      // A language the person CHOSE is passed on; with none (or "Auto") the transcriber
+      // detects it — measured exact for 19 of 22 languages with no language given.
+      const stated = String(getImotaraProfile()?.user?.preferredLang ?? "").trim().toLowerCase();
+      if (stated && stated !== "auto") fd.append("lang", stated);
+      const headers: Record<string, string> = {};
+      const guest = await guestChatToken(); // null when signed in (the cookie identifies them)
+      if (guest) headers["x-imotara-guest-token"] = guest;
+      const res = await fetch("/api/voice/transcribe", { method: "POST", body: fd, headers });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({} as any));
+        const quota = res.status === 503 && j?.error === "quota_exceeded";
+        setChatToast({ message: quota ? "Voice limit reached for today — you can still type." : "Couldn't hear that clearly — please try again.", type: "error" });
+        if (quota || res.status === 401) stopTranscriberConversation();
+        return;
+      }
+      const j = await res.json().catch(() => ({} as any));
+      const text = String(j?.text ?? "").trim();
+      // Sent even if they tapped stop meanwhile — words already said are sent (as on the Chrome path).
+      if (!text || speakingRef.current) return;
+      voiceLastActivityRef.current = Date.now();
+      pendingSpokenRef.current = !analyzingRef.current; // #229: marked only when it really sends
+      if (!analyzingRef.current) sendMessageRef.current(text);
+    } catch {
+      setChatToast({ message: "Voice input needs an internet connection. Please check your network and try again.", type: "error" });
+    } finally {
+      voiceTranscribingRef.current = false;
+      setVoiceTranscribing(false);
+    }
+  }
+
+  function stopTranscriberConversation() {
+    const r = voiceRecorderRef.current;
+    voiceRecorderRef.current = null;
+    conversationRef.current = false;
+    r?.stop();
+    setIsListening(false);
+    if (voiceAutoStopTimerRef.current) { clearTimeout(voiceAutoStopTimerRef.current); voiceAutoStopTimerRef.current = null; }
+  }
+
+  function startTranscriberConversation() {
+    const durSecs = parseInt(localStorage.getItem("imotara.voice.maxDuration.v1") ?? "60", 10);
+    conversationRef.current = true;
+    voiceLastActivityRef.current = Date.now();
+    setVoiceLiveText("");
+    // The duration setting counts QUIET since the last activity, as on the Chrome path.
+    const armQuiet = () => {
+      if (!(isFinite(durSecs) && durSecs > 0)) return;
+      if (voiceAutoStopTimerRef.current) clearTimeout(voiceAutoStopTimerRef.current);
+      const busy = speakingRef.current || analyzingRef.current || voiceTranscribingRef.current;
+      const left = busy ? durSecs * 1000 : durSecs * 1000 - (Date.now() - voiceLastActivityRef.current);
+      if (busy) voiceLastActivityRef.current = Date.now();
+      voiceAutoStopTimerRef.current = setTimeout(() => {
+        voiceAutoStopTimerRef.current = null;
+        if (!voiceRecorderRef.current) return;
+        if (speakingRef.current || analyzingRef.current || voiceTranscribingRef.current) { armQuiet(); return; }
+        if (Date.now() - voiceLastActivityRef.current < durSecs * 1000) { armQuiet(); return; }
+        stopTranscriberConversation();
+        setChatToast({ message: `Voice conversation paused after ${durSecs}s of quiet. Tap the mic to continue.`, type: "info" });
+      }, Math.max(0, left));
+    };
+    setIsListening(true);
+    startVoiceTurnRecorder({
+      // Nothing is recorded while we talk or while a reply is on its way (never hear ourselves).
+      shouldListen: () => conversationRef.current && !speakingRef.current && !analyzingRef.current && !voiceTranscribingRef.current,
+      onSpeechStart: () => { voiceLastActivityRef.current = Date.now(); armQuiet(); },
+      onTurn: (blob) => { void transcribeVoiceTurn(blob); },
+      onLevel: (lv) => {
+        const el = voiceLevelBarRef.current; // drawn directly — no page re-render 20×/s
+        if (el) el.style.transform = `scaleX(${Math.min(1, lv * 12).toFixed(3)})`;
+      },
+    }).then((r) => {
+      if (!conversationRef.current) { r.stop(); return; } // stopped while the mic was opening
+      voiceRecorderRef.current = r;
+      armQuiet();
+    }).catch(() => {
+      conversationRef.current = false;
+      setIsListening(false);
+      setChatToast({ message: "Microphone access denied — allow it in your browser settings.", type: "error" });
+    });
+  }
+
   function toggleVoice() {
     const SpeechRecognition =
       typeof window !== "undefined"
@@ -3838,6 +3935,17 @@ export default function ChatPage() {
     // straight back to listening ("Speaking… tap to interrupt") — the conversation goes on.
     if (isListening && conversationRef.current && speakingRef.current) {
       stopAutoSpeech();
+      return;
+    }
+
+    if (isListening && voiceRecorderRef.current) {
+      // Transcriber conversation: words already said are still sent, as on the Chrome path.
+      const r = voiceRecorderRef.current;
+      voiceRecorderRef.current = null;
+      conversationRef.current = false;
+      r.stop({ sendWhatWasSaid: true });
+      setIsListening(false);
+      if (voiceAutoStopTimerRef.current) { clearTimeout(voiceAutoStopTimerRef.current); voiceAutoStopTimerRef.current = null; }
       return;
     }
 
@@ -3869,6 +3977,16 @@ export default function ChatPage() {
     // #185: a tap while a reply is being read means "let me speak" — stop the reading first,
     // so this session is not muted by speakingRef (which would drop every word they say).
     if (speakingRef.current && stopAutoSpeech()) speakingRef.current = false;
+
+    // The voice conversation (big mic button) uses OUR transcriber where the browser can record.
+    // Typing-mode mic, hands-free and "confirm what I said" keep the browser recogniser, as before.
+    {
+      const confirmOn = localStorage.getItem("imotara.voice.confirmTranscription.v1") === "1";
+      if (!handsfreeRef.current && inputModeRef.current === "voice" && !confirmOn && serverVoiceTurnsSupported()) {
+        startTranscriberConversation();
+        return;
+      }
+    }
 
     const rec = new SpeechRecognition();
     // Read voice settings from localStorage at start time
@@ -5793,6 +5911,12 @@ export default function ChatPage() {
                 </div>
               )}
               {/* Voice conversation: their words as they are heard — so they can see it is listening. */}
+              {/* Transcriber conversation: a sound bar shows it is hearing them. */}
+              {voicePanelShown && isListening && !voiceSpeaking && !voiceTranscribing && !analyzing && (
+                <div className="mx-auto mt-1 h-1 w-28 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+                  <div ref={voiceLevelBarRef} className="h-full w-full origin-left rounded-full bg-rose-300/80 transition-transform duration-75" style={{ transform: "scaleX(0)" }} />
+                </div>
+              )}
               {voicePanelShown && isListening && voiceLiveText && (
                 <p className="mx-auto mt-1 max-w-md text-center text-sm text-zinc-100 line-clamp-3" dir="auto" aria-live="polite">
                   {voiceLiveText}

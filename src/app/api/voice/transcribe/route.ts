@@ -317,6 +317,21 @@ export function hasNoSpeech(segments: WhisperSegment[] | undefined): boolean {
  * no_speech_prob guard, because it still needs it.
  */
 export const STT_PRIMARY = "gpt-transcribe";
+
+/**
+ * The file name the transcriber is sent — it reads the FORMAT from the extension.
+ * Phones record MPEG-4/AAC (.m4a, the default as before). The website records with
+ * MediaRecorder: Chrome/Edge/Firefox give WebM or Ogg (Opus), Safari gives MP4.
+ * A WebM recording named .m4a would be refused.
+ */
+export function uploadNameFor(mime: string | null | undefined): string {
+    const m = String(mime ?? "").toLowerCase();
+    if (m.includes("webm")) return "voice.webm";
+    if (m.includes("ogg")) return "voice.ogg";
+    if (m.includes("wav")) return "voice.wav";
+    if (m.includes("mpeg") || m.includes("mp3")) return "voice.mp3";
+    return "voice.m4a";
+}
 export const STT_FALLBACK = "whisper-1";
 export type SttModel = typeof STT_PRIMARY | typeof STT_FALLBACK;
 
@@ -517,6 +532,24 @@ export async function POST(req: NextRequest) {
         const { data: { user: cookieUser } } = await supabase.auth.getUser();
         user = cookieUser;
     }
+    // 🔑 WEB GUEST (13 Dec 2026): the website's voice conversation now sends speech here too
+    // (Chrome's own recogniser cannot detect a language and misheard local words). A signed-out
+    // website visitor is identified by x-imotara-guest-token — the #230 lesson: a new identity
+    // must reach EVERY route it needs. Same rule as /api/tts: read only when nobody is signed in,
+    // accepted only when it really is anonymous ⇒ the anonymous quota below applies, as for a
+    // phone guest.
+    if (!user) {
+        const guestToken = (req.headers.get("x-imotara-guest-token") ?? "").trim();
+        if (guestToken) {
+            const anon = createClient(
+                process.env.NEXT_PUBLIC_SUPABASE_URL!,
+                process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+                { auth: { persistSession: false, autoRefreshToken: false } },
+            );
+            const { data: { user: guestUser } } = await anon.auth.getUser(guestToken);
+            if (guestUser?.is_anonymous) user = guestUser;
+        }
+    }
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     if (user.is_anonymous) {
@@ -572,7 +605,7 @@ export async function POST(req: NextRequest) {
         const form = new FormData();
         // All mobile recordings are MPEG_4/AAC (.m4a) — Android LOW_QUALITY is
         // overridden at record time to avoid THREE_GPP, which is not accepted.
-        form.append("file", file!, "voice.m4a");
+        form.append("file", file!, uploadNameFor(file!.type));
         form.append("model", model);
         form.append("response_format", responseFormatFor(model));
 

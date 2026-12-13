@@ -176,7 +176,7 @@ describe("wiring in the chat page", () => {
   });
 
   it("the label says Listening / Thinking / Speaking, and the words show live", () => {
-    expect(CODE).toMatch(/const voiceStatus = !isListening \? voiceUi\.tap\s*: voiceSpeaking \? voiceUi\.speaking\s*: \(analyzing \|\| voiceMicShut\) \? voiceUi\.thinking\s*: voiceUi\.listening;/);
+    expect(CODE).toMatch(/const voiceStatus = !isListening \? voiceUi\.tap\s*: voiceSpeaking \? voiceUi\.speaking\s*: \(analyzing \|\| voiceMicShut \|\| voiceTranscribing\) \? voiceUi\.thinking\s*: voiceUi\.listening;/);
     // "Speaking…" only once sound really plays — all three playback paths report it
     expect((CODE.match(/audio\.onplaying = noteAutoSpeechSound;/g) ?? []).length).toBe(2);
     expect(CODE).toContain("utt.onstart = noteAutoSpeechSound;");

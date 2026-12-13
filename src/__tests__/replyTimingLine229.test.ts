@@ -77,6 +77,6 @@ describe("reply timing line (#229/#231)", () => {
     expect(src).toMatch(/checkMs\.quotaMs = ms/);
     expect(src).toMatch(/checkMs\.secondRoundMs = Date\.now\(\) - tSecond/);
     const calls = src.match(/logReplyTiming\([^;]*\);/g) ?? [];
-    for (const c of calls) expect(c).toMatch(/checks: checkMs \}/);
+    for (const c of calls) expect(c).toMatch(/checks: checkMs(, shortTurn)? \}/);
   });
 });

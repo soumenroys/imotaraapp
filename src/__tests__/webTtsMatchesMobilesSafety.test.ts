@@ -95,7 +95,16 @@ describe("🔴 U13 — both web TTS fetches are bounded, with mobile's numbers",
     expect(s).toMatch(/armedSignal\(signal, TRANSLITERATE_TIMEOUT_MS\)/);
     expect(s).toMatch(/armedSignal\(signal, CHUNK_FETCH_TIMEOUT_MS\)/);
     expect(s).toMatch(/signal:  tl\.signal,/);
-    expect(s).toMatch(/signal:  a\.signal,/);
+    // 13 Dec 2026: the chunk fetch goes through fetchTtsClip — the ARMED signal is what it fetches with.
+    const call = s.slice(s.indexOf("await fetchTtsClip(", s.indexOf("async function playChunkedTTS(")));
+    expect(call.slice(0, 400)).toMatch(/\n\s+a\.signal,\n\s+signal,/);
+    const CLIP = fs.readFileSync(path.join(process.cwd(), "src/lib/voice/ttsClip.ts"), "utf8");
+    const fn = CLIP.slice(CLIP.indexOf("export async function fetchTtsClip("), CLIP.indexOf("export function playTtsClip("));
+    expect(fn).toMatch(/if \(!stream\) return plainWith\(fetchSignal\);/);
+    expect(fn).toMatch(/fetch\("\/api\/tts\?ticket=1", \{ method: "POST", headers, body: JSON\.stringify\(body\), signal: fetchSignal \}\)/);
+    // the link-would-not-open download gets its own 20 s ceiling too
+    expect(fn).toMatch(/setTimeout\(\(\) => \{ timedOut = true; ctrl\.abort\(\); \}, CHUNK_FETCH_TIMEOUT_MS\)/);
+    expect(CLIP).toMatch(/const CHUNK_FETCH_TIMEOUT_MS = 20_000;/);
   });
 
   it("⛔ each fetch gets its OWN controller — a slow chunk cannot poison later ones", () => {

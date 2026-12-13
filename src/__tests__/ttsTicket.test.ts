@@ -62,6 +62,16 @@ describe("/api/tts hands out tickets only after every usual check", () => {
         expect(ROUTE).toContain('{ error: "ticket_invalid_or_expired" }, { status: 410');
         expect(ROUTE).toContain('"Cache-Control": ticket ? "private, no-store" : "public, max-age=86400"');
     });
+    it("🔴 kill switch: TTS_TICKETS_OFF=1 makes the server answer a ticket request with audio, as before", () => {
+        expect(ROUTE).toContain('req.nextUrl.searchParams.get("ticket") === "1" && process.env.TTS_TICKETS_OFF !== "1"');
+    });
+    it("🍎 Apple's 2-byte probe is answered without synthesizing — only after the link is validated", () => {
+        const get = ROUTE.slice(ROUTE.indexOf("export async function GET"));
+        const probe = get.indexOf('req.headers.get("range") === "bytes=0-1"');
+        expect(probe).toBeGreaterThan(get.indexOf('{ error: "ticket_invalid_or_expired" }'));   // a forged link is still 410
+        expect(probe).toBeLessThan(get.indexOf("return handleTts(inner, ticket)"));             // no Azure call for it
+        expect(get).toContain('"Content-Range": "bytes 0-1/*"');
+    });
     it("too-long text gets no ticket (the app then uses the plain POST)", () => {
         expect(ROUTE).toContain("if (text.length > MAX_TICKET_TEXT) {");
     });

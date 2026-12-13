@@ -103,9 +103,16 @@ describe("#230 the website sends the guest identity — and never creates one fo
   const ident = fs.readFileSync(path.join(process.cwd(), "src/lib/imotara/guestChatIdentity.ts"), "utf8");
 
   it("read-aloud chunks carry x-imotara-guest-token from the EXISTING identity", () => {
-    const i = page.indexOf('fetch("/api/tts", {');
-    expect(i).toBeGreaterThan(-1);
-    expect(page.slice(i, i + 300)).toMatch(/"x-imotara-guest-token": guestToken/);
+    // 13 Dec 2026 (play while downloading): both read-aloud paths now call the shared fetchTtsClip,
+    // which sends the SAME headers on every request it makes (sealed-link request and plain download).
+    const calls = page.split("await fetchTtsClip(").slice(1);
+    expect(calls.length).toBe(2);
+    for (const c of calls) expect(c.slice(0, 400)).toMatch(/"x-imotara-guest-token": guestToken/);
+    const CLIP = fs.readFileSync(path.join(process.cwd(), "src/lib/voice/ttsClip.ts"), "utf8");
+    const fn = CLIP.slice(CLIP.indexOf("export async function fetchTtsClip("), CLIP.indexOf("export function playTtsClip("));
+    const fetches = fn.match(/fetch\("\/api\/tts(\?ticket=1)?", \{[^}]*\}/g) ?? [];
+    expect(fetches.length).toBe(2);
+    for (const f of fetches) expect(f).toMatch(/headers,/);
     expect(page).toMatch(/const guestToken = await existingGuestChatToken\(\);/);
   });
 

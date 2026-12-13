@@ -13,7 +13,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, type User } from "@supabase/supabase-js";
 import { getAzureConfig } from "@/lib/azure-tts/regionRouter";
-import { resolveVoice, resolveStyle, resolveProsody, AZURE_LOCALE, AZURE_VOICES, loudnessLift } from "@/lib/azure-tts/voices";
+import { resolveVoice, resolveStyle, resolveProsody, AZURE_LOCALE, AZURE_VOICES, loudnessLift, speedToSsmlPercent, buildSpeechBody } from "@/lib/azure-tts/voices";
 import { supabaseUserServer } from "@/lib/supabase/userServer";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getClientIp, checkPersistentIpRateLimit } from "@/lib/imotara/ipRateLimit";
@@ -257,7 +257,7 @@ export async function POST(req: NextRequest) {
 
     console.log(`[tts] quota check done at +${Date.now() - tStart}ms anon=${!!user.is_anonymous}`);
 
-    let body: { text?: string; lang?: string; gender?: string; emotion?: string; chunkIndex?: number };
+    let body: { text?: string; lang?: string; gender?: string; emotion?: string; chunkIndex?: number; speed?: number };
     try {
         body = await req.json();
     } catch {
@@ -341,12 +341,11 @@ export async function POST(req: NextRequest) {
     // combinations toward the others. Prosody deliveries measured the same as plain, so they use its lift.
     const styleLift = style ? loudnessLift(voice, style) : undefined;
     const plainLift = loudnessLift(voice);
-    const plainXml = plainLift ? `<prosody volume="${plainLift}">${escapedText}</prosody>` : escapedText;
-    const bodyXml = style
-        ? `<mstts:express-as style="${style}" styledegree="1.4">${styleLift ? `<prosody volume="${styleLift}">${escapedText}</prosody>` : escapedText}</mstts:express-as>`
-        : prosody
-        ? `<prosody rate="${prosody.rate}" pitch="${prosody.pitch}"${plainLift ? ` volume="${plainLift}"` : ""}>${escapedText}</prosody>`
-        : plainXml;
+    // Option A (13 Dec 2026): the chosen speed is spoken by Azure — see buildSpeechBody. Absent
+    // (every app before it) ⇒ both strings are exactly what they were (ttsSpeedBySsml.test.ts).
+    const { bodyXml, plainXml } = buildSpeechBody(escapedText, {
+        style, styleLift, prosody, plainLift, speedPct: speedToSsmlPercent(body.speed),
+    });
     const hadEmotionWrapper = !!(style || prosody);
 
     // Reply audio is synthesized one sentence-chunk at a time (see
@@ -490,6 +489,10 @@ export async function POST(req: NextRequest) {
         headers: {
             "Content-Type":  "audio/mpeg",
             "Cache-Control": "public, max-age=86400", // 24h — same text+voice = same audio
+            // Option A (13 Dec 2026): tells the client its speed is already IN the audio, so it must play
+            // at 1.0 — no device stretch. Only when the client sent one; an old server never says it,
+            // so a new app talking to it keeps stretching exactly as before.
+            ...(typeof body.speed === "number" && isFinite(body.speed) ? { "X-Imotara-Speed": "applied" } : {}),
         },
     });
 }

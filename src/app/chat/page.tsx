@@ -155,6 +155,7 @@ import BillingIssueBanner from "@/components/imotara/BillingIssueBanner";
 import { CRISIS_BANNER_BY_LANG } from "@/lib/safety/crisisCopy";
 import { isSoftDistress22 } from "@/lib/safety/softDistress22";
 import { ttsLangWithPunjabi } from "@/lib/azure-tts/punjabiRomanVoice"; // #205
+import { earlySpeechBlocker, finishedSentenceEnd, nextChunkEnd } from "@/lib/azure-tts/earlySpeech"; // Option A
 import { MOOD_GLIMPSE, moodGlimpseLabel, moodGlimpseText, type MoodGlimpseKey } from "@/lib/imotara/moodGlimpse"; // #205 // #222: the gentle card in all 22 languages
 import { detectCountryCode } from "@/lib/safety/detectCountry";
 import { getCrisisResourcesForCountry } from "@/lib/safety/crisisResources";
@@ -3134,6 +3135,7 @@ export default function ChatPage() {
       })();
       let aiReply: string | null = null;
       let aiMetaFrom: string | null = null;
+      let liveSpeech: StreamingAutoSpeech | null = null; // Option A: the reply spoken while it streams
       let reflectionSeed: ReflectionSeed | undefined;
       let followUp: string | undefined;
       let cloudQuotaHit = false;
@@ -3158,6 +3160,15 @@ export default function ChatPage() {
             ? `${griefSystemPrompt}\n\n${lastUserContent}`
             : lastUserContent;
 
+          // 🗣️ Option A (13 Dec 2026): if this reply will be read aloud, start speaking its finished
+          // sentences while it streams (same rule as the read-aloud call below; mic shut the same way).
+          if (readRepliesAloud()) {
+            liveSpeech = startStreamingAutoSpeech({
+              emotionP: analysisPromise.then((r) => mapDebugEmotionForTTS(r.emotion)),
+            });
+            const l = liveSpeech;
+            void speakWithMicShut(() => l.done);
+          }
           const resp = await runRespondWithConsent(
             aiMessageContent,
             remoteAllowed,
@@ -3203,6 +3214,7 @@ export default function ChatPage() {
                 }
                 if (rafId !== null) cancelAnimationFrame(rafId);
                 rafId = requestAnimationFrame(() => { rafId = null; if (streamRunRef.current === myRun) setStreamingReply(partial); });
+                if (streamRunRef.current === myRun) liveSpeech?.update(partial.trimStart());
               };
             })(),
           );
@@ -3216,6 +3228,7 @@ export default function ChatPage() {
           const text = (resp?.message ?? "").toString().trim();
           if (text) {
             aiReply = text;
+            liveSpeech?.finish(text); // = assistantMsg.content below
             reflectionSeed = resp.reflectionSeed;
             followUp = resp.followUp;
 
@@ -3250,6 +3263,9 @@ export default function ChatPage() {
           console.warn("[imotara] /api/respond failed, falling back:", err);
         }
       }
+      // Not this reply after all (failed, quota, empty) ⇒ nothing spoken from it; the fallback below
+      // is read aloud exactly as before.
+      if (!aiReply) { liveSpeech?.abandon(); liveSpeech = null; }
 
       if (aiReply) {
         const assistantMsg: Message = {
@@ -3282,7 +3298,7 @@ export default function ChatPage() {
         };
 
         // If user pressed Undo — discard reply silently
-        if (abortCtrl?.signal.aborted) return;
+        if (abortCtrl?.signal.aborted) { liveSpeech?.abandon(); return; }
 
         // Previously there was an artificial 1.5s pacing delay here for heavy
         // emotions, paired with clearing streamingReply right after the stream
@@ -3312,7 +3328,8 @@ export default function ChatPage() {
           meta: { replySource: assistantMsg.replySource ?? "fallback" },
         });
 
-        if (handsfreeRef.current || (inputModeRef.current === "voice" && voiceReadAloudRef.current) || (() => { try { return localStorage.getItem("imotara.tts.autoRead.v1") === "1"; } catch { return false; } })()) void speakReplyWithMicShut(assistantMsg.content, mapDebugEmotionForTTS(assistantMsg.debugEmotion));
+        // Option A: already being spoken (finish() got this same text) — otherwise read aloud as before.
+        if (!liveSpeech && readRepliesAloud()) void speakReplyWithMicShut(assistantMsg.content, mapDebugEmotionForTTS(assistantMsg.debugEmotion));
 
         void logAssistantMessageToHistory(assistantMsg, respEmotionLabel, respEmotionIntensity);
 
@@ -3493,7 +3510,7 @@ export default function ChatPage() {
         meta: { replySource: assistantMsg.replySource ?? "fallback" },
       });
 
-      if (handsfreeRef.current || (inputModeRef.current === "voice" && voiceReadAloudRef.current) || (() => { try { return localStorage.getItem("imotara.tts.autoRead.v1") === "1"; } catch { return false; } })()) void speakReplyWithMicShut(assistantMsg.content, mapDebugEmotionForTTS(assistantMsg.debugEmotion));
+      if (readRepliesAloud()) void speakReplyWithMicShut(assistantMsg.content, mapDebugEmotionForTTS(assistantMsg.debugEmotion));
 
       void logAssistantMessageToHistory(assistantMsg, debugEmotion ?? "neutral", 0);
 
@@ -3740,14 +3757,20 @@ export default function ChatPage() {
    * recogniser exists (it is module-level and cannot reach one), so the guard
    * has to live here, at the call site, where the refs are.
    */
-  const speakReplyWithMicShut = async (text: string, emotion?: string) => {
+  // ONE read-aloud rule for every automatic path (13 Dec 2026: it was written out twice; Option A's
+  // early speech would have made it three). Hands-free, #185 voice mode with the speaker on, or auto-read.
+  const readRepliesAloud = (): boolean =>
+    handsfreeRef.current || (inputModeRef.current === "voice" && voiceReadAloudRef.current) || (() => { try { return localStorage.getItem("imotara.tts.autoRead.v1") === "1"; } catch { return false; } })();
+  const speakReplyWithMicShut = (text: string, emotion?: string) => speakWithMicShut(() => autoSpeakText(text, emotion));
+  // Option A (13 Dec 2026): the same mic-shut guarantee for a reply spoken WHILE it streams.
+  const speakWithMicShut = async (speak: () => Promise<void>) => {
     const rec = recognitionRef.current;
     speakingRef.current = true;
     try {
       // onend will fire for this; its restart guard checks speakingRef and so
       // leaves the session alone until we are done talking.
       if (rec) { try { rec.stop(); } catch { /* already stopped */ } }
-      await autoSpeakText(text, emotion);
+      await speak();
     } finally {
       // In a finally so a TTS failure cannot wedge the microphone shut and
       // silently end hands-free.
@@ -6339,6 +6362,230 @@ async function autoSpeakText(text: string, emotion?: string): Promise<void> {
   }
 }
 
+// ── Option A (owner, 13 Dec 2026): speak while the reply is still arriving ─────────────────────────
+//
+// Same rules as the app (earlySpeech.ts, mirrored): only FINISHED sentences, only while nothing so far
+// is something the server's #197 repair could change; otherwise wait — the old path. The remainder is
+// cut from the FINAL reply and handed to playChunkedTTS (its prefetch, fallback and quota handling),
+// which starts fetching at once but plays only after the early sentences have finished.
+// Nothing spoken early ⇒ finish() is exactly autoSpeakText(final, emotion).
+// The tone is the one the finished reply would use: the parallel analysis result, awaited before the
+// FIRST request (it is usually done long before the first sentence is).
+type StreamingAutoSpeech = {
+  update: (textSoFar: string) => void;
+  finish: (finalText: string) => void;
+  abandon: () => void;
+  /** Settles when everything — early part and remainder — has been spoken, stopped or abandoned. */
+  done: Promise<void>;
+};
+
+function chosenConcreteLang(): string {
+  try {
+    const saved = JSON.parse(localStorage.getItem("imotara.profile.v1") ?? "{}")?.user?.preferredLang;
+    if (typeof saved === "string" && saved && saved !== "auto") return saved;
+  } catch { /* ignore */ }
+  return "en";
+}
+
+function startStreamingAutoSpeech(o: { emotionP: Promise<string | undefined>; onVoiceQuotaReached?: () => void }): StreamingAutoSpeech {
+  const FIRST_MAX = 110;
+  const REST_MAX = 240;
+  const abort = new AbortController();
+  currentAutoSpeech = abort;           // barge-in (mic tap) and stop reach this like any reading
+  const chosen = chosenConcreteLang();
+  const rate = getTTSRate();
+  const gender = getTTSGenderPref();
+
+  let text = "";
+  let spokenEnd = 0;
+  let playedEnd = 0;
+  let blocked: string | null = null;
+  let started = false;
+  let finished = false;
+  let abandoned = false;
+  let failed = false;
+  let bcp47: string | null = null;
+  let emotion: string | undefined;
+  let guestToken: string | null = null;
+  let inFlight = false;
+  let needMore = false;
+  let index = 0;
+  let starting: Promise<void> | null = null;
+  type Item = { p: Promise<{ blob: Blob; speedApplied: boolean }>; end: number };
+  const queue: Item[] = [];
+  let wake: (() => void) | null = null;
+  const signal = () => { const w = wake; wake = null; w?.(); };
+
+  let resolveDone: () => void = () => {};
+  const done = new Promise<void>((r) => { resolveDone = r; });
+  let resolveEarlyPlayed: () => void = () => {};
+  const earlyPlayed = new Promise<void>((r) => { resolveEarlyPlayed = r; });
+  const end = () => { if (currentAutoSpeech === abort) currentAutoSpeech = null; resolveEarlyPlayed(); resolveDone(); };
+
+  async function fetchOne(chunk: string, idx: number) {
+    const a = armedSignal(abort.signal, CHUNK_FETCH_TIMEOUT_MS);
+    try {
+      const res = await fetch("/api/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(guestToken ? { "x-imotara-guest-token": guestToken } : {}) },
+        body: JSON.stringify({ text: chunk, lang: (bcp47 ?? "en-US").split("-")[0], gender, chunkIndex: idx, speed: rate, ...(emotion ? { emotion } : {}) }),
+        signal: a.signal,
+      });
+      if (!res.ok) throw new Error(`TTS ${res.status}`);
+      return { blob: await res.blob(), speedApplied: res.headers.get("x-imotara-speed") === "applied" };
+    } catch (err) {
+      if (a.timedOut) throw new Error(`TTS chunk timed out after ${CHUNK_FETCH_TIMEOUT_MS}ms`);
+      throw err;
+    } finally {
+      a.disarm();
+    }
+  }
+
+  function play(blob: Blob, playRate: number): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      if (abort.signal.aborted) { reject(new DOMException("aborted", "AbortError")); return; }
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      audio.playbackRate = playRate;
+      const onAbort = () => { audio.pause(); settle(new DOMException("aborted", "AbortError")); };
+      const settle = (err?: Error) => {
+        URL.revokeObjectURL(url);
+        abort.signal.removeEventListener("abort", onAbort);
+        if (err) reject(err); else resolve();
+      };
+      abort.signal.addEventListener("abort", onAbort, { once: true });
+      audio.onended = () => settle();
+      audio.onerror = () => settle(new Error("audio playback failed"));
+      audio.play().catch((err) => settle(err));
+    });
+  }
+
+  function request(chunk: string, upTo: number) {
+    const p = fetchOne(chunk, index++);
+    inFlight = true;
+    p.then(() => {}, () => {}).finally(() => { inFlight = false; pump(); });
+    queue.push({ p, end: upTo });
+    spokenEnd = upTo;
+    needMore = false;
+    signal();
+  }
+
+  function pump() {
+    if (finished || abandoned || failed || blocked || abort.signal.aborted || starting) return;
+    if (started && inFlight) return;
+    const upTo = nextChunkEnd(text, spokenEnd, index === 0 ? FIRST_MAX : REST_MAX);
+    if (upTo <= spokenEnd) return;
+    if (index > 0 && !needMore && finishedSentenceEnd(text) - spokenEnd < REST_MAX) return;
+    const prefix = text.slice(0, upTo);
+    const detected = resolveTTSLang(prefix).split("-")[0];
+    const why = earlySpeechBlocker(prefix, detected, chosen);
+    if (why) { blocked = why; return; }
+    const chunk = stripMarkdown(text.slice(spokenEnd, upTo)).trim();
+    if (!started) {
+      // First request: fix the voice, the tone and the guest identity for the whole reply.
+      starting = (async () => {
+        bcp47 = resolveTTSLang(prefix);
+        emotion = await o.emotionP.catch(() => undefined);
+        guestToken = await existingGuestChatToken();
+      })();
+      void starting.then(() => {
+        starting = null;
+        if (abandoned || abort.signal.aborted) return;
+        started = true;
+        void loop();
+        if (finished) return;            // finish() came while we were waiting — it takes over
+        // Re-cut: more text may have finished meanwhile; still one first chunk ≤ FIRST_MAX.
+        const cut = nextChunkEnd(text, spokenEnd, FIRST_MAX);
+        if (cut > spokenEnd) request(stripMarkdown(text.slice(spokenEnd, cut)).trim(), cut);
+      });
+      return;
+    }
+    if (chunk) request(chunk, upTo); else { spokenEnd = upTo; pump(); }
+  }
+
+  async function loop() {
+    try {
+      for (;;) {
+        if (abort.signal.aborted || abandoned) return;
+        if (queue.length === 0) {
+          if (finished) break;
+          await new Promise<void>((r) => { wake = r; });
+          continue;
+        }
+        const item = queue.shift()!;
+        if (queue.length === 0) { needMore = true; pump(); }
+        const { blob, speedApplied } = await item.p;
+        if (abort.signal.aborted || abandoned) return;
+        await play(blob, speedApplied ? 1.0 : rate);
+        playedEnd = item.end;
+      }
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") { end(); return; }
+      // An ordinary failure: stop early speech; the remainder (from what was HEARD) goes through
+      // playChunkedTTS at finish, which retries Azure and falls back to the browser voice itself.
+      failed = true;
+      if (err instanceof Error && /\bTTS 429\b/.test(err.message)) { try { o.onVoiceQuotaReached?.(); } catch { /* never block */ } }
+    }
+    resolveEarlyPlayed();
+  }
+
+  return {
+    update(t: string) {
+      if (finished || abandoned) return;
+      text = t;
+      pump();
+    },
+    finish(finalText: string) {
+      if (finished || abandoned) return;
+      finished = true;
+      signal();
+      void (async () => {
+        if (starting) await starting;
+        if (abandoned || abort.signal.aborted) { end(); return; }
+        if (!started) {
+          // Nothing spoken early — exactly autoSpeakText(final, emotion).
+          const e = await o.emotionP.catch(() => undefined);
+          await playChunkedTTS(finalText, { signal: abort.signal, emotion: e, onVoiceQuotaReached: o.onVoiceQuotaReached }).catch(() => {});
+          end();
+          return;
+        }
+        // The rest, from the FINAL text — fetched now, played after the early sentences.
+        const restOpts = (sig: AbortSignal, after?: Promise<void>) => ({
+          signal: sig, emotion, onVoiceQuotaReached: o.onVoiceQuotaReached,
+          startAfter: after, chunkIndexBase: index, bcp47: bcp47 ?? undefined, firstMax: REST_MAX,
+        });
+        const speakFrom = (from: number, sig: AbortSignal, after?: Promise<void>) => {
+          const rest = finalText.slice(from).trim();
+          return rest ? playChunkedTTS(rest, restOpts(sig, after)).catch(() => {}) : Promise.resolve();
+        };
+        const restAbort = new AbortController();
+        abort.signal.addEventListener("abort", () => restAbort.abort(), { once: true });
+        const plannedFrom = failed ? playedEnd : spokenEnd;
+        const restP = speakFrom(plannedFrom, restAbort.signal, earlyPlayed);
+        await earlyPlayed;
+        if (failed && playedEnd < plannedFrom && !abort.signal.aborted) {
+          // An early clip failed AFTER the rest was planned: replan from what was actually HEARD,
+          // so no sentence is skipped (playChunkedTTS falls back to the browser voice by itself).
+          restAbort.abort();
+          await restP;
+          await speakFrom(playedEnd, abort.signal);
+        } else {
+          await restP;
+        }
+        end();
+      })();
+    },
+    abandon() {
+      if (abandoned) return;
+      abandoned = true;
+      try { abort.abort(); } catch { /* already stopped */ }
+      signal();
+      end();
+    },
+    done,
+  };
+}
+
 // Normalizes this file's own local debug-emotion labels (from
 // deriveEmotionFromSummaryAndText/deriveEmotionFromUserText — "sad",
 // "stressed", "anxious", "angry", "happy", "lonely", "confused", "neutral",
@@ -6760,10 +7007,20 @@ async function playChunkedTTS(
     // comment, because there is nothing useful to say. This one has an
     // answer, so it gets said.
     onVoiceQuotaReached?: () => void;
+    // ── Option A (13 Dec 2026): continuing a reply whose first sentences were spoken EARLY. All
+    //    optional; absent ⇒ every line below behaves exactly as before.
+    /** Fetch at once, but play the first chunk only after this (the early sentences) has finished. */
+    startAfter?: Promise<void>;
+    /** Chunks already requested for this reply — the guest quota counts chunk 0 only, once. */
+    chunkIndexBase?: number;
+    /** The voice the early part used — one voice for the whole reply. */
+    bcp47?: string;
+    /** First-chunk cap; the early part already made the first sound fast. */
+    firstMax?: number;
   },
 ): Promise<void> {
   const { signal, onStart, onDone, emotion, onVoiceQuotaReached } = opts;
-  const bcp47  = resolveTTSLang(text);
+  const bcp47  = opts.bcp47 ?? resolveTTSLang(text);
   const lang   = bcp47.split("-")[0];
   const gender = getTTSGenderPref();
   let   clean  = stripMarkdown(text);
@@ -6810,7 +7067,9 @@ async function playChunkedTTS(
   // server now counts only chunk 0, making the limit mean replies.
   // ⚖️ Omitting it is safe, not cheaper — the server counts a request with no
   // chunkIndex exactly as before.
-  async function fetchChunk(chunkText: string, chunkIndex: number): Promise<Blob> {
+  // Option A (owner, 13 Dec 2026): the chosen speed is sent and made by Azure; when the server says it
+  // did (X-Imotara-Speed: applied) the browser plays at 1.0 — no playbackRate time-stretch ("metallic").
+  async function fetchChunk(chunkText: string, chunkIndex: number): Promise<{ blob: Blob; speedApplied: boolean }> {
     // ⚠️ Its OWN controller, not the shared `signal`. A per-fetch timer firing
     // on the shared signal would poison every LATER chunk too — that is
     // exactly mobile's U2, and web must not grow its own copy of it.
@@ -6819,11 +7078,11 @@ async function playChunkedTTS(
       const res = await fetch("/api/tts", {
         method:  "POST",
         headers: { "Content-Type": "application/json", ...(guestToken ? { "x-imotara-guest-token": guestToken } : {}) },
-        body:    JSON.stringify({ text: chunkText, lang, gender, chunkIndex, ...(emotion ? { emotion } : {}) }),
+        body:    JSON.stringify({ text: chunkText, lang, gender, chunkIndex, speed: rate, ...(emotion ? { emotion } : {}) }),
         signal:  a.signal,
       });
       if (!res.ok) throw new Error(`TTS ${res.status}`);
-      return await res.blob();
+      return { blob: await res.blob(), speedApplied: res.headers.get("x-imotara-speed") === "applied" };
     } catch (err) {
       // 🔑 A TIMEOUT IS NOT A USER STOP. The catch in the chunk loop returns
       // silently on AbortError, on the (correct) assumption that an abort
@@ -6837,12 +7096,12 @@ async function playChunkedTTS(
     }
   }
 
-  function playBlob(blob: Blob): Promise<void> {
+  function playBlob(blob: Blob, playRate: number): Promise<void> {
     return new Promise<void>((resolve, reject) => {
       if (signal.aborted) { reject(new DOMException("aborted", "AbortError")); return; }
       const url   = URL.createObjectURL(blob);
       const audio = new Audio(url);
-      audio.playbackRate = rate;
+      audio.playbackRate = playRate;
       const onAbort = () => { audio.pause(); settle(new DOMException("aborted", "AbortError")); };
       const settle = (err?: Error) => {
         URL.revokeObjectURL(url);
@@ -6856,7 +7115,8 @@ async function playChunkedTTS(
     });
   }
 
-  const chunks = splitIntoSpeechChunks(clean);
+  const chunks = splitIntoSpeechChunks(clean, opts.firstMax ?? 110);
+  const indexBase = opts.chunkIndexBase ?? 0;
   // How many chunks fully finished playing before any failure — the
   // speechSynthesis fallback below must only speak what's LEFT, not the
   // whole message again. Only incremented after playBlob resolves, so a
@@ -6876,20 +7136,24 @@ async function playChunkedTTS(
   // "preparing" delay before speech starts at all, not a between-sentence
   // pause).
   const PREFETCH_DEPTH = 2;
-  const queue: Promise<Blob>[] = [];
+  const queue: Promise<{ blob: Blob; speedApplied: boolean }>[] = [];
   for (let i = 0; i < Math.min(PREFETCH_DEPTH, chunks.length); i++) {
-    queue.push(fetchChunk(chunks[i], i));
+    queue.push(fetchChunk(chunks[i], indexBase + i));
   }
 
   try {
     for (let i = 0; i < chunks.length; i++) {
       if (signal.aborted) throw new DOMException("aborted", "AbortError");
-      const blob = await queue.shift()!;
+      const { blob, speedApplied } = await queue.shift()!;
       if (signal.aborted) throw new DOMException("aborted", "AbortError");
       const nextIndex = i + PREFETCH_DEPTH;
-      if (nextIndex < chunks.length) queue.push(fetchChunk(chunks[nextIndex], nextIndex));
+      if (nextIndex < chunks.length) queue.push(fetchChunk(chunks[nextIndex], indexBase + nextIndex));
+      if (i === 0 && opts.startAfter) {
+        await opts.startAfter;
+        if (signal.aborted) throw new DOMException("aborted", "AbortError");
+      }
       if (i === 0) onStart?.();
-      await playBlob(blob);
+      await playBlob(blob, speedApplied ? 1.0 : rate);
       playedChunks = i + 1;
     }
     onDone?.();

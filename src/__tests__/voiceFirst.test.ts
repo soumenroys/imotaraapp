@@ -65,8 +65,11 @@ describe("#185 voice first — the chat page", () => {
     expect(r.indexOf("if (speakingRef.current) return;")).toBeLessThan(hf);
   });
   it("replies are read aloud in voice mode only when the speaker is on — both reply paths", () => {
+    // 13 Dec 2026: one rule (readRepliesAloud) for both reply paths + Option A's early speech.
     const n = PAGE.split('(inputModeRef.current === "voice" && voiceReadAloudRef.current)').length - 1;
-    expect(n).toBe(2);
+    expect(n).toBe(1);
+    expect(PAGE).toContain("const readRepliesAloud = (): boolean =>");
+    expect(PAGE.split("readRepliesAloud()").length - 1).toBe(3);
   });
   it("a tap while a reply is being read stops the reading first, so their words are not dropped", () => {
     expect(PAGE).toContain("if (speakingRef.current && stopAutoSpeech()) speakingRef.current = false;");

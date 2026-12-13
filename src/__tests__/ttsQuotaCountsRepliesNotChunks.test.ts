@@ -80,8 +80,12 @@ describe("both clients send it", () => {
         const w = read(WEB);
         expect(w).toMatch(/async function fetchChunk\(chunkText: string, chunkIndex: number\)/);
         expect(w).toMatch(/text: chunkText, lang, gender, chunkIndex/);
-        expect(w).toMatch(/fetchChunk\(chunks\[i\], i\)/);
-        expect(w).toMatch(/fetchChunk\(chunks\[nextIndex\], nextIndex\)/);
+        // 13 Dec 2026 (Option A): + chunkIndexBase when continuing a reply spoken early — 0 otherwise,
+        // so a plain reply still counts chunk 0 once; a continued one never re-counts.
+        expect(w).toMatch(/fetchChunk\(chunks\[i\], indexBase \+ i\)/);
+        expect(w).toMatch(/fetchChunk\(chunks\[nextIndex\], indexBase \+ nextIndex\)/);
+        expect(w).toMatch(/const indexBase = opts\.chunkIndexBase \?\? 0;/);
+        expect(w).toMatch(/startAfter: after, chunkIndexBase: index,/);
     });
 
     it("⛔ the index passed is the real position, not a constant", () => {

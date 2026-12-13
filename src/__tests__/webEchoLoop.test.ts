@@ -118,24 +118,27 @@ describe("the microphone is shut while the app speaks", () => {
 
     it("replies are spoken through the wrapper, never through bare autoSpeakText", () => {
         // Both reply paths (streaming and non-streaming) must go through it.
-        expect(CODE).toMatch(/const speakReplyWithMicShut = async \(/);
+        // 13 Dec 2026: speakReplyWithMicShut = speakWithMicShut(autoSpeakText); Option A's early
+        // speech goes through the SAME wrapper.
+        expect(CODE).toMatch(/const speakReplyWithMicShut = \(text: string, emotion\?: string\) => speakWithMicShut\(/);
         // Both reply paths: streaming and non-streaming.
         expect(CODE.match(/void speakReplyWithMicShut\(/g) ?? []).toHaveLength(2);
+        expect(CODE).toMatch(/void speakWithMicShut\(\(\) => l\.done\);/);
         // And nothing speaks around the guard any more.
         expect(CODE).not.toMatch(/void autoSpeakText\(/);
     });
 
     it("the wrapper stops the recogniser before speaking and marks it speaking", () => {
-        const i = CODE.indexOf("const speakReplyWithMicShut");
+        const i = CODE.indexOf("const speakWithMicShut");
         expect(i).toBeGreaterThan(-1);
         const body = CODE.slice(i, CODE.indexOf("\n  };", i));
         expect(body).toMatch(/speakingRef\.current = true/);
         expect(body).toMatch(/\.stop\(\)/);
-        expect(body).toMatch(/await autoSpeakText\(/);
+        expect(body).toMatch(/await speak\(/);
     });
 
     it("and it clears the flag in a finally, so a throw cannot wedge the mic shut", () => {
-        const i = CODE.indexOf("const speakReplyWithMicShut");
+        const i = CODE.indexOf("const speakWithMicShut");
         const body = CODE.slice(i, CODE.indexOf("\n  };", i));
         expect(body).toMatch(/finally\s*\{/);
         const fin = body.slice(body.indexOf("finally"));

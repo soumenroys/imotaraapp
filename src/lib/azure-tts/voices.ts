@@ -241,3 +241,52 @@ export const TTS_LOUDNESS_LIFT: Readonly<Record<string, string>> = {
 export function loudnessLift(voice: string, style?: string): string | undefined {
     return TTS_LOUDNESS_LIFT[`${voice}|${style ?? "plain"}`];
 }
+
+/**
+ * Option A (owner, 13 Dec 2026): the person's chosen voice speed, made by AZURE, not by stretching
+ * the finished audio on the device.
+ *
+ * Both clients used to fetch audio at the voice's natural pace and then slow it to 0.95× (the
+ * default) with pitch correction — iOS's time-domain stretch, Android Media3, the browser's
+ * playbackRate. Time-stretching speech is what makes it warble ("metallic", owner 13 Dec). Asking
+ * Azure for the pace keeps the voice natural at any speed.
+ *
+ * `speed` is the client's multiplier (0.95 = 5% slower). Returns the SSML percentage, or undefined
+ * when it is absent, invalid or 1.0 — so OLD apps, which never send it, get byte-identical SSML.
+ * Clamped to the clients' own range (0.5–1.5).
+ */
+export function speedToSsmlPercent(speed: unknown): number | undefined {
+    if (typeof speed !== "number" || !isFinite(speed)) return undefined;
+    const s = Math.min(1.5, Math.max(0.5, speed));
+    const pct = Math.round((s - 1) * 100);
+    return pct === 0 ? undefined : pct;
+}
+
+/** "-6%" + (-5) ⇒ "-11%": an emotion nudge and the chosen speed in ONE rate attribute. */
+export function combineRate(emotionRate: string | undefined, speedPct: number | undefined): string | undefined {
+    const e = emotionRate ? parseFloat(emotionRate) : 0;
+    const total = (isFinite(e) ? e : 0) + (speedPct ?? 0);
+    if (total === 0) return emotionRate === undefined && speedPct === undefined ? undefined : "+0%";
+    return `${total > 0 ? "+" : ""}${total}%`;
+}
+
+/**
+ * The SSML inside <voice>: a named style, an emotion prosody nudge, or plain — each with its loudness
+ * lift and (Option A) the chosen speed. `plainXml` is the no-emotion body the route retries with.
+ * With speedPct undefined this returns exactly the strings the route built inline before 13 Dec.
+ */
+export function buildSpeechBody(
+    escapedText: string,
+    o: { style?: string; styleLift?: string; prosody?: { rate: string; pitch: string }; plainLift?: string; speedPct?: number },
+): { bodyXml: string; plainXml: string } {
+    const speedAttr = o.speedPct === undefined ? "" : ` rate="${combineRate(undefined, o.speedPct)}"`;
+    const plainXml = (o.plainLift || speedAttr)
+        ? `<prosody${speedAttr}${o.plainLift ? ` volume="${o.plainLift}"` : ""}>${escapedText}</prosody>`
+        : escapedText;
+    const bodyXml = o.style
+        ? `<mstts:express-as style="${o.style}" styledegree="1.4">${(o.styleLift || speedAttr) ? `<prosody${speedAttr}${o.styleLift ? ` volume="${o.styleLift}"` : ""}>${escapedText}</prosody>` : escapedText}</mstts:express-as>`
+        : o.prosody
+        ? `<prosody rate="${combineRate(o.prosody.rate, o.speedPct)}" pitch="${o.prosody.pitch}"${o.plainLift ? ` volume="${o.plainLift}"` : ""}>${escapedText}</prosody>`
+        : plainXml;
+    return { bodyXml, plainXml };
+}

@@ -94,8 +94,8 @@ describe("wiring", () => {
   });
 
   it("the big mic button uses the transcriber; typing mic, hands-free and confirm-mode keep Chrome's", () => {
-    expect(PAGE).toContain('if (!handsfreeRef.current && inputModeRef.current === "voice" && !confirmOn && serverVoiceTurnsSupported()) {');
-    const i = PAGE.indexOf("startTranscriberConversation();\n        return;");
+    expect(PAGE).toContain('useTranscriber = !handsfreeRef.current && inputModeRef.current === "voice" && !confirmOn && serverVoiceTurnsSupported();');
+    const i = PAGE.indexOf("if (useTranscriber) {\n      startTranscriberConversation();\n      return;");
     expect(i).toBeGreaterThan(-1);
     expect(i).toBeLessThan(PAGE.indexOf("const rec = new SpeechRecognition();"));
   });

@@ -38,9 +38,18 @@ describe("the audio body is streamed, not buffered", () => {
         expect(code).toMatch(/const outBody = [\s\S]*?limitStreamBytes\(azureRes\.body,[\s\S]*?: azureRes\.body;/);
     });
 
-    it("never calls arrayBuffer on the Azure response", () => {
+    it("never calls arrayBuffer on the Azure response — except a SHORT HD clip, held to be checked", () => {
         // The single line that reintroduces the 928ms leg.
-        expect(code).not.toMatch(/azureRes\.arrayBuffer\(\)/);
+        // 13 Dec 2026 (speechText.ts hdOverran): a short HD clip can murmur on after its sentence
+        // (measured ~1 in 70); it is held, checked and asked for again. Azure takes 0.5–1.6 s to send
+        // such a clip anyway, so holding it costs ~one network trip, on short clips only.
+        // Everything else — every standard voice, every long HD clip — still streams.
+        const held = code.match(/azureRes\.arrayBuffer\(\)/g) ?? [];
+        expect(held.length).toBe(1);
+        const at = code.indexOf("azureRes.arrayBuffer()");
+        const guard = code.lastIndexOf("if (isMultilingualHdVoice(usedVoice) && spokenWeight(spoken) <= HD_CHECK_MAX_WEIGHT)", at);
+        expect(guard).toBeGreaterThan(-1);
+        expect(code.slice(guard, at)).not.toMatch(/\n    }\n/); // still inside that block
     });
 
     it("still records anonymous usage — it must not be lost with the buffer", () => {

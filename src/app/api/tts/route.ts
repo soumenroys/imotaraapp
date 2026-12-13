@@ -15,7 +15,8 @@ import { createClient, type User } from "@supabase/supabase-js";
 import { getAzureConfig, azureConfigForHdVoice } from "@/lib/azure-tts/regionRouter";
 import { hedgedFetch, HEDGE_AFTER_MS } from "@/lib/azure-tts/hedgedFetch";
 import { limitStreamBytes } from "@/lib/azure-tts/limitStreamBytes";
-import { resolveVoice, resolveStyle, resolveProsody, AZURE_LOCALE, AZURE_VOICES, loudnessLift, speedToSsmlPercent, buildSpeechBody, isMultilingualHdVoice, standardVoiceBeforeHd, hdMaxBytes } from "@/lib/azure-tts/voices";
+import { textForSpeech, spokenWeight, hdOverran, HD_CHECK_MAX_WEIGHT, SILENT_MP3_BASE64 } from "@/lib/azure-tts/speechText";
+import { resolveVoice, resolveStyle, resolveProsody, AZURE_LOCALE, AZURE_VOICES, loudnessLift, speedToSsmlPercent, buildSpeechBody, isMultilingualHdVoice, standardVoiceBeforeHd, hdMaxBytes, HD_BYTES_PER_SECOND } from "@/lib/azure-tts/voices";
 import { supabaseUserServer } from "@/lib/supabase/userServer";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getClientIp, checkPersistentIpRateLimit } from "@/lib/imotara/ipRateLimit";
@@ -323,6 +324,22 @@ export async function POST(req: NextRequest) {
         );
     }
 
+    // 🎙️ 13 Dec 2026 (owner: "a part in another language", "a part said twice"): emoji are never read
+    //    aloud — the standard voices said their English names, the HD voice babbled after them.
+    //    ⇒ speechText.ts. A chunk that was ONLY emoji answers with a moment of silence (200), so no
+    //    client drops to the device voice for it — and nothing is asked of Azure.
+    const spoken = textForSpeech(text);
+    if (!spoken) {
+        return new NextResponse(Buffer.from(SILENT_MP3_BASE64, "base64"), {
+            status: 200,
+            headers: {
+                "Content-Type": "audio/mpeg",
+                "Cache-Control": "public, max-age=86400",
+                ...(typeof body.speed === "number" && isFinite(body.speed) ? { "X-Imotara-Speed": "applied" } : {}),
+            },
+        });
+    }
+
     const voice   = resolveVoice(lang, gender);
     const locale  = AZURE_LOCALE[lang] ?? "en-US";
     // 🎙️ HD voices (13 Dec 2026, see voices.ts): they choose the tone from the meaning and silently
@@ -341,7 +358,7 @@ export async function POST(req: NextRequest) {
     // own learned prosody and read as the wrong tone, not a warmer one;
     // resolveProsody's much smaller deltas only ever apply when a real
     // emotion was actually detected, never unconditionally.
-    const escapedText = escapeXml(text.trim());
+    const escapedText = escapeXml(spoken);
     // 🔊 Loudness lift (29 Nov 2026, measured — see TTS_LOUDNESS_LIFT): raises only the quiet voice/style
     // combinations toward the others. Prosody deliveries measured the same as plain, so they use its lift.
     const styleLift = style ? loudnessLift(voice, style) : undefined;
@@ -518,24 +535,56 @@ export async function POST(req: NextRequest) {
     //
     // No Content-Length is set, so this goes out chunked. That is fine for
     // every current caller — all of them read the whole body before playing.
+    const audioHeaders = {
+        "Content-Type":  "audio/mpeg",
+        "Cache-Control": "public, max-age=86400", // 24h — same text+voice = same audio
+        // Option A (13 Dec 2026): tells the client its speed is already IN the audio, so it must play
+        // at 1.0 — no device stretch. Only when the client sent one; an old server never says it,
+        // so a new app talking to it keeps stretching exactly as before.
+        ...(typeof body.speed === "number" && isFinite(body.speed) ? { "X-Imotara-Speed": "applied" } : {}),
+    };
+
+    // 🛡️ SHORT HD CLIP ⇒ HELD AND CHECKED (13 Dec 2026, speechText.ts hdOverran). A generative voice can,
+    //    rarely, murmur on after a short sentence. Every client reads the whole clip before playing it,
+    //    so holding a short one here costs almost nothing; a clip clearly longer than its text can take
+    //    is asked for once more, and if that one overruns too, this clip is read by the standard voice.
+    //    Long clips (none overran in 92 reply-length readings) still stream, below.
+    if (isMultilingualHdVoice(usedVoice) && spokenWeight(spoken) <= HD_CHECK_MAX_WEIGHT) {
+        let audio: ArrayBuffer;
+        try {
+            audio = await azureRes.arrayBuffer();
+        } catch (err) {
+            console.error("[tts] HD clip read failed:", err);
+            return NextResponse.json({ error: "TTS synthesis failed" }, { status: 502 });
+        }
+        if (hdOverran(audio.byteLength, spoken, body.speed, HD_BYTES_PER_SECOND)) {
+            console.warn(`[tts] HD clip overran its text — asking again voice=${usedVoice} textLen=${spoken.length} bytes=${audio.byteLength}`);
+            const again = await synthesize(bodyXml).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
+            if (again && !hdOverran(again.byteLength, spoken, body.speed, HD_BYTES_PER_SECOND)) {
+                audio = again;
+            } else {
+                const backup = standardVoiceBeforeHd(baseLang, gender);
+                const std = backup
+                    ? await synthesize(buildSpeechBody(escapedText, { plainLift: loudnessLift(backup), speedPct: speedToSsmlPercent(body.speed) }).plainXml, undefined, backup)
+                        .then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null)
+                    : null;
+                console.warn(`[tts] HD clip overran twice — ${std ? `using ${backup}` : "cut at its limit"} textLen=${spoken.length}`);
+                // No standard voice answered: the HD clip, ended where a clean reading would have.
+                audio = std ?? audio.slice(0, Math.ceil(HD_BYTES_PER_SECOND * (2 + spokenWeight(spoken) / 10)));
+            }
+        }
+        console.log(`[tts] checked short HD clip at +${Date.now() - tStart}ms bytes=${audio.byteLength}`);
+        return new NextResponse(audio, { status: 200, headers: audioHeaders });
+    }
+
     console.log(`[tts] streaming response at +${Date.now() - tStart}ms`);
     // 🛡️ Generative HD voice ⇒ the length guard (voices.ts hdMaxBytes): a clip far longer than its text
     // can take is ended there, so a voice that keeps talking past the sentence is cut short.
     const outBody = isMultilingualHdVoice(usedVoice) && azureRes.body
-        ? limitStreamBytes(azureRes.body, hdMaxBytes(text.length, body.speed), () =>
+        ? limitStreamBytes(azureRes.body, hdMaxBytes(spoken.length, body.speed), () =>
             console.warn(`[tts] HD clip ran past its length guard — cut voice=${usedVoice} textLen=${text.length}`))
         : azureRes.body;
-    return new NextResponse(outBody, {
-        status:  200,
-        headers: {
-            "Content-Type":  "audio/mpeg",
-            "Cache-Control": "public, max-age=86400", // 24h — same text+voice = same audio
-            // Option A (13 Dec 2026): tells the client its speed is already IN the audio, so it must play
-            // at 1.0 — no device stretch. Only when the client sent one; an old server never says it,
-            // so a new app talking to it keeps stretching exactly as before.
-            ...(typeof body.speed === "number" && isFinite(body.speed) ? { "X-Imotara-Speed": "applied" } : {}),
-        },
-    });
+    return new NextResponse(outBody, { status: 200, headers: audioHeaders });
 }
 
 function escapeXml(str: string): string {

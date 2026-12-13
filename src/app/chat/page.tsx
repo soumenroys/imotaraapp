@@ -156,6 +156,7 @@ import { CRISIS_BANNER_BY_LANG } from "@/lib/safety/crisisCopy";
 import { isSoftDistress22 } from "@/lib/safety/softDistress22";
 import { ttsLangWithPunjabi } from "@/lib/azure-tts/punjabiRomanVoice"; // #205
 import { earlySpeechBlocker, finishedSentenceEnd, nextChunkEnd } from "@/lib/azure-tts/earlySpeech"; // Option A
+import { textForSpeech } from "@/lib/azure-tts/speechText"; // 13 Dec: emoji are never read aloud
 import { MOOD_GLIMPSE, moodGlimpseLabel, moodGlimpseText, type MoodGlimpseKey } from "@/lib/imotara/moodGlimpse"; // #205 // #222: the gentle card in all 22 languages
 import { detectCountryCode } from "@/lib/safety/detectCountry";
 import { getCrisisResourcesForCountry } from "@/lib/safety/crisisResources";
@@ -3967,8 +3968,19 @@ export default function ChatPage() {
       return;
     }
 
+    // The voice conversation (big mic button) uses OUR transcriber where the browser can record.
+    // Typing-mode mic, hands-free and "confirm what I said" keep the browser recogniser, as before.
+    let useTranscriber = false;
+    try {
+      const confirmOn = localStorage.getItem("imotara.voice.confirmTranscription.v1") === "1";
+      useTranscriber = !handsfreeRef.current && inputModeRef.current === "voice" && !confirmOn && serverVoiceTurnsSupported();
+    } catch { /* private mode: the browser recogniser, as before */ }
+
     // First mic tap with no language chosen: ask which language will be spoken (once; see pickVoiceLang).
-    if (!askVoiceLang) {
+    // 🔑 Owner, 13 Dec 2026: "Auto by default — never ask." Our transcriber finds the language itself
+    // (22-language test, same day), so the conversation never asks. The browser recogniser cannot — it
+    // hears English when told "auto" — so ITS paths still ask, exactly as since 29 Nov.
+    if (!askVoiceLang && !useTranscriber) {
       let asked: string | null = null;
       try { asked = localStorage.getItem(VOICE_LANG_ASKED_KEY); } catch { asked = "1"; }
       if (needsVoiceLangChoice(getImotaraProfile()?.user?.preferredLang ?? "", asked)) { setAskVoiceLang(true); return; }
@@ -3978,14 +3990,9 @@ export default function ChatPage() {
     // so this session is not muted by speakingRef (which would drop every word they say).
     if (speakingRef.current && stopAutoSpeech()) speakingRef.current = false;
 
-    // The voice conversation (big mic button) uses OUR transcriber where the browser can record.
-    // Typing-mode mic, hands-free and "confirm what I said" keep the browser recogniser, as before.
-    {
-      const confirmOn = localStorage.getItem("imotara.voice.confirmTranscription.v1") === "1";
-      if (!handsfreeRef.current && inputModeRef.current === "voice" && !confirmOn && serverVoiceTurnsSupported()) {
-        startTranscriberConversation();
-        return;
-      }
+    if (useTranscriber) {
+      startTranscriberConversation();
+      return;
     }
 
     const rec = new SpeechRecognition();
@@ -6716,7 +6723,7 @@ function startStreamingAutoSpeech(o: { emotionP: Promise<string | undefined>; us
     const detected = resolveTTSLang(prefix).split("-")[0];
     const why = earlySpeechBlocker(prefix, detected, chosen, userLang);
     if (why) { blocked = why; return; }
-    const chunk = stripMarkdown(text.slice(spokenEnd, upTo)).trim();
+    const chunk = textForSpeech(stripMarkdown(text.slice(spokenEnd, upTo)));
     if (!started) {
       // First request: fix the voice, the tone and the guest identity for the whole reply.
       starting = (async () => {
@@ -6732,7 +6739,10 @@ function startStreamingAutoSpeech(o: { emotionP: Promise<string | undefined>; us
         if (finished) return;            // finish() came while we were waiting — it takes over
         // Re-cut: more text may have finished meanwhile; still one first chunk ≤ FIRST_MAX.
         const cut = nextChunkEnd(text, spokenEnd, FIRST_MAX);
-        if (cut > spokenEnd) request(stripMarkdown(text.slice(spokenEnd, cut)).trim(), cut);
+        if (cut > spokenEnd) {
+          const first = textForSpeech(stripMarkdown(text.slice(spokenEnd, cut)));
+          if (first) request(first, cut); else { spokenEnd = cut; pump(); }
+        }
       });
       return;
     }
@@ -7259,7 +7269,9 @@ async function playChunkedTTS(
   const bcp47  = opts.bcp47 ?? resolveTTSLang(text);
   const lang   = bcp47.split("-")[0];
   const gender = getTTSGenderPref();
-  let   clean  = stripMarkdown(text);
+  // 13 Dec 2026: emoji stay in the bubble but are never read aloud (speechText.ts) — the voices said
+  // their English names or babbled after them. The browser-voice fallback below reads this too.
+  let   clean  = textForSpeech(stripMarkdown(text));
   const rate   = getTTSRate();
 
   // Romanized-Indic-input TTS pronunciation fix (2026-08-15) — see
@@ -7352,6 +7364,7 @@ async function playChunkedTTS(
     });
   }
 
+  if (!clean.trim()) { onDone?.(); return; } // nothing but emoji — nothing to say
   const chunks = splitIntoSpeechChunks(clean, opts.firstMax ?? 110);
   const indexBase = opts.chunkIndexBase ?? 0;
   // How many chunks fully finished playing before any failure — the

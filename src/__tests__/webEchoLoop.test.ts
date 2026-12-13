@@ -151,7 +151,8 @@ describe("the two paths that could re-open the mic mid-speech", () => {
         // rec.onend fires when Chrome ends the session after ~7s of silence and
         // restarts it. Unguarded, that re-opens the mic in the middle of a
         // reply and the loop resumes.
-        expect(CODE).toMatch(/handsfreeRef\.current && recognitionRef\.current === rec && !speakingRef\.current/);
+        // 13 Dec 2026: the voice conversation (big mic button) restarts the same way — same guard.
+        expect(CODE).toMatch(/\(handsfreeRef\.current \|\| conversational\) && recognitionRef\.current === rec && !speakingRef\.current/);
     });
 
     it("a transcript arriving during speech is refused outright", () => {

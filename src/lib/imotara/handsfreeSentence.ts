@@ -13,6 +13,15 @@
  */
 export const HANDSFREE_SEND_PAUSE_MS = 1200;
 
+/**
+ * Voice conversation (owner, 13 Dec 2026, "ChatGPT-like"): the big mic button keeps listening
+ * and sends after ~2 s with no new words. The live preview showed it sent after the FIRST
+ * word — the old #185 voice mode used one-shot recognition and sent whatever Chrome finished
+ * first. People pause to think mid-sentence; 2 s (not hands-free's 1.2 s) lets them, and any
+ * words still being heard (interim results, `touch`) hold the send back further.
+ */
+export const VOICE_MODE_SEND_PAUSE_MS = 2000;
+
 /** Every finished piece in this recognition event — not only the first (`resultIndex`). */
 export function finalPiecesFrom(results: ArrayLike<any> | null | undefined, resultIndex: number): string[] {
   const out: string[] = [];
@@ -26,9 +35,24 @@ export function finalPiecesFrom(results: ArrayLike<any> | null | undefined, resu
   return out;
 }
 
+/** Words still being heard (not finished yet) in this event — shown live, never sent. */
+export function interimTextFrom(results: ArrayLike<any> | null | undefined, resultIndex: number): string {
+  const out: string[] = [];
+  if (!results) return "";
+  for (let i = Math.max(0, resultIndex | 0); i < results.length; i++) {
+    const r = results[i];
+    if (!r || r.isFinal !== false) continue;
+    const t = String(r?.[0]?.transcript ?? "").trim();
+    if (t) out.push(t);
+  }
+  return out.join(" ");
+}
+
 export type SentenceGatherer = {
   /** Add a finished piece; (re)starts the pause timer. */
   add: (piece: string) => void;
+  /** The person is still talking (unfinished words heard): hold the send back another pause. */
+  touch: () => void;
   /** Send what is gathered now (an explicit stop keeps what was said, as before). */
   flush: () => void;
   /** Drop what is gathered without sending (page closing). */
@@ -66,6 +90,11 @@ export function createSentenceGatherer(
       const p = String(piece ?? "").trim();
       if (!p) return;
       pieces.push(p);
+      stopTimer();
+      timer = setTimer(flush, pauseMs);
+    },
+    touch() {
+      if (!pieces.length) return; // nothing gathered yet — nothing to hold back
       stopTimer();
       timer = setTimer(flush, pauseMs);
     },

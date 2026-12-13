@@ -163,7 +163,7 @@ import { buildCrisisShownReport, crisisShownKey, sendCrisisShownReport } from "@
 import { getOrCreateAnonId } from "@/lib/legal/anonId";
 import { guestChatToken } from "@/lib/imotara/guestChatIdentity";
 import { hapticTap, hapticEmotion } from "@/lib/imotara/haptic";
-import { createSentenceGatherer, finalPiecesFrom, type SentenceGatherer } from "@/lib/imotara/handsfreeSentence";
+import { createSentenceGatherer, finalPiecesFrom, interimTextFrom, VOICE_MODE_SEND_PAUSE_MS, type SentenceGatherer } from "@/lib/imotara/handsfreeSentence";
 
 type Role = "user" | "assistant" | "system";
 type DebugEmotionSource = "analysis" | "fallback" | "unknown";
@@ -3744,7 +3744,37 @@ export default function ChatPage() {
       if (!analyzingRef.current) sendMessageRef.current(text);
     });
   }
-  useEffect(() => () => handsfreeGatherRef.current?.cancel(), []);
+  // Voice conversation (owner, 13 Dec 2026, "ChatGPT-like"): the big mic button. One tap starts
+  // a conversation — the person's words show live, are sent after ~2 s of quiet
+  // (VOICE_MODE_SEND_PAUSE_MS), and the mic opens again after each reply. Before, #185 voice mode
+  // was ONE-SHOT: Chrome ended at the first short pause and that fragment was sent ("sent after
+  // the first word"), and every turn needed another tap. Same send rules as hands-free.
+  const conversationRef = useRef(false);
+  // Last time something happened in the conversation (words heard, a message sent, a reply finished):
+  // the quiet limit counts from HERE — not from Chrome's own ~8 s restarts, which would reset it forever.
+  const voiceLastActivityRef = useRef(0);
+  const [voiceLiveText, setVoiceLiveText] = useState("");
+  const [voiceMicShut, setVoiceMicShut] = useState(false);   // a reply is being read (or about to be): mic shut
+  const [voiceSpeaking, setVoiceSpeaking] = useState(false); // …and its sound has started
+  useEffect(() => {
+    autoSpeechSoundListener = () => { if (speakingRef.current) setVoiceSpeaking(true); };
+    return () => { autoSpeechSoundListener = null; };
+  }, []);
+  const voiceStatus = !isListening ? voiceUi.tap
+    : voiceSpeaking ? voiceUi.speaking
+    : (analyzing || voiceMicShut) ? voiceUi.thinking
+    : voiceUi.listening;
+  const voiceGatherRef = useRef<SentenceGatherer | null>(null);
+  if (voiceGatherRef.current === null) {
+    voiceGatherRef.current = createSentenceGatherer((text) => {
+      setVoiceLiveText("");
+      voiceLastActivityRef.current = Date.now();
+      if (speakingRef.current) return;
+      pendingSpokenRef.current = !analyzingRef.current; // #229: marked only when it really sends
+      if (!analyzingRef.current) sendMessageRef.current(text);
+    }, { pauseMs: VOICE_MODE_SEND_PAUSE_MS });
+  }
+  useEffect(() => () => { handsfreeGatherRef.current?.cancel(); voiceGatherRef.current?.cancel(); }, []);
 
   // Set by toggleVoice for the live session: restarts recognition AND re-arms
   // the durSecs cap with the remaining time. Held in a ref because the speech
@@ -3767,6 +3797,7 @@ export default function ChatPage() {
   const speakWithMicShut = async (speak: () => Promise<void>) => {
     const rec = recognitionRef.current;
     speakingRef.current = true;
+    setVoiceMicShut(true);
     try {
       // onend will fire for this; its restart guard checks speakingRef and so
       // leaves the session alone until we are done talking.
@@ -3776,6 +3807,8 @@ export default function ChatPage() {
       // In a finally so a TTS failure cannot wedge the microphone shut and
       // silently end hands-free.
       speakingRef.current = false;
+      setVoiceMicShut(false);
+      setVoiceSpeaking(false);
       // Resume only if this is still the live session and hands-free is still
       // on — an explicit stop (toggleVoice nulls the ref) must win.
       //
@@ -3784,7 +3817,10 @@ export default function ChatPage() {
       // session was feeding our own voice into their draft box. Stopping it is
       // the fix; silently restarting a mic the person opened by hand, without
       // them asking, is not something this should do on its own.
-      if (rec && recognitionRef.current === rec && handsfreeRef.current) {
+      // The voice conversation (big mic button, 13 Dec 2026) resumes too: the person started a
+      // conversation with one tap and asked for the mic to reopen after each reply.
+      if (rec && recognitionRef.current === rec && (handsfreeRef.current || conversationRef.current)) {
+        voiceLastActivityRef.current = Date.now(); // the reply just finished: their turn, full quiet window
         restartSessionRef.current?.();
       }
     }
@@ -3798,6 +3834,13 @@ export default function ChatPage() {
         : null;
     if (!SpeechRecognition) return;
 
+    // Voice conversation: a tap while the reply is being read cuts the reading short and goes
+    // straight back to listening ("Speaking… tap to interrupt") — the conversation goes on.
+    if (isListening && conversationRef.current && speakingRef.current) {
+      stopAutoSpeech();
+      return;
+    }
+
     if (isListening) {
       // Null the ref BEFORE calling stop() so that onend's handsfree-restart
       // guard (recognitionRef.current === rec) evaluates false and the session
@@ -3807,6 +3850,9 @@ export default function ChatPage() {
       stopping?.stop();
       // #249: words already said are still sent at once, as before the pause was added.
       handsfreeGatherRef.current?.flush();
+      voiceGatherRef.current?.flush();
+      conversationRef.current = false;
+      setVoiceLiveText("");
       setIsListening(false);
       setPendingVoiceTranscript(null); // dismiss any lingering confirm banner
       if (voiceAutoStopTimerRef.current) { clearTimeout(voiceAutoStopTimerRef.current); voiceAutoStopTimerRef.current = null; }
@@ -3825,11 +3871,22 @@ export default function ChatPage() {
     if (speakingRef.current && stopAutoSpeech()) speakingRef.current = false;
 
     const rec = new SpeechRecognition();
+    // Read voice settings from localStorage at start time
+    const durSecs = parseInt(localStorage.getItem("imotara.voice.maxDuration.v1") ?? "60", 10);
+    const voiceConfirmEnabled = localStorage.getItem("imotara.voice.confirmTranscription.v1") === "1";
+    // The big mic button (voice mode) is a CONVERSATION (13 Dec 2026). Not when the person turned
+    // on "confirm what I said" — they asked to check each sentence first; that stays one-shot.
+    const conversational = !handsfreeRef.current && inputModeRef.current === "voice" && !voiceConfirmEnabled;
+    conversationRef.current = conversational;
+    voiceGatherRef.current?.cancel();
+    setVoiceLiveText("");
     // In handsfree mode the user expects speak → auto-send → speak again without
     // re-tapping the mic. continuous=true keeps the session alive between utterances.
-    // In normal mode one utterance is enough so we keep continuous=false.
-    rec.continuous = handsfreeRef.current;
-    rec.interimResults = false;
+    // The voice conversation does the same, and also hears words AS they are said
+    // (interimResults) — shown live, and a pause mid-sentence does not send the sentence.
+    // Typing mode's mic: one utterance into the draft, as before.
+    rec.continuous = handsfreeRef.current || conversational;
+    rec.interimResults = conversational;
     // W-3: use the module-level LANG_TO_BCP47 which covers all supported languages
     // (the previous local copy was missing fr, zh, es, pt, ru, id, ja, ur).
     const profileLang = getImotaraProfile()?.user?.preferredLang ?? "";
@@ -3852,9 +3909,24 @@ export default function ChatPage() {
     // before the user can tap "Use". Only clear in onend when no result was received.
     let resultReceivedThisSession = false;
 
-    // Read voice settings from localStorage at start time
-    const durSecs = parseInt(localStorage.getItem("imotara.voice.maxDuration.v1") ?? "60", 10);
-    const voiceConfirmEnabled = localStorage.getItem("imotara.voice.confirmTranscription.v1") === "1";
+    // Voice conversation: the duration limit counts QUIET, not the whole conversation — a talk
+    // is not cut off mid-way at 60 s; it pauses after durSecs with nothing said.
+    const endConversationForQuiet = () => {
+      voiceAutoStopTimerRef.current = null;
+      recognitionRef.current = null; // before stop(): onend must not restart it
+      conversationRef.current = false;
+      try { rec.stop(); } catch { /* already stopped */ }
+      voiceGatherRef.current?.flush(); // words already said are still sent
+      setVoiceLiveText("");
+      setChatToast({ message: `Voice conversation paused after ${durSecs}s of quiet. Tap the mic to continue.`, type: "info" });
+    };
+    voiceLastActivityRef.current = Date.now();
+    const armQuietLimit = () => {
+      if (!(isFinite(durSecs) && durSecs > 0)) return;
+      if (voiceAutoStopTimerRef.current) clearTimeout(voiceAutoStopTimerRef.current);
+      const left = durSecs * 1000 - (Date.now() - voiceLastActivityRef.current);
+      voiceAutoStopTimerRef.current = setTimeout(endConversationForQuiet, Math.max(0, left));
+    };
 
     rec.onresult = (e: any) => {
       // In continuous mode the ResultList grows — e.resultIndex points to the
@@ -3866,6 +3938,22 @@ export default function ChatPage() {
       // in either guard above degrades to "a turn is dropped" rather than to
       // "the app starts conversing with itself and storing it as the user's".
       if (speakingRef.current) return;
+      if (conversational) {
+        // Their words were sent and the reply is on its way ("Thinking…"): nothing is taken now,
+        // as in hands-free (W-2) — never a second message on top of the first.
+        if (analyzingRef.current) return;
+        const finished = finalPiecesFrom(e.results, e.resultIndex);
+        const hearing = interimTextFrom(e.results, e.resultIndex);
+        if (!finished.length && !hearing) return;
+        resultReceivedThisSession = true;
+        voiceLastActivityRef.current = Date.now();
+        armQuietLimit();
+        const g = voiceGatherRef.current;
+        for (const p of finished) g?.add(p);
+        if (hearing) g?.touch(); // still talking — hold the send back
+        setVoiceLiveText(`${g?.pending() ?? ""} ${hearing}`.trim());
+        return;
+      }
       const transcript: string = e.results[e.resultIndex]?.[0]?.transcript ?? "";
       // #249: hands-free keeps EVERY finished piece of this event, not only the first.
       const pieces = handsfreeRef.current ? finalPiecesFrom(e.results, e.resultIndex) : [];
@@ -3888,6 +3976,10 @@ export default function ChatPage() {
       }
     };
     rec.onerror = (e: any) => {
+      // Voice conversation: a stretch of quiet is not a failure — Chrome reports "no-speech"
+      // and ends; onend opens the mic again (the quiet limit above ends it for good).
+      if (conversational && e?.error === "no-speech" && recognitionRef.current === rec) return;
+      if (recognitionRef.current === rec) { conversationRef.current = false; voiceGatherRef.current?.cancel(); setVoiceLiveText(""); }
       setIsListening(false);
       recognitionRef.current = null; // prevent stale callbacks firing into a new session
       setPendingVoiceTranscript(null); // BUG-11C: dismiss confirm banner on error (contradictory UI state)
@@ -3920,7 +4012,9 @@ export default function ChatPage() {
       try {
         rec.start();
         // setIsListening stays true — no visual flicker
-        if (isFinite(durSecs) && durSecs > 0) {
+        if (conversational) {
+          armQuietLimit();
+        } else if (isFinite(durSecs) && durSecs > 0) {
           const elapsed = Date.now() - sessionStartMs;
           const remaining = durSecs * 1000 - elapsed;
           if (remaining > 0) {
@@ -3941,6 +4035,8 @@ export default function ChatPage() {
       } catch {
         setIsListening(false);
         recognitionRef.current = null;
+        conversationRef.current = false;
+        setVoiceLiveText("");
       }
     };
     restartSessionRef.current = restartRecognitionSession;
@@ -3956,7 +4052,7 @@ export default function ChatPage() {
       // on purpose before a reply is read aloud, and this handler fires for
       // that stop too. Restarting here would re-open the microphone into our
       // own voice — the echo loop. The wrapper restarts it when speech ends.
-      if (handsfreeRef.current && recognitionRef.current === rec && !speakingRef.current) {
+      if ((handsfreeRef.current || conversational) && recognitionRef.current === rec && !speakingRef.current) {
         restartRecognitionSession();
       } else if (speakingRef.current) {
         // Deliberately idle: the mic is shut because we are talking.
@@ -3985,8 +4081,10 @@ export default function ChatPage() {
       return;
     }
 
-    // Auto-stop after max duration (V-1 setting)
-    if (isFinite(durSecs) && durSecs > 0) {
+    // Auto-stop after max duration (V-1 setting) — for the voice conversation, after that much quiet.
+    if (conversational) {
+      armQuietLimit();
+    } else if (isFinite(durSecs) && durSecs > 0) {
       voiceAutoStopTimerRef.current = setTimeout(() => {
         // Null ref before stop() so onend's restart guard evaluates false —
         // the durSecs limit must end the session, not restart it.
@@ -5669,7 +5767,7 @@ export default function ChatPage() {
                       type="button"
                       onClick={toggleVoice}
                       disabled={analyzing && !isListening}
-                      aria-label={isListening ? voiceUi.listening : voiceUi.tap}
+                      aria-label={voiceStatus}
                       className={`inline-flex h-14 w-14 items-center justify-center rounded-full border shadow-lg transition disabled:opacity-50 ${
                         isListening
                           ? "border-rose-400/60 bg-rose-500/25 text-rose-200 animate-pulse"
@@ -5678,7 +5776,7 @@ export default function ChatPage() {
                     >
                       {isListening ? <MicOff className="h-6 w-6" /> : <Mic className="h-6 w-6" />}
                     </button>
-                    <span className="mt-1 text-[11px] text-zinc-300">{isListening ? voiceUi.listening : voiceUi.tap}</span>
+                    <span className="mt-1 text-[11px] text-zinc-300" aria-live="polite">{voiceStatus}</span>
                   </div>
                   <button
                     type="button"
@@ -5693,6 +5791,12 @@ export default function ChatPage() {
                     {voiceReadAloud ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
                   </button>
                 </div>
+              )}
+              {/* Voice conversation: their words as they are heard — so they can see it is listening. */}
+              {voicePanelShown && isListening && voiceLiveText && (
+                <p className="mx-auto mt-1 max-w-md text-center text-sm text-zinc-100 line-clamp-3" dir="auto" aria-live="polite">
+                  {voiceLiveText}
+                </p>
               )}
 
               {/* Main composer row — textarea + desktop secondary buttons + send */}
@@ -6320,6 +6424,10 @@ function armedSignal(parent: AbortSignal, ms: number): {
 // Before this, tapping the mic while a reply was being read opened a session whose words were
 // all dropped (onresult ignores everything while speakingRef is true) — the person's answer was lost.
 let currentAutoSpeech: AbortController | null = null;
+// Voice conversation label (13 Dec 2026): "Speaking…" only once sound REALLY plays — the reading is
+// armed at send time (early speech), seconds before the first word is heard; until then "Thinking…".
+let autoSpeechSoundListener: (() => void) | null = null;
+function noteAutoSpeechSound() { try { autoSpeechSoundListener?.(); } catch { /* label only */ } }
 function stopAutoSpeech(): boolean {
   const a = currentAutoSpeech;
   if (!a) return false;
@@ -6457,6 +6565,7 @@ function startStreamingAutoSpeech(o: { emotionP: Promise<string | undefined>; us
         if (err) reject(err); else resolve();
       };
       abort.signal.addEventListener("abort", onAbort, { once: true });
+      audio.onplaying = noteAutoSpeechSound;
       audio.onended = () => settle();
       audio.onerror = () => settle(new Error("audio playback failed"));
       audio.play().catch((err) => settle(err));
@@ -7112,6 +7221,7 @@ async function playChunkedTTS(
         if (err) reject(err); else resolve();
       };
       signal.addEventListener("abort", onAbort, { once: true });
+      audio.onplaying = noteAutoSpeechSound;
       audio.onended = () => settle();
       audio.onerror = () => settle(new Error("audio playback failed"));
       audio.play().catch((err) => settle(err));
@@ -7204,6 +7314,7 @@ async function playChunkedTTS(
       signal.addEventListener("abort", onAbort, { once: true });
       utt.onend   = finish;
       utt.onerror = finish;
+      utt.onstart = noteAutoSpeechSound;
       onStart?.();
       synth.speak(utt);
     });

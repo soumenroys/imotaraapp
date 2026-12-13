@@ -33,7 +33,9 @@ const code = src
 
 describe("the audio body is streamed, not buffered", () => {
     it("passes Azure's body straight to the response", () => {
-        expect(code).toMatch(/new NextResponse\(\s*azureRes\.body/);
+        // 13 Dec 2026: through the HD length guard when the voice is generative — still a stream, never a buffer.
+        expect(code).toMatch(/new NextResponse\(\s*outBody/);
+        expect(code).toMatch(/const outBody = [\s\S]*?limitStreamBytes\(azureRes\.body,[\s\S]*?: azureRes\.body;/);
     });
 
     it("never calls arrayBuffer on the Azure response", () => {
@@ -46,7 +48,7 @@ describe("the audio body is streamed, not buffered", () => {
         // there is no post-download moment, so it has to run before the return
         // or the anonymous TTS quota silently stops counting.
         const i = code.indexOf('event_type: "tts"');
-        const j = code.search(/return new NextResponse\(\s*azureRes\.body/);
+        const j = code.search(/return new NextResponse\(\s*outBody/);
         expect(i).toBeGreaterThan(-1);
         expect(j).toBeGreaterThan(-1);
         expect(i).toBeLessThan(j);
@@ -56,7 +58,7 @@ describe("the audio body is streamed, not buffered", () => {
         // azureRes.ok must be checked first, or a 401/429 from Azure would be
         // relayed to the caller as a 200 with an error body as "audio".
         const okCheck = code.indexOf("if (!azureRes.ok)");
-        const stream = code.search(/return new NextResponse\(\s*azureRes\.body/);
+        const stream = code.search(/return new NextResponse\(\s*outBody/);
         expect(okCheck).toBeGreaterThan(-1);
         expect(okCheck).toBeLessThan(stream);
     });

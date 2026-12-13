@@ -2,10 +2,15 @@
 import { describe, it, expect } from "vitest";
 import fs from "fs";
 import path from "path";
-import { TTS_LOUDNESS_LIFT, loudnessLift, AZURE_VOICES, buildSpeechBody } from "@/lib/azure-tts/voices";
+import { TTS_LOUDNESS_LIFT, loudnessLift, AZURE_VOICES, buildSpeechBody, STANDARD_VOICE_BEFORE_HD } from "@/lib/azure-tts/voices";
 
 const ROUTE = fs.readFileSync(path.join(process.cwd(), "src/app/api/tts/route.ts"), "utf8");
-const ALL_VOICES = new Set(Object.values(AZURE_VOICES).flatMap((v) => [v.male, v.female, v.neutral]));
+// 13 Dec 2026: the voices bn/hi/ta/te/kn used before the HD switch are still used — as the backup when an
+// HD request fails — so their lift entries stay valid.
+const ALL_VOICES = new Set([
+  ...Object.values(AZURE_VOICES).flatMap((v) => [v.male, v.female, v.neutral]),
+  ...Object.values(STANDARD_VOICE_BEFORE_HD).flatMap((v) => [v.male, v.female]),
+]);
 
 describe("TTS loudness lift table", () => {
   it("only ever LIFTS, and never by more than +45%", () => {

@@ -159,17 +159,6 @@ export async function GET(req: NextRequest) {
     if (!ticket) {
         return NextResponse.json({ error: "ticket_invalid_or_expired" }, { status: 410, headers: { "Cache-Control": "no-store" } });
     }
-    // 🍎 APPLE'S 2-BYTE PROBE (iPhone app + Safari, measured 13 Dec 2026): AVFoundation first asks for
-    // `Range: bytes=0-1`, then GETs the whole clip. Answered with real audio, that probe cost a FULL
-    // second synthesis (double Azure bill) and ~0.4–0.9 s of waiting — the whole gain of streaming.
-    // Answered here instantly (an MP3 sync word, total unknown), the player then makes ONE plain GET.
-    // ⚠️ Only this exact probe; any other Range is ignored and the whole clip is sent with 200, as before.
-    if (req.headers.get("range") === "bytes=0-1") {
-        return new NextResponse(new Uint8Array([0xff, 0xf3]), {
-            status: 206,
-            headers: { "Content-Type": "audio/mpeg", "Content-Range": "bytes 0-1/*", "Content-Length": "2", "Cache-Control": "private, no-store" },
-        });
-    }
     const inner = new NextRequest(req.url, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-vercel-ip-country": req.headers.get("x-vercel-ip-country") ?? "" },
@@ -364,9 +353,7 @@ async function handleTts(req: NextRequest, ticket?: TtsTicket) {
 
     // 🎟️ Ticket request: every check above has passed — answer with a sealed link instead of audio.
     // The guest's daily count is still recorded only when the audio is actually made (below).
-    // 🔴 KILL SWITCH: TTS_TICKETS_OFF=1 ⇒ ignore `?ticket=1` and answer with audio, as before this feature.
-    // Every app build treats an audio answer to a ticket request as the audio — no release needed.
-    if (!ticket && req.nextUrl.searchParams.get("ticket") === "1" && process.env.TTS_TICKETS_OFF !== "1") {
+    if (!ticket && req.nextUrl.searchParams.get("ticket") === "1") {
         if (text.length > MAX_TICKET_TEXT) {
             return NextResponse.json({ error: "ticket_text_too_long" }, { status: 413 }); // client uses the plain POST
         }

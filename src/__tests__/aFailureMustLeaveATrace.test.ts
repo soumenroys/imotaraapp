@@ -97,8 +97,7 @@ describe("🔴 U18 — no language is read aloud in another language's voice", (
   });
 
   it("🔑 both clients turn a non-OK into their DEVICE voice, which is the point", () => {
-    // 13 Dec 2026: the web read-aloud fetches live in src/lib/voice/ttsClip.ts (play while downloading).
-    expect(raw("src/lib/voice/ttsClip.ts")).toMatch(/throw new Error\(`TTS \$\{res\.status\}`\)/);
+    expect(raw("src/app/chat/page.tsx")).toMatch(/throw new Error\(`TTS \$\{res\.status\}`\)/);
     // ⚠️ Relative, never an absolute home directory — see helpers/siblingRepo.
     const m = path.join(MOBILE_REPO, "src/lib/tts/mobileTTS.ts");
     if (fs.existsSync(m)) {

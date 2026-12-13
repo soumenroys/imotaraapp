@@ -2,7 +2,6 @@
 "use client";
 
 import { detectLatinLang, looksEnglish } from "@/lib/lang/latinLang";
-import { fetchTtsClip, playTtsClip, type TtsClip } from "@/lib/voice/ttsClip";
 import { occupationFrom, occupationFact, placeFact } from "@/lib/memory/memoryFacts";
 import Link from "next/link";
 import Image from "next/image";
@@ -6373,9 +6372,6 @@ async function autoSpeakText(text: string, emotion?: string): Promise<void> {
 // Nothing spoken early ⇒ finish() is exactly autoSpeakText(final, emotion).
 // The tone is the one the finished reply would use: the parallel analysis result, awaited before the
 // FIRST request (it is usually done long before the first sentence is).
-// Option A (owner, 13 Dec 2026): the first clip of a reading plays WHILE it downloads —
-// fetchTtsClip / playTtsClip, src/lib/voice/ttsClip.ts (fallbacks and reasons are documented there).
-
 type StreamingAutoSpeech = {
   update: (textSoFar: string) => void;
   finish: (finalText: string) => void;
@@ -6418,7 +6414,7 @@ function startStreamingAutoSpeech(o: { emotionP: Promise<string | undefined>; us
   let needMore = false;
   let index = 0;
   let starting: Promise<void> | null = null;
-  type Item = { p: Promise<TtsClip>; end: number };
+  type Item = { p: Promise<{ blob: Blob; speedApplied: boolean }>; end: number };
   const queue: Item[] = [];
   let wake: (() => void) | null = null;
   const signal = () => { const w = wake; wake = null; w?.(); };
@@ -6432,19 +6428,39 @@ function startStreamingAutoSpeech(o: { emotionP: Promise<string | undefined>; us
   async function fetchOne(chunk: string, idx: number) {
     const a = armedSignal(abort.signal, CHUNK_FETCH_TIMEOUT_MS);
     try {
-      return await fetchTtsClip(
-        { text: chunk, lang: (bcp47 ?? "en-US").split("-")[0], gender, chunkIndex: idx, speed: rate, ...(emotion ? { emotion } : {}) },
-        { "Content-Type": "application/json", ...(guestToken ? { "x-imotara-guest-token": guestToken } : {}) },
-        a.signal,
-        abort.signal,
-        idx === 0,          // the first clip of the reply streams; the rest are downloaded ahead
-      );
+      const res = await fetch("/api/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(guestToken ? { "x-imotara-guest-token": guestToken } : {}) },
+        body: JSON.stringify({ text: chunk, lang: (bcp47 ?? "en-US").split("-")[0], gender, chunkIndex: idx, speed: rate, ...(emotion ? { emotion } : {}) }),
+        signal: a.signal,
+      });
+      if (!res.ok) throw new Error(`TTS ${res.status}`);
+      return { blob: await res.blob(), speedApplied: res.headers.get("x-imotara-speed") === "applied" };
     } catch (err) {
       if (a.timedOut) throw new Error(`TTS chunk timed out after ${CHUNK_FETCH_TIMEOUT_MS}ms`);
       throw err;
     } finally {
       a.disarm();
     }
+  }
+
+  function play(blob: Blob, playRate: number): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      if (abort.signal.aborted) { reject(new DOMException("aborted", "AbortError")); return; }
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      audio.playbackRate = playRate;
+      const onAbort = () => { audio.pause(); settle(new DOMException("aborted", "AbortError")); };
+      const settle = (err?: Error) => {
+        URL.revokeObjectURL(url);
+        abort.signal.removeEventListener("abort", onAbort);
+        if (err) reject(err); else resolve();
+      };
+      abort.signal.addEventListener("abort", onAbort, { once: true });
+      audio.onended = () => settle();
+      audio.onerror = () => settle(new Error("audio playback failed"));
+      audio.play().catch((err) => settle(err));
+    });
   }
 
   function request(chunk: string, upTo: number) {
@@ -6501,9 +6517,9 @@ function startStreamingAutoSpeech(o: { emotionP: Promise<string | undefined>; us
         }
         const item = queue.shift()!;
         if (queue.length === 0) { needMore = true; pump(); }
-        const clip = await item.p;
+        const { blob, speedApplied } = await item.p;
         if (abort.signal.aborted || abandoned) return;
-        await playTtsClip(clip, clip.speedApplied ? 1.0 : rate, abort.signal);
+        await play(blob, speedApplied ? 1.0 : rate);
         playedEnd = item.end;
       }
     } catch (err) {
@@ -7056,19 +7072,20 @@ async function playChunkedTTS(
   // chunkIndex exactly as before.
   // Option A (owner, 13 Dec 2026): the chosen speed is sent and made by Azure; when the server says it
   // did (X-Imotara-Speed: applied) the browser plays at 1.0 — no playbackRate time-stretch ("metallic").
-  async function fetchChunk(chunkText: string, chunkIndex: number): Promise<TtsClip> {
+  async function fetchChunk(chunkText: string, chunkIndex: number): Promise<{ blob: Blob; speedApplied: boolean }> {
     // ⚠️ Its OWN controller, not the shared `signal`. A per-fetch timer firing
     // on the shared signal would poison every LATER chunk too — that is
     // exactly mobile's U2, and web must not grow its own copy of it.
     const a = armedSignal(signal, CHUNK_FETCH_TIMEOUT_MS);
     try {
-      return await fetchTtsClip(
-        { text: chunkText, lang, gender, chunkIndex, speed: rate, ...(emotion ? { emotion } : {}) },
-        { "Content-Type": "application/json", ...(guestToken ? { "x-imotara-guest-token": guestToken } : {}) },
-        a.signal,
-        signal,
-        chunkIndex === 0,   // only a reading's very first clip streams (a continuation starts above 0)
-      );
+      const res = await fetch("/api/tts", {
+        method:  "POST",
+        headers: { "Content-Type": "application/json", ...(guestToken ? { "x-imotara-guest-token": guestToken } : {}) },
+        body:    JSON.stringify({ text: chunkText, lang, gender, chunkIndex, speed: rate, ...(emotion ? { emotion } : {}) }),
+        signal:  a.signal,
+      });
+      if (!res.ok) throw new Error(`TTS ${res.status}`);
+      return { blob: await res.blob(), speedApplied: res.headers.get("x-imotara-speed") === "applied" };
     } catch (err) {
       // 🔑 A TIMEOUT IS NOT A USER STOP. The catch in the chunk loop returns
       // silently on AbortError, on the (correct) assumption that an abort
@@ -7082,7 +7099,24 @@ async function playChunkedTTS(
     }
   }
 
-  // (playBlob → playTtsClip, shared with early speech: a downloaded blob OR a clip playing as it arrives.)
+  function playBlob(blob: Blob, playRate: number): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      if (signal.aborted) { reject(new DOMException("aborted", "AbortError")); return; }
+      const url   = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      audio.playbackRate = playRate;
+      const onAbort = () => { audio.pause(); settle(new DOMException("aborted", "AbortError")); };
+      const settle = (err?: Error) => {
+        URL.revokeObjectURL(url);
+        signal.removeEventListener("abort", onAbort);
+        if (err) reject(err); else resolve();
+      };
+      signal.addEventListener("abort", onAbort, { once: true });
+      audio.onended = () => settle();
+      audio.onerror = () => settle(new Error("audio playback failed"));
+      audio.play().catch((err) => settle(err));
+    });
+  }
 
   const chunks = splitIntoSpeechChunks(clean, opts.firstMax ?? 110);
   const indexBase = opts.chunkIndexBase ?? 0;
@@ -7105,7 +7139,7 @@ async function playChunkedTTS(
   // "preparing" delay before speech starts at all, not a between-sentence
   // pause).
   const PREFETCH_DEPTH = 2;
-  const queue: Promise<TtsClip>[] = [];
+  const queue: Promise<{ blob: Blob; speedApplied: boolean }>[] = [];
   for (let i = 0; i < Math.min(PREFETCH_DEPTH, chunks.length); i++) {
     queue.push(fetchChunk(chunks[i], indexBase + i));
   }
@@ -7113,7 +7147,7 @@ async function playChunkedTTS(
   try {
     for (let i = 0; i < chunks.length; i++) {
       if (signal.aborted) throw new DOMException("aborted", "AbortError");
-      const clip = await queue.shift()!;
+      const { blob, speedApplied } = await queue.shift()!;
       if (signal.aborted) throw new DOMException("aborted", "AbortError");
       const nextIndex = i + PREFETCH_DEPTH;
       if (nextIndex < chunks.length) queue.push(fetchChunk(chunks[nextIndex], indexBase + nextIndex));
@@ -7122,7 +7156,7 @@ async function playChunkedTTS(
         if (signal.aborted) throw new DOMException("aborted", "AbortError");
       }
       if (i === 0) onStart?.();
-      await playTtsClip(clip, clip.speedApplied ? 1.0 : rate, signal);
+      await playBlob(blob, speedApplied ? 1.0 : rate);
       playedChunks = i + 1;
     }
     onDone?.();

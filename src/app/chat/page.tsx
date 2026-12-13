@@ -3165,6 +3165,7 @@ export default function ChatPage() {
           if (readRepliesAloud()) {
             liveSpeech = startStreamingAutoSpeech({
               emotionP: analysisPromise.then((r) => mapDebugEmotionForTTS(r.emotion)),
+              userText: lastUserContent,
             });
             const l = liveSpeech;
             void speakWithMicShut(() => l.done);
@@ -6387,12 +6388,14 @@ function chosenConcreteLang(): string {
   return "en";
 }
 
-function startStreamingAutoSpeech(o: { emotionP: Promise<string | undefined>; onVoiceQuotaReached?: () => void }): StreamingAutoSpeech {
+function startStreamingAutoSpeech(o: { emotionP: Promise<string | undefined>; userText?: string; onVoiceQuotaReached?: () => void }): StreamingAutoSpeech {
   const FIRST_MAX = 110;
   const REST_MAX = 240;
   const abort = new AbortController();
   currentAutoSpeech = abort;           // barge-in (mic tap) and stop reach this like any reading
   const chosen = chosenConcreteLang();
+  // The person's own message — tie-breaker for shared scripts (hi/mr, ar/ur, zh/ja).
+  const userLang = o.userText ? resolveTTSLang(o.userText).split("-")[0] : undefined;
   const rate = getTTSRate();
   const gender = getTTSGenderPref();
 
@@ -6478,7 +6481,7 @@ function startStreamingAutoSpeech(o: { emotionP: Promise<string | undefined>; on
     if (index > 0 && !needMore && finishedSentenceEnd(text) - spokenEnd < REST_MAX) return;
     const prefix = text.slice(0, upTo);
     const detected = resolveTTSLang(prefix).split("-")[0];
-    const why = earlySpeechBlocker(prefix, detected, chosen);
+    const why = earlySpeechBlocker(prefix, detected, chosen, userLang);
     if (why) { blocked = why; return; }
     const chunk = stripMarkdown(text.slice(spokenEnd, upTo)).trim();
     if (!started) {

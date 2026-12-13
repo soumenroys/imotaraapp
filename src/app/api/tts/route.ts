@@ -13,6 +13,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, type User } from "@supabase/supabase-js";
 import { getAzureConfig } from "@/lib/azure-tts/regionRouter";
+import { hedgedFetch, HEDGE_AFTER_MS } from "@/lib/azure-tts/hedgedFetch";
 import { resolveVoice, resolveStyle, resolveProsody, AZURE_LOCALE, AZURE_VOICES, loudnessLift, speedToSsmlPercent, buildSpeechBody } from "@/lib/azure-tts/voices";
 import { supabaseUserServer } from "@/lib/supabase/userServer";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
@@ -365,8 +366,9 @@ export async function POST(req: NextRequest) {
         `<speak version="1.0" xml:lang="${locale}" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="http://www.w3.org/2001/mstts"><voice name="${voice}"><mstts:silence type="Leading-exact" value="0ms"/><mstts:silence type="Tailing-exact" value="0ms"/>${inner}</voice></speak>`;
 
     const azureUrl = `https://${azureConfig.region}.tts.speech.microsoft.com/cognitiveservices/v1`;
-    const synthesize = (inner: string) =>
+    const synthesize = (inner: string, signal?: AbortSignal) =>
         fetch(azureUrl, {
+            signal,
             method:  "POST",
             headers: {
                 "Ocp-Apim-Subscription-Key": azureConfig.key,
@@ -379,7 +381,10 @@ export async function POST(req: NextRequest) {
 
     let azureRes: Response;
     try {
-        azureRes = await synthesize(bodyXml);
+        // Option A (13 Dec 2026): a clip Azure has not answered in 3 s is asked for again; first answer
+        // wins (hedgedFetch.ts). Same SSML ⇒ same audio.
+        azureRes = await hedgedFetch((signal) => synthesize(bodyXml, signal), HEDGE_AFTER_MS,
+            () => console.warn(`[tts] azure slow >${HEDGE_AFTER_MS}ms — hedged with a second request textLen=${text.length}`));
     } catch (err) {
         console.error("[tts] Azure fetch failed:", err);
         return NextResponse.json({ error: "TTS service unavailable" }, { status: 502 });

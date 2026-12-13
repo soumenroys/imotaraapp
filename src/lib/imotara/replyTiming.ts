@@ -10,7 +10,7 @@ export function formatReplyTimingLine(
   path: "stream" | "json",
   t: { start: number; model: number; first: number; end: number },
   usage?: { promptTokens: number; cachedTokens: number } | null,
-  extra?: { spoken?: boolean; stage?: SpokenStage | null; replyChars?: number; checks?: CheckTimings | null } | null,
+  extra?: { spoken?: boolean; stage?: SpokenStage | null; replyChars?: number; checks?: CheckTimings | null; shortTurn?: boolean } | null,
 ): string {
   return (
     `[chat-reply] timing path=${path} before_model_ms=${t.model - t.start}` +
@@ -19,7 +19,8 @@ export function formatReplyTimingLine(
     (usage ? ` prompt_tokens=${usage.promptTokens} cached_tokens=${usage.cachedTokens}` : "") +
     (extra
       ? ` spoken=${extra.spoken ? 1 : 0} spoken_stage=${extra.stage ?? "none"}` +
-        (typeof extra.replyChars === "number" ? ` reply_chars=${extra.replyChars}` : "")
+        (typeof extra.replyChars === "number" ? ` reply_chars=${extra.replyChars}` : "") +
+        (extra.shortTurn ? " short_turn=1" : "") // #254: counts only
       : "") +
     formatCheckTimings(extra?.checks)
   );

@@ -26,6 +26,7 @@ import { verifiedStoriesFor } from "@/lib/ai/orchestrator/mythologyEngine";
 import { varietyStoryKeys, varietyPromptNote, checkedStoryIdentity, storyAlreadyToldThisChat, chooseReplyEnding, replyEndingNote, type VarietyRecord } from "@/lib/imotara/replyVariety";
 import { isReplyVarietyOn, loadVarietyRecord, saveReplyUsage, type VarietyDb } from "@/lib/imotara/replyVarietyStore";
 import { isSpokenOpeningOn, spokenStage, spokenLengthInstruction, spokenOpeningNote, type SpokenStage } from "@/lib/imotara/spokenOpening";
+import { isReplyRhythmOn, shortTurnDue, SHORT_TURN_LENGTH, SHORT_TURN_NOTE } from "@/lib/imotara/replyRhythm";
 import { formatReplyTimingLine, timedCheck, type CheckTimings } from "@/lib/imotara/replyTiming";
 import { deriveAnalyticsEmotion } from "@/lib/emotion/analyticsEmotion";
 
@@ -325,7 +326,7 @@ function edgeCountry(req: Request): string | null {
 function logReplyTiming(
   path: "stream" | "json", tStart: number, tModel: number, tFirst: number, tEnd: number,
   usage?: { promptTokens: number; cachedTokens: number } | null,
-  extra?: { spoken?: boolean; stage?: SpokenStage | null; replyChars?: number; checks?: CheckTimings | null } | null,
+  extra?: { spoken?: boolean; stage?: SpokenStage | null; replyChars?: number; checks?: CheckTimings | null; shortTurn?: boolean } | null,
 ): void {
   try {
     if (process.env.NODE_ENV === "test") return;
@@ -1011,8 +1012,12 @@ export async function POST(req: Request) {
     // #229 (owner A, 5 Dec): early in a SPOKEN conversation — short replies, no story yet.
     // OFF unless IMOTARA_SPOKEN_OPENING=on; never on a crisis turn or a goodbye.
     const spokenOpening = isSpokenOpeningOn() ? spokenStage(body, { isCrisisAdjacent, isClosureIntent }) : null;
+    // #254 (owner, 13 Dec): after two long replies, a short one — no story. OFF unless
+    // IMOTARA_REPLY_RHYTHM=on; never on a crisis turn, a goodbye, light chat or the spoken opening.
+    const shortTurn = isReplyRhythmOn() && !spokenOpening && !isCrisisAdjacent && !isClosureIntent && !isLightCasual
+      && shortTurnDue(assistantTexts);
     // An empty checked list = "tell none" (the prompt allows ONLY the checked stories).
-    const verifiedStories = spokenOpening && verifiedStoriesPicked ? [] : verifiedStoriesPicked;
+    const verifiedStories = (spokenOpening || shortTurn) && verifiedStoriesPicked ? [] : verifiedStoriesPicked;
     // #228 step 5 (owner A): the ENDING only, rotated in code — not for light chat or a goodbye
     // (crisis already excluded by varietyOn). The chosen tool and every rule still win.
     const replyEnding = varietyOn && arc.depth !== "light" && !isClosureIntent && !isLightCasual
@@ -1315,7 +1320,9 @@ export async function POST(req: Request) {
     // Arc-aware response depth instruction
     const lengthInstruction = spokenOpening
       ? spokenLengthInstruction(spokenOpening)
-      : arc.depth === "deep"
+      : shortTurn
+        ? SHORT_TURN_LENGTH
+        : arc.depth === "deep"
         ? "LENGTH: 3–5 sentences. Structure: (1) acknowledge what they've been carrying — specific, not generic. (2) offer an insight, reframe, or story — 1–2 sentences. (3) one concrete small step or warm close. Do not pad with filler. Every sentence must earn its place."
         : arc.depth === "moderate"
           ? "LENGTH: 2–3 sentences. Acknowledge specifically, then offer one perspective or small guidance. Do not just reflect back — add something."
@@ -3816,6 +3823,7 @@ export async function POST(req: Request) {
       safetyEndReminders({ isCrisisAdjacent, isLonelyOrWantsCompany, connectOffered }, "full"),
       varietyOn ? [varietyPromptNote(varietyRecord, assistantTexts), replyEnding ? replyEndingNote(replyEnding) : ""].filter(Boolean).join("\n") : "",
       spokenOpening ? spokenOpeningNote(spokenOpening, body!.spokenTurn as number) : "",
+      shortTurn ? SHORT_TURN_NOTE : "",
       "Now write " + effectiveCompanionName + "'s next reply — warm, specific to what the user said, and feels like a natural continuation. CRITICAL: Always finish your last sentence completely — never end mid-sentence or mid-word.",
     ]
       .filter(Boolean)
@@ -4003,7 +4011,7 @@ export async function POST(req: Request) {
               );
             }
           } catch { /* stream ended or model error — client will use what arrived */ }
-          logReplyTiming("stream", tStart, tModel, tFirst, Date.now(), usage, { spoken: body?.spoken === true, stage: spokenOpening, replyChars: streamed.length, checks: checkMs });
+          logReplyTiming("stream", tStart, tModel, tFirst, Date.now(), usage, { spoken: body?.spoken === true, stage: spokenOpening, replyChars: streamed.length, checks: checkMs, shortTurn });
           let finalStreamed = streamed;
           if (truncated && streamed.trim()) {
             const clean = endCleanly(streamed);
@@ -4038,7 +4046,7 @@ export async function POST(req: Request) {
       clientBudgetMs: clientBudgetFrom(req),
       onUsage: (u) => { usageJson = u; },
     });
-    logReplyTiming("json", tStart, tModelJson, 0, Date.now(), usageJson, { spoken: body?.spoken === true, stage: spokenOpening, replyChars: (ai?.text ?? "").length, checks: checkMs });
+    logReplyTiming("json", tStart, tModelJson, 0, Date.now(), usageJson, { spoken: body?.spoken === true, stage: spokenOpening, replyChars: (ai?.text ?? "").length, checks: checkMs, shortTurn });
 
     // ✅ ROOT-CAUSE FIX:
     // If the AI client returns a placeholder/failure string, do NOT pass it through as a valid reply.

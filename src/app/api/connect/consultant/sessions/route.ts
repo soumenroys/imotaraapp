@@ -9,7 +9,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
 import { creditConsultantDurably } from "@/lib/connect/creditConsultant";
-import { splitSessionEarnings } from "@/lib/connect/money";
+import { splitSessionEarnings, getSessionFeeRate } from "@/lib/connect/money";
 
 export async function GET(req: NextRequest) {
   const user = await getConnectUser(req);
@@ -69,7 +69,7 @@ export async function GET(req: NextRequest) {
           .update({ status: "completed", ended_at: now })
           .eq("id", stale.id)
           .eq("status", "active")
-          .select("id, minutes_used");
+          .select("id, minutes_used, translated_minutes, credit_minutes_used");
 
         if (!wonRows || wonRows.length === 0) continue; // another process already handled it
 
@@ -95,14 +95,21 @@ export async function GET(req: NextRequest) {
             );
           }
 
-          const split = splitSessionEarnings(billableMin, lockedRate);
+          const feeRate = await getSessionFeeRate(supabase, stale.id, stale.consultant_id);
+          const lockedTranslated = Number(wonRows[0].translated_minutes ?? 0);
+          const lockedCreditRaw  = wonRows[0].credit_minutes_used;
+          const split = splitSessionEarnings(
+            billableMin, lockedRate, feeRate,
+            Math.min(lockedTranslated, billableMin),
+            lockedCreditRaw != null ? Number(lockedCreditRaw) : undefined,
+          );
 
           // The user owes this regardless of whether the consultant-credit
           // step below succeeds — write it unconditionally, first.
           await supabase.from("connect_sessions")
-            .update({ amount_charged: split.amountCharged, platform_fee: split.platformFee })
+            .update({ amount_charged: split.amountCharged, platform_fee: split.platformFee, credit_minutes_used: split.creditMinutes })
             .eq("id", stale.id)
-            .or("amount_charged.is.null,amount_charged.eq.0");
+            .eq("status", "completed");
 
           // Durable credit — see [[code_review_audit_2026_08_14]]. Writes a
           // ledger row before attempting the wallet upsert + earnings RPC, so
@@ -148,7 +155,7 @@ export async function GET(req: NextRequest) {
     .from("connect_sessions")
     .select(
       "id, user_id, type, status, scheduled_note, scheduled_at, started_at, ended_at, " +
-      "minutes_used, rate_per_min, amount_charged, rating, review_text, created_at, " +
+      "minutes_used, rate_per_min, amount_charged, consultant_credited, rating, review_text, created_at, " +
       "translation_enabled, user_lang, consultant_lang, currency_code"
     )
     .eq("consultant_id", consultant.id)

@@ -3251,6 +3251,7 @@ interface ConnectConsultant {
   payout_info: Record<string, string> | null;
   digital_signature: string | null;
   rejection_reason?: string | null; approval_note?: string | null;
+  platform_fee_percent?: number | null;
   created_at: string; email?: string | null;
 }
 
@@ -3288,6 +3289,40 @@ function ConnectSection({ token }: { token: string }) {
   const [docsData, setDocsData]     = useState<Record<string, Record<string, { url: string; name: string } | null>>>({});
   const [docsLoading, setDocsLoading] = useState<Record<string, boolean>>({});
   const [payoutUpdating, setPayoutUpdating] = useState<string | null>(null);
+  // #261: platform fee % per counsellor (admin only; never shown to them or users).
+  const [feePct, setFeePct]         = useState<Record<string, string>>({});
+  const [feeSaving, setFeeSaving]   = useState<string | null>(null);
+  const [feeSaved, setFeeSaved]     = useState<Record<string, boolean>>({});
+
+  function feeValue(c: ConnectConsultant): string {
+    return feePct[c.id] ?? String(c.platform_fee_percent ?? 20);
+  }
+  function feeValid(v: string): boolean {
+    if (v.trim() === "") return false;
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 && n <= 30;
+  }
+
+  async function saveFee(c: ConnectConsultant) {
+    const v = feeValue(c);
+    if (!feeValid(v)) { setError("Platform fee must be a number from 0 to 30."); return; }
+    setFeeSaving(c.id); setError("");
+    try {
+      const res = await fetch(`/api/admin/connect/${c.id}/fee`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ platform_fee_percent: Number(v) }),
+      });
+      const d = await res.json().catch(() => null);
+      if (d?.ok) {
+        setConsultants((prev) => prev.map((x) => x.id === c.id ? { ...x, platform_fee_percent: d.platform_fee_percent } : x));
+        setFeePct((p) => { const n = { ...p }; delete n[c.id]; return n; });
+        setFeeSaved((p) => ({ ...p, [c.id]: true }));
+        setTimeout(() => setFeeSaved((p) => ({ ...p, [c.id]: false })), 2500);
+      } else { setError(d?.error ?? "Could not save the platform fee."); }
+    } catch { setError("Network error."); }
+    finally { setFeeSaving(null); }
+  }
 
   const fetchConsultants = useCallback(async (tab: ConnectTab) => {
     setLoading(true); setError("");
@@ -3335,6 +3370,10 @@ function ConnectSection({ token }: { token: string }) {
   async function handleAction(id: string, action: "approve" | "reject" | "suspend" | "reinstate") {
     const reason = actionReason[id]?.trim() ?? "";
     if (!hasMinLetters(reason)) { setError("Please enter a reason with at least 2 letters before taking action."); return; }
+    if (action === "approve") {
+      const c = consultants.find((x) => x.id === id);
+      if (c && !feeValid(feeValue(c))) { setError("Platform fee must be a number from 0 to 30 before approving."); return; }
+    }
     setActionLoading(id);
     try {
       const isAdminAction = action === "suspend" || action === "reinstate";
@@ -3348,6 +3387,7 @@ function ConnectSection({ token }: { token: string }) {
             action: action === "approve" ? "approve" : "reject",
             reason,
             approval_note: action === "approve" ? reason : null,
+            ...(action === "approve" ? { platform_fee_percent: Number(feePct[id] ?? consultants.find((x) => x.id === id)?.platform_fee_percent ?? 20) } : {}),
           };
 
       const res = await fetch(url, {
@@ -3731,6 +3771,41 @@ function ConnectSection({ token }: { token: string }) {
                   <div className="rounded-lg border border-rose-500/20 bg-rose-500/5 px-3 py-2 space-y-0.5">
                     <p className="text-[10px] font-semibold uppercase tracking-widest text-rose-400">Previous note (at rejection)</p>
                     <p className="text-xs text-zinc-400 leading-relaxed">{c.rejection_reason}</p>
+                  </div>
+                )}
+
+                {/* #261: platform fee — admin only, never shown to the companion or users */}
+                {c.status !== "deleted" && c.status !== "rejected" && (
+                  <div className="flex flex-wrap items-center gap-2 rounded-lg border border-violet-500/20 bg-violet-500/5 px-3 py-2">
+                    <label htmlFor={`fee-${c.id}`} className="text-xs text-zinc-300">
+                      Platform fee
+                    </label>
+                    <input
+                      id={`fee-${c.id}`}
+                      type="number"
+                      min={0}
+                      max={30}
+                      step={1}
+                      inputMode="numeric"
+                      value={feeValue(c)}
+                      onChange={(e) => setFeePct((p) => ({ ...p, [c.id]: e.target.value }))}
+                      className={`w-16 rounded-md border bg-black/30 px-2 py-1 text-xs text-zinc-100 outline-none focus:border-violet-500 ${feeValid(feeValue(c)) ? "border-white/10" : "border-rose-500/60"}`}
+                    />
+                    <span className="text-xs text-zinc-400">%</span>
+                    {c.status !== "pending" && (
+                      <button
+                        onClick={() => saveFee(c)}
+                        disabled={feeSaving === c.id || !feeValid(feeValue(c)) || feePct[c.id] === undefined}
+                        className="rounded-md border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 text-[11px] font-medium text-violet-200 transition hover:bg-violet-500/20 disabled:opacity-40"
+                      >
+                        {feeSaving === c.id ? "…" : feeSaved[c.id] ? "Saved ✓" : "Save fee"}
+                      </button>
+                    )}
+                    <span className="w-full text-[10px] leading-snug text-zinc-500">
+                      {c.status === "pending"
+                        ? "0–30 %, default 20 %. Saved when you approve. Only admins see this."
+                        : "0–30 %. A change applies to new sessions only. Only admins see this."}
+                    </span>
                   </div>
                 )}
 

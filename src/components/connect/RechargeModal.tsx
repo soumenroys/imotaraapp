@@ -49,8 +49,8 @@ export default function RechargeModal({ consultant, razorpayKeyId, onSuccess, on
   const sym = CURRENCY_SYMBOLS[consultant.currency_code] ?? consultant.currency_code;
   const isFree = Number(consultant.rate_per_min) === 0;
   const consultantFee = consultant.rate_per_min * selectedMinutes;
-  const platformFee   = consultantFee * 0.20;
-  const total         = consultantFee; // user pays total; platform fee is internal
+  // #261: the platform fee is internal (per counsellor) and never shown to users.
+  const total         = consultantFee;
 
   async function handlePay() {
     setLoading(true);
@@ -205,10 +205,6 @@ export default function RechargeModal({ consultant, razorpayKeyId, onSuccess, on
               <div className="flex justify-between text-zinc-300">
                 <span>{selectedMinutes} min × {sym}{consultant.rate_per_min}/min</span>
                 <span className="font-medium">{sym}{consultantFee.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between text-zinc-500">
-                <span>Platform fee (20%)</span>
-                <span>{sym}{platformFee.toFixed(2)}</span>
               </div>
               <div className="flex justify-between border-t border-white/10 pt-2 font-semibold text-zinc-50">
                 <span>Total</span>

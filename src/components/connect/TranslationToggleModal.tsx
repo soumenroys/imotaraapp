@@ -10,7 +10,7 @@ import { X, Globe, Loader2 } from "lucide-react";
 interface Props {
   sessionId: string;
   targetEnabled: boolean;
-  baseRate: number;
+  baseRate?: number; // kept for callers; the price no longer changes with translation (#261)
   currentRate: number;
   currencyCode: string;
   // True when the confirming viewer is the session's paying user (session.user_id).
@@ -25,13 +25,12 @@ const CURRENCY_SYMBOLS: Record<string, string> = {
 };
 
 export default function TranslationToggleModal({
-  sessionId, targetEnabled, baseRate, currentRate, currencyCode, isPayer, onSuccess, onClose,
+  sessionId, targetEnabled, currentRate, currencyCode, isPayer, onSuccess, onClose,
 }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   const sym = CURRENCY_SYMBOLS[currencyCode] ?? currencyCode;
-  const newRate = targetEnabled ? +(baseRate * 1.10).toFixed(4) : baseRate;
 
   async function handleConfirm() {
     setLoading(true);
@@ -85,30 +84,31 @@ export default function TranslationToggleModal({
           </button>
         </div>
 
-        {/* Rate breakdown */}
+        {/* What it costs — #261: translation uses minutes, the price never changes */}
         <div className="mb-4 rounded-xl border border-white/10 bg-white/5 p-4 space-y-2 text-sm">
           <div className="flex justify-between text-zinc-300">
-            <span>Current rate</span>
-            <span className="font-medium">{sym}{currentRate.toFixed(2)}/min</span>
+            <span>Price per minute</span>
+            <span className="font-medium">{sym}{currentRate.toFixed(2)}/min (unchanged)</span>
           </div>
           <div className="flex justify-between border-t border-white/10 pt-2 font-semibold text-zinc-50">
-            <span>New rate</span>
-            <span>{sym}{newRate.toFixed(2)}/min</span>
+            <span>{targetEnabled ? "With translation" : "Without translation"}</span>
+            <span>{targetEnabled ? "1 minute uses 1.1 minutes" : "1 minute uses 1 minute"}</span>
           </div>
           <p className="text-xs text-zinc-500 text-center pt-1">
-            <Globe size={11} className="inline -mt-0.5 mr-1" />
-            Takes effect from your next billing minute — not immediately.
+            {targetEnabled
+              ? "Translation uses 10% more of your minutes. Takes effect from your next billing minute."
+              : "Your minutes are used at the normal pace again from the next billing minute."}
           </p>
         </div>
 
         {!isPayer && (
           <p className="mb-4 rounded-lg border border-blue-500/20 bg-blue-500/10 px-3 py-2 text-xs text-blue-300">
-            This changes the rate the other person is charged, not you.
+            Turning it off means the client&apos;s minutes are used at the normal pace again.
           </p>
         )}
 
         <p className="mb-4 text-xs text-zinc-500 text-center">
-          Messages already sent keep their translation. Either of you can toggle this again at any time.
+          Messages already sent keep their translation. Only the client can turn translation on, because it uses their minutes.
         </p>
 
         {error && (

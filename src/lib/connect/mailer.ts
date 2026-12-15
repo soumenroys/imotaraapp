@@ -199,23 +199,23 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#1
 }
 
 /**
- * Earnings statement to consultant when a session completes — shows their 80% share
- * alongside the full 3-way split so they know exactly where the money went.
+ * Earnings statement to consultant when a session completes.
+ * #261 (owner, 15 Dec 2026): EARNINGS ONLY — the platform fee is per counsellor
+ * and never shown to them (no %, no fee amount, no total). The client's email
+ * is not shown either (counsellor screens never show it).
  */
 export async function sendConsultantEarningsEmail(data: {
   consultantEmail:  string;
   consultantName:   string;
   minutesUsed:      number;
-  earnedAmount:     number;   // 80%
-  platformFee:      number;   // 20%
-  totalCharged:     number;   // 100%
+  earnedAmount:     number;   // the counsellor's share (what is credited)
+  platformFee?:     number;   // ⛔ not shown — kept so callers need not change
+  totalCharged?:    number;   // ⛔ not shown
   currency:         string;
   sessionId:        string;
   userEmail?:       string;
 }) {
   const earnedStr  = fmt(data.earnedAmount, data.currency);
-  const feeStr     = fmt(data.platformFee, data.currency);
-  const totalStr   = fmt(data.totalCharged, data.currency);
   const subject    = `Earnings credited — ${earnedStr} from ${data.minutesUsed}-min session`;
 
   const text = [
@@ -224,11 +224,8 @@ export async function sendConsultantEarningsEmail(data: {
     `A session has completed and your earnings have been credited to your Connect wallet.`,
     ``,
     `  Session duration:          ${data.minutesUsed} min`,
-    `  Total charged to user:     ${totalStr}  (100%)`,
-    `  Your earnings (80%):       ${earnedStr}  ← credited to your wallet`,
-    `  Imotara platform fee (20%): ${feeStr}`,
+    `  Your earnings:             ${earnedStr}  ← credited to your wallet`,
     `  Session ref:               ${data.sessionId}`,
-    data.userEmail ? `  User:                      ${data.userEmail}` : "",
     ``,
     `Your updated earnings balance is available in your Connect dashboard:`,
     `${CONNECT_URL}?tab=earnings`,
@@ -261,13 +258,6 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#1
   <div class="body">
     <div class="row"><span class="lbl">Session duration</span><span class="val">${data.minutesUsed} min</span></div>
     <div class="row"><span class="lbl">Session reference</span><span class="val" style="font-family:monospace;font-size:12px">${htmlEscape(data.sessionId)}</span></div>
-    ${data.userEmail ? `<div class="row"><span class="lbl">User</span><span class="val">${htmlEscape(data.userEmail)}</span></div>` : ""}
-    <div class="split">
-      <div class="split-title">Payment breakdown</div>
-      <div class="split-row"><span style="color:#374151">Total charged to user (100%)</span><span style="font-weight:600">${totalStr}</span></div>
-      <div class="earn-row"><span>Your earnings (80%) ✓</span><span>${earnedStr}</span></div>
-      <div class="split-row"><span style="color:#9ca3af">Imotara platform fee (20%)</span><span style="color:#9ca3af">${feeStr}</span></div>
-    </div>
     <div class="amt"><span class="amt-lbl">Credited to your wallet</span><span class="amt-val">${earnedStr}</span></div>
     <a href="${CONNECT_URL}?tab=earnings" class="cta">View Earnings Dashboard</a>
   </div>
@@ -288,15 +278,19 @@ export async function sendPlatformRevenueEmail(data: {
   userEmail:      string;
   consultantName: string;
   minutesUsed:    number;
-  totalCharged:   number;   // 100% — what user's balance was debited
-  platformFee:    number;   // 20% — Imotara's share
-  consultantEarned: number; // 80% — consultant's share
+  totalCharged:   number;   // what the user's balance was debited
+  platformFee:    number;   // Imotara's share (counsellor's own fee + any translation)
+  consultantEarned: number; // consultant's share
   currency:       string;
   invoiceNumber?: string;
 }) {
   const totalStr   = fmt(data.totalCharged, data.currency);
   const feeStr     = fmt(data.platformFee, data.currency);
   const earnedStr  = fmt(data.consultantEarned, data.currency);
+  // #261: the fee is per counsellor — show the real shares, never a fixed 20/80.
+  const pct = (n: number) => data.totalCharged > 0 ? `${((n / data.totalCharged) * 100).toFixed(1)}%` : "—";
+  const feePct     = pct(data.platformFee);
+  const earnedPct  = pct(data.consultantEarned);
   const now        = new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata", hour12: false });
   const subject    = `[Connect Revenue] ${feeStr} platform fee — ${data.consultantName} · ${data.minutesUsed} min`;
 
@@ -316,8 +310,8 @@ export async function sendPlatformRevenueEmail(data: {
     `Payment breakdown`,
     `─────────────────`,
     `  Total charged to user:    ${totalStr}  (100%)`,
-    `  Imotara platform fee:     ${feeStr}  (20%) ← your revenue`,
-    `  Consultant credited:      ${earnedStr}  (80%) ← their wallet`,
+    `  Imotara platform fee:     ${feeStr}  (${feePct}) ← your revenue (incl. any translation)`,
+    `  Consultant credited:      ${earnedStr}  (${earnedPct}) ← their wallet`,
     ``,
     `Verify in Supabase: connect_sessions where id = ${data.sessionId}`,
   ].filter((l) => l !== "").join("\n");
@@ -362,11 +356,11 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#1
         </div>
         <div class="srow">
           <span class="rev">Imotara platform fee <span class="badge badge-rev">YOUR REVENUE</span></span>
-          <span class="rev">${feeStr} <span style="font-size:12px;font-weight:400">(20%)</span></span>
+          <span class="rev">${feeStr} <span style="font-size:12px;font-weight:400">(${feePct})</span></span>
         </div>
         <div class="srow">
           <span class="dim">Consultant credited</span>
-          <span class="dim">${earnedStr} <span style="font-size:12px">(80%)</span></span>
+          <span class="dim">${earnedStr} <span style="font-size:12px">(${earnedPct})</span></span>
         </div>
       </div>
     </div>

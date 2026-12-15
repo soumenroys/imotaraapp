@@ -25,7 +25,7 @@ export const maxDuration = 60;
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { creditConsultantDurably } from "@/lib/connect/creditConsultant";
-import { splitSessionEarnings } from "@/lib/connect/money";
+import { splitSessionEarnings, getSessionFeeRate } from "@/lib/connect/money";
 import { markCronFired } from "@/lib/cron/heartbeat";
 
 const CRON_SECRET = process.env.CRON_SECRET ?? "";
@@ -97,7 +97,7 @@ export async function GET(req: NextRequest) {
       .update({ status: "completed", ended_at: now, last_tick_at: now })
       .eq("id", session.id)
       .eq("status", "active") // guard against concurrent completion
-      .select("id, minutes_used");
+      .select("id, minutes_used, translated_minutes, credit_minutes_used");
 
     // Skip if another process (tick, consultant/sessions cleanup) already completed this session
     if (updateError || !wonRows || wonRows.length === 0) continue;
@@ -125,7 +125,9 @@ export async function GET(req: NextRequest) {
         // Guard against zero-rate: a rate of 0 produces amountCharged=0 which would
         // pass the amount_charged.eq.0 guard and overwrite any valid non-zero value
         // previously set by a tick. Skip credit entirely when rate is 0.
-        const rate = Number(session.rate_per_min) > 0
+        // #261: the session's own price is what the user paid — 0 means free,
+        // so only a MISSING rate falls back to the counsellor's current one.
+        const rate = session.rate_per_min != null
           ? Number(session.rate_per_min)
           : Number(consultant.rate_per_min);
 
@@ -144,14 +146,21 @@ export async function GET(req: NextRequest) {
               `(wall-clock elapsed ${wallClockMin}min) session:`, session.id,
             );
           }
-          const split = splitSessionEarnings(billableMin, rate);
+          const feeRate = await getSessionFeeRate(supabase, session.id, consultant.id);
+          const lockedTranslated = Number(wonRows[0].translated_minutes ?? 0);
+          const lockedCreditRaw  = wonRows[0].credit_minutes_used;
+          const split = splitSessionEarnings(
+            billableMin, rate, feeRate,
+            Math.min(lockedTranslated, billableMin),
+            lockedCreditRaw != null ? Number(lockedCreditRaw) : undefined,
+          );
 
           // The user owes this regardless of whether the consultant-credit
           // step below succeeds — write it unconditionally, first.
           await supabase.from("connect_sessions")
-            .update({ amount_charged: split.amountCharged, platform_fee: split.platformFee })
+            .update({ amount_charged: split.amountCharged, platform_fee: split.platformFee, credit_minutes_used: split.creditMinutes })
             .eq("id", session.id)
-            .or("amount_charged.is.null,amount_charged.eq.0");
+            .eq("status", "completed");
 
           // Durable credit: writes an earnings-ledger row before attempting
           // anything, so a transient wallet-upsert or earnings-RPC failure no

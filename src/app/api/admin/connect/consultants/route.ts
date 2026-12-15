@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 import nodemailer from "nodemailer";
 import { connectAdminAuthorized, requireSuperAdmin } from "@/app/api/admin/_auth";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
+import { getFeeRatesFor } from "@/lib/connect/money";
 
 export async function GET(req: NextRequest) {
   if (!(await connectAdminAuthorized(req))) {
@@ -49,9 +50,13 @@ export async function GET(req: NextRequest) {
   }
 
   type ConsultantRow = Record<string, unknown> & { payout_info?: Record<string, string> | null };
-  const consultants = ((data ?? []) as unknown as ConsultantRow[]).map((c) => ({
+  const rowsTyped = (data ?? []) as unknown as ConsultantRow[];
+  // #261: the counsellor's platform fee — admin only.
+  const feeRates = await getFeeRatesFor(supabase, rowsTyped.map((c) => String(c.id)));
+  const consultants = rowsTyped.map((c) => ({
     ...c,
     payout_info: maskPayout(c.payout_info ?? null),
+    platform_fee_percent: Math.round((feeRates[String(c.id)] ?? 0.2) * 1000) / 10,
   }));
 
   return NextResponse.json({ ok: true, consultants });

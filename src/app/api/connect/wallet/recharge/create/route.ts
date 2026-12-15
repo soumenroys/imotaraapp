@@ -110,9 +110,12 @@ export async function POST(req: NextRequest) {
 
   // Total amount user pays (consultant currency)
   const totalAmount  = ratePerMin * Number(minutes);
-  // 20% platform fee, 80% consultant credit
-  const platformFee       = totalAmount * 0.20;
-  const consultantCredit  = totalAmount * 0.80;
+  // #261: the Imotara/counsellor split is made PER SESSION with that
+  // counsellor's own platform fee (connect_sessions.platform_fee /
+  // consultant_credited) — a purchase has no split yet. These columns are
+  // kept at 0 so no fee figure sits on a row the paying user can read.
+  const platformFee       = 0;
+  const consultantCredit  = 0;
 
   // Convert to INR for Razorpay (which only accepts INR for domestic).
   // Do NOT fall back to 1 for unknown currencies — a 1:1 rate would silently undercharge
@@ -204,8 +207,6 @@ export async function POST(req: NextRequest) {
       rate_per_min:     ratePerMin,
       currency,
       minutes:          Number(minutes),
-      consultant_credit: consultantCredit,
-      platform_fee:     platformFee,
       total:            totalAmount,
     },
   });

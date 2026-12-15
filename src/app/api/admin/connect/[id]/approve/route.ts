@@ -1,10 +1,11 @@
 // PATCH /api/admin/connect/[id]/approve
 // Admin only. Approves or rejects a consultant application.
-// Body: { action: "approve" | "reject", reason?: string }
+// Body: { action: "approve" | "reject", reason?: string, platform_fee_percent?: number (0–30, default 20) }
 
 import { NextRequest, NextResponse } from "next/server";
 import { requireSuperAdmin } from "@/app/api/admin/_auth";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
+import { DEFAULT_PLATFORM_FEE_RATE, feePercentToRate } from "@/lib/connect/money";
 import nodemailer from "nodemailer";
 
 export async function PATCH(
@@ -32,6 +33,17 @@ export async function PATCH(
     return NextResponse.json({ ok: false, error: "reason required when rejecting" }, { status: 400 });
   }
 
+  // #261: the counsellor's platform fee, set by the admin at approval
+  // (default 20 %). ⛔ Never shown to the counsellor or users.
+  let feeRate: number | null = null;
+  if (action === "approve") {
+    const raw = body.platform_fee_percent;
+    feeRate = raw === undefined || raw === null || raw === "" ? DEFAULT_PLATFORM_FEE_RATE : feePercentToRate(raw);
+    if (feeRate === null) {
+      return NextResponse.json({ ok: false, error: "Platform fee must be a number from 0 to 30 (%)" }, { status: 400 });
+    }
+  }
+
   const supabase = getSupabaseAdmin();
 
   const { data: consultant } = await supabase
@@ -49,6 +61,23 @@ export async function PATCH(
   // Idempotency guard: skip DB write + email if already in target status.
   if (consultant.status === newStatus) {
     return NextResponse.json({ ok: true, status: newStatus });
+  }
+
+  // Fee first: an approved counsellor must never be live without their terms
+  // row written as the admin chose (a missing row would silently mean 20 %).
+  if (action === "approve" && feeRate !== null) {
+    const { error: feeErr } = await supabase
+      .from("connect_consultant_terms")
+      .upsert({
+        consultant_id:     id,
+        platform_fee_rate: feeRate,
+        updated_at:        new Date().toISOString(),
+        updated_by:        authResult.admin.email ?? authResult.admin.id,
+      }, { onConflict: "consultant_id" });
+    if (feeErr) {
+      console.error("[admin/connect/approve] fee write failed:", feeErr.message, "consultant:", id);
+      return NextResponse.json({ ok: false, error: "Could not save the platform fee — not approved. Please try again." }, { status: 500 });
+    }
   }
 
   const { error } = await supabase

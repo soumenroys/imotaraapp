@@ -5,6 +5,7 @@
 export const maxDuration = 30;
 
 import { NextRequest, NextResponse, after } from "next/server";
+import { getConsultantFeeRate, lockedRateFromPurchases } from "@/lib/connect/money";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
 import { getConnectScope, applyConsultantVisibility } from "@/lib/connect/scope";
@@ -284,7 +285,12 @@ export async function POST(req: NextRequest) {
   if (baseRate < 0) {
     return NextResponse.json({ ok: false, error: "Consultant rate unavailable. Please try again." }, { status: 409 });
   }
-  const effectiveRate  = translationEnabled ? +((baseRate * 1.10).toFixed(4)) : baseRate;
+  // #261: bill at the price the user PAID for their minutes (a later price
+  // change by the counsellor only affects new purchases), and translation no
+  // longer raises the price — each translated minute uses 1.1 bought minutes
+  // instead (see src/lib/connect/money.ts).
+  const lockedRate = await lockedRateFromPurchases(supabase, user.id, consultant_id, baseRate);
+  const feeRate    = await getConsultantFeeRate(supabase, consultant_id);
 
   const { data: session, error } = await supabase
     .from("connect_sessions")
@@ -302,8 +308,9 @@ export async function POST(req: NextRequest) {
       scheduled_duration_min: type === "scheduled" && Number.isInteger(scheduled_duration_min)
         && scheduled_duration_min >= 5 && scheduled_duration_min <= 480 ? scheduled_duration_min : null,
       currency_code:  consultant.currency_code,
-      rate_per_min:   effectiveRate,
-      base_rate_per_min: translationEnabled ? baseRate : null,
+      rate_per_min:   lockedRate,
+      base_rate_per_min: translationEnabled ? lockedRate : null,
+      credit_minutes_used: 0,
       translation_enabled: translationEnabled,
       user_lang:       translationEnabled ? userLang : null,
       consultant_lang: translationEnabled ? consultantLang : null,
@@ -337,6 +344,16 @@ export async function POST(req: NextRequest) {
   // columns added in later migrations are not yet reflected in the generated types. We assert
   // the known shape here — the runtime value is always correct after the insert succeeds.
   const createdSession = session as unknown as { id: string; [key: string]: unknown };
+
+  // #261: snapshot this counsellor's platform fee for the session (admin-only
+  // table). A failure is logged, not fatal: completion falls back to the
+  // counsellor's current rate.
+  {
+    const { error: termsErr } = await supabase
+      .from("connect_session_terms")
+      .insert({ session_id: createdSession.id, platform_fee_rate: feeRate });
+    if (termsErr) console.error("[sessions/POST] fee snapshot failed:", termsErr.message, "session:", createdSession.id);
+  }
 
   // Notify consultant via Expo push if they have a token registered (mobile only, non-blocking)
   const { data: consultantForPush } = await supabase

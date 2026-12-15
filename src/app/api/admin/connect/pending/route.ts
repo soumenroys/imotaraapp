@@ -4,6 +4,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectAdminAuthorized } from "@/app/api/admin/_auth";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
+import { getFeeRatesFor } from "@/lib/connect/money";
 
 export async function GET(req: NextRequest) {
   if (!(await connectAdminAuthorized(req))) {
@@ -99,8 +100,11 @@ export async function GET(req: NextRequest) {
     return result;
   }
 
+  // #261: the counsellor's platform fee — admin only, never sent to counsellors/users.
+  const feeRates = await getFeeRatesFor(supabase, rows.map((c) => c.id as string));
   const consultants = await Promise.all(rows.map(async (c) => ({
     ...c,
+    platform_fee_percent: Math.round((feeRates[c.id as string] ?? 0.2) * 1000) / 10,
     email:             emailMap[c.user_id] ?? null,
     payout_info:       maskPayout(c.payout_info),
     verification_docs: await signedDocUrls(c.verification_docs),

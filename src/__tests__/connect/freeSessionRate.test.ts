@@ -115,9 +115,12 @@ describe("POST /api/connect/sessions — free (rate=0) companion booking", () =>
               { data: null, error: null, count: 0 },
               { data: null, error: null },  // 2. duplicate-with-this-consultant check
               { data: null, error: null },  // 3. other-active-session check
-              // 4. the INSERT — reaching this proves the rate=0 check did NOT reject earlier
+              { data: [], error: null },    // 4. #261 price lock: earlier sessions with this companion
+              // 5. the INSERT — reaching this proves the rate=0 check did NOT reject earlier
               { data: { id: "new-session-id", status: "pending" }, error: null },
             ],
+            connect_recharges: [{ data: [], error: null }],          // #261 price lock: purchases
+            connect_consultant_terms: [{ data: null, error: null }], // #261 fee → default 20 %
             connect_consultants: [
               { data: { ...baseConsultant, rate_per_min: 0 }, error: null }, // consultant fetch
               { data: null, error: null }, // self-consultant check

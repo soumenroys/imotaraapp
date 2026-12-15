@@ -97,7 +97,7 @@ export async function GET(req: NextRequest) {
         .in("consultant_id", consultantIds),
       supabase
         .from("connect_sessions")
-        .select("consultant_id, minutes_used")
+        .select("consultant_id, minutes_used, credit_minutes_used")
         .eq("user_id", user.id)
         .in("status", ["completed", "active"])
         .in("consultant_id", consultantIds),
@@ -110,12 +110,12 @@ export async function GET(req: NextRequest) {
     }
     const usedMap: Record<string, number> = {};
     for (const s of usedSessions ?? []) {
-      usedMap[s.consultant_id] = (usedMap[s.consultant_id] ?? 0) + Number(s.minutes_used);
+      usedMap[s.consultant_id] = (usedMap[s.consultant_id] ?? 0) + Number(s.credit_minutes_used ?? s.minutes_used); // #261
     }
 
     const enriched = consultants.map((c) => ({
       ...c,
-      balance_minutes: Math.max(0, (creditedMap[c.id] ?? 0) - (usedMap[c.id] ?? 0)),
+      balance_minutes: Math.max(0, Math.floor((creditedMap[c.id] ?? 0) - (usedMap[c.id] ?? 0))),
     }));
 
     return NextResponse.json({ ok: true, consultants: enriched, page, limit, total, totalPages });

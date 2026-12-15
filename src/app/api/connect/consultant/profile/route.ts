@@ -77,6 +77,45 @@ export async function PATCH(req: NextRequest) {
   if ("currency_code" in updates && !SUPPORTED_CURRENCIES.includes(updates.currency_code as string)) {
     return NextResponse.json({ ok: false, error: "Unsupported currency" }, { status: 400 });
   }
+  // #261 F3: earnings are stored as a plain amount in the counsellor's
+  // currency. Once any client has paid for minutes or anything has been
+  // earned, switching currency would re-label that money (₹5,000 earned →
+  // "$5,000" payable). Locked from then on; the Imotara team can change it.
+  if ("currency_code" in updates) {
+    const supabaseLock = getSupabaseAdmin();
+    const { data: me } = await supabaseLock
+      .from("connect_consultants")
+      .select("id, currency_code")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (me && updates.currency_code !== me.currency_code) {
+      const [{ count: paidCount, error: paidErr }, { data: wallet, error: walletErr }] = await Promise.all([
+        supabaseLock
+          .from("connect_recharges")
+          .select("id", { count: "exact", head: true })
+          .eq("consultant_id", me.id)
+          .eq("status", "completed")
+          .gt("amount", 0),
+        supabaseLock
+          .from("connect_wallet")
+          .select("earned_amount, pending_payout")
+          .eq("user_id", user.id)
+          .maybeSingle(),
+      ]);
+      if (paidErr || walletErr) {
+        return NextResponse.json({ ok: false, error: "Could not check your earnings. Please try again." }, { status: 503 });
+      }
+      const hasMoney = (paidCount ?? 0) > 0
+        || Number(wallet?.earned_amount ?? 0) > 0
+        || Number(wallet?.pending_payout ?? 0) > 0;
+      if (hasMoney) {
+        return NextResponse.json(
+          { ok: false, error: "Your currency can't be changed after clients have paid for sessions with you. Please write to info@imotara.com if you need to change it." },
+          { status: 409 }
+        );
+      }
+    }
+  }
   if ("rate_per_min" in updates) {
     // Whole numbers only, or exactly 0 for a free companion — see the
     // register route for why (fractional rates can round to a per-session

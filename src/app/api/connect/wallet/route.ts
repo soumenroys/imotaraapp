@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
 
   let sessionQuery = supabase
     .from("connect_sessions")
-    .select("consultant_id, minutes_used")
+    .select("consultant_id, minutes_used, credit_minutes_used")
     .eq("user_id", user.id)
     .in("status", ["completed", "active"]);
 
@@ -67,7 +67,7 @@ export async function GET(req: NextRequest) {
   for (const s of sessions ?? []) {
     const cid = s.consultant_id;
     if (balanceByConsultant[cid]) {
-      balanceByConsultant[cid].minutes -= Number(s.minutes_used);
+      balanceByConsultant[cid].minutes -= Number(s.credit_minutes_used ?? s.minutes_used); // #261: translated minutes use 1.1
     }
   }
 

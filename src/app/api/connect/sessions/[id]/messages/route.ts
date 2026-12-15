@@ -9,6 +9,7 @@ export const maxDuration = 30;
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
+import { sessionBillingFresh, BILLING_PAUSED_MESSAGE } from "@/lib/connect/billingFresh";
 import { translateText } from "@/lib/connect/translate";
 
 const MAX_LEN = 2000;
@@ -75,7 +76,7 @@ export async function POST(
   // authenticated user who guesses a session UUID — participant check must come first.
   const { data: session } = await supabase
     .from("connect_sessions")
-    .select("id, user_id, consultant_id, status, translation_enabled, user_lang, consultant_lang")
+    .select("id, user_id, consultant_id, status, last_tick_at, translation_enabled, user_lang, consultant_lang")
     .eq("id", id)
     .single();
 
@@ -98,6 +99,10 @@ export async function POST(
 
   if (session.status !== "active") {
     return NextResponse.json({ ok: false, error: "Session is not active" }, { status: 409 });
+  }
+  // #261 F4: no unbilled chat — billing ticks must be alive.
+  if (!(await sessionBillingFresh(supabase, session))) {
+    return NextResponse.json({ ok: false, error: BILLING_PAUSED_MESSAGE, billing_paused: true }, { status: 409 });
   }
 
   // Server-side translation: translate message to the other party's language

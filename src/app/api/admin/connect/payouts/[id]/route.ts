@@ -45,6 +45,16 @@ export async function PATCH(
   if (payout.status === "completed") {
     return NextResponse.json({ ok: false, error: "Payout already completed" }, { status: 409 });
   }
+  // #261 F5: 'failed' is final too. Its hold was already released
+  // (decrement_pending_payout); moving it on to 'completed' would debit the
+  // wallet for money never sent, and 'failed' twice released the hold twice.
+  // The counsellor simply requests a new payout.
+  if (payout.status === "failed") {
+    return NextResponse.json({ ok: false, error: "Payout already failed — ask the companion to request a new payout" }, { status: 409 });
+  }
+  if (payout.status === status) {
+    return NextResponse.json({ ok: false, error: `Payout is already ${status}` }, { status: 409 });
+  }
 
   const update: Record<string, unknown> = { status };
   if (admin_note) update.admin_note = admin_note;
@@ -56,7 +66,7 @@ export async function PATCH(
     .from("connect_payouts")
     .update(update)
     .eq("id", id)
-    .neq("status", "completed")
+    .eq("status", payout.status) // optimistic lock on the exact status we checked
     .select("id");
 
   if (error) {
@@ -64,7 +74,7 @@ export async function PATCH(
     return NextResponse.json({ ok: false, error: "Internal error" }, { status: 500 });
   }
   if (!wonRows || wonRows.length === 0) {
-    return NextResponse.json({ ok: false, error: "Payout already completed" }, { status: 409 });
+    return NextResponse.json({ ok: false, error: "Payout changed meanwhile — reload and try again" }, { status: 409 });
   }
 
   // Wallet accounting on terminal transitions (connect_v38):

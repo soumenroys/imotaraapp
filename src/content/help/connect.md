@@ -58,9 +58,9 @@ You can have one open session at a time. Cancel a pending request whenever you l
 - If your app crashes or your connection drops, the session closes automatically within about 15 minutes and you're only billed for the minutes that actually elapsed.
 
 ### Translation option (+10%)
-If you and your companion prefer different languages, you can turn on **live translation** when starting the session. Messages are translated in real time both ways. This adds a **10% surcharge** to the per-minute rate, applied at session creation so there are no surprises.
+If you and your companion prefer different languages, you can turn on **live translation** when starting the session. Messages are translated in real time both ways. Translation uses **10% more of your minutes**: each translated minute uses 1.1 of the minutes you bought. The price per minute does not change.
 
-Once a session has translation set up, either you or the companion can also turn it **on or off mid-session** using the translate toggle in the chat header — a confirmation shows the new rate before you commit, and both of you get a notice when it changes. The rate change takes effect from the next billing minute, not retroactively, and messages already sent keep showing their translation even after you turn it off. You can toggle it back on at any time.
+Once a session has translation set up, you can turn it **on or off mid-session** using the translate toggle in the chat header (the companion can turn it off, but only you can turn it on, because it uses your minutes) — a confirmation explains the change before you commit, and both of you get a notice when it changes. It takes effect from the next billing minute, not retroactively, and messages already sent keep showing their translation even after you turn it off. You can toggle it back on at any time.
 
 ## Ending a session and leaving a review
 
@@ -98,7 +98,7 @@ If you're a warm, steady presence and want to support others, we'd love to hear 
 4. You can keep private session notes for yourself, and block a user if a conversation crosses a line.
 
 ### Earnings and payouts
-- You earn **80%** of every billed minute; Imotara keeps 20% as a platform fee.
+- Imotara keeps a platform fee from each session; the rest of every billed minute is credited to your wallet.
 - Track your earnings and completed sessions in your consultant dashboard.
 - Request a **payout** whenever your balance reaches the minimum — **₹500** (or $10 for USD earnings) — to your UPI, bank account, or PayPal. Payouts are reviewed and processed by the Imotara team, and you'll be notified when yours is on its way.
 

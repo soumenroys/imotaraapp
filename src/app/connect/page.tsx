@@ -88,6 +88,7 @@ interface ConsultantSession {
   minutes_used: number;
   rate_per_min: number | null;
   amount_charged: number | null;
+  consultant_credited?: number | null;
   rating: number | null;
   review_text: string | null;
   created_at: string;
@@ -1755,8 +1756,9 @@ function DashboardTab() {
                         <p className="text-[11px] text-zinc-500">
                           {new Date(s.created_at).toLocaleDateString()} · {s.type} · {Math.round(s.minutes_used)} min
                           {(() => {
-                            const rate = s.rate_per_min ?? earnings?.rate_per_min;
-                            const earned = rate ? rate * (s.minutes_used ?? 0) * 0.80 : null;
+                            // #261: what was actually credited — never a fixed % (the
+                            // platform fee is per counsellor and not shown to them).
+                            const earned = s.consultant_credited != null ? Number(s.consultant_credited) : null;
                             return earned ? (
                               <span className="ms-1.5 font-medium text-emerald-400">
                                 · {sym}{earned.toFixed(2)} earned

@@ -15,7 +15,7 @@ import {
   sendPlatformRevenueEmail,
 } from "@/lib/connect/mailer";
 import { creditConsultantDurably } from "@/lib/connect/creditConsultant";
-import { splitSessionEarnings, type MoneySplit } from "@/lib/connect/money";
+import { splitSessionEarnings, creditStep, getSessionFeeRate, type MoneySplit } from "@/lib/connect/money";
 
 export async function POST(
   req: NextRequest,
@@ -31,7 +31,7 @@ export async function POST(
 
   const { data: session } = await supabase
     .from("connect_sessions")
-    .select("id, user_id, consultant_id, status, minutes_used, amount_charged, currency_code, rate_per_min, last_tick_at, started_at")
+    .select("id, user_id, consultant_id, status, minutes_used, credit_minutes_used, translated_minutes, translation_enabled, amount_charged, currency_code, rate_per_min, last_tick_at, started_at")
     .eq("id", sessionId)
     .single();
 
@@ -75,6 +75,13 @@ export async function POST(
     return NextResponse.json({ ok: false, error: "Service temporarily unavailable. Please try again." }, { status: 503 });
   }
   const balanceBefore = Number(balanceData ?? 0);
+
+  // #261: this session's platform fee (admin-only snapshot) and bought-minute
+  // bookkeeping — a translated minute consumes 1.1 bought minutes.
+  const feeRate          = await getSessionFeeRate(supabase, sessionId, session.consultant_id);
+  const curMinutes       = Number(session.minutes_used ?? 0);
+  const curTranslated    = Number(session.translated_minutes ?? 0);
+  const curCredit        = session.credit_minutes_used != null ? Number(session.credit_minutes_used) : curMinutes;
   const now           = new Date().toISOString();
 
   if (balanceBefore <= 0) {
@@ -106,7 +113,7 @@ export async function POST(
         `(wall-clock elapsed ${wallClockMin}min) session:`, sessionId,
       );
     }
-    const split = splitSessionEarnings(billableMin, ratePerMin);
+    const split = splitSessionEarnings(billableMin, ratePerMin, feeRate, Math.min(curTranslated, billableMin), curCredit);
     const { data: completedRows, error: pathCErr } = await supabase
       .from("connect_sessions")
       .update({
@@ -114,6 +121,7 @@ export async function POST(
         ended_at:       now,
         last_tick_at:   now,
         minutes_used:   ticksMinutes,
+        credit_minutes_used: split.creditMinutes,
         amount_charged: split.amountCharged,
         platform_fee:   split.platformFee,
       })
@@ -146,8 +154,14 @@ export async function POST(
   }
 
   // Deduct 1 minute
-  const newMinutesUsed   = Number(session.minutes_used) + 1;
-  const remaining        = balanceBefore - 1;
+  const newMinutesUsed   = curMinutes + 1;
+  const translatingNow   = session.translation_enabled === true;
+  const newTranslated    = curTranslated + (translatingNow ? 1 : 0);
+  // Never consume more bought minutes than are left: the last, partly-covered
+  // minute shrinks the translation part first (money.ts), never goes negative.
+  const stepCredit       = Math.min(creditStep(translatingNow), balanceBefore);
+  const newCredit        = +(curCredit + stepCredit).toFixed(2);
+  const remaining        = +(balanceBefore - stepCredit).toFixed(2);
 
   // Auto-complete when balance hits zero.
   // Optimistic lock on minutes_used prevents a concurrent tick from also
@@ -166,13 +180,15 @@ export async function POST(
         `(wall-clock elapsed ${wallClockMin}min) session:`, sessionId,
       );
     }
-    const split = splitSessionEarnings(billableMin, ratePerMin);
+    const split = splitSessionEarnings(billableMin, ratePerMin, feeRate, Math.min(newTranslated, billableMin), newCredit);
     const { data: completedRows, error: pathBErr } = await supabase
       .from("connect_sessions")
       .update({
         status:         "completed",
         ended_at:       now,
         minutes_used:   newMinutesUsed,
+        credit_minutes_used: split.creditMinutes,
+        translated_minutes:  newTranslated,
         amount_charged: split.amountCharged,
         platform_fee:   split.platformFee,
         last_tick_at:   now,
@@ -206,7 +222,7 @@ export async function POST(
   // the client still needs minutes_used to track its own remaining balance display.
   // platform_fee/consultant_credited aren't written here — only at completion —
   // so only amountCharged from the split is needed on this path.
-  const { amountCharged: newAmountCharged } = splitSessionEarnings(newMinutesUsed, ratePerMin);
+  const { amountCharged: newAmountCharged } = splitSessionEarnings(newMinutesUsed, ratePerMin, feeRate, newTranslated, newCredit);
 
   // Optimistic lock: only write if minutes_used hasn't changed since we read it.
   // Also require status="active" so a concurrent PATCH complete cannot be overwritten.
@@ -214,6 +230,8 @@ export async function POST(
     .from("connect_sessions")
     .update({
       minutes_used:   newMinutesUsed,
+      credit_minutes_used: newCredit,
+      translated_minutes:  newTranslated,
       amount_charged: newAmountCharged,
       last_tick_at:   now,
     })

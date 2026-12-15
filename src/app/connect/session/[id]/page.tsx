@@ -36,6 +36,7 @@ interface SessionData {
   consultant_id: string;
   status: string;
   minutes_used: number;
+  credit_minutes_used?: number | null;
   rating: number | null;
   review_submitted_at: string | null;
   started_at: string | null;
@@ -147,6 +148,7 @@ export default function SessionChatPage() {
   const translationEnabledRef              = useRef<boolean | null>(null);
   // Dual-panel state
   const [totalCreditedMin, setTotalCreditedMin] = useState<number | null>(null);
+  const creditBaseRef = useRef<number | null>(null);
   const [elapsedSecs, setElapsedSecs]           = useState(0);
   const [now, setNow]                     = useState(() => new Date());
   const [panelOpen, setPanelOpen]         = useState(true);
@@ -341,7 +343,11 @@ export default function SessionChatPage() {
           setSession((prev) => prev ? { ...prev, ...updated } : prev);
           // Consultant side: recompute remaining from server-authoritative minutes_used.
           // (User side: remaining is updated directly by tick responses.)
-          if (updated.minutes_used !== undefined) {
+          // #261: translated minutes use 1.1 bought minutes — subtract the
+          // bought-minute count when the server sends it.
+          if (updated.credit_minutes_used !== undefined && updated.credit_minutes_used !== null && creditBaseRef.current !== null) {
+            setRemaining(Math.max(0, +(creditBaseRef.current - Number(updated.credit_minutes_used)).toFixed(1)));
+          } else if (updated.minutes_used !== undefined) {
             setTotalCreditedMin((tc) => {
               if (tc !== null) setRemaining(Math.max(0, tc - Number(updated.minutes_used)));
               return tc;
@@ -388,6 +394,7 @@ export default function SessionChatPage() {
       .then((d) => {
         if (!d.ok) return;
         setTotalCreditedMin(Number(d.total_credited_minutes ?? 0));
+        creditBaseRef.current = d.credit_base_minutes != null ? Number(d.credit_base_minutes) : null;
         setRemaining(Number(d.remaining_minutes ?? 0));
       })
       .catch(() => {});
@@ -523,7 +530,11 @@ export default function SessionChatPage() {
         });
         if (error) {
           setInput(text);
-          setSendError("Failed to send — please try again.");
+          // #261 F4: the database refuses messages while billing ticks have
+          // stopped (row-level-security refusal, code 42501).
+          setSendError(error.code === "42501"
+            ? "Reconnecting to the session… please try again in a moment."
+            : "Failed to send — please try again.");
         }
       }
     } catch {
@@ -762,8 +773,9 @@ export default function SessionChatPage() {
         </div>}
 
         {/* Mid-session auto-translation toggle — only for sessions that opted in
-            at booking (base_rate_per_min set). Either party may toggle, reversibly. */}
-        {isActive && session.base_rate_per_min != null && (
+            at booking (base_rate_per_min set). #261: only the client (who pays
+            for it in minutes) can turn it ON; either party can turn it off. */}
+        {isActive && session.base_rate_per_min != null && (isMine || session.translation_enabled) && (
           <button
             onClick={() => setShowTranslateToggle(true)}
             className={`shrink-0 flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium transition ${

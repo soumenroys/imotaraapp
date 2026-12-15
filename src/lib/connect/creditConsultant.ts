@@ -30,7 +30,7 @@ export interface CreditConsultantParams {
   sessionId: string;
   consultantId: string;
   consultantUserId: string;
-  /** The consultant's 80% share, already computed by the caller (amountCharged * 0.80). */
+  /** The consultant's share, already computed by the caller via splitSessionEarnings() (per-counsellor fee, #261). */
   earnings: number;
   /** Log-line prefix for the caller's context, e.g. "[tick/creditConsultant]", "[connect-orphans]". */
   logTag: string;

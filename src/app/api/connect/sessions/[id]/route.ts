@@ -2,14 +2,14 @@
 // PATCH /api/connect/sessions/[id]
 // Auth required. Session participants read or update session status.
 // PATCH body: { action: "accept" | "decline" | "complete" | "cancel" }
-// On "complete": credits consultant for minutes_used at 80% of rate.
+// On "complete": credits the consultant their share of minutes_used (per-counsellor platform fee, money.ts).
 
 export const maxDuration = 30;
 
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
-import { splitSessionEarnings } from "@/lib/connect/money";
+import { splitSessionEarnings, getSessionFeeRate } from "@/lib/connect/money";
 import { creditConsultantDurably } from "@/lib/connect/creditConsultant";
 import {
   sendSessionSummaryEmail,
@@ -139,8 +139,16 @@ async function handleToggleTranslation(callerId: string, sessionId: string, body
     });
   }
 
-  const baseRate = Number(session.base_rate_per_min);
-  const newRate  = enabled ? +(baseRate * 1.10).toFixed(4) : baseRate;
+  // #261: translation is paid by the client — each translated minute uses 1.1
+  // of their bought minutes (tick route). The price itself never changes, and
+  // only the client can turn it ON (it spends their minutes); either side may
+  // turn it off.
+  if (enabled && !isUser) {
+    return NextResponse.json(
+      { ok: false, error: "Only the client can turn translation on, because it uses their minutes." },
+      { status: 403 }
+    );
+  }
 
   // Atomic guard: only succeeds if translation_enabled is still what we just read — the
   // loser of a concurrent double-toggle (e.g. both parties tapping at once) gets 0 rows
@@ -149,7 +157,7 @@ async function handleToggleTranslation(callerId: string, sessionId: string, body
   // by the accept/decline/complete/cancel actions above.
   const { data: updatedRows, error } = await supabase
     .from("connect_sessions")
-    .update({ translation_enabled: enabled, rate_per_min: newRate })
+    .update({ translation_enabled: enabled })
     .eq("id", sessionId)
     .eq("status", "active")
     .eq("translation_enabled", session.translation_enabled)
@@ -166,7 +174,7 @@ async function handleToggleTranslation(callerId: string, sessionId: string, body
     );
   }
 
-  return NextResponse.json({ ok: true, translation_enabled: enabled, rate_per_min: newRate });
+  return NextResponse.json({ ok: true, translation_enabled: enabled, rate_per_min: session.rate_per_min });
 }
 
 export async function PATCH(
@@ -268,7 +276,7 @@ export async function PATCH(
     .update(updatePayload)
     .eq("id", id)
     .eq("status", session.status)
-    .select("id, minutes_used");
+    .select("id, minutes_used, translated_minutes, credit_minutes_used");
 
   if (error) {
     // 23505 = unique_violation: the partial unique index uq_connect_sessions_consultant_active
@@ -378,8 +386,14 @@ export async function PATCH(
   // (a concurrent tick may have incremented it between our read and this write).
   const freshMinutes = Number(updatedRows?.[0]?.minutes_used ?? session.minutes_used);
   if ((action === "complete" || action === "userEnd") && consultant && freshMinutes > 0) {
-    const lockedRate = Number(session.rate_per_min) > 0 ? Number(session.rate_per_min) : Number(consultant.rate_per_min);
-    const split = splitSessionEarnings(freshMinutes, lockedRate);
+    // #261: the session's own price (what the user paid) — 0 is a real "free"
+    // price, so only a MISSING rate falls back to the counsellor's current one.
+    const lockedRate = session.rate_per_min != null ? Number(session.rate_per_min) : Number(consultant.rate_per_min);
+    const feeRate    = await getSessionFeeRate(supabase, id, consultant.id);
+    const freshTranslated = Number(updatedRows?.[0]?.translated_minutes ?? 0);
+    const freshCreditRaw  = updatedRows?.[0]?.credit_minutes_used;
+    const freshCredit     = freshCreditRaw != null ? Number(freshCreditRaw) : undefined;
+    const split = splitSessionEarnings(freshMinutes, lockedRate, feeRate, freshTranslated, freshCredit);
 
     // The user owes this regardless of whether the consultant-credit step
     // below succeeds — write it unconditionally, first. This is the manual
@@ -388,7 +402,7 @@ export async function PATCH(
     // amount_charged/platform_fee math (the exact P1-4 float bug) instead of
     // the shared money.ts split every other completion path already uses.
     await supabase.from("connect_sessions")
-      .update({ amount_charged: split.amountCharged, platform_fee: split.platformFee })
+      .update({ amount_charged: split.amountCharged, platform_fee: split.platformFee, credit_minutes_used: split.creditMinutes })
       .eq("id", id)
       .eq("status", "completed");
 

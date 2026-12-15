@@ -855,7 +855,7 @@ export default function RegisterConsultantPage() {
             {ratePerMin && Number(ratePerMin) > 0 && (
               <p className="text-xs text-zinc-500">
                 Users pay {CURRENCIES.find(c => c.code === currency)?.label.split(" ")[0]}{Number(ratePerMin).toFixed(2)}/min.
-                You earn 80% ({CURRENCIES.find(c => c.code === currency)?.label.split(" ")[0]}{(Number(ratePerMin) * 0.80).toFixed(2)}/min) after the 20% platform fee.
+                Imotara keeps a platform fee from each session; the rest is credited to your wallet.
               </p>
             )}
 
@@ -1036,7 +1036,7 @@ export default function RegisterConsultantPage() {
               <h3 className="mb-1 text-base font-semibold text-zinc-100">Payout Method</h3>
               <p className="mb-3 text-xs text-zinc-500 leading-relaxed">
                 Imotara pays out earnings every Monday for the prior week&apos;s completed sessions.
-                Minimum threshold: ₹500 / $10. Platform commission: 20% (you keep 80%).
+                Minimum threshold: ₹500 / $10. Imotara keeps a platform fee from each session.
                 Payouts are processed via <strong className="text-zinc-300">Razorpay Payouts</strong> (India) and
                 <strong className="text-zinc-300"> PayPal Business</strong> (international).
               </p>

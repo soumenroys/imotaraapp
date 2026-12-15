@@ -22,7 +22,7 @@ export async function GET(
 
   const { data: session } = await supabase
     .from("connect_sessions")
-    .select("id, user_id, consultant_id, status, minutes_used, rate_per_min, currency_code, amount_charged")
+    .select("id, user_id, consultant_id, status, minutes_used, credit_minutes_used, rate_per_min, currency_code, amount_charged")
     .eq("id", sessionId)
     .single();
 
@@ -46,28 +46,25 @@ export async function GET(
   }
 
   // Total minutes credited to this user for this consultant (all completed recharges)
-  const { data: recharges } = await supabase
-    .from("connect_recharges")
-    .select("minutes_credited")
-    .eq("user_id", session.user_id)
-    .eq("consultant_id", session.consultant_id)
-    .eq("status", "completed");
-
-  // Total minutes used by this user with this consultant (all completed + current active sessions)
-  const { data: usedSessions } = await supabase
-    .from("connect_sessions")
-    .select("minutes_used")
-    .eq("user_id", session.user_id)
-    .eq("consultant_id", session.consultant_id)
-    .in("status", ["completed", "active"]);
-
-  const totalCredited  = (recharges ?? []).reduce((s, r) => s + Number(r.minutes_credited), 0);
-  const totalUsed      = (usedSessions ?? []).reduce((s, r) => s + Number(r.minutes_used), 0);
-  const remainingMin   = Math.max(0, totalCredited - totalUsed);
+  // #261: one source of truth for the balance — the same RPC the tick and
+  // session-start use, which counts translated minutes at 1.1 (credit minutes).
+  const { data: balanceData, error: balErr } = await supabase
+    .rpc("get_session_balance", { p_user_id: session.user_id, p_consultant_id: session.consultant_id });
+  if (balErr) {
+    console.error("[sessions/balance] get_session_balance failed:", balErr.message, "session:", sessionId);
+    return NextResponse.json({ ok: false, error: "Service temporarily unavailable. Please try again." }, { status: 503 });
+  }
+  const remainingMin   = Math.max(0, +Number(balanceData ?? 0).toFixed(2));
+  const minutesUsed    = Number(session.minutes_used ?? 0);
+  const creditUsed     = session.credit_minutes_used != null ? Number(session.credit_minutes_used) : minutesUsed;
+  // Counsellor screens show "minutes left" as (this figure − this session's
+  // minutes). Older apps subtract minutes_used; newer ones subtract
+  // credit_minutes_used from credit_base_minutes (exact with translation on).
+  const totalCredited  = +(remainingMin + minutesUsed).toFixed(2);
+  const creditBase     = +(remainingMin + creditUsed).toFixed(2);
   const ratePerMin     = Number(session.rate_per_min ?? 0);
   const remainingAmt   = remainingMin * ratePerMin;
   const amountCharged  = Number(session.amount_charged ?? 0);
-
   return NextResponse.json({
     ok:                    true,
     session_id:            sessionId,
@@ -75,6 +72,8 @@ export async function GET(
     remaining_minutes:     remainingMin,
     remaining_amount:      remainingAmt,
     total_credited_minutes: totalCredited,
+    credit_base_minutes:   creditBase,
+    credit_minutes_used:   creditUsed,
     minutes_used:          Number(session.minutes_used ?? 0),
     amount_charged:        amountCharged,
     rate_per_min:          ratePerMin,

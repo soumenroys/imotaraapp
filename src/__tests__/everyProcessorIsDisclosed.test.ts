@@ -116,6 +116,12 @@ const PROCESSORS_NOT_YET_DISCLOSED: Record<string, string> = {
     // partner Vobiz; the contact list and call outcomes live in a Google Sheet.
     "api.bolna.ai": "Bolna",
     "sheets.googleapis.com": "Google Sheets",
+    // 🆕 18 Dec 2026 (#175): speech-to-text for the 11 Indian languages ⇒ lib/voice/sarvamStt.ts.
+    // OFF unless IMOTARA_STT_SARVAM=on — switched on for PREVIEW only. Zero data retention confirmed by
+    // Sarvam in writing (9 + 11 Dec), audio processed in India. ⛔ Before the switch goes on in
+    // production, the owner approves the policy wording ("a speech-to-text service provider based in
+    // India", by category) and this host moves to PROCESSOR_HOSTS in the same commit.
+    "api.sarvam.ai": "a speech-to-text service provider based in India",
 };
 
 /**

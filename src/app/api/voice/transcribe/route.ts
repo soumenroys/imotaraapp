@@ -17,6 +17,7 @@ import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { supabaseUserServer } from "@/lib/supabase/userServer";
 import { getClientIp, checkPersistentIpRateLimit } from "@/lib/imotara/ipRateLimit";
 import { resolvePlatform } from "@/lib/imotara/clientPlatform";
+import { isSarvamSttOn, sarvamLanguageFor, sarvamTranscribe, needsCrossCheck } from "@/lib/voice/sarvamStt";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -451,13 +452,13 @@ export function responseFormatFor(model: SttModel): "json" | "verbose_json" {
  * as part of the same string it was sent as. Longer prompts make that MORE
  * important, not less.
  *
- * 🔀 18 Dec 2026 (owner said "going on going on" in Bengali and saw "বইবান"): the example ends with ONE
- * neutral mixed sentence (English words in English letters), because people mix English into every Indian
- * language and an all-native example pushed English words into native-looking non-words. Measured with
- * synthetic voices (fast speech, low-quality audio): English words kept 11/30 ⇒ 13/30, pure sentences
- * stayed pure 6/6 and unchanged in all six languages. Deliberately NEUTRAL words (actually/office/problem/
- * sorry) — no new feeling words, since whatever is in here the decoder becomes readier to write.
- * ⚖️ Small gain only: the real limit is the transcriber on fast mixed speech (Sarvam comparison, #175).
+ * 🔀 18 Dec 2026: the example ends with ONE neutral mixed sentence (English words in English letters),
+ * because people mix English into every Indian language and an all-native example pushes English words
+ * into native-looking non-words. ⚠️ It only reaches pa/or on gpt-transcribe (bn/te/gu/ml get a real
+ * language code there) and all six on the whisper-1 fallback. Measured (synthetic voices, no-code path):
+ * English kept 11/30 ⇒ 13/30, pure sentences unchanged; Punjabi stopped coming out in Devanagari once.
+ * Deliberately NEUTRAL words (actually/office/problem/sorry) — no new feeling words, since whatever is in
+ * here the decoder becomes readier to write. The real fix for mixed speech is Sarvam codemix (sarvamStt.ts).
  */
 export const SCRIPT_PROMPTS: Record<string, string> = {
     bn: "আমি ভালো আছি। আজ আমার মন ভালো নেই। তুমি কেমন আছো? আমার খুব ক্লান্ত লাগছে। Actually, office-এ একটু problem হয়েছে, sorry।",
@@ -600,6 +601,66 @@ export async function POST(req: NextRequest) {
     // The companion's chosen name, so the spelling hint matches what the
     // person will actually say. Optional; defaults to the product name.
     const whisperPrompt = whisperPromptFor(formData.get("companionName"));
+
+    // A guest's transcription is counted once, whichever transcriber answered.
+    const countGuestUse = () => {
+        if (!user.is_anonymous) return;
+        void Promise.resolve(
+            getSupabaseAdmin().from("usage_events").insert({
+                user_id:    user.id,
+                event_type: "voice_transcribe",
+                platform:   resolvePlatform(req),
+            })
+        ).catch(() => {});
+    };
+
+    /** What happens to the words once heard — the same for every transcriber. */
+    async function finishTranscript(rawText: string) {
+        // #48 (27 Nov 2026): Odia transcripts can come back with Bengali letters mixed in.
+        // Repairs only mostly-Odia text; everything else is returned unchanged.
+        const heard = repairOdiaScript(rawText);
+
+        // Owner 18 Dec 2026: a light grammar/spelling repair of what was heard (see transcriptTidy.ts) —
+        // OFF unless IMOTARA_TRANSCRIPT_TIDY=on; never on a crisis message; any doubt ⇒ the words as heard.
+        // Logged as counts only — never the text.
+        const ctxRaw = formData!.get("context");
+        const tidy = await tidyTranscript({
+            raw: heard,
+            lang: tidyLangFor(lang, heard),
+            context: typeof ctxRaw === "string" ? ctxRaw : null,
+            apiKey: apiKey!,
+        });
+        if (tidy.skipped !== "off") {
+            console.log(`[voice/tidy] ${tidy.skipped ?? tidy.reason} ms=${tidy.ms} model=${tidyModel()} chars=${heard.length}`);
+        }
+        // The Odia repair again on the final text: a tidy-up must not bring Bengali letters back (repair is idempotent).
+        return NextResponse.json({ text: repairOdiaScript(tidy.text) });
+    }
+
+    /**
+     * 🇮🇳 Owner 18 Dec 2026 (#175): Sarvam FIRST for the 11 Indian languages — it keeps English words
+     * that people mix in ("going on going on, চলছে চলছে") where our transcriber wrote non-words.
+     * See sarvamStt.ts. Any failure, refusal (> 30 s), empty or slow answer ⇒ our transcriber below,
+     * exactly as before. ⛔ A one- or two-word answer is NOT trusted alone (Sarvam invents "হ্যাঁ" on
+     * digital silence): our transcriber runs too, and the words are kept only if it also hears speech.
+     */
+    let sarvamText: string | null = null;
+    const sarvamLang = isSarvamSttOn() ? sarvamLanguageFor(lang) : null;
+    if (sarvamLang) {
+        const sv = await sarvamTranscribe({
+            file,
+            fileName: uploadNameFor(file.type),
+            sarvamLang,
+            apiKey: (process.env.SARVAM_API_KEY ?? "").trim(),
+        });
+        sarvamText = sv.text && !isLikelyHallucination(sv.text, whisperPrompt) ? sv.text : null;
+        console.log(`[voice/sarvam] ${sv.why} ms=${sv.ms} lang=${sarvamLang} chars=${sv.text?.length ?? 0}` +
+            (sarvamText ? (needsCrossCheck(sarvamText) ? " short⇒cross-check" : " used") : " ⇒ ours"));
+        if (sarvamText && !needsCrossCheck(sarvamText)) {
+            countGuestUse();
+            return finishTranscript(sarvamText);
+        }
+    }
 
     /**
      * Everything the request body depends on the MODEL for, in one place.
@@ -775,15 +836,7 @@ export async function POST(req: NextRequest) {
 
     const json = await whisperRes.json().catch(() => null);
 
-    if (user.is_anonymous) {
-        void Promise.resolve(
-            getSupabaseAdmin().from("usage_events").insert({
-                user_id:    user.id,
-                event_type: "voice_transcribe",
-                platform:   resolvePlatform(req),
-            })
-        ).catch(() => {});
-    }
+    countGuestUse();
 
     const rawText = (json?.text ?? "").trim();
 
@@ -794,23 +847,15 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ text: "", discarded: "no_speech" });
     }
 
-    // #48 (27 Nov 2026): Odia transcripts can come back with Bengali letters mixed in.
-    // Repairs only mostly-Odia text; everything else is returned unchanged.
-    const heard = repairOdiaScript(rawText);
-
-    // Owner 18 Dec 2026: a light grammar/spelling repair of what was heard (see transcriptTidy.ts) —
-    // OFF unless IMOTARA_TRANSCRIPT_TIDY=on; never on a crisis message; any doubt ⇒ the words as heard.
-    // Logged as counts only — never the text.
-    const ctxRaw = formData.get("context");
-    const tidy = await tidyTranscript({
-        raw: heard,
-        lang: tidyLangFor(lang, heard),
-        context: typeof ctxRaw === "string" ? ctxRaw : null,
-        apiKey,
-    });
-    if (tidy.skipped !== "off") {
-        console.log(`[voice/tidy] ${tidy.skipped ?? tidy.reason} ms=${tidy.ms} model=${tidyModel()} chars=${heard.length}`);
+    // Sarvam's short answer (see above): kept only when our transcriber heard speech too.
+    if (sarvamText) {
+        if (!rawText) {
+            console.log("[voice/sarvam] short answer dropped — ours heard no speech");
+            return NextResponse.json({ text: "", discarded: "no_speech" });
+        }
+        // Ours heard clearly more than Sarvam's one or two words ⇒ Sarvam cut it short; ours is the fuller record.
+        return finishTranscript(needsCrossCheck(rawText) ? sarvamText : rawText);
     }
-    // The Odia repair again on the final text: a tidy-up must not bring Bengali letters back (repair is idempotent).
-    return NextResponse.json({ text: repairOdiaScript(tidy.text) });
+
+    return finishTranscript(rawText);
 }

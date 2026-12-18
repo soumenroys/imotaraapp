@@ -6,9 +6,10 @@
 // arbitrary and gpt-4o-transcribe is deliberately NOT one of them — see the
 // note above STT_PRIMARY before changing either.
 //
-// ⚠️ The web app does not use this route; it uses the browser's own
-// SpeechRecognition. Everything here is the iOS and Android voice path.
+// Used by the iOS and Android apps AND (since 18 Dec 2026, fda2fec2) by every
+// website mic — the website no longer uses the browser's own SpeechRecognition.
 
+import { tidyTranscript, tidyModel, tidyLangFor } from "@/lib/voice/transcriptTidy";
 import { repairOdiaScript } from "@/lib/voice/odiaScriptRepair";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
@@ -787,5 +788,21 @@ export async function POST(req: NextRequest) {
 
     // #48 (27 Nov 2026): Odia transcripts can come back with Bengali letters mixed in.
     // Repairs only mostly-Odia text; everything else is returned unchanged.
-    return NextResponse.json({ text: repairOdiaScript(rawText) });
+    const heard = repairOdiaScript(rawText);
+
+    // Owner 18 Dec 2026: a light grammar/spelling repair of what was heard (see transcriptTidy.ts) —
+    // OFF unless IMOTARA_TRANSCRIPT_TIDY=on; never on a crisis message; any doubt ⇒ the words as heard.
+    // Logged as counts only — never the text.
+    const ctxRaw = formData.get("context");
+    const tidy = await tidyTranscript({
+        raw: heard,
+        lang: tidyLangFor(lang, heard),
+        context: typeof ctxRaw === "string" ? ctxRaw : null,
+        apiKey,
+    });
+    if (tidy.skipped !== "off") {
+        console.log(`[voice/tidy] ${tidy.skipped ?? tidy.reason} ms=${tidy.ms} model=${tidyModel()} chars=${heard.length}`);
+    }
+    // The Odia repair again on the final text: a tidy-up must not bring Bengali letters back (repair is idempotent).
+    return NextResponse.json({ text: repairOdiaScript(tidy.text) });
 }

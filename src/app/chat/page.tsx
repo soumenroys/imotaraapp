@@ -61,6 +61,7 @@ import { runAnalysisWithConsent } from "@/lib/imotara/runAnalysisWithConsent";
 import { runRespondWithConsent } from "@/lib/imotara/runRespondWithConsent";
 import { detectLangFromRomanHints } from "@/lib/imotara/respondRemote";
 import { detectReplyLatinLang } from "@/lib/lang/replyLatinLang";
+import { webTranscriptionLangHint } from "@/lib/voice/transcriptionLangHint";
 import { nextSpokenState, spokenFields, type SpokenState } from "@/lib/imotara/spokenTurn";
 import { saveSample } from "@/lib/imotara/history";
 import { warmWelcomeBody } from "@/lib/imotara/warmWelcome";
@@ -2362,6 +2363,20 @@ export default function ChatPage() {
     return msgs.filter(isAppMessage);
   }, [activeThread?.messages]);
 
+  // Owner 18 Dec 2026: the transcriber gets the conversation's language (from the person's last message)
+  // and the tidy-up gets the companion's last line as context — read from a ref, because the recorder's
+  // callbacks outlive renders. See lib/voice/transcriptionLangHint.ts and transcriptTidy.ts.
+  const lastTurnsRef = useRef<{ user: string; assistant: string }>({ user: "", assistant: "" });
+  useEffect(() => {
+    let user = "", assistant = "";
+    for (let i = appMessages.length - 1; i >= 0 && (!user || !assistant); i--) {
+      const m = appMessages[i];
+      if (!user && m.role === "user") user = String(m.content ?? "");
+      if (!assistant && m.role === "assistant") assistant = String(m.content ?? "");
+    }
+    lastTurnsRef.current = { user, assistant };
+  }, [appMessages]);
+
   // #20: Tiered crisis detection — recompute whenever messages change
   const crisisTier = useMemo(
     () => detectCrisisTier(activeThread?.messages ?? []),
@@ -3872,7 +3887,13 @@ export default function ChatPage() {
       // A language the person CHOSE is passed on; with none (or "Auto") the transcriber
       // detects it — measured exact for 19 of 22 languages with no language given.
       const stated = String(getImotaraProfile()?.user?.preferredLang ?? "").trim().toLowerCase();
-      if (stated && stated !== "auto") fd.append("lang", stated);
+      // Owner 18 Dec 2026: on Auto, the conversation's language when the last message's script names
+      // exactly one (Bengali script ⇒ bn …) — bare detection is worst on short Indian-language turns.
+      const langHint = webTranscriptionLangHint(stated, lastTurnsRef.current.user);
+      if (langHint) fd.append("lang", langHint);
+      // Context for the server's tidy-up only (never given to the transcriber itself).
+      const ctx = lastTurnsRef.current.assistant.trim();
+      if (ctx) fd.append("context", ctx.slice(0, 300));
       const headers: Record<string, string> = {};
       const guest = await guestChatToken(); // null when signed in (the cookie identifies them)
       if (guest) headers["x-imotara-guest-token"] = guest;

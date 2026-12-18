@@ -123,8 +123,9 @@ describe("wiring", () => {
     expect(PAGE).toContain("dictationCancelRef.current?.(); // a transcriber dictation still opening the mic");
   });
 
-  it("a chosen language is passed on; with none the transcriber detects it", () => {
-    expect(PAGE).toContain('if (stated && stated !== "auto") fd.append("lang", stated);');
+  it("a chosen language is passed on; on Auto the conversation's script may name one (owner 18 Dec), else the transcriber detects it", () => {
+    expect(PAGE).toContain("const langHint = webTranscriptionLangHint(stated, lastTurnsRef.current.user);");
+    expect(PAGE).toContain('if (langHint) fd.append("lang", langHint);');
   });
 
   it("nothing is recorded while we talk, while a reply is coming, or while a turn is being read", () => {

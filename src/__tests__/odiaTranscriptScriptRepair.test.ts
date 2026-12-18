@@ -39,7 +39,10 @@ describe("⛔ never touches what it should not", () => {
 describe("wired into the transcription route, on the final text only", () => {
     const route = fs.readFileSync(path.join(process.cwd(), "src/app/api/voice/transcribe/route.ts"), "utf8");
     it("the normal return passes through the repair", () => {
-        expect(route).toContain("return NextResponse.json({ text: repairOdiaScript(rawText) });");
+        // 18 Dec 2026: the repaired text goes to the tidy-up, and the tidy-up's answer is repaired again.
+        expect(route).toContain("const heard = repairOdiaScript(rawText);");
+        expect(route).toMatch(/raw: heard,/);
+        expect(route).toContain("return NextResponse.json({ text: repairOdiaScript(tidy.text) });");
     });
     it("the no-speech path still returns empty text", () => {
         expect(route).toContain('return NextResponse.json({ text: "", discarded: "no_speech" });');

@@ -4,7 +4,7 @@
 // language — a Japanese message got "You seem a bit low. It's okay to feel this way — Imotara is here with
 // you." The page now picks a KEY (getLocalMoodHint) and shows it here, in the language the crisis card uses
 // (their stated choice, else the script / words they wrote, else the browser's language).
-// Registers follow the crisis card in each language (bn তুমি, hi आप, ru вы, es/fr/de/id informal, pt você).
+// Registers follow the crisis card in each language (bn তুমি, hi तुम, ru вы, es/fr/de/id informal, pt você).
 // Gender-neutral wording where the language allows it (es / fr / pt / he avoid a gendered adjective).
 // On screen only — never sent with a reply.
 
@@ -25,12 +25,12 @@ export const MOOD_GLIMPSE: Record<string, Lines> = {
   },
   hi: {
     label: "मन की झलक",
-    stuck: "लगता है आप थोड़ा उलझन में हैं। चीज़ों को सुलझाने के लिए समय लेना ठीक है।",
-    low: "लगता है आपका मन थोड़ा उदास है। ऐसा महसूस करना ठीक है — {name} आपके साथ है।",
-    tense: "लगता है कोई बात आपको बेचैन या चिंतित कर रही है।",
-    upset: "लगता है किसी बात ने आपको सच में परेशान या नाराज़ किया है।",
-    joy: "आपकी बातों में कुछ खुशी या हल्कापन महसूस हो रहा है।",
-    light: "आपकी बातों में थोड़ी रोशनी या उम्मीद झलक रही है।",
+    stuck: "लगता है तुम थोड़ा उलझन में हो। चीज़ों को सुलझाने के लिए समय लेना ठीक है।",
+    low: "लगता है तुम्हारा मन थोड़ा उदास है। ऐसा महसूस करना ठीक है — {name} तुम्हारे साथ है।",
+    tense: "लगता है कोई बात तुम्हें बेचैन या चिंतित कर रही है।",
+    upset: "लगता है किसी बात ने तुम्हें सच में परेशान या नाराज़ किया है।",
+    joy: "तुम्हारी बातों में कुछ खुशी या हल्कापन महसूस हो रहा है।",
+    light: "तुम्हारी बातों में थोड़ी रोशनी या उम्मीद झलक रही है।",
   },
   mr: {
     label: "मनाची झलक",
@@ -106,12 +106,12 @@ export const MOOD_GLIMPSE: Record<string, Lines> = {
   },
   or: {
     label: "ମନର ଝଲକ",
-    stuck: "ମନେ ହେଉଛି ଆପଣ ଟିକେ ଦ୍ୱିଧାରେ ଅଛନ୍ତି। ଜିନିଷଗୁଡ଼ିକୁ ଧୀରେ ଧୀରେ ସଜାଡ଼ିବା ପାଇଁ ସମୟ ନେବା ଠିକ୍ ଅଛି।",
-    low: "ମନେ ହେଉଛି ଆପଣଙ୍କ ମନ ଟିକେ ଦୁଃଖୀ। ଏମିତି ଲାଗିବା ସ୍ୱାଭାବିକ — {name} ଆପଣଙ୍କ ସାଙ୍ଗରେ ଅଛି।",
-    tense: "ମନେ ହେଉଛି କିଛି କଥା ଆପଣଙ୍କୁ ଅସ୍ଥିର ବା ଚିନ୍ତିତ କରୁଛି।",
-    upset: "ମନେ ହେଉଛି କିଛି କଥା ଆପଣଙ୍କୁ ସତରେ ଦୁଃଖ ଦେଇଛି ବା ବିରକ୍ତ କରିଛି।",
-    joy: "ଆପଣଙ୍କ କଥାରେ ଟିକେ ଆନନ୍ଦ ବା ହାଲୁକା ଭାବ ଅନୁଭବ ହେଉଛି।",
-    light: "ଆପଣଙ୍କ କଥାରେ ଟିକେ ଆଲୋକ ବା ଆଶା ଦେଖାଯାଉଛି।",
+    stuck: "ମନେ ହେଉଛି ତୁମେ ଟିକେ ଦ୍ୱିଧାରେ ଅଛ। ଜିନିଷଗୁଡ଼ିକୁ ଧୀରେ ଧୀରେ ସଜାଡ଼ିବା ପାଇଁ ସମୟ ନେବା ଠିକ୍ ଅଛି।",
+    low: "ମନେ ହେଉଛି ତୁମ ମନ ଟିକେ ଦୁଃଖୀ। ଏମିତି ଲାଗିବା ସ୍ୱାଭାବିକ — {name} ତୁମ ସାଙ୍ଗରେ ଅଛି।",
+    tense: "ମନେ ହେଉଛି କିଛି କଥା ତୁମକୁ ଅସ୍ଥିର ବା ଚିନ୍ତିତ କରୁଛି।",
+    upset: "ମନେ ହେଉଛି କିଛି କଥା ତୁମକୁ ସତରେ ଦୁଃଖ ଦେଇଛି ବା ବିରକ୍ତ କରିଛି।",
+    joy: "ତୁମ କଥାରେ ଟିକେ ଆନନ୍ଦ ବା ହାଲୁକା ଭାବ ଅନୁଭବ ହେଉଛି।",
+    light: "ତୁମ କଥାରେ ଟିକେ ଆଲୋକ ବା ଆଶା ଦେଖାଯାଉଛି।",
   },
   he: {
     label: "הצצה למצב הרוח",
@@ -133,12 +133,12 @@ export const MOOD_GLIMPSE: Record<string, Lines> = {
   },
   ur: {
     label: "دل کی جھلک",
-    stuck: "لگتا ہے آپ تھوڑی الجھن میں ہیں۔ باتوں کو سلجھانے کے لیے وقت لینا ٹھیک ہے۔",
-    low: "لگتا ہے آپ کا دل تھوڑا اداس ہے۔ ایسا محسوس کرنا ٹھیک ہے — {name} آپ کے ساتھ ہے۔",
-    tense: "لگتا ہے کوئی بات آپ کو بے چین یا فکرمند کر رہی ہے۔",
-    upset: "لگتا ہے کسی بات نے آپ کو واقعی پریشان یا ناراض کیا ہے۔",
-    joy: "آپ کی باتوں میں کچھ خوشی یا ہلکا پن محسوس ہو رہا ہے۔",
-    light: "آپ کی باتوں میں تھوڑی روشنی یا امید جھلک رہی ہے۔",
+    stuck: "لگتا ہے تم تھوڑی الجھن میں ہو۔ باتوں کو سلجھانے کے لیے وقت لینا ٹھیک ہے۔",
+    low: "لگتا ہے تمہارا دل تھوڑا اداس ہے۔ ایسا محسوس کرنا ٹھیک ہے — {name} تمہارے ساتھ ہے۔",
+    tense: "لگتا ہے کوئی بات تمہیں بے چین یا فکرمند کر رہی ہے۔",
+    upset: "لگتا ہے کسی بات نے تمہیں واقعی پریشان یا ناراض کیا ہے۔",
+    joy: "تمہاری باتوں میں کچھ خوشی یا ہلکا پن محسوس ہو رہا ہے۔",
+    light: "تمہاری باتوں میں تھوڑی روشنی یا امید جھلک رہی ہے۔",
   },
   ja: {
     label: "気持ちのひとこと",
@@ -151,12 +151,12 @@ export const MOOD_GLIMPSE: Record<string, Lines> = {
   },
   zh: {
     label: "情绪一瞥",
-    stuck: "你好像有点卡住了，或者不太确定。慢慢理清思绪也没关系。",
-    low: "你好像有点低落。有这样的感受没关系 — {name}在这里陪着你。",
-    tense: "好像有什么事让你感到紧张或担心。",
-    upset: "好像有什么事真的让你难过或烦躁。",
-    joy: "从你分享的内容里，能感受到一些开心和轻松。",
-    light: "从你说的话里，能感受到一点光亮和希望。",
+    stuck: "您好像有点卡住了，或者不太确定。慢慢理清思绪也没关系。",
+    low: "您好像有点低落。有这样的感受没关系 — {name}在这里陪着您。",
+    tense: "好像有什么事让您感到紧张或担心。",
+    upset: "好像有什么事真的让您难过或烦躁。",
+    joy: "从您分享的内容里，能感受到一些开心和轻松。",
+    light: "从您说的话里，能感受到一点光亮和希望。",
   },
   ru: {
     label: "Настроение вкратце",
@@ -177,13 +177,13 @@ export const MOOD_GLIMPSE: Record<string, Lines> = {
     light: "Noto un poco de luz o esperanza en lo que dices.",
   },
   fr: {
-    label: "Aperçu de ton humeur",
-    stuck: "On dirait que tu ne sais pas trop quoi faire. C'est normal de prendre le temps de démêler les choses.",
-    low: "On dirait que tu as un peu le moral en baisse. C'est normal de ressentir ça — {name} est là avec toi.",
-    tense: "On dirait que quelque chose te cause de la tension ou de l'inquiétude.",
-    upset: "On dirait que quelque chose te cause beaucoup de contrariété ou de frustration.",
-    joy: "Je sens un peu de joie ou de légèreté dans ce que tu partages.",
-    light: "Je sens un peu de lumière ou d'espoir dans ce que tu dis.",
+    label: "Aperçu de votre humeur",
+    stuck: "On dirait que vous ne savez pas trop quoi faire. C'est normal de prendre le temps de démêler les choses.",
+    low: "On dirait que vous avez un peu le moral en baisse. C'est normal de ressentir ça — {name} est là avec vous.",
+    tense: "On dirait que quelque chose vous cause de la tension ou de l'inquiétude.",
+    upset: "On dirait que quelque chose vous cause beaucoup de contrariété ou de frustration.",
+    joy: "Je sens un peu de joie ou de légèreté dans ce que vous partagez.",
+    light: "Je sens un peu de lumière ou d'espoir dans ce que vous dites.",
   },
   de: {
     label: "Stimmungsbild",

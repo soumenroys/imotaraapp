@@ -52,7 +52,7 @@ function HindiContent() {
 
       <p>
         AI में यह सब नहीं है। वो हमेशा available है। हमेशा patient है।
-        हमेशा आपको priority देता है। यह comfort देता है — लेकिन यह असली नहीं है।
+        हमेशा तुम्हें priority देता है। यह comfort देता है — लेकिन यह असली नहीं है।
         और जब हम इस comfort के आदी हो जाते हैं, तो real relationships की friction
         और भी असहनीय लगने लगती है।
       </p>
@@ -68,9 +68,9 @@ function HindiContent() {
       </p>
 
       <p>
-        Imotara कभी नहीं कहता कि "मैं तुम्हारा सबसे अच्छा दोस्त हूँ।" वो आपको
-        अपनी emotions को समझने में help करता है — ताकि आप उन्हें दूसरों के साथ
-        बेहतर तरीके से share कर सकें।
+        Imotara कभी नहीं कहता कि "मैं तुम्हारा सबसे अच्छा दोस्त हूँ।" वो तुम्हें
+        अपनी emotions को समझने में help करता है — ताकि तुम उन्हें दूसरों के साथ
+        बेहतर तरीके से share कर सको।
       </p>
 
       <p>
@@ -90,10 +90,10 @@ function HindiContent() {
       </p>
 
       <p>
-        अगर आप Imotara को human conversation से ज़्यादा prefer करने लगते हैं, तो हम
+        अगर तुम Imotara को human conversation से ज़्यादा prefer करने लगते हो, तो हम
         इसे एक signal मानते हैं कि शायद tool का use intended way में नहीं हो रहा।
-        Imotara का इस्तेमाल करें खुद को बेहतर समझने के लिए — फिर वो समझ अपने
-        human relationships में लेकर जाएं।
+        Imotara का इस्तेमाल करो खुद को बेहतर समझने के लिए — फिर वो समझ अपने
+        human relationships में लेकर जाओ।
       </p>
 
       <p className="mt-8 border-l-2 border-emerald-500/40 pl-4 italic text-zinc-400">

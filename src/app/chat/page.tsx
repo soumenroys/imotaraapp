@@ -656,7 +656,7 @@ export function getLocalMoodHint(text: string): MoodGlimpseKey | null {
 function getWeeklyRecapText(topEmotion: string, count: number, lang: string): string {
   const RECAP: Record<string, (e: string, c: number) => string> = {
     en: (e, c) => `Last 7 days: "${e}" was your most frequent feeling (${c} times). Want to reflect on what's been driving it?`,
-    hi: (e, c) => `पिछले 7 दिन: "${e}" सबसे ज़्यादा महसूस हुआ (${c} बार)। इसके पीछे क्या है, सोचना चाहेंगे?`,
+    hi: (e, c) => `पिछले 7 दिन: "${e}" सबसे ज़्यादा महसूस हुआ (${c} बार)। इसके पीछे क्या है, इस पर सोचें?`,
     mr: (e, c) => `गेले 7 दिवस: "${e}" सर्वाधिक जाणवलं (${c} वेळा). यामागे काय आहे यावर विचार करायचा आहे का?`,
     bn: (e, c) => `গত ৭ দিন: "${e}" সবচেয়ে বেশি অনুভব হয়েছে (${c} বার)। এর পেছনে কী আছে ভাবতে চাও?`,
     ta: (e, c) => `கடந்த 7 நாட்கள்: "${e}" அதிகமாக உணர்ந்தீர்கள் (${c} முறை). இதற்கு பின்னால் என்ன என்று சிந்திக்க விரும்புகிறீர்களா?`,
@@ -665,18 +665,18 @@ function getWeeklyRecapText(topEmotion: string, count: number, lang: string): st
     ml: (e, c) => `കഴിഞ്ഞ 7 ദിവസം: "${e}" ഏറ്റവും കൂടുതൽ (${c} തവണ). ഇതിന് പിന്നിൽ എന്തുണ്ടെന്ന് ചിന്തിക്കാൻ ആഗ്രഹിക്കുന്നോ?`,
     gu: (e, c) => `છેલ્લા 7 દિવસ: "${e}" સૌથી વધુ (${c} વખત). આ પાછળ શું છે, વિચારવું છે?`,
     pa: (e, c) => `ਪਿਛਲੇ 7 ਦਿਨ: "${e}" ਸਭ ਤੋਂ ਵੱਧ (${c} ਵਾਰ). ਇਸ ਪਿੱਛੇ ਕੀ ਹੈ, ਸੋਚਣਾ ਚਾਹੋਗੇ?`,
-    or: (e, c) => `ଗତ 7 ଦିନ: "${e}" ସବୁଠୁ ଅଧିକ (${c} ଥର). ଏହା ପଛରେ କ'ଣ ଅଛି ଭାବିବାକୁ ଚାହୁଁଛନ୍ତି?`,
+    or: (e, c) => `ଗତ 7 ଦିନ: "${e}" ସବୁଠୁ ଅଧିକ (${c} ଥର). ଏହା ପଛରେ କ'ଣ ଅଛି ଭାବିବାକୁ ଚାହୁଁଛ?`,
     // #48 (27 Nov 2026): these 11 showed the weekly recap in English.
     es: (e, c) => `Últimos 7 días: "${e}" fue tu sentimiento más frecuente (${c} veces). ¿Quieres pensar en qué lo ha provocado?`,
-    fr: (e, c) => `Ces 7 derniers jours : « ${e} » a été ton ressenti le plus fréquent (${c} fois). Tu veux réfléchir à ce qui le nourrit ?`,
+    fr: (e, c) => `Ces 7 derniers jours : « ${e} » a été votre ressenti le plus fréquent (${c} fois). Voulez-vous réfléchir à ce qui le nourrit ?`,
     de: (e, c) => `Letzte 7 Tage: „${e}“ war dein häufigstes Gefühl (${c}-mal). Magst du darüber nachdenken, was dahintersteckt?`,
     pt: (e, c) => `Últimos 7 dias: "${e}" foi o sentimento mais frequente (${c} vezes). Quer refletir sobre o que tem causado isso?`,
-    ru: (e, c) => `Последние 7 дней: твоё самое частое чувство — «${e}» (отмечено: ${c}). Хочешь подумать, что за этим стоит?`,
+    ru: (e, c) => `Последние 7 дней: ваше самое частое чувство — «${e}» (отмечено: ${c}). Хотите подумать, что за этим стоит?`,
     id: (e, c) => `7 hari terakhir: "${e}" adalah perasaan yang paling sering kamu rasakan (${c} kali). Mau merenungkan apa penyebabnya?`,
     ar: (e, c) => `آخر 7 أيام: كان "${e}" الشعور الأكثر تكرارًا لديك (${c} مرات). هل تريد أن تتأمل في ما يقف وراءه؟`,
     he: (e, c) => `7 הימים האחרונים: "${e}" היה הרגש השכיח ביותר שלך (${c} פעמים). רוצה לחשוב מה עומד מאחוריו?`,
-    ur: (e, c) => `پچھلے 7 دن: "${e}" آپ کا سب سے زیادہ محسوس ہونے والا احساس رہا (${c} بار)۔ کیا اس کے پیچھے کی وجہ پر سوچنا چاہیں گے؟`,
-    zh: (e, c) => `过去7天：「${e}」是你最常出现的感受（${c}次）。想聊聊背后的原因吗？`,
+    ur: (e, c) => `پچھلے 7 دن: "${e}" تمہارا سب سے زیادہ محسوس ہونے والا احساس رہا (${c} بار)۔ کیا اس کے پیچھے کی وجہ پر سوچنا چاہو گے؟`,
+    zh: (e, c) => `过去7天：「${e}」是您最常出现的感受（${c}次）。想聊聊背后的原因吗？`,
     ja: (e, c) => `この7日間：「${e}」が一番多かった気持ちでした（${c}回）。その背景を少し振り返ってみませんか？`,
   };
   return (RECAP[lang] ?? RECAP.en)(topEmotion, count);
@@ -2741,8 +2741,8 @@ export default function ChatPage() {
       hi: [
         "{name}वापस आ गए। मैं यहाँ हूँ — कोई जल्दी नहीं।",
         "{name}अच्छा लगा वापस देखकर। जहाँ छोड़ा था वहाँ से शुरू करें, या कुछ नया।",
-        "थोड़ा वक्त हो गया था। वापसी पर स्वागत है — जब भी तैयार हों।",
-        "काफी वक्त बाद आए। वापसी पर स्वागत है। अपना समय लें — मैं सुन रहा/रही हूँ।",
+        "थोड़ा वक्त हो गया था। वापसी पर स्वागत है — जब भी तैयार हो।",
+        "काफी वक्त बाद आए। वापसी पर स्वागत है। अपना समय लो — मैं सुन रहा/रही हूँ।",
       ],
       mr: [
         "{name}परत आलात. मी इथेच आहे — घाई नाही.",
@@ -6494,16 +6494,16 @@ const MOOD_OPTIONS_BY_LANG: Record<string, MoodOption[]> = {
 // How are you feeling — localised header
 const MOOD_HEADING: Record<string, string> = {
   en: "How are you feeling?",
-  hi: "आप कैसा महसूस कर रहे हैं?",
+  hi: "तुम्हें कैसा महसूस हो रहा है?",
   mr: "तुम्हाला कसं वाटतंय?",
-  bn: "আপনি কেমন অনুভব করছেন?",
+  bn: "তোমার কেমন লাগছে?",
   ta: "நீங்கள் எப்படி உணர்கிறீர்கள்?",
   te: "మీరు ఎలా అనిపిస్తున్నారు?",
   kn: "ನೀವು ಹೇಗೆ ಅನಿಸುತ್ತಿದ್ದೀರಿ?",
   ml: "നിങ്ങൾക്ക് എങ്ങനെ തോന്നുന്നു?",
   gu: "તમને કેવું લાગે છે?",
   pa: "ਤੁਸੀਂ ਕਿਵੇਂ ਮਹਿਸੂਸ ਕਰ ਰਹੇ ਹੋ?",
-  or: "ଆପଣ କିପରି ଅନୁଭବ କରୁଛନ୍ତି?",
+  or: "ତୁମେ କିପରି ଅନୁଭବ କରୁଛ?",
   he: "איך אתה מרגיש?",
   ar: "كيف تشعر؟",
   de: "Wie fühlst du dich?",
@@ -6512,16 +6512,16 @@ const MOOD_HEADING: Record<string, string> = {
 
 const OR_TYPE_BELOW: Record<string, string> = {
   en: "or start typing below",
-  hi: "या नीचे लिखना शुरू करें",
+  hi: "या नीचे लिखना शुरू करो",
   mr: "किंवा खाली टाइप करा",
-  bn: "অথবা নিচে লিখুন",
+  bn: "অথবা নিচে লেখো",
   ta: "அல்லது கீழே தட்டச்சு செய்யுங்கள்",
   te: "లేదా క్రింద టైప్ చేయండి",
   kn: "ಅಥವಾ ಕೆಳಗೆ ಟೈಪ್ ಮಾಡಿ",
   ml: "അല്ലെങ്കിൽ താഴെ ടൈപ്പ് ചെയ്യൂ",
   gu: "અથવા નીચે ટાઇપ કરો",
   pa: "ਜਾਂ ਹੇਠਾਂ ਟਾਈਪ ਕਰੋ",
-  or: "ଅଥବା ନୀଚରେ ଟାଇପ୍ କରନ୍ତୁ",
+  or: "ଅଥବା ତଳେ ଟାଇପ୍ କର",
   he: "או התחל להקליד למטה",
   ar: "أو ابدأ الكتابة أدناه",
   de: "oder unten eintippen",

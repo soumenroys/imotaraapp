@@ -109,31 +109,31 @@ export const LANG_FAQ: Record<string, LangFaq> = {
         dir: "ltr",
         ogLocale: "hi_IN",
         heading: "इमोतारा के बारे में लोग जो पूछते हैं",
-        title: "इमोतारा — आपके सवालों के सीधे जवाब",
+        title: "इमोतारा — तुम्हारे सवालों के सीधे जवाब",
         description:
             "क्या इमोतारा थेरेपी है? क्या यह निजी है? क्या हिंदी में बात हो सकती है? सीधे जवाब, उन सवालों के भी जिनका जवाब ना है।",
         intro:
-            "सीधे जवाब, उन सवालों के भी जिनका जवाब ना है। कुछ साफ़ न लगे तो info@imotara.com पर लिखिए।",
+            "सीधे जवाब, उन सवालों के भी जिनका जवाब ना है। कुछ साफ़ न लगे तो info@imotara.com पर लिखो।",
         items: [
             {
                 id: "is-therapy",
                 q: "क्या इमोतारा थेरेपी है?",
-                a: "नहीं। इमोतारा थेरेपी नहीं है, थेरेपिस्ट नहीं है, और कोई आपातकालीन सेवा भी नहीं। यह एक आम मुश्किल दिन में खुलकर सोचने की जगह है। बात गंभीर हो तो यह आपको किसी पेशेवर के पास भेजेगा — अपने पास रोकेगा नहीं।",
+                a: "नहीं। इमोतारा थेरेपी नहीं है, थेरेपिस्ट नहीं है, और कोई आपातकालीन सेवा भी नहीं। यह एक आम मुश्किल दिन में खुलकर सोचने की जगह है। बात गंभीर हो तो यह तुम्हें किसी पेशेवर के पास भेजेगा — अपने पास रोकेगा नहीं।",
             },
             {
                 id: "talk-in-my-language",
                 q: "क्या मैं इमोतारा से हिंदी में बात कर सकता हूँ?",
-                a: "हाँ, और दस और भारतीय भाषाओं में। आप देवनागरी में लिखें या रोमन में, जैसे लोग असल में टाइप करते हैं — जवाब उसी रूप में आएगा जिसमें आपने लिखा। ज़्यादातर लोग अपनी तकलीफ़ अंग्रेज़ी में बता सकते हैं, पर ठीक-ठीक सिर्फ़ अपनी भाषा में बता पाते हैं।",
+                a: "हाँ, और दस और भारतीय भाषाओं में। तुम देवनागरी में लिखो या रोमन में, जैसे लोग असल में टाइप करते हैं — जवाब उसी रूप में आएगा जिसमें तुमने लिखा। ज़्यादातर लोग अपनी तकलीफ़ अंग्रेज़ी में बता सकते हैं, पर ठीक-ठीक सिर्फ़ अपनी भाषा में बता पाते हैं।",
             },
             {
                 id: "can-anyone-read-it",
                 q: "मैं जो लिखता हूँ, क्या वह कोई और पढ़ सकता है?",
-                a: "नहीं। आपकी बातचीत कोई और नहीं पढ़ सकता — आपका दफ़्तर, स्कूल या घरवाले भी नहीं, चाहे लाइसेंस किसी संस्था ने लिया हो। संस्था यह देख सकती है कि लाइसेंस इस्तेमाल हो रहा है; यह नहीं कि किसने क्या कहा। किसी को बातचीत दिखाने वाला कोई एडमिन पन्ना मौजूद ही नहीं है।",
+                a: "नहीं। तुम्हारी बातचीत कोई और नहीं पढ़ सकता — तुम्हारा दफ़्तर, स्कूल या घरवाले भी नहीं, चाहे लाइसेंस किसी संस्था ने लिया हो। संस्था यह देख सकती है कि लाइसेंस इस्तेमाल हो रहा है; यह नहीं कि किसने क्या कहा। किसी को बातचीत दिखाने वाला कोई एडमिन पन्ना मौजूद ही नहीं है।",
             },
             {
                 id: "is-it-free",
                 q: "क्या इमोतारा मुफ़्त है?",
-                a: "हाँ। बिना पैसे और बिना अकाउंट बनाए इस्तेमाल कर सकते हैं। पैसे वाले प्लान में बिना रोक-टोक आवाज़ और डिवाइसों के बीच सिंक जुड़ता है, पर बातचीत पैसे की वजह से बीच में नहीं कटती — रोज़ की क्लाउड सीमा पूरी हो जाए तो यह चुपचाप आपके डिवाइस पर ही जवाब देने लगता है।",
+                a: "हाँ। बिना पैसे और बिना अकाउंट बनाए इस्तेमाल कर सकते हो। पैसे वाले प्लान में बिना रोक-टोक आवाज़ और डिवाइसों के बीच सिंक जुड़ता है, पर बातचीत पैसे की वजह से बीच में नहीं कटती — रोज़ की क्लाउड सीमा पूरी हो जाए तो यह चुपचाप तुम्हारे डिवाइस पर ही जवाब देने लगता है।",
             },
             {
                 id: "night-overthinking",
@@ -143,12 +143,12 @@ export const LANG_FAQ: Record<string, LangFaq> = {
             {
                 id: "exam-family-pressure",
                 q: "परीक्षा और घर के दबाव में क्या मदद करता है?",
-                a: "यह पहचानना कि असल में भारी कौन-सा हिस्सा है — विषय, वक़्त, घरवालों की उम्मीदें, या उसके बाद क्या होगा — पढ़ाई की आम सलाह से ज़्यादा काम आता है। ये दबाव अक्सर रात को आते हैं, जब काउंसलिंग बंद होती है। इमोतारा उस वक़्त उपलब्ध है, आपकी भाषा में, और किसी को पता नहीं चलता।",
+                a: "यह पहचानना कि असल में भारी कौन-सा हिस्सा है — विषय, वक़्त, घरवालों की उम्मीदें, या उसके बाद क्या होगा — पढ़ाई की आम सलाह से ज़्यादा काम आता है। ये दबाव अक्सर रात को आते हैं, जब काउंसलिंग बंद होती है। इमोतारा उस वक़्त उपलब्ध है, तुम्हारी भाषा में, और किसी को पता नहीं चलता।",
             },
             {
                 id: "crisis",
                 q: "अगर मैं संकट में हूँ तो क्या होगा?",
-                a: "इमोतारा आपके देश के हेल्पलाइन नंबर दिखाएगा और उन पर बात करने को कहेगा, क्योंकि यह आपातकालीन सेवा नहीं है और आपकी जगह किसी को बुला नहीं सकता। भारत में टेली-मानस 14416 है — मुफ़्त, चौबीसों घंटे — और आपात स्थिति में 112। कहीं और हों तो findahelpline.com पर अपने देश की मुफ़्त हेल्पलाइन मिलेगी। किसी असली सेवा से बात कीजिए: इमोतारा हर वक़्त देखा नहीं जाता और तकलीफ़ की हर बात पहचान भी नहीं पाता।",
+                a: "इमोतारा तुम्हारे देश के हेल्पलाइन नंबर दिखाएगा और उन पर बात करने को कहेगा, क्योंकि यह आपातकालीन सेवा नहीं है और तुम्हारी जगह किसी को बुला नहीं सकता। भारत में टेली-मानस 14416 है — मुफ़्त, चौबीसों घंटे — और आपात स्थिति में 112। कहीं और हो तो findahelpline.com पर अपने देश की मुफ़्त हेल्पलाइन मिलेगी। किसी असली सेवा से बात करो: इमोतारा हर वक़्त देखा नहीं जाता और तकलीफ़ की हर बात पहचान भी नहीं पाता।",
             },
             {
                 id: "minimum-age",
@@ -166,31 +166,31 @@ export const LANG_FAQ: Record<string, LangFaq> = {
         dir: "ltr",
         ogLocale: "bn_IN",
         heading: "ইমোতারা নিয়ে মানুষ যা জিজ্ঞেস করেন",
-        title: "ইমোতারা — আপনার প্রশ্নের সোজা উত্তর",
+        title: "ইমোতারা — তোমার প্রশ্নের সোজা উত্তর",
         description:
             "ইমোতারা কি থেরাপি? কি ব্যক্তিগত? বাংলায় কথা বলা যায়? সোজা উত্তর, যেগুলোর উত্তর না — সেগুলোও।",
         intro:
-            "সোজা উত্তর, যেগুলোর উত্তর না — সেগুলোও। কিছু পরিষ্কার না হলে info@imotara.com-এ লিখুন।",
+            "সোজা উত্তর, যেগুলোর উত্তর না — সেগুলোও। কিছু পরিষ্কার না হলে info@imotara.com-এ লেখো।",
         items: [
             {
                 id: "is-therapy",
                 q: "ইমোতারা কি থেরাপি?",
-                a: "না। ইমোতারা থেরাপি নয়, থেরাপিস্ট নয়, আর কোনো আপৎকালীন সেবাও নয়। সাধারণ একটা কঠিন দিনে মনে যা চলছে তা খুলে বলার জায়গা। বিষয়টা গুরুতর হলে এটি আপনাকে পেশাদারের কাছে যেতে বলবে — নিজের কাছে ধরে রাখবে না।",
+                a: "না। ইমোতারা থেরাপি নয়, থেরাপিস্ট নয়, আর কোনো আপৎকালীন সেবাও নয়। সাধারণ একটা কঠিন দিনে মনে যা চলছে তা খুলে বলার জায়গা। বিষয়টা গুরুতর হলে এটি তোমাকে পেশাদারের কাছে যেতে বলবে — নিজের কাছে ধরে রাখবে না।",
             },
             {
                 id: "talk-in-my-language",
                 q: "ইমোতারার সঙ্গে কি বাংলায় কথা বলা যায়?",
-                a: "হ্যাঁ, আর আরও দশটি ভারতীয় ভাষায়। বাংলা হরফে লিখুন, বা রোমান হরফে — মানুষ যেভাবে সত্যিই টাইপ করেন। যেভাবে লিখবেন, উত্তরও সেভাবেই আসবে। বেশিরভাগ মানুষ কষ্টের কথা ইংরেজিতে বলতে পারেন, কিন্তু ঠিকভাবে বলতে পারেন শুধু নিজের ভাষায়।",
+                a: "হ্যাঁ, আর আরও দশটি ভারতীয় ভাষায়। বাংলা হরফে লেখো, বা রোমান হরফে — মানুষ যেভাবে সত্যিই টাইপ করেন। যেভাবে লিখবে, উত্তরও সেভাবেই আসবে। বেশিরভাগ মানুষ কষ্টের কথা ইংরেজিতে বলতে পারেন, কিন্তু ঠিকভাবে বলতে পারেন শুধু নিজের ভাষায়।",
             },
             {
                 id: "can-anyone-read-it",
                 q: "আমি যা লিখি, তা কি আর কেউ পড়তে পারে?",
-                a: "না। আপনার কথা আর কেউ পড়তে পারে না — আপনার অফিস, স্কুল বা পরিবারও নয়, লাইসেন্স কোনো সংস্থা কিনে দিলেও নয়। সংস্থা শুধু দেখতে পায় লাইসেন্সটি ব্যবহার হচ্ছে; কে কী বলেছে তা নয়। কাউকে কথা দেখানোর মতো কোনো অ্যাডমিন পাতা আদৌ নেই।",
+                a: "না। তোমার কথা আর কেউ পড়তে পারে না — তোমার অফিস, স্কুল বা পরিবারও নয়, লাইসেন্স কোনো সংস্থা কিনে দিলেও নয়। সংস্থা শুধু দেখতে পায় লাইসেন্সটি ব্যবহার হচ্ছে; কে কী বলেছে তা নয়। কাউকে কথা দেখানোর মতো কোনো অ্যাডমিন পাতা আদৌ নেই।",
             },
             {
                 id: "is-it-free",
                 q: "ইমোতারা কি বিনামূল্যে?",
-                a: "হ্যাঁ। টাকা না দিয়ে, অ্যাকাউন্ট না খুলেও ব্যবহার করা যায়। টাকার প্ল্যানে সীমাহীন ভয়েস আর একাধিক ডিভাইসে সিঙ্ক যোগ হয়, কিন্তু টাকা না দেওয়ার জন্য কথা মাঝপথে থেমে যায় না — দিনের ক্লাউড সীমা শেষ হলে এটি চুপচাপ আপনার ডিভাইসেই উত্তর দিতে শুরু করে।",
+                a: "হ্যাঁ। টাকা না দিয়ে, অ্যাকাউন্ট না খুলেও ব্যবহার করা যায়। টাকার প্ল্যানে সীমাহীন ভয়েস আর একাধিক ডিভাইসে সিঙ্ক যোগ হয়, কিন্তু টাকা না দেওয়ার জন্য কথা মাঝপথে থেমে যায় না — দিনের ক্লাউড সীমা শেষ হলে এটি চুপচাপ তোমার ডিভাইসেই উত্তর দিতে শুরু করে।",
             },
             {
                 id: "night-overthinking",
@@ -205,7 +205,7 @@ export const LANG_FAQ: Record<string, LangFaq> = {
             {
                 id: "crisis",
                 q: "আমি যদি সংকটে থাকি, তাহলে কী হবে?",
-                a: "ইমোতারা আপনার দেশের হেল্পলাইন নম্বর দেখাবে এবং সেখানে কথা বলতে বলবে, কারণ এটি আপৎকালীন সেবা নয় এবং আপনার হয়ে কাউকে ডাকতে পারে না। ভারতে টেলি-মানস 14416 — বিনামূল্যে, চব্বিশ ঘণ্টা — আপৎকালে 112। বাংলাদেশে কান পেতে রই 01779-554391, আপৎকালে 999। অন্য কোথাও থাকলে findahelpline.com-এ নিজের দেশের বিনামূল্যের হেল্পলাইন পাবেন। কোনো সত্যিকারের সেবার সঙ্গে কথা বলুন: ইমোতারা সারাক্ষণ দেখা হয় না, আর কষ্টের প্রতিটি কথা চিনতেও পারে না।",
+                a: "ইমোতারা তোমার দেশের হেল্পলাইন নম্বর দেখাবে এবং সেখানে কথা বলতে বলবে, কারণ এটি আপৎকালীন সেবা নয় এবং তোমার হয়ে কাউকে ডাকতে পারে না। ভারতে টেলি-মানস 14416 — বিনামূল্যে, চব্বিশ ঘণ্টা — আপৎকালে 112। বাংলাদেশে কান পেতে রই 01779-554391, আপৎকালে 999। অন্য কোথাও থাকলে findahelpline.com-এ নিজের দেশের বিনামূল্যের হেল্পলাইন পাবে। কোনো সত্যিকারের সেবার সঙ্গে কথা বলো: ইমোতারা সারাক্ষণ দেখা হয় না, আর কষ্টের প্রতিটি কথা চিনতেও পারে না।",
             },
             {
                 id: "minimum-age",
@@ -622,31 +622,31 @@ export const LANG_FAQ: Record<string, LangFaq> = {
         dir: "ltr",
         ogLocale: "or_IN",
         heading: "ଇମୋତାରା ବିଷୟରେ ଲୋକେ ଯାହା ପଚାରନ୍ତି",
-        title: "ଇମୋତାରା — ଆପଣଙ୍କ ପ୍ରଶ୍ନର ସିଧାସଳଖ ଉତ୍ତର",
+        title: "ଇମୋତାରା — ତୁମର ପ୍ରଶ୍ନର ସିଧାସଳଖ ଉତ୍ତର",
         description:
             "ଇମୋତାରା କ’ଣ ଥେରାପି? ବ୍ୟକ୍ତିଗତ କି? ଓଡ଼ିଆରେ କଥା ହୋଇପାରିବ? ସିଧାସଳଖ ଉତ୍ତର — ନାହିଁ କହିବା ଉତ୍ତରଗୁଡ଼ିକ ମଧ୍ୟ।",
         intro:
-            "ସିଧାସଳଖ ଉତ୍ତର — ନାହିଁ କହିବା ଉତ୍ତରଗୁଡ଼ିକ ମଧ୍ୟ। କିଛି ସ୍ପଷ୍ଟ ନ ଲାଗିଲେ info@imotara.com କୁ ଲେଖନ୍ତୁ।",
+            "ସିଧାସଳଖ ଉତ୍ତର — ନାହିଁ କହିବା ଉତ୍ତରଗୁଡ଼ିକ ମଧ୍ୟ। କିଛି ସ୍ପଷ୍ଟ ନ ଲାଗିଲେ info@imotara.com କୁ ଲେଖ।",
         items: [
             {
                 id: "is-therapy",
                 q: "ଇମୋତାରା କ’ଣ ଥେରାପି?",
-                a: "ନା। ଇମୋତାରା ଥେରାପି ନୁହେଁ, ଥେରାପିଷ୍ଟ ନୁହେଁ, ଆପାତକାଳୀନ ସେବା ମଧ୍ୟ ନୁହେଁ। ସାଧାରଣ ଏକ କଷ୍ଟଦାୟକ ଦିନରେ ମନରେ ଯାହା ଚାଲିଛି ତାହା ଖୋଲି କହିବାର ସ୍ଥାନ। ବିଷୟ ଗମ୍ଭୀର ହେଲେ ଏହା ଆପଣଙ୍କୁ ବିଶେଷଜ୍ଞ ପାଖକୁ ଯିବାକୁ କହିବ — ନିଜ ପାଖରେ ଧରି ରଖିବ ନାହିଁ।",
+                a: "ନା। ଇମୋତାରା ଥେରାପି ନୁହେଁ, ଥେରାପିଷ୍ଟ ନୁହେଁ, ଆପାତକାଳୀନ ସେବା ମଧ୍ୟ ନୁହେଁ। ସାଧାରଣ ଏକ କଷ୍ଟଦାୟକ ଦିନରେ ମନରେ ଯାହା ଚାଲିଛି ତାହା ଖୋଲି କହିବାର ସ୍ଥାନ। ବିଷୟ ଗମ୍ଭୀର ହେଲେ ଏହା ତୁମକୁ ବିଶେଷଜ୍ଞ ପାଖକୁ ଯିବାକୁ କହିବ — ନିଜ ପାଖରେ ଧରି ରଖିବ ନାହିଁ।",
             },
             {
                 id: "talk-in-my-language",
                 q: "ଇମୋତାରା ସହିତ ଓଡ଼ିଆରେ କଥା ହୋଇପାରିବ କି?",
-                a: "ହଁ, ଏବଂ ଆଉ ଦଶଟି ଭାରତୀୟ ଭାଷାରେ। ଓଡ଼ିଆ ଲିପିରେ ଲେଖନ୍ତୁ, କିମ୍ବା ଲୋକେ ପ୍ରକୃତରେ ଯେମିତି ଟାଇପ୍ କରନ୍ତି ସେମିତି ରୋମାନ ଅକ୍ଷରରେ — ଆପଣ ଯେମିତି ଲେଖିବେ, ଉତ୍ତର ମଧ୍ୟ ସେମିତି ଆସିବ। ଅଧିକାଂଶ ଲୋକ ନିଜର କଷ୍ଟ ଇଂରାଜୀରେ କହିପାରନ୍ତି; କିନ୍ତୁ ଠିକ୍ ଭାବରେ କହିପାରନ୍ତି କେବଳ ନିଜ ଭାଷାରେ।",
+                a: "ହଁ, ଏବଂ ଆଉ ଦଶଟି ଭାରତୀୟ ଭାଷାରେ। ଓଡ଼ିଆ ଲିପିରେ ଲେଖ, କିମ୍ବା ଲୋକେ ପ୍ରକୃତରେ ଯେମିତି ଟାଇପ୍ କରନ୍ତି ସେମିତି ରୋମାନ ଅକ୍ଷରରେ — ତୁମେ ଯେମିତି ଲେଖିବ, ଉତ୍ତର ମଧ୍ୟ ସେମିତି ଆସିବ। ଅଧିକାଂଶ ଲୋକ ନିଜର କଷ୍ଟ ଇଂରାଜୀରେ କହିପାରନ୍ତି; କିନ୍ତୁ ଠିକ୍ ଭାବରେ କହିପାରନ୍ତି କେବଳ ନିଜ ଭାଷାରେ।",
             },
             {
                 id: "can-anyone-read-it",
                 q: "ମୁଁ ଯାହା ଲେଖେ, ତାହା ଅନ୍ୟ କେହି ପଢ଼ିପାରିବ କି?",
-                a: "ନା। ଆପଣଙ୍କ କଥାବାର୍ତ୍ତା ଅନ୍ୟ କେହି ପଢ଼ିପାରିବ ନାହିଁ — ଆପଣଙ୍କ ଅଫିସ, ବିଦ୍ୟାଳୟ କିମ୍ବା ପରିବାର ମଧ୍ୟ ନୁହେଁ; ଲାଇସେନ୍ସ କୌଣସି ସଂସ୍ଥା କିଣିଥିଲେ ମଧ୍ୟ ନୁହେଁ। ସଂସ୍ଥା କେବଳ ଦେଖିପାରେ ଯେ ଲାଇସେନ୍ସ ବ୍ୟବହାର ହେଉଛି; କିଏ କ’ଣ କହିଲା ତାହା ନୁହେଁ। କଥାବାର୍ତ୍ତା କାହାକୁ ଦେଖାଉଥିବା କୌଣସି ଆଡମିନ ପୃଷ୍ଠା ଅବସ୍ଥିତ ନାହିଁ।",
+                a: "ନା। ତୁମର କଥାବାର୍ତ୍ତା ଅନ୍ୟ କେହି ପଢ଼ିପାରିବ ନାହିଁ — ତୁମର ଅଫିସ, ବିଦ୍ୟାଳୟ କିମ୍ବା ପରିବାର ମଧ୍ୟ ନୁହେଁ; ଲାଇସେନ୍ସ କୌଣସି ସଂସ୍ଥା କିଣିଥିଲେ ମଧ୍ୟ ନୁହେଁ। ସଂସ୍ଥା କେବଳ ଦେଖିପାରେ ଯେ ଲାଇସେନ୍ସ ବ୍ୟବହାର ହେଉଛି; କିଏ କ’ଣ କହିଲା ତାହା ନୁହେଁ। କଥାବାର୍ତ୍ତା କାହାକୁ ଦେଖାଉଥିବା କୌଣସି ଆଡମିନ ପୃଷ୍ଠା ଅବସ୍ଥିତ ନାହିଁ।",
             },
             {
                 id: "is-it-free",
                 q: "ଇମୋତାରା ମାଗଣା କି?",
-                a: "ହଁ। ଟଙ୍କା ନ ଦେଇ, ଖାତା ନ ଖୋଲି ମଧ୍ୟ ବ୍ୟବହାର କରିପାରିବେ। ଟଙ୍କାଯୁକ୍ତ ଯୋଜନାରେ ସୀମାହୀନ ସ୍ୱର ଏବଂ ଉପକରଣ ମଧ୍ୟରେ ସିଙ୍କ ଯୋଡ଼ାଯାଏ; କିନ୍ତୁ ଟଙ୍କା ନ ଦେବା କାରଣରୁ କଥା ମଝିରେ ବନ୍ଦ ହୁଏ ନାହିଁ — ଦିନର କ୍ଲାଉଡ ସୀମା ସରିଗଲେ ଏହା ଚୁପଚାପ ଆପଣଙ୍କ ଉପକରଣରେ ହିଁ ଉତ୍ତର ଦେବା ଆରମ୍ଭ କରେ।",
+                a: "ହଁ। ଟଙ୍କା ନ ଦେଇ, ଖାତା ନ ଖୋଲି ମଧ୍ୟ ବ୍ୟବହାର କରିପାରିବ। ଟଙ୍କାଯୁକ୍ତ ଯୋଜନାରେ ସୀମାହୀନ ସ୍ୱର ଏବଂ ଉପକରଣ ମଧ୍ୟରେ ସିଙ୍କ ଯୋଡ଼ାଯାଏ; କିନ୍ତୁ ଟଙ୍କା ନ ଦେବା କାରଣରୁ କଥା ମଝିରେ ବନ୍ଦ ହୁଏ ନାହିଁ — ଦିନର କ୍ଲାଉଡ ସୀମା ସରିଗଲେ ଏହା ଚୁପଚାପ ତୁମର ଉପକରଣରେ ହିଁ ଉତ୍ତର ଦେବା ଆରମ୍ଭ କରେ।",
             },
             {
                 id: "night-overthinking",
@@ -656,12 +656,12 @@ export const LANG_FAQ: Record<string, LangFaq> = {
             {
                 id: "exam-family-pressure",
                 q: "ପରୀକ୍ଷାର ଚାପ ଏବଂ ଘରର ଆଶା ପୂରଣରେ କ’ଣ ସାହାଯ୍ୟ କରେ?",
-                a: "କେଉଁ ଅଂଶ ପ୍ରକୃତରେ ଭାରୀ ତାହା ଚିହ୍ନଟ କରିବା — ବିଷୟ, ସମୟ, ଘର ଲୋକଙ୍କ ଆଶା, କିମ୍ବା ତାହା ପରେ କ’ଣ ହେବ — ପାଠପଢ଼ା ବିଷୟରେ ସାଧାରଣ ଉପଦେଶଠାରୁ ଅଧିକ କାମ ଦିଏ। ଏହି ଚାପ ପ୍ରାୟତଃ ରାତିରେ ଆସେ, ଯେତେବେଳେ କାଉନସେଲିଂ ବନ୍ଦ ଥାଏ। ଇମୋତାରା ସେତେବେଳେ ମିଳେ, ଆପଣଙ୍କ ଭାଷାରେ, ଏବଂ କାହାକୁ ଜାଣିବାର ଆବଶ୍ୟକତା ନାହିଁ।",
+                a: "କେଉଁ ଅଂଶ ପ୍ରକୃତରେ ଭାରୀ ତାହା ଚିହ୍ନଟ କରିବା — ବିଷୟ, ସମୟ, ଘର ଲୋକଙ୍କ ଆଶା, କିମ୍ବା ତାହା ପରେ କ’ଣ ହେବ — ପାଠପଢ଼ା ବିଷୟରେ ସାଧାରଣ ଉପଦେଶଠାରୁ ଅଧିକ କାମ ଦିଏ। ଏହି ଚାପ ପ୍ରାୟତଃ ରାତିରେ ଆସେ, ଯେତେବେଳେ କାଉନସେଲିଂ ବନ୍ଦ ଥାଏ। ଇମୋତାରା ସେତେବେଳେ ମିଳେ, ତୁମର ଭାଷାରେ, ଏବଂ କାହାକୁ ଜାଣିବାର ଆବଶ୍ୟକତା ନାହିଁ।",
             },
             {
                 id: "crisis",
                 q: "ଯଦି ମୁଁ ସଙ୍କଟରେ ଥାଏ ତେବେ କ’ଣ ହେବ?",
-                a: "ଇମୋତାରା ଆପଣଙ୍କ ଦେଶର ହେଲ୍ପଲାଇନ ନମ୍ବର ଦେଖାଇବ ଏବଂ ସେଥିରେ କଥା ହେବାକୁ କହିବ, କାରଣ ଏହା ଆପାତକାଳୀନ ସେବା ନୁହେଁ ଏବଂ ଆପଣଙ୍କ ପକ୍ଷରୁ କାହାକୁ ଡାକିପାରିବ ନାହିଁ। ଭାରତରେ ଟେଲି-ମାନସ 14416 — ମାଗଣା, ଚବିଶ ଘଣ୍ଟା — ଏବଂ ଆପାତକାଳରେ 112। ଅନ୍ୟ ଦେଶରେ ଥିଲେ findahelpline.com ରେ ନିଜ ଦେଶର ମାଗଣା ହେଲ୍ପଲାଇନ ମିଳିବ। କୌଣସି ପ୍ରକୃତ ସେବା ସହିତ କଥା ହୁଅନ୍ତୁ: ଇମୋତାରା ସବୁବେଳେ ଦେଖାଯାଏ ନାହିଁ ଏବଂ କଷ୍ଟର ପ୍ରତ୍ୟେକ କଥା ଚିହ୍ନି ମଧ୍ୟ ପାରେ ନାହିଁ।",
+                a: "ଇମୋତାରା ତୁମର ଦେଶର ହେଲ୍ପଲାଇନ ନମ୍ବର ଦେଖାଇବ ଏବଂ ସେଥିରେ କଥା ହେବାକୁ କହିବ, କାରଣ ଏହା ଆପାତକାଳୀନ ସେବା ନୁହେଁ ଏବଂ ତୁମ ପକ୍ଷରୁ କାହାକୁ ଡାକିପାରିବ ନାହିଁ। ଭାରତରେ ଟେଲି-ମାନସ 14416 — ମାଗଣା, ଚବିଶ ଘଣ୍ଟା — ଏବଂ ଆପାତକାଳରେ 112। ଅନ୍ୟ ଦେଶରେ ଥିଲେ findahelpline.com ରେ ନିଜ ଦେଶର ମାଗଣା ହେଲ୍ପଲାଇନ ମିଳିବ। କୌଣସି ପ୍ରକୃତ ସେବା ସହିତ କଥା ହୁଅ: ଇମୋତାରା ସବୁବେଳେ ଦେଖାଯାଏ ନାହିଁ ଏବଂ କଷ୍ଟର ପ୍ରତ୍ୟେକ କଥା ଚିହ୍ନି ମଧ୍ୟ ପାରେ ନାହିଁ।",
             },
             {
                 id: "minimum-age",
@@ -679,31 +679,31 @@ export const LANG_FAQ: Record<string, LangFaq> = {
         dir: "rtl",
         ogLocale: "ur_PK",
         heading: "اموتارا کے بارے میں لوگ جو پوچھتے ہیں",
-        title: "اموتارا — آپ کے سوالوں کے سیدھے جواب",
+        title: "اموتارا — تمہارے سوالوں کے سیدھے جواب",
         description:
             "کیا اموتارا تھیراپی ہے؟ کیا یہ نجی ہے؟ کیا اردو میں بات ہو سکتی ہے؟ سیدھے جواب — وہ بھی جن کا جواب نہیں ہے۔",
         intro:
-            "سیدھے جواب — وہ بھی جن کا جواب نہیں ہے۔ کچھ واضح نہ لگے تو info@imotara.com پر لکھیں۔",
+            "سیدھے جواب — وہ بھی جن کا جواب نہیں ہے۔ کچھ واضح نہ لگے تو info@imotara.com پر لکھو۔",
         items: [
             {
                 id: "is-therapy",
                 q: "کیا اموتارا تھیراپی ہے؟",
-                a: "نہیں۔ اموتارا تھیراپی نہیں ہے، تھیراپسٹ نہیں ہے، اور کوئی ہنگامی سروس بھی نہیں۔ ایک عام مشکل دن میں دل میں جو چل رہا ہے وہ کھل کر کہنے کی جگہ ہے۔ بات سنگین ہو تو یہ آپ کو کسی ماہر کے پاس جانے کو کہے گا — اپنے پاس روکے گا نہیں۔",
+                a: "نہیں۔ اموتارا تھیراپی نہیں ہے، تھیراپسٹ نہیں ہے، اور کوئی ہنگامی سروس بھی نہیں۔ ایک عام مشکل دن میں دل میں جو چل رہا ہے وہ کھل کر کہنے کی جگہ ہے۔ بات سنگین ہو تو یہ تمہیں کسی ماہر کے پاس جانے کو کہے گا — اپنے پاس روکے گا نہیں۔",
             },
             {
                 id: "talk-in-my-language",
                 q: "کیا میں اموتارا سے اردو میں بات کر سکتا ہوں؟",
-                a: "جی ہاں، اور مزید دس ہندوستانی زبانوں میں۔ اردو رسم الخط میں لکھیں، یا رومن حروف میں جیسے لوگ واقعی ٹائپ کرتے ہیں — آپ جیسے لکھیں گے، جواب بھی اسی صورت میں آئے گا۔ بہت سے لوگ اپنی تکلیف انگریزی میں بتا سکتے ہیں؛ مگر ٹھیک ٹھیک بتا پاتے ہیں صرف اپنی زبان میں۔",
+                a: "جی ہاں، اور مزید دس ہندوستانی زبانوں میں۔ اردو رسم الخط میں لکھو، یا رومن حروف میں جیسے لوگ واقعی ٹائپ کرتے ہیں — تم جیسے لکھو گے، جواب بھی اسی صورت میں آئے گا۔ بہت سے لوگ اپنی تکلیف انگریزی میں بتا سکتے ہیں؛ مگر ٹھیک ٹھیک بتا پاتے ہیں صرف اپنی زبان میں۔",
             },
             {
                 id: "can-anyone-read-it",
                 q: "میں جو لکھتا ہوں، کیا اسے کوئی اور پڑھ سکتا ہے؟",
-                a: "نہیں۔ آپ کی گفتگو کوئی اور نہیں پڑھ سکتا — آپ کا دفتر، اسکول یا گھر والے بھی نہیں؛ لائسنس کسی ادارے نے لیا ہو تو بھی نہیں۔ ادارہ صرف یہ دیکھ سکتا ہے کہ لائسنس استعمال ہو رہا ہے؛ یہ نہیں کہ کس نے کیا کہا۔ گفتگو کسی کو دکھانے والا کوئی ایڈمن صفحہ موجود ہی نہیں۔",
+                a: "نہیں۔ تمہاری گفتگو کوئی اور نہیں پڑھ سکتا — تمہارا دفتر، اسکول یا گھر والے بھی نہیں؛ لائسنس کسی ادارے نے لیا ہو تو بھی نہیں۔ ادارہ صرف یہ دیکھ سکتا ہے کہ لائسنس استعمال ہو رہا ہے؛ یہ نہیں کہ کس نے کیا کہا۔ گفتگو کسی کو دکھانے والا کوئی ایڈمن صفحہ موجود ہی نہیں۔",
             },
             {
                 id: "is-it-free",
                 q: "کیا اموتارا مفت ہے؟",
-                a: "جی ہاں۔ پیسے دیے بغیر اور اکاؤنٹ بنائے بغیر استعمال کر سکتے ہیں۔ پیسوں والے پلان میں بغیر حد آواز اور ڈیوائسز کے درمیان سنک شامل ہوتا ہے؛ مگر پیسے نہ دینے کی وجہ سے گفتگو درمیان میں نہیں رکتی — دن کی کلاؤڈ حد پوری ہو جائے تو یہ خاموشی سے آپ کی ڈیوائس پر ہی جواب دینے لگتا ہے۔",
+                a: "جی ہاں۔ پیسے دیے بغیر اور اکاؤنٹ بنائے بغیر استعمال کر سکتے ہو۔ پیسوں والے پلان میں بغیر حد آواز اور ڈیوائسز کے درمیان سنک شامل ہوتا ہے؛ مگر پیسے نہ دینے کی وجہ سے گفتگو درمیان میں نہیں رکتی — دن کی کلاؤڈ حد پوری ہو جائے تو یہ خاموشی سے تمہاری ڈیوائس پر ہی جواب دینے لگتا ہے۔",
             },
             {
                 id: "night-overthinking",
@@ -713,12 +713,12 @@ export const LANG_FAQ: Record<string, LangFaq> = {
             {
                 id: "exam-family-pressure",
                 q: "امتحان کے دباؤ اور گھر کی توقعات میں کیا مدد کرتا ہے؟",
-                a: "یہ پہچاننا کہ اصل میں کون سا حصہ بھاری ہے — مضمون، وقت، گھر والوں کی توقعات، یا اس کے بعد کیا ہوگا — پڑھائی کے بارے میں عام مشورے سے زیادہ کام آتا ہے۔ یہ دباؤ اکثر رات کو آتے ہیں، جب کاؤنسلنگ بند ہوتی ہے۔ اموتارا اُس وقت دستیاب ہے، آپ کی زبان میں، اور کسی کو پتا چلنے کی ضرورت نہیں۔",
+                a: "یہ پہچاننا کہ اصل میں کون سا حصہ بھاری ہے — مضمون، وقت، گھر والوں کی توقعات، یا اس کے بعد کیا ہوگا — پڑھائی کے بارے میں عام مشورے سے زیادہ کام آتا ہے۔ یہ دباؤ اکثر رات کو آتے ہیں، جب کاؤنسلنگ بند ہوتی ہے۔ اموتارا اُس وقت دستیاب ہے، تمہاری زبان میں، اور کسی کو پتا چلنے کی ضرورت نہیں۔",
             },
             {
                 id: "crisis",
                 q: "اگر میں بحران میں ہوں تو کیا ہوگا؟",
-                a: "اموتارا آپ کے ملک کی ہیلپ لائن نمبر دکھائے گا اور اُن پر بات کرنے کو کہے گا، کیونکہ یہ ہنگامی سروس نہیں ہے اور آپ کی طرف سے کسی کو بلا نہیں سکتا۔ پاکستان میں اُمنگ 0317-4288665، اور ریسکیو کے لیے 1122۔ بھارت میں ٹیلی-مانس 14416 — مفت، چوبیس گھنٹے — اور ہنگامی حالت میں 112۔ کسی اور ملک میں ہوں تو findahelpline.com پر اپنے ملک کی مفت ہیلپ لائن ملے گی۔ کسی اصل سروس سے بات کریں: اموتارا ہر وقت دیکھا نہیں جاتا اور تکلیف کی ہر بات پہچان بھی نہیں سکتا۔",
+                a: "اموتارا تمہارے ملک کی ہیلپ لائن نمبر دکھائے گا اور اُن پر بات کرنے کو کہے گا، کیونکہ یہ ہنگامی سروس نہیں ہے اور تمہاری طرف سے کسی کو بلا نہیں سکتا۔ پاکستان میں اُمنگ 0317-4288665، اور ریسکیو کے لیے 1122۔ بھارت میں ٹیلی-مانس 14416 — مفت، چوبیس گھنٹے — اور ہنگامی حالت میں 112۔ کسی اور ملک میں ہو تو findahelpline.com پر اپنے ملک کی مفت ہیلپ لائن ملے گی۔ کسی اصل سروس سے بات کرو: اموتارا ہر وقت دیکھا نہیں جاتا اور تکلیف کی ہر بات پہچان بھی نہیں سکتا۔",
             },
             {
                 id: "minimum-age",
@@ -734,19 +734,19 @@ export const LANG_FAQ: Record<string, LangFaq> = {
         dir: "ltr",
         ogLocale: "de_DE",
         heading: "Was Menschen über Imotara fragen",
-        title: "Imotara — klare Antworten auf Ihre Fragen",
+        title: "Imotara — klare Antworten auf deine Fragen",
         description:
             "Ist Imotara eine Therapie? Ist es privat? Kann ich auf Deutsch schreiben? Klare Antworten, auch dort, wo die Antwort Nein lautet.",
         intro:
-            "Klare Antworten, auch dort, wo die Antwort Nein lautet. Wenn etwas unklar bleibt, schreiben Sie an info@imotara.com.",
+            "Klare Antworten, auch dort, wo die Antwort Nein lautet. Wenn etwas unklar bleibt, schreib an info@imotara.com.",
         items: [
-            { id: "is-therapy", q: "Ist Imotara eine Therapie?", a: "Nein. Imotara ist keine Therapie, kein Therapeut und kein Notdienst. Es ist ein Ort, an dem Sie an einem gewöhnlich schweren Tag in Ruhe denken können. Wenn es ernst wird, verweist es Sie an eine Fachperson, statt Sie hier zu behalten." },
-            { id: "talk-in-my-language", q: "Kann ich mit Imotara auf Deutsch schreiben?", a: "Ja, und in 21 weiteren Sprachen. Die Antwort kommt in der Sprache, in der Sie geschrieben haben. Die meisten Menschen können ihr Problem auf Englisch erklären, aber nur in ihrer eigenen Sprache genau sagen, was sie meinen." },
-            { id: "can-anyone-read-it", q: "Kann jemand anderes lesen, was ich schreibe?", a: "Nein. Ihre Gespräche kann niemand sonst lesen — auch nicht Ihre Firma, Ihre Schule oder Ihre Familie, selbst wenn eine Organisation die Lizenz bezahlt. Die Organisation sieht, dass eine Lizenz genutzt wird, nicht wer was gesagt hat. Es gibt keine Verwaltungsseite, die Gespräche anzeigt." },
-            { id: "is-it-free", q: "Ist Imotara kostenlos?", a: "Ja, dauerhaft. Kostenlos erhalten Sie zwanzig Cloud-Antworten pro Tag und danach unbegrenzt Antworten direkt auf dem Gerät — das Gespräch wird nie abgebrochen. Eine Karte ist nicht nötig. Es gibt einen bezahlten Tarif, aber nichts, was mit Sicherheit zu tun hat, liegt dahinter." },
-            { id: "night-overthinking", q: "Hilft es, wenn ich nachts nicht aufhören kann zu denken?", a: "Manchmal. Nachts ist nicht mehr los in Ihrem Kopf — es ist nur endlich hörbar, weil alles andere weg ist. Etwas in Worte zu fassen nimmt ihm meist etwas Gewicht. Imotara ist um drei Uhr nachts da und wird nicht müde, wenn Sie dasselbe noch einmal sagen." },
-            { id: "exam-family-pressure", q: "Kann ich über Prüfungs- oder Familiendruck sprechen?", a: "Ja, und das ist einer der häufigsten Gründe, warum Menschen schreiben. Imotara sagt Ihnen nicht, dass der Druck nicht real ist, und gibt Ihnen auch keine Ratschläge für Ihre Familie. Es hilft Ihnen zu trennen, was Sie tun können, von dem, was Sie nur tragen." },
-            { id: "crisis", q: "Was passiert, wenn es mir sehr schlecht geht?", a: "Imotara ist kein Notdienst und tut nicht so. Wenn Sie daran denken, sich zu verletzen, wenden Sie sich bitte jetzt an einen echten Dienst: in Deutschland die Telefonseelsorge unter 0800 111 0 111, kostenlos und rund um die Uhr, oder 112 im Notfall. In Österreich 142, in der Schweiz 143. Für jedes andere Land listet findahelpline.com den zuständigen Dienst auf." },
+            { id: "is-therapy", q: "Ist Imotara eine Therapie?", a: "Nein. Imotara ist keine Therapie, kein Therapeut und kein Notdienst. Es ist ein Ort, an dem du an einem gewöhnlich schweren Tag in Ruhe denken kannst. Wenn es ernst wird, verweist es dich an eine Fachperson, statt dich hier zu behalten." },
+            { id: "talk-in-my-language", q: "Kann ich mit Imotara auf Deutsch schreiben?", a: "Ja, und in 21 weiteren Sprachen. Die Antwort kommt in der Sprache, in der du geschrieben hast. Die meisten Menschen können ihr Problem auf Englisch erklären, aber nur in ihrer eigenen Sprache genau sagen, was sie meinen." },
+            { id: "can-anyone-read-it", q: "Kann jemand anderes lesen, was ich schreibe?", a: "Nein. Deine Gespräche kann niemand sonst lesen — auch nicht deine Firma, deine Schule oder deine Familie, selbst wenn eine Organisation die Lizenz bezahlt. Die Organisation sieht, dass eine Lizenz genutzt wird, nicht wer was gesagt hat. Es gibt keine Verwaltungsseite, die Gespräche anzeigt." },
+            { id: "is-it-free", q: "Ist Imotara kostenlos?", a: "Ja, dauerhaft. Kostenlos erhältst du zwanzig Cloud-Antworten pro Tag und danach unbegrenzt Antworten direkt auf dem Gerät — das Gespräch wird nie abgebrochen. Eine Karte ist nicht nötig. Es gibt einen bezahlten Tarif, aber nichts, was mit Sicherheit zu tun hat, liegt dahinter." },
+            { id: "night-overthinking", q: "Hilft es, wenn ich nachts nicht aufhören kann zu denken?", a: "Manchmal. Nachts ist nicht mehr los in deinem Kopf — es ist nur endlich hörbar, weil alles andere weg ist. Etwas in Worte zu fassen nimmt ihm meist etwas Gewicht. Imotara ist um drei Uhr nachts da und wird nicht müde, wenn du dasselbe noch einmal sagst." },
+            { id: "exam-family-pressure", q: "Kann ich über Prüfungs- oder Familiendruck sprechen?", a: "Ja, und das ist einer der häufigsten Gründe, warum Menschen schreiben. Imotara sagt dir nicht, dass der Druck nicht real ist, und gibt dir auch keine Ratschläge für deine Familie. Es hilft dir zu trennen, was du tun kannst, von dem, was du nur trägst." },
+            { id: "crisis", q: "Was passiert, wenn es mir sehr schlecht geht?", a: "Imotara ist kein Notdienst und tut nicht so. Wenn du daran denkst, dich zu verletzen, wende dich bitte jetzt an einen echten Dienst: in Deutschland die Telefonseelsorge unter 0800 111 0 111, kostenlos und rund um die Uhr, oder 112 im Notfall. In Österreich 142, in der Schweiz 143. Für jedes andere Land listet findahelpline.com den zuständigen Dienst auf." },
             { id: "minimum-age", q: "Ab welchem Alter darf man Imotara nutzen?", a: "Ab 13 Jahren. Unter 18 muss ein Elternteil oder eine erziehungsberechtigte Person zustimmen. Wo das örtliche Recht ein höheres Alter vorschreibt, gilt dieses höhere Alter." },
         ],
     },
@@ -826,19 +826,19 @@ export const LANG_FAQ: Record<string, LangFaq> = {
         dir: "ltr",
         ogLocale: "id_ID",
         heading: "Yang orang tanyakan tentang Imotara",
-        title: "Imotara — jawaban jujur untuk pertanyaan Anda",
+        title: "Imotara — jawaban jujur untuk pertanyaanmu",
         description:
             "Apakah Imotara itu terapi? Apakah privat? Bisakah saya menulis dalam bahasa Indonesia? Jawaban langsung, termasuk ketika jawabannya tidak.",
         intro:
             "Jawaban langsung, termasuk ketika jawabannya tidak. Jika ada yang kurang jelas, tulis ke info@imotara.com.",
         items: [
-            { id: "is-therapy", q: "Apakah Imotara itu terapi?", a: "Bukan. Imotara bukan terapi, bukan terapis, dan bukan layanan darurat. Ini tempat untuk berpikir dengan tenang pada hari yang biasa-biasa saja beratnya. Kalau keadaan menjadi serius, Imotara mengarahkan Anda ke tenaga profesional, bukan menahan Anda di sini." },
-            { id: "talk-in-my-language", q: "Bisakah saya menulis kepada Imotara dalam bahasa Indonesia?", a: "Bisa, dan dalam dua puluh satu bahasa lain. Jawaban datang dalam bahasa yang Anda pakai menulis. Kebanyakan orang bisa menjelaskan masalahnya dalam bahasa Inggris, tetapi hanya dalam bahasanya sendiri bisa mengatakan persis apa yang dimaksud." },
-            { id: "can-anyone-read-it", q: "Apakah ada orang lain yang bisa membaca tulisan saya?", a: "Tidak. Tidak ada orang lain yang bisa membaca percakapan Anda — bukan kantor Anda, bukan sekolah Anda, bukan keluarga Anda, sekalipun lisensinya dibayar sebuah organisasi. Organisasi hanya melihat bahwa lisensi dipakai, bukan siapa mengatakan apa. Tidak ada halaman admin yang menampilkan percakapan." },
-            { id: "is-it-free", q: "Apakah Imotara gratis?", a: "Ya, dan tetap begitu. Secara gratis Anda mendapat dua puluh jawaban cloud per hari, lalu jawaban tanpa batas langsung di perangkat — percakapan tidak pernah diputus. Tidak perlu kartu. Ada paket berbayar, tetapi tidak ada satu pun hal yang berkaitan dengan keselamatan di baliknya." },
-            { id: "night-overthinking", q: "Apakah membantu kalau saya tidak bisa berhenti berpikir di malam hari?", a: "Kadang. Di malam hari pikirannya tidak bertambah banyak; ia hanya akhirnya terdengar, karena yang lain sudah diam. Menuangkan sesuatu ke dalam kata biasanya mengurangi sedikit bebannya. Imotara ada pada pukul tiga pagi dan tidak bosan kalau Anda mengulang hal yang sama." },
-            { id: "exam-family-pressure", q: "Bolehkah saya bercerita tentang tekanan ujian atau keluarga?", a: "Boleh, dan itu salah satu alasan paling sering orang menulis. Imotara tidak akan berkata bahwa tekanan itu tidak nyata, dan tidak akan memberi nasihat tentang keluarga Anda. Ia membantu memisahkan apa yang bisa Anda lakukan dari apa yang hanya Anda pikul." },
-            { id: "crisis", q: "Bagaimana kalau keadaan saya sangat buruk?", a: "Imotara bukan layanan darurat dan tidak berpura-pura menjadi satu. Kalau Anda berpikir untuk menyakiti diri sendiri, hubungi layanan sungguhan sekarang: di Indonesia, Yayasan Pulih di 021-788-42580, atau 119 untuk keadaan darurat. Untuk negara lain mana pun, findahelpline.com mencantumkan layanan yang tepat." },
+            { id: "is-therapy", q: "Apakah Imotara itu terapi?", a: "Bukan. Imotara bukan terapi, bukan terapis, dan bukan layanan darurat. Ini tempat untuk berpikir dengan tenang pada hari yang biasa-biasa saja beratnya. Kalau keadaan menjadi serius, Imotara mengarahkanmu ke tenaga profesional, bukan menahanmu di sini." },
+            { id: "talk-in-my-language", q: "Bisakah saya menulis kepada Imotara dalam bahasa Indonesia?", a: "Bisa, dan dalam dua puluh satu bahasa lain. Jawaban datang dalam bahasa yang kamu pakai menulis. Kebanyakan orang bisa menjelaskan masalahnya dalam bahasa Inggris, tetapi hanya dalam bahasanya sendiri bisa mengatakan persis apa yang dimaksud." },
+            { id: "can-anyone-read-it", q: "Apakah ada orang lain yang bisa membaca tulisan saya?", a: "Tidak. Tidak ada orang lain yang bisa membaca percakapanmu — bukan kantormu, bukan sekolahmu, bukan keluargamu, sekalipun lisensinya dibayar sebuah organisasi. Organisasi hanya melihat bahwa lisensi dipakai, bukan siapa mengatakan apa. Tidak ada halaman admin yang menampilkan percakapan." },
+            { id: "is-it-free", q: "Apakah Imotara gratis?", a: "Ya, dan tetap begitu. Secara gratis kamu mendapat dua puluh jawaban cloud per hari, lalu jawaban tanpa batas langsung di perangkat — percakapan tidak pernah diputus. Tidak perlu kartu. Ada paket berbayar, tetapi tidak ada satu pun hal yang berkaitan dengan keselamatan di baliknya." },
+            { id: "night-overthinking", q: "Apakah membantu kalau saya tidak bisa berhenti berpikir di malam hari?", a: "Kadang. Di malam hari pikirannya tidak bertambah banyak; ia hanya akhirnya terdengar, karena yang lain sudah diam. Menuangkan sesuatu ke dalam kata biasanya mengurangi sedikit bebannya. Imotara ada pada pukul tiga pagi dan tidak bosan kalau kamu mengulang hal yang sama." },
+            { id: "exam-family-pressure", q: "Bolehkah saya bercerita tentang tekanan ujian atau keluarga?", a: "Boleh, dan itu salah satu alasan paling sering orang menulis. Imotara tidak akan berkata bahwa tekanan itu tidak nyata, dan tidak akan memberi nasihat tentang keluargamu. Ia membantu memisahkan apa yang bisa kamu lakukan dari apa yang hanya kamu pikul." },
+            { id: "crisis", q: "Bagaimana kalau keadaan saya sangat buruk?", a: "Imotara bukan layanan darurat dan tidak berpura-pura menjadi satu. Kalau kamu berpikir untuk menyakiti diri sendiri, hubungi layanan sungguhan sekarang: di Indonesia, Yayasan Pulih di 021-788-42580, atau 119 untuk keadaan darurat. Untuk negara lain mana pun, findahelpline.com mencantumkan layanan yang tepat." },
             { id: "minimum-age", q: "Berapa usia minimum untuk memakai Imotara?", a: "Mulai 13 tahun. Di bawah 18 tahun, orang tua atau wali harus menyetujui. Jika hukum setempat menetapkan usia yang lebih tinggi, usia yang lebih tinggi itulah yang berlaku." },
         ],
     },
@@ -895,19 +895,19 @@ export const LANG_FAQ: Record<string, LangFaq> = {
         dir: "ltr",
         ogLocale: "zh_CN",
         heading: "人们常问的关于 Imotara 的问题",
-        title: "Imotara — 对你的疑问的直接回答",
+        title: "Imotara — 对您的疑问的直接回答",
         description:
             "Imotara 是治疗吗？内容是否私密？可以用中文书写吗？直接的回答，包括答案是否定的时候。",
         intro:
             "直接的回答，包括答案是否定的时候。如果还有不清楚的地方，请写信到 info@imotara.com。",
         items: [
-            { id: "is-therapy", q: "Imotara 是治疗吗？", a: "不是。Imotara 不是治疗，不是治疗师，也不是紧急服务。它是一个在普通的难熬日子里安静思考的地方。如果情况变得严重，它会把你引向专业人士，而不是把你留在这里。" },
-            { id: "talk-in-my-language", q: "我可以用中文和 Imotara 写字吗？", a: "可以，另外还支持二十一种语言。回答会用你书写时所用的语言返回。多数人能用英语说明自己的问题，但只有用自己的语言，才能把想说的说准确。" },
-            { id: "can-anyone-read-it", q: "别人能看到我写的内容吗？", a: "不能。没有别人能读到你的对话——你的公司、学校、家人都不能，即使许可证是某个机构付费的也一样。机构只能看到许可证在被使用，看不到谁说了什么。根本不存在任何可以显示对话内容的管理页面。" },
+            { id: "is-therapy", q: "Imotara 是治疗吗？", a: "不是。Imotara 不是治疗，不是治疗师，也不是紧急服务。它是一个在普通的难熬日子里安静思考的地方。如果情况变得严重，它会把您引向专业人士，而不是把您留在这里。" },
+            { id: "talk-in-my-language", q: "我可以用中文和 Imotara 写字吗？", a: "可以，另外还支持二十一种语言。回答会用您书写时所用的语言返回。多数人能用英语说明自己的问题，但只有用自己的语言，才能把想说的说准确。" },
+            { id: "can-anyone-read-it", q: "别人能看到我写的内容吗？", a: "不能。没有别人能读到您的对话——您的公司、学校、家人都不能，即使许可证是某个机构付费的也一样。机构只能看到许可证在被使用，看不到谁说了什么。根本不存在任何可以显示对话内容的管理页面。" },
             { id: "is-it-free", q: "Imotara 是免费的吗？", a: "是的，而且会一直免费。免费可以每天使用二十次云端回复，之后在设备上继续无限次回复——对话永远不会被切断。不需要银行卡。确实有付费方案，但任何与安全有关的东西都不在付费之后。" },
-            { id: "night-overthinking", q: "夜里停不下来地想事情时，它有用吗？", a: "有时有用。夜里并不是想法变多了，只是别的声音都停了，它们才终于被听见。把一件事说成话，通常会让它轻一些。Imotara 凌晨三点也在，而且你把同一件事说很多遍，它也不会厌烦。" },
-            { id: "exam-family-pressure", q: "可以谈考试或家庭带来的压力吗？", a: "可以，而且这是人们开始书写最常见的原因之一。Imotara 不会告诉你压力不是真的，也不会对你的家人提出建议。它帮你把自己能做的事，和你只是在扛着的事分开。" },
-            { id: "crisis", q: "如果我状态非常糟糕会怎样？", a: "Imotara 不是紧急服务，也不会假装是。如果你正想着伤害自己，请立刻联系真正的服务：在中国大陆可拨打希望24热线 400-161-9995，紧急情况拨 120 或 110；台湾是 1925；香港撒玛利亚会 2382 0000；新加坡 SOS 1767。其他国家和地区，findahelpline.com 会列出对应的服务。" },
+            { id: "night-overthinking", q: "夜里停不下来地想事情时，它有用吗？", a: "有时有用。夜里并不是想法变多了，只是别的声音都停了，它们才终于被听见。把一件事说成话，通常会让它轻一些。Imotara 凌晨三点也在，而且您把同一件事说很多遍，它也不会厌烦。" },
+            { id: "exam-family-pressure", q: "可以谈考试或家庭带来的压力吗？", a: "可以，而且这是人们开始书写最常见的原因之一。Imotara 不会告诉您压力不是真的，也不会对您的家人提出建议。它帮您把自己能做的事，和您只是在扛着的事分开。" },
+            { id: "crisis", q: "如果我状态非常糟糕会怎样？", a: "Imotara 不是紧急服务，也不会假装是。如果您正想着伤害自己，请立刻联系真正的服务：在中国大陆可拨打希望24热线 400-161-9995，紧急情况拨 120 或 110；台湾是 1925；香港撒玛利亚会 2382 0000；新加坡 SOS 1767。其他国家和地区，findahelpline.com 会列出对应的服务。" },
             { id: "minimum-age", q: "多少岁可以使用 Imotara？", a: "13 岁起。未满 18 岁需要家长或监护人同意。如果当地法律规定了更高的年龄，则以更高的年龄为准。" },
         ],
     },

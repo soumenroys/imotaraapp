@@ -6,9 +6,9 @@ import { brandTitle } from "@/lib/seo/brandTitle";
 const SITE_URL = "https://www.imotara.com";
 
 export const metadata: Metadata = {
-  title: brandTitle("Imotara — আপনার আবেগের একজন অমর সঙ্গী"),
+  title: brandTitle("Imotara — তোমার আবেগের একজন অমর সঙ্গী"),
   description:
-    "Imotara একটি শান্ত, ব্যক্তিগত সঙ্গী যা আপনার আবেগ শোনে, মনে রাখে এবং বিচার ছাড়াই সাড়া দেয়। কোনো বিজ্ঞাপন নেই, কোনো নজরদারি নেই।",
+    "Imotara একটি শান্ত, ব্যক্তিগত সঙ্গী যা তোমার আবেগ শোনে, মনে রাখে এবং বিচার ছাড়াই সাড়া দেয়। কোনো বিজ্ঞাপন নেই, কোনো নজরদারি নেই।",
   keywords: [
     "Imotara বাংলা",
     "মানসিক সঙ্গী",
@@ -33,17 +33,17 @@ export const metadata: Metadata = {
     type: "website",
     url: `${SITE_URL}/bn`,
     siteName: "Imotara",
-    title: "Imotara — আপনার আবেগের একজন অমর সঙ্গী",
+    title: "Imotara — তোমার আবেগের একজন অমর সঙ্গী",
     description:
-      "একজন সঙ্গী যে শোনে, মনে রাখে এবং আপনার সাথে বাড়ে — নিঃশব্দে, নৈতিকভাবে এবং চিরকালের জন্য।",
+      "একজন সঙ্গী যে শোনে, মনে রাখে এবং তোমার সাথে বাড়ে — নিঃশব্দে, নৈতিকভাবে এবং চিরকালের জন্য।",
     images: [{ url: `${SITE_URL}/og-image.png`, width: 1200, height: 630, alt: "Imotara" }],
     locale: "bn_BD",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Imotara — আপনার আবেগের একজন অমর সঙ্গী",
+    title: "Imotara — তোমার আবেগের একজন অমর সঙ্গী",
     description:
-      "একজন সঙ্গী যে শোনে, মনে রাখে এবং আপনার সাথে বাড়ে — নিঃশব্দে, নৈতিকভাবে এবং চিরকালের জন্য।",
+      "একজন সঙ্গী যে শোনে, মনে রাখে এবং তোমার সাথে বাড়ে — নিঃশব্দে, নৈতিকভাবে এবং চিরকালের জন্য।",
     images: [`${SITE_URL}/og-image.png`],
   },
 };
@@ -52,11 +52,11 @@ export default function BengaliPage() {
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "WebPage",
-    name: "Imotara — আপনার আবেগের একজন অমর সঙ্গী",
+    name: "Imotara — তোমার আবেগের একজন অমর সঙ্গী",
     url: `${SITE_URL}/bn`,
     inLanguage: "bn",
     description:
-      "Imotara একটি শান্ত, ব্যক্তিগত আবেগ সঙ্গী। এটি আপনার অনুভূতি শোনে, মনে রাখে এবং আপনার প্যাটার্ন বোঝে — বিজ্ঞাপন ছাড়া, নজরদারি ছাড়া।",
+      "Imotara একটি শান্ত, ব্যক্তিগত আবেগ সঙ্গী। এটি তোমার অনুভূতি শোনে, মনে রাখে এবং তোমার প্যাটার্ন বোঝে — বিজ্ঞাপন ছাড়া, নজরদারি ছাড়া।",
     isPartOf: { "@type": "WebSite", url: SITE_URL, name: "Imotara" },
   };
 
@@ -79,7 +79,7 @@ export default function BengaliPage() {
             </div>
 
             <h1 className="mt-4 text-left text-4xl font-semibold tracking-tight text-zinc-50 sm:text-5xl">
-              আপনার আবেগের
+              তোমার আবেগের
               <br />
               <span className="bg-gradient-to-r from-indigo-300 via-sky-300 to-emerald-200 bg-clip-text text-transparent">
                 একজন অমর সঙ্গী
@@ -87,8 +87,8 @@ export default function BengaliPage() {
             </h1>
 
             <p className="mt-5 max-w-xl text-left text-base leading-7 text-zinc-300 sm:text-lg">
-              Imotara নিঃশব্দে শোনে, কোমলভাবে মনে রাখে এবং আপনার আবেগের
-              প্যাটার্ন আপনাকে ফিরিয়ে দেয় — কোনো বিচার ছাড়াই, আপনার
+              Imotara নিঃশব্দে শোনে, কোমলভাবে মনে রাখে এবং তোমার আবেগের
+              প্যাটার্ন তোমাকে ফিরিয়ে দেয় — কোনো বিচার ছাড়াই, তোমার
               গোপনীয়তার গভীর সম্মানের সাথে।
             </p>
 
@@ -97,23 +97,23 @@ export default function BengaliPage() {
                 <Link
                   href="/chat"
                   className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-gradient-to-r from-indigo-500 via-sky-500 to-emerald-400 px-6 py-3 text-sm font-medium text-white shadow-lg shadow-sky-900/40 transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-indigo-400/70"
-                  aria-label="Imotara-র সাথে চ্যাট শুরু করুন"
+                  aria-label="Imotara-র সাথে চ্যাট শুরু করো"
                 >
-                  <span>শুরু করুন</span>
+                  <span>শুরু করো</span>
                   <span className="text-xs opacity-80">/chat</span>
                 </Link>
 
                 <Link
                   href="/history"
                   className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-medium text-zinc-100 shadow-sm transition hover:bg-white/10"
-                  aria-label="আপনার আবেগ ইতিহাস দেখুন"
+                  aria-label="তোমার আবেগ ইতিহাস দেখো"
                 >
-                  <span>ইতিহাস দেখুন</span>
+                  <span>ইতিহাস দেখো</span>
                 </Link>
               </div>
 
               <p className="max-w-sm text-xs text-zinc-400">
-                ডিফল্টে লোকাল-ফার্স্ট। আপনার কথাগুলো এই ব্রাউজারেই সংরক্ষিত।
+                ডিফল্টে লোকাল-ফার্স্ট। তোমার কথাগুলো এই ব্রাউজারেই সংরক্ষিত।
               </p>
             </div>
           </div>
@@ -125,14 +125,14 @@ export default function BengaliPage() {
                 চ্যাট
               </h2>
               <p className="mt-2 text-sm text-zinc-300">
-                যেকোনো কিছু শেয়ার করুন — Imotara একটি সহজ, ব্যক্তিগত চ্যাটে
+                যেকোনো কিছু শেয়ার করো — Imotara একটি সহজ, ব্যক্তিগত চ্যাটে
                 কোমল ও প্রাসঙ্গিক সাড়া দেয়।
               </p>
               <Link
                 href="/chat"
                 className="mt-3 inline-block text-[11px] font-medium text-sky-300 underline-offset-2 hover:underline"
               >
-                চ্যাট খুলুন →
+                চ্যাট খোলো →
               </Link>
             </div>
 
@@ -141,14 +141,14 @@ export default function BengaliPage() {
                 আবেগ ইতিহাস
               </h2>
               <p className="mt-2 text-sm text-zinc-300">
-                একটি শান্ত টাইমলাইন ও মিনি-ভিজ্যুয়ালাইজেশনের সাথে দেখুন
-                দিন ও সপ্তাহ ধরে আপনার অনুভূতি কীভাবে পরিবর্তিত হয়।
+                একটি শান্ত টাইমলাইন ও মিনি-ভিজ্যুয়ালাইজেশনের সাথে দেখো
+                দিন ও সপ্তাহ ধরে তোমার অনুভূতি কীভাবে পরিবর্তিত হয়।
               </p>
               <Link
                 href="/history"
                 className="mt-3 inline-block text-[11px] font-medium text-emerald-300 underline-offset-2 hover:underline"
               >
-                ইতিহাস দেখুন →
+                ইতিহাস দেখো →
               </Link>
             </div>
 
@@ -158,7 +158,7 @@ export default function BengaliPage() {
               </h2>
               <p className="mt-2 text-sm text-zinc-300">
                 কোনো বিজ্ঞাপন নেই। কোনো নজরদারি নেই। ডিফল্টে ডিভাইসে —
-                দূরবর্তী বিশ্লেষণ শুধুমাত্র আপনার সম্মতিতে।
+                দূরবর্তী বিশ্লেষণ শুধুমাত্র তোমার সম্মতিতে।
               </p>
             </div>
           </div>
@@ -175,7 +175,7 @@ export default function BengaliPage() {
               </li>
               <li className="flex items-start gap-2">
                 <span className="mt-0.5 text-emerald-300">◆</span>
-                <span>সাধারণ চ্যাটবট নয় — ইতিহাস ও টাইমলাইনের সাথে সময়ের সাথে আপনার প্যাটার্ন প্রতিফলিত করে।</span>
+                <span>সাধারণ চ্যাটবট নয় — ইতিহাস ও টাইমলাইনের সাথে সময়ের সাথে তোমার প্যাটার্ন প্রতিফলিত করে।</span>
               </li>
               <li className="flex items-start gap-2">
                 <span className="mt-0.5 text-indigo-300">◆</span>
@@ -187,10 +187,10 @@ export default function BengaliPage() {
           {/* App download */}
           <div className="imotara-glass-soft px-5 py-6 sm:px-8">
             <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-zinc-500">
-              অ্যাপ ডাউনলোড করুন
+              অ্যাপ ডাউনলোড করো
             </p>
             <p className="mt-1.5 text-sm text-zinc-300">
-              Imotara সাথে নিয়ে যান — ভয়েস ইনপুট, অফলাইন সাপোর্ট এবং
+              Imotara সাথে নিয়ে যাও — ভয়েস ইনপুট, অফলাইন সাপোর্ট এবং
               মোবাইলে মুড ট্রেন্ড।
             </p>
             <div className="mt-4 flex flex-wrap gap-3">
@@ -198,7 +198,7 @@ export default function BengaliPage() {
                 href="https://play.google.com/store/apps/details?id=com.imotara.imotara"
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label="Google Play-তে Imotara ডাউনলোড করুন"
+                aria-label="Google Play-তে Imotara ডাউনলোড করো"
                 className="group flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 transition hover:border-white/20 hover:bg-white/10"
               >
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-700/60 to-sky-700/60 text-emerald-200 shadow-sm">
@@ -216,7 +216,7 @@ export default function BengaliPage() {
                 href="https://apps.apple.com/in/app/imotara/id6756697569"
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label="App Store-এ Imotara ডাউনলোড করুন"
+                aria-label="App Store-এ Imotara ডাউনলোড করো"
                 className="group flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 transition hover:border-white/20 hover:bg-white/10"
               >
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-zinc-700 to-zinc-800 text-zinc-200 shadow-sm">
@@ -248,7 +248,7 @@ export default function BengaliPage() {
 
           {/* Language switcher */}
           <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-500">
-            <span>ভাষা পরিবর্তন করুন:</span>
+            <span>ভাষা পরিবর্তন করো:</span>
             <Link href="/" className="text-zinc-400 underline-offset-2 hover:text-zinc-200 hover:underline">English</Link>
             <Link href="/hi" className="text-zinc-400 underline-offset-2 hover:text-zinc-200 hover:underline">हिंदी</Link>
             <Link href="/ta" className="text-zinc-400 underline-offset-2 hover:text-zinc-200 hover:underline">தமிழ்</Link>

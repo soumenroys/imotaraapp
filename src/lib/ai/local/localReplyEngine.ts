@@ -879,13 +879,13 @@ function extractSituationalPerson(message: string, language: string): PersonLabe
 }
 
 const PERSON_DISPLAY: Record<PersonLabel, Partial<Record<string, string>>> = {
-    boss:    { en: "boss", hi: "boss", bn: "boss", mr: "boss", ta: "boss", te: "boss", gu: "boss", pa: "boss", kn: "boss", ml: "boss", or: "boss", ur: "boss", zh: "上司", es: "jefe", ar: "مديرك", fr: "ton chef", pt: "chefe", ru: "начальника", id: "atasan", de: "Chef" },
-    mom:     { en: "mom", hi: "maa", bn: "ma", mr: "aai", ta: "amma", te: "amma", gu: "maa", pa: "maa", kn: "amma", ml: "amma", or: "maa", ur: "ammi", zh: "妈妈", es: "mamá", ar: "أمك", fr: "ta mère", pt: "mãe", ru: "маму", id: "ibu", de: "Mutter" },
-    dad:     { en: "dad", hi: "papa", bn: "baba", mr: "baba", ta: "appa", te: "nanna", gu: "papa", pa: "papa", kn: "appa", ml: "achan", or: "baba", ur: "abbu", zh: "爸爸", es: "papá", ar: "أبوك", fr: "ton père", pt: "pai", ru: "папу", id: "ayah", de: "Vater" },
-    friend:  { en: "friend", hi: "dost", bn: "bondhu", mr: "mitra", ta: "nanban", te: "sneham", gu: "dost", pa: "yaar", kn: "geleya", ml: "koottukar", or: "bhandhu", ur: "dost", zh: "朋友", es: "amigo", ar: "صديقك", fr: "ton ami", pt: "amigo", ru: "друга", id: "teman", de: "Freund" },
-    partner: { en: "partner", hi: "saathi", bn: "saathi", mr: "saathi", ta: "kaadhalar", te: "partner", gu: "saathi", pa: "saathi", kn: "partner", ml: "partner", or: "saathi", ur: "saathi", zh: "伴侣", es: "pareja", ar: "شريكك", fr: "ton partenaire", pt: "parceiro", ru: "партнёра", id: "pasangan", de: "Partner" },
-    sibling: { en: "sibling", hi: "bhai/behen", bn: "dada/didi", mr: "bhai/tai", ta: "anna/akka", te: "anna/akka", gu: "bhai/ben", pa: "veer/bhain", kn: "anna/akka", ml: "chettan/chechi", or: "bhai/didi", ur: "bhai/behen", zh: "兄弟/姐妹", es: "hermano", ar: "أخوك", fr: "ton frère/ta sœur", pt: "irmão", ru: "брата/сестру", id: "saudara", de: "Geschwister" },
-    teacher: { en: "teacher", hi: "teacher", bn: "shikkhok", mr: "sir/madam", ta: "teacher", te: "teacher", gu: "teacher", pa: "teacher", kn: "teacher", ml: "teacher", or: "teacher", ur: "ustaad", zh: "老师", es: "maestro", ar: "معلمك", fr: "ton professeur", pt: "professor", ru: "учителя", id: "guru", de: "Lehrer" },
+    boss:    { en: "boss", hi: "boss", bn: "boss", mr: "boss", ta: "boss", te: "boss", gu: "boss", pa: "boss", kn: "boss", ml: "boss", or: "boss", ur: "boss", zh: "上司", es: "jefe", ar: "مديرك", fr: "votre chef", pt: "chefe", ru: "начальника", id: "atasan", de: "Chef" },
+    mom:     { en: "mom", hi: "maa", bn: "ma", mr: "aai", ta: "amma", te: "amma", gu: "maa", pa: "maa", kn: "amma", ml: "amma", or: "maa", ur: "ammi", zh: "妈妈", es: "mamá", ar: "أمك", fr: "votre mère", pt: "mãe", ru: "маму", id: "ibu", de: "Mutter" },
+    dad:     { en: "dad", hi: "papa", bn: "baba", mr: "baba", ta: "appa", te: "nanna", gu: "papa", pa: "papa", kn: "appa", ml: "achan", or: "baba", ur: "abbu", zh: "爸爸", es: "papá", ar: "أبوك", fr: "votre père", pt: "pai", ru: "папу", id: "ayah", de: "Vater" },
+    friend:  { en: "friend", hi: "dost", bn: "bondhu", mr: "mitra", ta: "nanban", te: "sneham", gu: "dost", pa: "yaar", kn: "geleya", ml: "koottukar", or: "bhandhu", ur: "dost", zh: "朋友", es: "amigo", ar: "صديقك", fr: "votre ami", pt: "amigo", ru: "друга", id: "teman", de: "Freund" },
+    partner: { en: "partner", hi: "saathi", bn: "saathi", mr: "saathi", ta: "kaadhalar", te: "partner", gu: "saathi", pa: "saathi", kn: "partner", ml: "partner", or: "saathi", ur: "saathi", zh: "伴侣", es: "pareja", ar: "شريكك", fr: "votre partenaire", pt: "parceiro", ru: "партнёра", id: "pasangan", de: "Partner" },
+    sibling: { en: "sibling", hi: "bhai/behen", bn: "dada/didi", mr: "bhai/tai", ta: "anna/akka", te: "anna/akka", gu: "bhai/ben", pa: "veer/bhain", kn: "anna/akka", ml: "chettan/chechi", or: "bhai/didi", ur: "bhai/behen", zh: "兄弟/姐妹", es: "hermano", ar: "أخوك", fr: "votre frère/votre sœur", pt: "irmão", ru: "брата/сестру", id: "saudara", de: "Geschwister" },
+    teacher: { en: "teacher", hi: "teacher", bn: "shikkhok", mr: "sir/madam", ta: "teacher", te: "teacher", gu: "teacher", pa: "teacher", kn: "teacher", ml: "teacher", or: "teacher", ur: "ustaad", zh: "老师", es: "maestro", ar: "معلمك", fr: "votre professeur", pt: "professor", ru: "учителя", id: "guru", de: "Lehrer" },
 };
 
 function buildSituationalBridge(label: PersonLabel, language: string): string {
@@ -903,7 +903,7 @@ function buildSituationalBridge(label: PersonLabel, language: string): string {
         ml: (p) => `${p} ee vishayathil ennaa anubhavappedunnathu kaavinam?`,
         or: (p) => `${p} sambandhe je chal ri achhi temana ki tame sabse kashta anubhava karila?`,
         ur: (p) => `${p} ke maamelay mein jo chal raha hai — usme kya sabse bhaari laga?`,
-        zh: (p) => `和${p}的情况中，什么让你觉得最难？`,
+        zh: (p) => `和${p}的情况中，什么让您觉得最难？`,
         es: (p) => `¿Qué ha sido lo más difícil de la situación con tu ${p}?`,
         ar: (p) => `ما الذي كان أصعب شيء في الموقف مع ${p}؟`,
         fr: (p) => `Qu'est-ce qui a été le plus difficile dans la situation avec ${p} ?`,
@@ -961,8 +961,8 @@ const CASUAL_REPLIES: Partial<Record<LocalLanguage, string[]>> = {
         "হ্যালো! Imotara তোমার পাশে আছে — যখনই কথা বলতে চাও।",
     ],
     mr: [
-        "मी इथे आहे — मनात जे असेल ते सांग।",
-        "हाय! मी Imotara आहे — कधीही मन मोकळं कर।",
+        "मी इथे आहे — मनात जे असेल ते सांगा।",
+        "हाय! मी Imotara आहे — कधीही मन मोकळं करा।",
     ],
     ta: [
         "நான் இங்கே இருக்கிறேன் — மனதில் உள்ளதை பகிர்ந்து கொள்ளுங்கள்.",
@@ -998,7 +998,7 @@ const CASUAL_REPLIES: Partial<Record<LocalLanguage, string[]>> = {
     ],
     zh: [
         "我在这里 — 随时可以分享心里的事。",
-        "你好！Imotara 陪伴着你 — 有什么想聊的都可以说。",
+        "您好！Imotara 陪伴着您 — 有什么想聊的都可以说。",
     ],
     es: [
         "Aquí estoy — cuéntame lo que tengas en mente.",
@@ -1009,15 +1009,15 @@ const CASUAL_REPLIES: Partial<Record<LocalLanguage, string[]>> = {
         "مرحباً! أنا Imotara — متاح دائماً للاستماع.",
     ],
     fr: [
-        "Je suis là — parle-moi de ce qui te pèse.",
-        "Bonjour ! Je suis Imotara — prêt à t'écouter quand tu veux.",
+        "Je suis là — parlez-moi de ce qui vous pèse.",
+        "Bonjour ! Je suis Imotara — prêt à vous écouter quand vous voulez.",
     ],
     pt: [
         "Estou aqui — compartilha o que está na tua mente.",
         "Olá! Sou o Imotara — sempre disponível para te ouvir.",
     ],
     ru: [
-        "Я здесь — расскажи, что у тебя на душе.",
+        "Я здесь — расскажите, что у вас на душе.",
         "Привет! Я Imotara — всегда готов выслушать.",
     ],
     id: [
@@ -1318,17 +1318,17 @@ export function buildLocalReply(
         if (isCorrection || isVagueReply) return null;
         if (isTopicRecurring && keyTopic) {
             return pick([
-                `${keyTopic} பத்தி திரும்பத் திரும்ப வருது — அது உனக்கு மிகவும் முக்கியம்னு தெரியுது.`,
+                `${keyTopic} பத்தி திரும்பத் திரும்ப வருது — அது உங்களுக்கு மிகவும் முக்கியம்னு தெரியுது.`,
                 `நாம ${keyTopic} கிட்ட திரும்பி வர்றோம். அதை கொஞ்சம் கவனிக்கணும்.`,
                 `${keyTopic.charAt(0).toUpperCase() + keyTopic.slice(1)} இப்போ பல தடவை வந்துச்சு — அது clearly ஏதோ சொல்றது.`,
             ], seed >>> 14);
         }
         if (isEmotionPersisting) {
             return pick([
-                `இது நம்ம முழு பேச்சிலயும் உன்னோட இருந்துச்சு — இது கடந்துபோற உணர்வு இல்லை.`,
+                `இது நம்ம முழு பேச்சிலயும் உங்களோட இருந்துச்சு — இது கடந்துபோற உணர்வு இல்லை.`,
                 `நாம் இதனோட நீண்ட நேரம் உட்கார்ந்திருக்கோம். அதுவே ஏதோ சொல்றது.`,
                 `இது அவ்வளவா மாறல்னு பாக்கிறேன் — இப்படிப்பட்ட விஷயத்துக்கு வேகமா பதில் சொல்ல முடியாது.`,
-                `நீ இதை முழு பேச்சிலயும் சுமந்து வந்தே. அது உண்மை.`,
+                `நீங்க இதை முழு பேச்சிலயும் சுமந்து வந்தீங்க. அது உண்மை.`,
             ], seed >>> 14);
         }
         if (isEmotionShifted) {
@@ -1340,13 +1340,13 @@ export function buildLocalReply(
             };
             const desc = shiftDescTa[signal] ?? "வேற மாதிரி";
             return pick([
-                `இப்போ ஏதோ மாறுச்சு — நீ கொஞ்ச நேரத்துக்கு முன்னாடி இருந்ததை விட ${desc} தெரியுது.`,
+                `இப்போ ஏதோ மாறுச்சு — நீங்க கொஞ்ச நேரத்துக்கு முன்னாடி இருந்ததை விட ${desc} தெரியுது.`,
                 `அது ${desc} கிட்ட போச்சு. நான் அதை புரிஞ்சுக்க விரும்றேன்.`,
             ], seed >>> 14);
         }
         if (isDeepConversation && (seed >>> 14) % 4 === 0) {
             return pick([
-                `நீ இன்னைக்கு ரொம்ப விஷயங்களை share பண்ணினே — நான் அதை லேசா எடுக்கல.`,
+                `நீங்க இன்னைக்கு ரொம்ப விஷயங்களை share பண்ணீங்க — நான் அதை லேசா எடுக்கல.`,
                 `நாம் நிறைய விஷயங்களை ஒன்னா கடந்தோம். நான் இன்னும் முழுமையா இங்க இருக்கேன்.`,
             ], seed >>> 14);
         }
@@ -1358,17 +1358,17 @@ export function buildLocalReply(
         if (isCorrection || isVagueReply) return null;
         if (isTopicRecurring && keyTopic) {
             return pick([
-                `${keyTopic} విషయం మళ్ళీ మళ్ళీ వస్తోంది — అది నీకు నిజంగా ముఖ్యమని తెలుస్తోంది.`,
+                `${keyTopic} విషయం మళ్ళీ మళ్ళీ వస్తోంది — అది మీకు నిజంగా ముఖ్యమని తెలుస్తోంది.`,
                 `మనం ${keyTopic} దగ్గరికి మళ్ళీ మళ్ళీ వస్తున్నాం. దానిపై కొంచెం దృష్టి పెట్టాలి.`,
                 `${keyTopic.charAt(0).toUpperCase() + keyTopic.slice(1)} ఇప్పటికే చాలాసార్లు వచ్చింది — అది clearly ఏదో చెప్తోంది.`,
             ], seed >>> 14);
         }
         if (isEmotionPersisting) {
             return pick([
-                `ఇది మన మొత్తం మాటల్లో నీతో ఉంది — ఇది కేవలం గడిచిపోయే feeling కాదు.`,
+                `ఇది మన మొత్తం మాటల్లో మీతో ఉంది — ఇది కేవలం గడిచిపోయే feeling కాదు.`,
                 `మనం చాలాసేపు దీనితో పాటు కూర్చున్నాం. అది తనే ఏదో చెప్తోంది.`,
                 `ఇది పెద్దగా shift కాలేదని చూస్తున్నాను — ఇలాంటి విషయానికి తొందర సమాధానం సరికాదు.`,
-                `నువ్వు ఇది మొత్తం సంభాషణలో భరిస్తున్నావు. అది నిజం.`,
+                `మీరు ఇది మొత్తం సంభాషణలో భరిస్తున్నారు. అది నిజం.`,
             ], seed >>> 14);
         }
         if (isEmotionShifted) {
@@ -1380,13 +1380,13 @@ export function buildLocalReply(
             };
             const desc = shiftDescTe[signal] ?? "వేరేగా";
             return pick([
-                `ఇప్పుడు ఏదో మారింది — నువ్వు కొంత సమయం క్రితం కంటే ${desc} అనిపిస్తున్నావు.`,
+                `ఇప్పుడు ఏదో మారింది — మీరు కొంత సమయం క్రితం కంటే ${desc} అనిపిస్తున్నారు.`,
                 `అది ${desc} వైపు వెళ్ళింది. నేను అది అర్థం చేసుకోవాలనుకుంటున్నాను.`,
             ], seed >>> 14);
         }
         if (isDeepConversation && (seed >>> 14) % 4 === 0) {
             return pick([
-                `నువ్వు ఈరోజు చాలా share చేశావు — నేను దానిని తేలికగా తీసుకోవడం లేదు.`,
+                `మీరు ఈరోజు చాలా share చేశారు — నేను దానిని తేలికగా తీసుకోవడం లేదు.`,
                 `మనం చాలా విషయాలు కలిసి కవర్ చేశాం. నేను ఇంకా పూర్తిగా ఇక్కడ ఉన్నాను.`,
             ], seed >>> 14);
         }
@@ -1438,17 +1438,17 @@ export function buildLocalReply(
         if (isCorrection || isVagueReply) return null;
         if (isTopicRecurring && keyTopic) {
             return pick([
-                `${keyTopic} ਦੀ ਗੱਲ ਵਾਰ ਵਾਰ ਆ ਰਹੀ ਹੈ — ਇਹ ਦੱਸਦਾ ਹੈ ਕਿ ਇਹ ਤੇਰੇ ਲਈ ਸੱਚ ਵਿੱਚ ਮਾਇਨੇ ਰੱਖਦਾ ਹੈ।`,
+                `${keyTopic} ਦੀ ਗੱਲ ਵਾਰ ਵਾਰ ਆ ਰਹੀ ਹੈ — ਇਹ ਦੱਸਦਾ ਹੈ ਕਿ ਇਹ ਤੁਹਾਡੇ ਲਈ ਸੱਚ ਵਿੱਚ ਮਾਇਨੇ ਰੱਖਦਾ ਹੈ।`,
                 `ਅਸੀਂ ${keyTopic} 'ਤੇ ਵਾਰ ਵਾਰ ਵਾਪਸ ਆ ਰਹੇ ਹਾਂ। ਇਸ 'ਤੇ ਥੋੜਾ ਧਿਆਨ ਦੇਣਾ ਚਾਹੀਦਾ ਹੈ।`,
                 `${keyTopic.charAt(0).toUpperCase() + keyTopic.slice(1)} ਅੱਜ ਕਈ ਵਾਰ ਆਇਆ ਹੈ — ਇਹ clearly ਕੁਝ ਕਹਿ ਰਿਹਾ ਹੈ।`,
             ], seed >>> 14);
         }
         if (isEmotionPersisting) {
             return pick([
-                `ਇਹ ਸਾਡੀ ਪੂਰੀ ਗੱਲਬਾਤ ਵਿੱਚ ਤੇਰੇ ਨਾਲ ਰਿਹਾ — ਇਹ ਸਿਰਫ਼ ਲੰਘਣ ਵਾਲੀ ਭਾਵਨਾ ਨਹੀਂ ਹੈ।`,
+                `ਇਹ ਸਾਡੀ ਪੂਰੀ ਗੱਲਬਾਤ ਵਿੱਚ ਤੁਹਾਡੇ ਨਾਲ ਰਿਹਾ — ਇਹ ਸਿਰਫ਼ ਲੰਘਣ ਵਾਲੀ ਭਾਵਨਾ ਨਹੀਂ ਹੈ।`,
                 `ਅਸੀਂ ਕਾਫੀ ਸਮਾਂ ਇਸ ਦੇ ਨਾਲ ਬੈਠੇ ਹਾਂ। ਇਹ ਆਪ ਹੀ ਕੁਝ ਕਹਿੰਦਾ ਹੈ।`,
                 `ਮੈਂ ਦੇਖ ਰਿਹਾ ਹਾਂ ਇਹ ਜ਼ਿਆਦਾ shift ਨਹੀਂ ਹੋਇਆ — ਅਜਿਹੀ ਚੀਜ਼ ਨੂੰ ਜਲਦੀ ਜਵਾਬ ਨਹੀਂ ਮਿਲਦਾ।`,
-                `ਤੂੰ ਇਹ ਪੂਰੀ ਗੱਲਬਾਤ ਵਿੱਚ ਚੁੱਕ ਕੇ ਚੱਲਿਆ। ਇਹ ਸੱਚ ਹੈ।`,
+                `ਤੁਸੀਂ ਇਹ ਪੂਰੀ ਗੱਲਬਾਤ ਵਿੱਚ ਚੁੱਕ ਕੇ ਚੱਲੇ ਹੋ। ਇਹ ਸੱਚ ਹੈ।`,
             ], seed >>> 14);
         }
         if (isEmotionShifted) {
@@ -1460,13 +1460,13 @@ export function buildLocalReply(
             };
             const desc = shiftDescPa[signal] ?? "ਵੱਖਰੇ";
             return pick([
-                `ਹੁਣੇ ਕੁਝ shift ਹੋਇਆ — ਤੂੰ ਪਹਿਲਾਂ ਨਾਲੋਂ ${desc} ਲੱਗ ਰਿਹਾ ਹੈ।`,
+                `ਹੁਣੇ ਕੁਝ shift ਹੋਇਆ — ਤੁਸੀਂ ਪਹਿਲਾਂ ਨਾਲੋਂ ${desc} ਲੱਗ ਰਹੇ ਹੋ।`,
                 `ਉਹ ${desc} ਵੱਲ ਗਿਆ। ਮੈਂ ਇਹ ਸਮਝਣਾ ਚਾਹੁੰਦਾ ਹਾਂ।`,
             ], seed >>> 14);
         }
         if (isDeepConversation && (seed >>> 14) % 4 === 0) {
             return pick([
-                `ਤੂੰ ਅੱਜ ਬਹੁਤ ਕੁਝ share ਕੀਤਾ — ਮੈਂ ਇਸਨੂੰ ਹਲਕਾ ਨਹੀਂ ਲੈ ਰਿਹਾ।`,
+                `ਤੁਸੀਂ ਅੱਜ ਬਹੁਤ ਕੁਝ share ਕੀਤਾ — ਮੈਂ ਇਸਨੂੰ ਹਲਕਾ ਨਹੀਂ ਲੈ ਰਿਹਾ।`,
                 `ਅਸੀਂ ਬਹੁਤ ਕੁਝ ਮਿਲ ਕੇ ਲੰਘਿਆ ਹੈ। ਮੈਂ ਅਜੇ ਵੀ ਪੂਰੀ ਤਰ੍ਹਾਂ ਇੱਥੇ ਹਾਂ।`,
             ], seed >>> 14);
         }
@@ -1568,7 +1568,7 @@ export function buildLocalReply(
                 `ଏହା ଆମ ସମ୍ପୂର୍ଣ ବାର୍ତ୍ତାଳାପରେ ତୁମ ସହ ଥିଲା — ଏହା ଶୁଧୁ ଚାଲୁଥିବା ଭାବ ନୁହେଁ।`,
                 `ଆମେ ଏ ସହ ଅନେକ ସମୟ ବସିଛୁ। ଏହା ନିଜେ କିଛି କହୁଛି।`,
                 `ଏହା ଅଧିକ shift ହୋଇ ନାହିଁ ବୋଲି ଦେଖୁଛି — ଏ ପ୍ରକାର ବିଷୟ ତ୍ୱରିତ ଉତ୍ତର ପ୍ରାପ୍ୟ ନୁହଁ।`,
-                `ତୁମ ଏ ସମ୍ପୂର୍ଣ ଆଲୋଚଣାରେ ଏହା ଧରି ଚାଲିଛ। ଏହା ସତ।`,
+                `ତୁମେ ଏ ସମ୍ପୂର୍ଣ୍ଣ ଆଲୋଚନାରେ ଏହା ଧରି ଚାଲିଛ। ଏହା ସତ।`,
             ], seed >>> 14);
         }
         if (isEmotionShifted) {
@@ -1580,13 +1580,13 @@ export function buildLocalReply(
             };
             const desc = shiftDescOr[signal] ?? "ଅଲଗା";
             return pick([
-                `ଏବେ କିଛି ବଦଳି ଗଲା — ତୁମ ଆଗ ତୁଳନାରେ ${desc} ଲାଗୁଛ।`,
+                `ଏବେ କିଛି ବଦଳି ଗଲା — ତୁମେ ଆଗ ତୁଳନାରେ ${desc} ଲାଗୁଛ।`,
                 `ସେ ${desc} ଆଡ଼କୁ ଗଲା। ମୁଁ ତାହା ବୁଝିବାକୁ ଚାହୁଁ।`,
             ], seed >>> 14);
         }
         if (isDeepConversation && (seed >>> 14) % 4 === 0) {
             return pick([
-                `ଆଜ ତୁମ ଅନେକ ଭାଗ share କଲ — ମୁଁ ତାହାକୁ ହାଲ୍କାରେ ନେଉ ନାହିଁ।`,
+                `ଆଜି ତୁମେ ଅନେକ କିଛି share କଲ — ମୁଁ ତାହାକୁ ହାଲ୍କାରେ ନେଉ ନାହିଁ।`,
                 `ଆମେ ଅନେକ ବିଷୟ ଏକ ସାଥ ଅତିକ୍ରମ କଲୁ। ମୁଁ ଏବ ମଧ୍ୟ ସମ୍ପୂର୍ଣ ଭାବରେ ଏଠି ଅଛି।`,
             ], seed >>> 14);
         }
@@ -1638,7 +1638,7 @@ export function buildLocalReply(
         if (isCorrection || isVagueReply) return null;
         if (isTopicRecurring && keyTopic) {
             return pick([
-                `${keyTopic}这个话题一直反复出现——这说明它对你来说真的很重要。`,
+                `${keyTopic}这个话题一直反复出现——这说明它对您来说真的很重要。`,
                 `我们不断回到${keyTopic}这个话题上。这值得多注意一下。`,
                 `${keyTopic.charAt(0).toUpperCase() + keyTopic.slice(1)}今天已经提到好几次了——这显然在说明什么。`,
             ], seed >>> 14);
@@ -1648,7 +1648,7 @@ export function buildLocalReply(
                 `这个情绪贯穿了我们整个对话——这不只是一时的感受。`,
                 `我们已经在这里一起待了很久了。这本身就说明了一些事情。`,
                 `我注意到这个情绪没怎么变化——这样的事需要的不只是一个快速的答案。`,
-                `你整个对话都带着这份感受。这是真实的。`,
+                `您整个对话都带着这份感受。这是真实的。`,
             ], seed >>> 14);
         }
         if (isEmotionShifted) {
@@ -1660,13 +1660,13 @@ export function buildLocalReply(
             };
             const desc = shiftDescZh[signal] ?? "不一样";
             return pick([
-                `现在有些什么变了——你听起来比刚才${desc}。`,
-                `那个情绪变${desc}了。我想确认我跟上你了。`,
+                `现在有些什么变了——您听起来比刚才${desc}。`,
+                `那个情绪变${desc}了。我想确认我跟上您了。`,
             ], seed >>> 14);
         }
         if (isDeepConversation && (seed >>> 14) % 4 === 0) {
             return pick([
-                `你今天分享了很多——我没有轻视这些。`,
+                `您今天分享了很多——我没有轻视这些。`,
                 `我们一起走过了很多。我还在，完全在场。`,
             ], seed >>> 14);
         }
@@ -1758,17 +1758,17 @@ export function buildLocalReply(
         if (isCorrection || isVagueReply) return null;
         if (isTopicRecurring && keyTopic) {
             return pick([
-                `Le sujet de ${keyTopic} revient sans cesse — cela me dit que c'est vraiment important pour toi.`,
+                `Le sujet de ${keyTopic} revient sans cesse — cela me dit que c'est vraiment important pour vous.`,
                 `On revient continuellement à ${keyTopic}. C'est quelque chose qui mérite attention.`,
                 `${keyTopic.charAt(0).toUpperCase() + keyTopic.slice(1)} est revenu plusieurs fois aujourd'hui — c'est clairement en train de dire quelque chose.`,
             ], seed >>> 14);
         }
         if (isEmotionPersisting) {
             return pick([
-                `Cela t'a accompagné tout au long de notre conversation — ce n'est pas juste un sentiment passager.`,
+                `Cela vous a accompagné tout au long de notre conversation — ce n'est pas juste un sentiment passager.`,
                 `Nous sommes assis avec ça ensemble depuis un moment. Ça dit quelque chose en soi.`,
                 `Je remarque que ça n'a pas beaucoup changé — ce genre de chose mérite plus qu'une réponse rapide.`,
-                `Tu portes ça depuis tout le début de notre conversation. C'est réel.`,
+                `Vous portez ça depuis tout le début de notre conversation. C'est réel.`,
             ], seed >>> 14);
         }
         if (isEmotionShifted) {
@@ -1780,13 +1780,13 @@ export function buildLocalReply(
             };
             const desc = shiftDescFr[signal] ?? "différent";
             return pick([
-                `Quelque chose a changé là — tu sembles ${desc} qu'il y a un instant.`,
-                `Ça a bougé vers quelque chose de ${desc}. Je veux m'assurer d'être avec toi là-dedans.`,
+                `Quelque chose a changé là — vous semblez ${desc} qu'il y a un instant.`,
+                `Ça a bougé vers quelque chose de ${desc}. Je veux m'assurer d'être avec vous là-dedans.`,
             ], seed >>> 14);
         }
         if (isDeepConversation && (seed >>> 14) % 4 === 0) {
             return pick([
-                `Tu as beaucoup partagé aujourd'hui — je ne le prends pas à la légère.`,
+                `Vous avez beaucoup partagé aujourd'hui — je ne le prends pas à la légère.`,
                 `Nous avons parcouru beaucoup de chemin ensemble. Je suis encore là, entièrement.`,
             ], seed >>> 14);
         }
@@ -1838,17 +1838,17 @@ export function buildLocalReply(
         if (isCorrection || isVagueReply) return null;
         if (isTopicRecurring && keyTopic) {
             return pick([
-                `Тема ${keyTopic} снова и снова возвращается — это говорит о том, что она действительно важна для тебя.`,
+                `Тема ${keyTopic} снова и снова возвращается — это говорит о том, что она действительно важна для вас.`,
                 `Мы постоянно возвращаемся к ${keyTopic}. Стоит обратить на это внимание.`,
                 `${keyTopic.charAt(0).toUpperCase() + keyTopic.slice(1)} сегодня уже несколько раз всплыло — очевидно, это что-то означает.`,
             ], seed >>> 14);
         }
         if (isEmotionPersisting) {
             return pick([
-                `Это было с тобой на протяжении всего нашего разговора — это не просто мимолётное чувство.`,
+                `Это было с вами на протяжении всего нашего разговора — это не просто мимолётное чувство.`,
                 `Мы уже некоторое время сидим с этим вместе. Само по себе это о чём-то говорит.`,
                 `Я замечаю, что это почти не изменилось — такие вещи заслуживают большего, чем быстрый ответ.`,
-                `Ты нёс это через весь наш разговор. Это настоящее.`,
+                `Вы несли это через весь наш разговор. Это настоящее.`,
             ], seed >>> 14);
         }
         if (isEmotionShifted) {
@@ -1860,13 +1860,13 @@ export function buildLocalReply(
             };
             const desc = shiftDescRu[signal] ?? "иначе";
             return pick([
-                `Сейчас что-то изменилось — ты звучишь ${desc}, чем только что.`,
-                `Это ушло в сторону чего-то ${desc}. Я хочу убедиться, что иду рядом с тобой.`,
+                `Сейчас что-то изменилось — вы звучите ${desc}, чем только что.`,
+                `Это ушло в сторону чего-то ${desc}. Я хочу убедиться, что иду рядом с вами.`,
             ], seed >>> 14);
         }
         if (isDeepConversation && (seed >>> 14) % 4 === 0) {
             return pick([
-                `Ты поделился многим сегодня — я не воспринимаю это легкомысленно.`,
+                `Вы поделились многим сегодня — я не воспринимаю это легкомысленно.`,
                 `Мы прошли вместе немало. Я всё ещё здесь, полностью.`,
             ], seed >>> 14);
         }
@@ -2252,16 +2252,16 @@ export function buildLocalReply(
 
     const openersByToneTa: Record<LocalResponseTone, string[]> = {
         calm: [
-            `Naan un kooda irukken.`,
+            `Naan unga kooda irukken.`,
             `Idha konjam nidhana ma paakalam.`,
             `Sari. Idha mellaga eduthukalam.`,
-            `Naan un kooda irukken. Oru oru paguthiya paakalam.`,
+            `Naan unga kooda irukken. Oru oru paguthiya paakalam.`,
         ],
         supportive: [
-            `Naan un kooda irukken.`,
+            `Naan unga kooda irukken.`,
             `Naan ketkaren.`,
             `Sari — naan inga irukken.`,
-            `Nee sonnadhu nalladhu.`,
+            `Neenga sonnadhu nalladhu.`,
             `Purinjidhu.`,
         ],
         practical: [
@@ -2292,26 +2292,26 @@ export function buildLocalReply(
 
     const openersByToneTe: Record<LocalResponseTone, string[]> = {
         calm: [
-            `Nenu nee tho unnaanu.`,
+            `Nenu mee tho unnaanu.`,
             `Idi konchem mellaga chuddam.`,
             `Sare. Idi mellaga teesukundam.`,
-            `Nenu nee tho unnaanu. Oka oka bhaagam ga chuddam.`,
+            `Nenu mee tho unnaanu. Oka oka bhaagam ga chuddam.`,
         ],
         supportive: [
-            `Nenu nee tho unnaanu.`,
+            `Nenu mee tho unnaanu.`,
             `Nenu vintunnaanu.`,
             `Sare — nenu ikkade unnaanu.`,
-            `Nuvvu cheppadam manchidi.`,
+            `Meeru cheppadam manchidi.`,
             `Ardham ayyindi.`,
         ],
         practical: [
             `Sare. Idi clear ga chuddam.`,
             `Ardham ayyindi. Idi step by step teesukundam.`,
             `Idi konchem steady chesi mukhyamaina vishayam chuddam.`,
-            `Nenu nee tho unnaanu. Idi simple ga unchukundam.`,
+            `Nenu mee tho unnaanu. Idi simple ga unchukundam.`,
         ],
         coach: [
-            `Sare — nenu nee tho unnaanu. Mundu idi steady cheddam.`,
+            `Sare — nenu mee tho unnaanu. Mundu idi steady cheddam.`,
             `Ardham ayyindi. Idi step by step chuddam.`,
             `Konchem nidhana ga veldaam, footing pattukundam.`,
             `Nenu vintunnaanu. Oka oka bhaagam ga chuddam.`,
@@ -2319,11 +2319,11 @@ export function buildLocalReply(
         "gentle-humor": [
             `Sare — nenu ikkade unnaanu.`,
             `Hmm, nenu vintunnaanu.`,
-            `Ardham ayyindi. Nenu nee tho unnaanu.`,
+            `Ardham ayyindi. Nenu mee tho unnaanu.`,
             `Idi konchem light ga teesukundam — oka chinna step tho.`,
         ],
         direct: [
-            `Sare. Nenu nee tho unnaanu.`,
+            `Sare. Nenu mee tho unnaanu.`,
             `Idi direct ga chuddam.`,
             `Ardham ayyindi. Idi steady ga unchukundam.`,
             `Nenu vintunnaanu. Sutralu lekunda point ki veddam.`,
@@ -2550,18 +2550,18 @@ export function buildLocalReply(
         sad: [
             `Idhu romba vedanayaa irukku.`,
             `Indha maadhiri vali thane thane thedhi kidaikkaadhu.`,
-            `Nee idha vedutthukittu irukkaayaa, enna dukham.`,
+            `Neenga idha vedutthukittu irukkeengalaa, enna dukham.`,
             `Idhu nijamaa kashtam — konjam illai, romba.`,
-            `Nee feel panradhu romba natural.`,
-            `Nee idha deserve panna maattai.`,
+            `Neenga feel panradhu romba natural.`,
+            `Neenga idha deserve pannala.`,
         ],
         anxious: [
-            `Un manas romba vegama paravikalamma irukku.`,
+            `Unga manas romba vegama paravikalamma irukku.`,
             `Indha maadhiri pressure orey kashtam.`,
             `Ippadi irundha edge aa feel panna romba saadharanam.`,
             `Orey nerathula indha uncertainty teesukovadam kashtam.`,
             `Idhai pathi anxious aa irukka romba manidhana prathikiriyai.`,
-            `Un nervous system ondhira nijama nadhakkara visayathai pathi react pannudhu.`,
+            `Unga nervous system ondhira nijama nadhakkara visayathai pathi react pannudhu.`,
         ],
         angry: [
             `Indha koabam romba puriyudhu.`,
@@ -2573,25 +2573,25 @@ export function buildLocalReply(
         ],
         tired: [
             `Indha thezippu thookkathaal maatrum sari aagaadhu.`,
-            `Nee nalla kaalam dhara edhayum vaithu vandhai.`,
-            `Itho daiyaa energy kumayudhe — enna panna poruvai.`,
+            `Neenga nalla kaalam dhara edhayum vaithu vandheenga.`,
+            `Itho daiyaa energy kumayudhe — enna panna poreenga.`,
             `Indha maadhiri thalivam mella jama aagi oru saariley varudhu.`,
             `Indha visayatthal thezittu irukkam okay.`,
             `Idhu asala reethi thadaipattadhu, vaazhkaiyil thezippu maatrum illai.`,
         ],
         okay: [
-            `Konjam innum sollu.`,
-            `Enna nadakkudhu konjam solluva?`,
-            `Ippo unakku ullae romba weight aa irukkiradhu enna?`,
-            `Ippo un manasula mukkiyama irukkira vishayam enna?`,
+            `Konjam innum sollunga.`,
+            `Enna nadakkudhu konjam solreengalaa?`,
+            `Ippo ungalukku ullae romba weight aa irukkiradhu enna?`,
+            `Ippo unga manasula mukkiyama irukkira vishayam enna?`,
         ],
     };
 
     const carryValidationsTa = [
-        `Idhu ekhanum unnoduye irukku — enakku theriyudhu.`,
+        `Idhu ekhanum ungaloduye irukku — enakku theriyudhu.`,
         `Idhu innam settle aagala pola theriyudhu, adhu saradhaan.`,
-        `Nee innam indha nduile irukke, illaiya.`,
-        `Idhu unnai vidalai. Konjam nera idhuoduve irundiduvom.`,
+        `Neenga innam indha naduvile irukkeenga, illaiya.`,
+        `Idhu ungalai vidalai. Konjam nera idhuoduve irundiduvom.`,
         `Indha vishayathal oru vidam baar baar thirumbi varudhu.`,
     ];
 
@@ -2599,10 +2599,10 @@ export function buildLocalReply(
         sad: [
             `Idi nijamga chaala noppiga undi.`,
             `Ee rakamaina noppi tananukune thaggadu.`,
-            `Nuvvu idi vedutunnanduku naaku dukkhanga undi.`,
+            `Meeru idi vedutunnanduku naaku dukkhanga undi.`,
             `Idi nijamga kashtam — konjam kaadu, chaala.`,
-            `Nuvvu feel avutunnattu nijamgane artham avutondi.`,
-            `Nuvvu dee deserve cheyyadhu.`,
+            `Meeru feel avutunnattu nijamgane artham avutondi.`,
+            `Meeru dee deserve cheyyaledu.`,
         ],
         anxious: [
             `Manas chaala veganga parigettunnattu anipistundi.`,
@@ -2610,7 +2610,7 @@ export function buildLocalReply(
             `Ee saaye edge ga feel aavadaniki reason undi.`,
             `Okasaari inta uncertainty teesukovadam chaala kashtam.`,
             `Deenikosam anxious ga undadam chaala manavadam.`,
-            `Nee nervous system nijamayna vishayaaniki respond avutundi.`,
+            `Mee nervous system nijamayna vishayaaniki respond avutundi.`,
         ],
         angry: [
             `Ee kopam nijamga artham avutondi.`,
@@ -2622,26 +2622,26 @@ export function buildLocalReply(
         ],
         tired: [
             `Ee ayaasam nidra tho maatrame poledhu.`,
-            `Nuvvu chaala kaalam nundi chaala meeru moshteesaaredi.`,
+            `Meeru chaala kaalam nundi chaala moostunnaaru.`,
             `Inta load undaga energy thaggadanikee artham undi.`,
             `Ee tiredness mellaga perugutundi, apudu okkaasaari gelustundi.`,
             `Idani vaalla ayyipoyindu — adhi okay.`,
             `Idi nijamaina depletion, kevaalam nidra raakapovadam kaadu.`,
         ],
         okay: [
-            `Konchem inka cheppu.`,
-            `Em jarugutundo konchem chepthava?`,
-            `Ippudu nee lo ekkuvaga bharam ga anipistondi enti?`,
-            `Ippudu nee manasulo mukhyamaina vishayam enti?`,
+            `Konchem inka cheppandi.`,
+            `Em jarugutundo konchem chepthaaraa?`,
+            `Ippudu meelo ekkuvaga bharam ga anipistondi enti?`,
+            `Ippudu mee manasulo mukhyamaina vishayam enti?`,
         ],
     };
 
     const carryValidationsTe = [
-        `Idi ippudu kuda nee tho undi — naaku ardham avutondi.`,
+        `Idi ippudu kuda mee tho undi — naaku ardham avutondi.`,
         `Idi ippudu settle kaaledu ani anipistundi, adhi sahajanme.`,
-        `Nuvvu ippudu kuda idhi madhyalo unnav, kaadu aa?`,
-        `Idi nee vaadalaadaa. Inkaa konjam sepu deenitho uundama.`,
-        `Oka vidhanga idi nee daggara marchikochheenu.`,
+        `Meeru ippudu kuda idhi madhyalo unnaru, kaadu aa?`,
+        `Idi mimmalni vadaladu. Inkaa konjam sepu deenitho uundama.`,
+        `Oka vidhanga idi mee daggara marchikochheenu.`,
     ];
 
     const reflectLinesEn = [
@@ -2754,15 +2754,15 @@ export function buildLocalReply(
 
     const listeningOnlyExtrasTa = [
         `Ippovum idha figure out panna vendam.`,
-        `Naan engum poga matten. Venum pothu bol — zyada illai kammiya.`,
-        `Nee feel panra yellam feel pannalam — paravaillai.`,
+        `Naan engum poga matten. Venum pothu pesunga — zyada illai kammiya.`,
+        `Neenga feel panra yellam feel pannalam — paravaillai.`,
         `Idha neatly wrap up panna vendam illai.`,
     ];
 
     const listeningOnlyExtrasTe = [
         `Ippudu dhinni figure out cheyaalsina avasaram ledu.`,
-        `Nenu ikkade unnaanu. Yekkuva alleda kammu alleda cheppukundu.`,
-        `Nuvvu anni feel avvadam okay — tappu ledu.`,
+        `Nenu ikkade unnaanu. Yekkuva alleda kammu alleda cheppukondi.`,
+        `Meeru anni feel avvadam okay — tappu ledu.`,
         `Idi neat ga wrap up cheyyaalsina avasaram ledu.`,
     ];
 
@@ -2941,7 +2941,7 @@ export function buildLocalReply(
         ],
         supportive: [
             ``,
-            `Nee idhula thaniya illa.`,
+            `Neenga idhula thaniya illa.`,
             `Naan pakkathula irukken.`,
             `Idha mellaga eduthukalam.`,
         ],
@@ -2955,13 +2955,13 @@ export function buildLocalReply(
             ``,
             `Idha step by step paathukalam.`,
             `Next steady move ah kandupidikkalam.`,
-            `Nee ellathayum ore nerathula solve panna vendiyadhu illa.`,
+            `Neenga ellathayum ore nerathula solve panna vendiyadhu illa.`,
         ],
         "gentle-humor": [
             ``,
             `Idha konjam light aa gentle aa vechukkalam.`,
             `Avasaara illai — oru chinna step pothum.`,
-            `Naan inge un kooda irukken.`,
+            `Naan inge unga kooda irukken.`,
         ],
         direct: [
             ``,
@@ -2980,7 +2980,7 @@ export function buildLocalReply(
         ],
         supportive: [
             ``,
-            `Nuvvu indulo okkadive kaadu.`,
+            `Meeru indulo okkare kaadu.`,
             `Nenu pakkane unnaanu.`,
             `Idi mellaga teesukovachu.`,
         ],
@@ -2994,13 +2994,13 @@ export function buildLocalReply(
             ``,
             `Idi step by step chuddam.`,
             `Next steady move kanukundam.`,
-            `Nuvvu anni okesari solve cheyalsina avasaram ledu.`,
+            `Meeru anni okesari solve cheyalsina avasaram ledu.`,
         ],
         "gentle-humor": [
             ``,
             `Idi konchem light ga gentle ga teesukovachu.`,
             `Avasaara ledu — oka chinna step chaalu.`,
-            `Nenu ikkade nee tho unnaanu.`,
+            `Nenu ikkade mee tho unnaanu.`,
         ],
         direct: [
             ``,
@@ -3012,7 +3012,7 @@ export function buildLocalReply(
 
     const carryExtrasTa: Record<LocalResponseTone, string[]> = {
         calm: [`Idhai ippovum ethuvum thakka venandam.`, `Oru nimisham inge irukalaam.`, `Aadudu illai  -  mella mella munnaadi pogalaam.`],
-        supportive: [`Idhai perfectly purinjukka venandam ippovum.`, `Naan inga irukken  -  un kooda.`, `Nee thooguvadhai  -  adhil nee thaanaa illai.`],
+        supportive: [`Idhai perfectly purinjukka venandam ippovum.`, `Naan inga irukken  -  unga kooda.`, `Neenga thooguvadhai  -  adhil neenga thaniya illai.`],
         practical: [`Ippovum idhai simple aa vachhukolalaam.`, `Poora answer venandam  -  next clear part mattum.`, `Ippovum oru adippidi podhum.`],
         coach: [`Innoru enna panna munaadi idhai steady pannalaam.`, `Aparam oru grounded step podhum.`, `Munnala inge nillungal  -  apuram munnaadi pogalaam.`],
         "gentle-humor": [`Idhai halka aa veikkalaam, gumbal panna venandam.`, `Ippovum ellaa vishayathai kushti panna venandam.`, `Oru sinna vettri kuda vettri thaan.`],
@@ -3021,7 +3021,7 @@ export function buildLocalReply(
 
     const carryExtrasTe: Record<LocalResponseTone, string[]> = {
         calm: [`Idi ippudu ekkadiki thoyyadam avasaram ledu.`, `Oka nimisham ikkade vundadam.`, `Adupu ledu  -  mellaga munduki vellam.`],
-        supportive: [`Idi ippudu perfectly artham chesukodaniki avasaram ledu.`, `Nenu inka nee tho unnaanu.`, `Nuvvu meesukuntunnadi  -  dantlo nuvvu okkadev kaadu.`],
+        supportive: [`Idi ippudu perfectly artham chesukodaniki avasaram ledu.`, `Nenu inka mee tho unnaanu.`, `Meeru moostunnadi  -  dantlo meeru okkare kaadu.`],
         practical: [`Ippudu deeniki simple ga vunchukovalaam.`, `Poora jawabu kaadu  -  tarvata clear bhaagam mattum.`, `Ippudu oka adugu chaalu.`],
         coach: [`Inkaemi cheyyalanukune mundu idi steady cheddam.`, `Tarvata oka grounded adugu chaaludu.`, `Mundu ikkade nillondi  -  tarvata munduku vellam.`],
         "gentle-humor": [`Idi easy ga vunchukovalaam, pamu kudipettakunda.`, `Ippudu anni ee kushti avasaram ledu.`, `Oka chinna vijayam kuda vijayame.`],
@@ -3031,16 +3031,16 @@ export function buildLocalReply(
     // ─── Gujarati (gu) ─────────────────────────────────────────────────────────
     const openersByToneGu: Record<LocalResponseTone, string[]> = {
         calm: [
-            `Hu tara sathe chhu.`,
+            `Hu tamari sathe chhu.`,
             `Chalo ane aaramthi joi aiye.`,
             `Saru chhe. Hum ek sathe laishu.`,
-            `Hu tara sathe chhu. Ek ek vastu joi aiye.`,
+            `Hu tamari sathe chhu. Ek ek vastu joi aiye.`,
         ],
         supportive: [
-            `Hu tara sathe chhu.`,
+            `Hu tamari sathe chhu.`,
             `Hu sanju chhu.`,
             `Saru — hu ahiya chhu.`,
-            `Saru thayun ke tune kahu.`,
+            `Saru thayun ke tame kahyu.`,
             `Samajh gayo.`,
         ],
         practical: [
@@ -3073,10 +3073,10 @@ export function buildLocalReply(
         sad: [
             `Aa sach mein khub dard aape chhe.`,
             `Aa tarah no dard pote pote thik nathi thaato.`,
-            `Mane dukh chhe ke tu aana maanthi passo thay chhe.`,
+            `Mane dukh chhe ke tame aana maanthi pasaar thai rahya chho.`,
             `Aa sach mein kashthu chhe — thodu nahi, bahut.`,
-            `Tu je feel kare chhe, tenu pooru karan chhe.`,
-            `Tu aa deserve nahi karato.`,
+            `Tame je feel karo chho, tenu pooru karan chhe.`,
+            `Tame aa deserve nahi karta.`,
         ],
         anxious: [
             `Lage chhe dimaag puri speed mae chale chhe.`,
@@ -3096,14 +3096,14 @@ export function buildLocalReply(
         ],
         tired: [
             `Aa thakan sirf nindathi thik nathi thavati.`,
-            `Tu onek samay thi ghanu badhu sambhali rahyo chhe.`,
+            `Tame ghana samay thi ghanu badhu sambhali rahya chho.`,
             `Aa badha sathe energy ghatti hoy tenu karan samjhay chhe.`,
             `Aa thakan aaste aaste jami jaay chhe, pachhi ek saath laage chhe.`,
-            `Tu athi thaki jaay tenu pooru haq chhe.`,
+            `Tame aathi thaki jao tenu pooru haq chhe.`,
             `Aa sach mein ni shaktinu khaali thavun chhe, sirf thakan nahi.`,
         ],
         okay: [
-            `Vadhare keh.`,
+            `Vadhare kaho.`,
             `Shu thayi rahyun chhe?`,
             `Abhi tamne andar shu vadhu vaagtu chhe?`,
             `Abhi dimag ma moti vaat shu chhe?`,
@@ -3111,11 +3111,11 @@ export function buildLocalReply(
     };
 
     const carryValidationsGu = [
-        `Aa hua tara sathe chhe — hoon mahesus kari shakun chhu.`,
+        `Aa hua tamari sathe chhe — hoon mahesus kari shakun chhu.`,
         `Lage chhe aa hun ye settle nathi thayun, ane aa samjhay chhe.`,
-        `Tu hun pann aa ni vaach mein chhe, nahi?`,
-        `Aa tane chhodte nathi. Thodi var ane sathe rahiye.`,
-        `Aam kaik aa tara mate baar baar pachi aave chhe.`,
+        `Tame hun pann aa ni vaach mein chho, nahi?`,
+        `Aa tamne chhodtu nathi. Thodi var ane sathe rahiye.`,
+        `Aam kaik aa tamara mate baar baar pachi aave chhe.`,
     ];
 
     const extrasByToneGu: Record<LocalResponseTone, string[]> = {
@@ -3147,7 +3147,7 @@ export function buildLocalReply(
             ``,
             `Ane halku rakhi aiye ignore karyaa vina.`,
             `Abhi ek chhoto shift kaafi chhe.`,
-            `Hu hun ahiya j chhu tara sathe.`,
+            `Hu hun ahiya j chhu tamari sathe.`,
         ],
         direct: [
             ``,
@@ -3159,7 +3159,7 @@ export function buildLocalReply(
 
     const carryExtrasGu: Record<LocalResponseTone, string[]> = {
         calm: [`Abhi ise kahin dhakelne ni zarur nathi.`, `Hum bas thodi var eni sathe rahi shakiye.`],
-        supportive: [`Tune ine perfectly samjhavanu abhi zaruri nathi.`, `Hu hun abhi pann tara sathe chhu.`],
+        supportive: [`Tamne ine perfectly samjhavanu abhi zaruri nathi.`, `Hu hun abhi pann tamari sathe chhu.`],
         practical: [`Abhi ine simple rakhiye.`, `Pooru jawab nahi, bas aglu saafu bhag joie.`],
         coach: [`Kuch karva thi pehla ine steady kariye.`, `Baad ma ek grounded step kaafi thashe.`],
         "gentle-humor": [`Ine halka rakhi shakiye bina uljhavyaa.`, `Abhi bhadhi kushti ladva ni zarur nathi.`],
@@ -3167,36 +3167,36 @@ export function buildLocalReply(
     };
 
     const reflectLinesGu = [
-        keyTopic ? `Tumne ${keyTopic} ni vaat ki — aa maa shu sabse zyada tadke chhe?` : `Aa maa shu shu sabse zyada bhari laage chhe abhi?`,
+        keyTopic ? `Tame ${keyTopic} ni vaat kari — aa maa shu sabse zyada tadke chhe?` : `Aa maa shu shu sabse zyada bhari laage chhe abhi?`,
         `Aamath shu sabse zyada uncomfortable chhe?`,
-        `Jau toh ek j vastu chunni hoy jo tujhe vadhu pareshaani kare — shu hase?`,
-        `Tu shun chaahe chhe aa situation ma alag hotu?`,
+        `Jau toh ek j vastu chunni hoy jo tamne vadhu pareshaani kare — shu hase?`,
+        `Tame shun chaho chho aa situation ma alag hotu?`,
     ];
 
     const nextStepLinesGu = [
-        `Aage vaatoo karti rehiye, ke ek chhoti vastu try kariye — jo tane sahi laage te.`,
-        `Koi pehla badhu bol de chhe, koi plan joie chhe. Tu kyaa chhe abhi?`,
+        `Aage vaatoo karti rehiye, ke ek chhoti vastu try kariye — jo tamne sahi laage te.`,
+        `Koi pehla badhu bol de chhe, koi plan joie chhe. Tame kyaa chho abhi?`,
         `Ane kholta rehiye, ke ek chhoto kadam. Shu vadhu useful laage abhi?`,
-        `Hu tara sathe chhu — bolti rehiye ke kainchuk concrete kariye.`,
+        `Hu tamari sathe chhu — bolti rehiye ke kainchuk concrete kariye.`,
     ];
 
     const listeningOnlyExtrasGu = [
         `Aa figure out karvani abhi koi jaldhi nathi.`,
-        `Tu badhu j feel kari shake chhe — koi vaa nathi.`,
-        `Hu ithey chhu. Je joiye te bol — vadhu ke ochhun.`,
+        `Tame badhu j feel kari shako chho — koi vaa nathi.`,
+        `Hu ithey chhu. Je joiye te bolo — vadhu ke ochhun.`,
         `Tene neatly wrap up karvani zaroor nathi.`,
     ];
 
     // ─── Punjabi (pa) ─────────────────────────────────────────────────────────
     const openersByTonePa: Record<LocalResponseTone, string[]> = {
         calm: [
-            `Main tere naal haan.`,
+            `Main tuhade naal haan.`,
             `Chalo ise dheeray naal vekhiye.`,
             `Theek aa. Ise araam naal laiye.`,
-            `Main tere naal haan. Ik ik hissa vekhiye.`,
+            `Main tuhade naal haan. Ik ik hissa vekhiye.`,
         ],
         supportive: [
-            `Main tere naal haan.`,
+            `Main tuhade naal haan.`,
             `Main sun raha haan.`,
             `Theek aa — main ithey haan.`,
             `Changa kita ke dassia.`,
@@ -3232,10 +3232,10 @@ export function buildLocalReply(
         sad: [
             `Eh sach mein bahut takleef denda aa.`,
             `Iss tarah di takleef apne aap theek nahi hundi.`,
-            `Afsos aa ke tu iss chon lann raha aa.`,
+            `Afsos aa ke tusi iss chon lang rahe ho.`,
             `Eh sach mein kaafar kadd hai — thoda nahi, bahut zyada.`,
-            `Jo tu feel kar raha aa, oh bilkul samajh aunda aa.`,
-            `Tu ee deserve nahi karda si.`,
+            `Jo tusi feel kar rahe ho, oh bilkul samajh aunda aa.`,
+            `Tusi ee deserve nahi karde si.`,
         ],
         anxious: [
             `Laggda aa dimaag poori speed wich chal raha aa.`,
@@ -3243,7 +3243,7 @@ export function buildLocalReply(
             `Iss sab wich edge feel karna bilkul sadharan aa.`,
             `Ikko saath itni uncertainty sambhalna bahut aakhda aa.`,
             `Is baaray anxious rehna manikhee pratikriya aa.`,
-            `Tera nervous system kisi asli cheez nu respond kar raha aa.`,
+            `Tuhada nervous system kisi asli cheez nu respond kar raha aa.`,
         ],
         angry: [
             `Eh gussa bilkul samajh aunda aa.`,
@@ -3255,26 +3255,26 @@ export function buildLocalReply(
         ],
         tired: [
             `Eh thakaan sirf neend naal theek nahi hundi.`,
-            `Tu kaafi chirsay ton bahut kuch sambhaal raha aa.`,
+            `Tusi kaafi chirsay ton bahut kuch sambhaal rahe ho.`,
             `Ete sab nachche energy ghatt hona samajh aunda aa.`,
             `Eh thakan dhirey dhirey jama hundi aa, phir ik saath laggdi aa.`,
-            `Tenu isse thakeyan da haq aa.`,
+            `Tuhanu isse thakeyan da haq aa.`,
             `Eh sach mein ni shakti khatam hona aa, sirf thakaan nahi.`,
         ],
         okay: [
-            `Thoda hor dass.`,
+            `Thoda hor dasso.`,
             `Ki ho raha aa?`,
-            `Abhi tere andar sabton bhari ki gall aa?`,
+            `Abhi tuhade andar sabton bhari ki gall aa?`,
             `Abhi dimag wich sabton vaddi gall ki aa?`,
         ],
     };
 
     const carryValidationsPa = [
-        `Eh hali vi tere naal aa — main mehsoos kar sakda haan.`,
+        `Eh hali vi tuhade naal aa — main mehsoos kar sakda haan.`,
         `Laggda aa eh hali settle nahi hoi, te eh samajh aunda aa.`,
-        `Tu hali vi iss de vich hain, nahi?`,
-        `Eh tenu chhadde nahi. Thodi der hor ede naal rahiye.`,
-        `Iss baaray kuch baar baar piche aaunda aa tere layi.`,
+        `Tusi hali vi iss de vich ho, nahi?`,
+        `Eh tuhanu chhadda nahi. Thodi der hor ede naal rahiye.`,
+        `Iss baaray kuch baar baar piche aaunda aa tuhade layi.`,
     ];
 
     const extrasByTonePa: Record<LocalResponseTone, string[]> = {
@@ -3286,9 +3286,9 @@ export function buildLocalReply(
         ],
         supportive: [
             ``,
-            `Tenu sab kuch ik saath chukna nahi.`,
+            `Tuhanu sab kuch ik saath chukna nahi.`,
             `Jo sabton bhaari lagda aa, pehlan usi naal rehiye.`,
-            `Je sab kuch abhi vi uljhya lagda aa, tenu vi theek aa.`,
+            `Je sab kuch abhi vi uljhya lagda aa, tuhanu vi theek aa.`,
         ],
         practical: [
             ``,
@@ -3300,13 +3300,13 @@ export function buildLocalReply(
             ``,
             `Chalo pehlan sabton workable hissa dhundhiye.`,
             `Abhi sirf ik steady move kaafi aa.`,
-            `Tenu sab kuch ik saath suljhana nahi.`,
+            `Tuhanu sab kuch ik saath suljhana nahi.`,
         ],
         "gentle-humor": [
             ``,
             `Ise halka rakh sakde haan bina ignore kite.`,
             `Abhi ik chhoti shift kaafi aa.`,
-            `Main ithey haan tere naal.`,
+            `Main ithey haan tuhade naal.`,
         ],
         direct: [
             ``,
@@ -3318,7 +3318,7 @@ export function buildLocalReply(
 
     const carryExtrasPa: Record<LocalResponseTone, string[]> = {
         calm: [`Abhi ise kahin dhakelne di lodd nahi.`, `Assi bas thodi der edi naal reh sakde haan.`],
-        supportive: [`Tenu ise perfectly samjhana abhi zaruri nahi.`, `Main abhi vi tere naal haan eis wich.`,],
+        supportive: [`Tuhanu ise perfectly samjhana abhi zaruri nahi.`, `Main abhi vi tuhade naal haan eis wich.`,],
         practical: [`Abhi ise simple rakhiye.`, `Poora jawab nahi, bas agla saaf hissa vekhna aa.`],
         coach: [`Kuch karan ton pehlan ise steady kar laiye.`, `Baad wich ik grounded step kaafi hoga.`],
         "gentle-humor": [`Ise halka rakh sakde haan bina uljhaye.`, `Abhi poori kushti ladne di lodd nahi.`],
@@ -3326,36 +3326,36 @@ export function buildLocalReply(
     };
 
     const reflectLinesPa = [
-        keyTopic ? `Tune ${keyTopic} di gall kiti — us wich sab ton zyada ki dab raha aa?` : `Eis wich sab ton zyada ki mehsoos ho raha aa abhi?`,
+        keyTopic ? `Tusi ${keyTopic} di gall kiti — us wich sab ton zyada ki dab raha aa?` : `Eis wich sab ton zyada ki mehsoos ho raha aa abhi?`,
         `Eis wich sabton beshi uncomfortable ki lagda aa?`,
         `Jou ik hi cheez chunnde jo sabton zyada pareshaan kare — oh ki hundi?`,
-        `Tu chaahunda aa is situation wich ki different hunda?`,
+        `Tusi chaahunde ho is situation wich ki different hunda?`,
     ];
 
     const nextStepLinesPa = [
-        `Aage gall kardi rehiye, ya ik chhoti cheez try kariye — jo tenu sahi laage.`,
-        `Koi pehlan sab bol denda aa, koi nu plan chahida. Tu kidhe aa abhi?`,
+        `Aage gall kardi rehiye, ya ik chhoti cheez try kariye — jo tuhanu sahi laage.`,
+        `Koi pehlan sab bol denda aa, koi nu plan chahida. Tusi kithe ho abhi?`,
         `Ise kholta rehiye, ya ik chhota kadam. Shu vadhu useful laage abhi?`,
-        `Main tere naal haan — bolda reh ya kuch concrete karie.`,
+        `Main tuhade naal haan — bolde raho ya kuch concrete kariye.`,
     ];
 
     const listeningOnlyExtrasPa = [
         `Hune ise figure out karne di koi zaroorat nahi.`,
-        `Tu sab kuch feel kar sakda aa — koi galat nahi.`,
-        `Main ithey haan. Je marzi bol — zyada ya thoda.`,
+        `Tusi sab kuch feel kar sakde ho — koi galat nahi.`,
+        `Main ithey haan. Je marzi bolo — zyada ya thoda.`,
         `Ise neatly wrap up karne di koi gall nahi.`,
     ];
 
     // ─── Kannada (kn) ─────────────────────────────────────────────────────────
     const openersByToneKn: Record<LocalResponseTone, string[]> = {
         calm: [
-            `Naanu ninna jote iddene.`,
+            `Naanu nimma jote iddene.`,
             `Idannu mellage nodona.`,
             `Sari. Idannu aaramaagi teedukonona.`,
-            `Naanu ninna jote iddene. Ondondu bhagavagi nodona.`,
+            `Naanu nimma jote iddene. Ondondu bhagavagi nodona.`,
         ],
         supportive: [
-            `Naanu ninna jote iddene.`,
+            `Naanu nimma jote iddene.`,
             `Naanu kelutiddene.`,
             `Sari — naanu illi iddene.`,
             `Neevu heltiru, adhu olledhu.`,
@@ -3365,10 +3365,10 @@ export function buildLocalReply(
             `Sari. Idannu sparshtavaagi nodona.`,
             `Artha aagide. Idannu step by step teedukonona.`,
             `Idannu steady maadi mukhyavaada vishaya nodona.`,
-            `Naanu ninna jote iddene. Idannu sarala maadona.`,
+            `Naanu nimma jote iddene. Idannu sarala maadona.`,
         ],
         coach: [
-            `Sari — naanu ninna jote iddene. Munche idannu steady maadona.`,
+            `Sari — naanu nimma jote iddene. Munche idannu steady maadona.`,
             `Artha aagide. Idannu step by step nodona.`,
             `Konjam mellage hogi footing hidukona.`,
             `Naanu kelutiddene. Ondondu bhagavagi nodona.`,
@@ -3376,11 +3376,11 @@ export function buildLocalReply(
         "gentle-humor": [
             `Sari — naanu illi iddene.`,
             `Hmm, naanu kelutiddene.`,
-            `Artha aagide. Naanu ninna jote iddene.`,
+            `Artha aagide. Naanu nimma jote iddene.`,
             `Idannu konjam light aagi teedukonona — ondu chikka step allige.`,
         ],
         direct: [
-            `Sari. Naanu ninna jote iddene.`,
+            `Sari. Naanu nimma jote iddene.`,
             `Idannu nera nodona.`,
             `Artha aagide. Idannu steady aagi irisi.`,
             `Naanu kelutiddene. Suttamuttinu hogade point ge barona.`,
@@ -3423,16 +3423,16 @@ export function buildLocalReply(
         okay: [
             `Konjam innu heli.`,
             `Enu aaguttide konjam helutteeraa?`,
-            `Ippudu ninna olage tumba bhaaraagi iruvudu yenu?`,
-            `Ippudu ninna manassalliruva mukhya vishaya yenu?`,
+            `Ippudu nimma olage tumba bhaaraagi iruvudu yenu?`,
+            `Ippudu nimma manassalliruva mukhya vishaya yenu?`,
         ],
     };
 
     const carryValidationsKn = [
-        `Idu ippudu ninna jote ide — naanu adu mahisuttiddene.`,
+        `Idu ippudu nimma jote ide — naanu adu mahisuttiddene.`,
         `Idu ippudu settle aagillavaada eniste, aduu sahajavendre.`,
         `Neevu ippudu kuda iddara madhyeyalli idiraa.`,
-        `Idu ninnanu bidaladilla. Konjam ine yella idara jote irona.`,
+        `Idu nimmannu bidaladilla. Konjam ine yella idara jote irona.`,
         `Iddara bagge yaavudo ondu baraabar baruttiruttade.`,
     ];
 
@@ -3465,7 +3465,7 @@ export function buildLocalReply(
             ``,
             `Idannu ignore maadade konjam light aagi teedukonona.`,
             `Ippudu ondu chikka shift saalade.`,
-            `Naanu illi ninna jote iddene.`,
+            `Naanu illi nimma jote iddene.`,
         ],
         direct: [
             ``,
@@ -3477,7 +3477,7 @@ export function buildLocalReply(
 
     const carryExtrasKn: Record<LocalResponseTone, string[]> = {
         calm: [`Ippudu idannu yaarigoo thosikolaada aasaravilla.`, `Naavuu koney koney idara jote irati irona.`],
-        supportive: [`Neevu idannu perfectly samjhisabeku anta illa ippudu.`, `Naanu abhi ninna jote iddene.`],
+        supportive: [`Neevu idannu perfectly samjhisabeku anta illa ippudu.`, `Naanu abhi nimma jote iddene.`],
         practical: [`Ippudu idannu simple aagi irisi.`, `Sampoorna uttara beda, munde sparshtavaada bhagavannu nodona.`],
         coach: [`Enu maaduvudakku munche idannu steady maadona.`, `Naantara ondu grounded step saalade.`],
         "gentle-humor": [`Idannu halka aagi irisi, tumba uljhi maadade.`, `Ippudu ellavannu oru saarigu helabeku anta illa.`],
@@ -3492,10 +3492,10 @@ export function buildLocalReply(
     ];
 
     const nextStepLinesKn = [
-        `Maatanaadutta iru, illa ondu chikka kaelasa try maadona — yaarenu sariyaagide adannu.`,
+        `Maatanaadutta iri, illa ondu chikka kaelasa try maadona — yaarenu sariyaagide adannu.`,
         `Kelevarige modalige heli mugisabekaaguttade, kelevarige plan beku. Neevu elli iddira ippudu?`,
         `Idu belesi noduvudu, illa ondu chikka kadam. Yaarenu koodu upayogavaaguttade ippudu?`,
-        `Naanu ninna jote iddene — helutta iru illava kainchuk concrete maadona.`,
+        `Naanu nimma jote iddene — helutta iri illava kainchuk concrete maadona.`,
     ];
 
     const listeningOnlyExtrasKn = [
@@ -3508,26 +3508,26 @@ export function buildLocalReply(
     // ─── Malayalam (ml) ─────────────────────────────────────────────────────────
     const openersByToneMl: Record<LocalResponseTone, string[]> = {
         calm: [
-            `Njaan ninnooppam undu.`,
+            `Njaan ningalodoppam undu.`,
             `Idi mellage nokkaam.`,
-            `Sari. Idi mellage eettukol.`,
-            `Njaan ninnooppam undu. Ore ore bhagamayi nokkaam.`,
+            `Sari. Idi mellage eettukollaam.`,
+            `Njaan ningalodoppam undu. Ore ore bhagamayi nokkaam.`,
         ],
         supportive: [
-            `Njaan ninnooppam undu.`,
+            `Njaan ningalodoppam undu.`,
             `Njaan kekkunnundu.`,
             `Sari — njaan ippol unda.`,
-            `Nee paranjathu nallathayi.`,
+            `Ningal paranjathu nallathayi.`,
             `Manahsilaayi.`,
         ],
         practical: [
             `Sari. Idi vyakthamayi nokkaam.`,
-            `Manahsilaayi. Idi step by step eettukol.`,
+            `Manahsilaayi. Idi step by step eettukollaam.`,
             `Idi steady aakki muhyamaya vishayam nokkaam.`,
             `Njaan koode undu. Idi saralamaakkaam.`,
         ],
         coach: [
-            `Sari — njaan ninnooppam undu. Munpe idi steady aakkaam.`,
+            `Sari — njaan ningalodoppam undu. Munpe idi steady aakkaam.`,
             `Manahsilaayi. Idi step by step nokkaam.`,
             `Konjam mellage poyittu footing kittaam.`,
             `Njaan kekkunnundu. Ore ore bhagamayi nokkaam.`,
@@ -3535,11 +3535,11 @@ export function buildLocalReply(
         "gentle-humor": [
             `Sari — njaan ippol unda.`,
             `Hmm, njaan kekkunnundu.`,
-            `Manahsilaayi. Njaan ninnooppam undu.`,
-            `Idi konjam light aakki eettukol — oru chinna step aayi.`,
+            `Manahsilaayi. Njaan ningalodoppam undu.`,
+            `Idi konjam light aakki eettukollaam — oru chinna step aayi.`,
         ],
         direct: [
-            `Sari. Njaan ninnooppam undu.`,
+            `Sari. Njaan ningalodoppam undu.`,
             `Idi nerey nokkaam.`,
             `Manahsilaayi. Idi steady aakki vekkunna.`,
             `Njaan kekkunnundu. Neri karyathilekku varaam.`,
@@ -3550,10 +3550,10 @@ export function buildLocalReply(
         sad: [
             `Idi nijamaayi valare veedhanadaaniyaanu.`,
             `Ee maadhiri novu thanaaye thane maaru milla.`,
-            `Nee idi vedutthikkondirukkunnathu ennikku dukhamundu.`,
+            `Ningal idi vedutthikkondirukkunnathu ennikku dukhamundu.`,
             `Idi nijamaayi kashtamaanu — konjam alla, valare.`,
-            `Nee feel aakunnath saadharanamaaanu.`,
-            `Nee idi deserve cheytha illa.`,
+            `Ningal feel aakunnath saadharanamaaanu.`,
+            `Ningal idi deserve cheytha illa.`,
         ],
         anxious: [
             `Manassu valare vegathil paayunnathu pola.`,
@@ -3561,7 +3561,7 @@ export function buildLocalReply(
             `Ithallelam edge feel aavunnathu sahajamaaanu.`,
             `Onnu kondoru uncertainty pidichhuvekkunnath kashtamaanu.`,
             `Idi kurichu anxious aakunnath manushyate prathikriya.`,
-            `Ninne nervous system entho nijamayullathinu respond aakkunnu.`,
+            `Ningalude nervous system entho nijamayullathinu respond aakkunnu.`,
         ],
         angry: [
             `Ee koppam nijamaayi artham varunnu.`,
@@ -3573,26 +3573,26 @@ export function buildLocalReply(
         ],
         tired: [
             `Ee madi nidra kondamatram maaru milla.`,
-            `Nee nalla kaalam dhara orupaadu vechi nadinnittu.`,
+            `Ningal nalla kaalam dhara orupaadu vechi nadinnittu.`,
             `Ithrallelam ondu energy thazhathil anubhavikkunnathu sahajam.`,
             `Ee maadhiri thallal padi padi koriyum, pinne okkaasaarattu adikkunnu.`,
-            `Ithinal maribikkunathu ninnekku avakashamundu.`,
+            `Ithinal maribikkunathu ningalkku avakashamundu.`,
             `Idi nijamaayi shakthi theerunnathu, kevalavum urakkam varaathe alla.`,
         ],
         okay: [
-            `Konjam koodi para.`,
+            `Konjam koodi parayoo.`,
             `Enthu nadakkunnu?`,
-            `Ippol ninnil koodu bhaaram aayi thoannunnnathu enthanu?`,
-            `Ippol ninte manassilulla muhyamaya vishayam enthanu?`,
+            `Ippol ningalil koodu bhaaram aayi thoannunnnathu enthanu?`,
+            `Ippol ningalude manassilulla muhyamaya vishayam enthanu?`,
         ],
     };
 
     const carryValidationsMl = [
-        `Idi ippoluthe ninnoodu unde — njaan anubhavikkunnu.`,
+        `Idi ippoluthe ningalodu unde — njaan anubhavikkunnu.`,
         `Idi ippol settle aayilla ennaniisunnunu, adhu sahajamaanu.`,
-        `Nee ippol kuda eedathu naduvillee, alla?`,
-        `Idi ninne vittu pokunn illa. Oru nimisham koodi eedathu koode irikkaam.`,
-        `Iddathi kurachu oru karyam baar baar ninakku thiriche varunnu.`,
+        `Ningal ippol kuda eedathu naduvillee, alla?`,
+        `Idi ningale vittu pokunn illa. Oru nimisham koodi eedathu koode irikkaam.`,
+        `Iddathi kurachu oru karyam baar baar ningalkku thiriche varunnu.`,
     ];
 
     const extrasByToneMl: Record<LocalResponseTone, string[]> = {
@@ -3604,7 +3604,7 @@ export function buildLocalReply(
         ],
         supportive: [
             ``,
-            `Nee yellaatum onnu kondu vekkaathe.`,
+            `Ningal yellaatum onnu kondu vekkenda.`,
             `Athi bhaaram aayi thoannunnath, ath aadhyam nokkaam.`,
             `Ippol yellaatum kuttippidikkunnathupole thoannal, athu sari.`,
         ],
@@ -3624,7 +3624,7 @@ export function buildLocalReply(
             ``,
             `Idine ignore cheyyaathe konjam light aakki nookaam.`,
             `Ippol oru chinna shift maathram mathiyaakum.`,
-            `Njaan ippol ninnodoppam unda.`,
+            `Njaan ippol ningalodoppam unda.`,
         ],
         direct: [
             ``,
@@ -3635,8 +3635,8 @@ export function buildLocalReply(
     };
 
     const carryExtrasMl: Record<LocalResponseTone, string[]> = {
-        calm: [`Ippol idine evidekkum thosikaanum avasaryamilla.`, `Njaan nee thodum koodeyuntaakum.`],
-        supportive: [`Nee idine ippol perfectly paryanum enna avasaryamilla.`, `Njaan ippol ninnodum koode undu.`],
+        calm: [`Ippol idine evidekkum thosikaanum avasaryamilla.`, `Njaan ningalodum koodeyuntaakum.`],
+        supportive: [`Ningal idine ippol perfectly paryanum enna avasaryamilla.`, `Njaan ippol ningalodum koode undu.`],
         practical: [`Ippol idine simple aakki vekkunna.`, `Sariyaaya uttharam venda, munnilulla vyakthamaaya bhagam maathram nokkaam.`],
         coach: [`Enthenkilum cheyyunnadhin munpe idine steady aakkaam.`, `Pinnaale oru grounded step mathiyaakum.`],
         "gentle-humor": [`Idine halka aakki vekkunna, koottappeduthathe.`, `Ippol ella kaaryavum oru saari cheyyanam enna ille.`],
@@ -3644,23 +3644,23 @@ export function buildLocalReply(
     };
 
     const reflectLinesMl = [
-        keyTopic ? `Nee ${keyTopic} kurichu paranju — adil ippol enthanu koodu dukham tharunnath?` : `Ithil ippol enthanu koodu thoannunnath?`,
+        keyTopic ? `Ningal ${keyTopic} kurichu paranju — adil ippol enthanu koodu dukham tharunnath?` : `Ithil ippol enthanu koodu thoannunnath?`,
         `Ithil enthu aanu valare uncomfortable ayi thoanunnath?`,
         `Oru karyam mathram aaykedukkukaayaayirunnengil koodu kashtappeduttunathu enthu?`,
-        `Ee sthithiyil entha aakkanam enna nee aagrahikkunnath?`,
+        `Ee sthithiyil entha aakkanam enna ningal aagrahikkunnath?`,
     ];
 
     const nextStepLinesMl = [
-        `Parayathe iriyu, allengil oru chinna kaaryam try cheyyaam — ninakku sheriyennu thoannunnath.`,
-        `Chelarum munpe paranju thiirkkum, chelarum plan venam. Nee ippol evideyaanu?`,
+        `Parayathe iriyu, allengil oru chinna kaaryam try cheyyaam — ningalkku sheriyennu thoannunnath.`,
+        `Chelarum munpe paranju thiirkkum, chelarum plan venam. Ningal ippol evideyaanu?`,
         `Ith vivarichaal sahaayam aakumo, allengil oru chinna kadam. Enthu koodu upakaaramaakum ippol?`,
-        `Njaan ninnooppam undu — parayukaanu allengil enthengilum concrete cheyyaam.`,
+        `Njaan ningalodoppam undu — parayukaanu allengil enthengilum concrete cheyyaam.`,
     ];
 
     const listeningOnlyExtrasMl = [
         `Ippol idi figure out cheyyaanulla avasaram illa.`,
-        `Nee ellaam feel aakaam — adhu kashtamilla.`,
-        `Njaan ippol unda. Parayaan thoannunnath para — koodu illa kammi.`,
+        `Ningalkku ellaam feel aakaam — adhu kashtamilla.`,
+        `Njaan ippol unda. Parayaan thoannunnath parayoo — koodu illa kammi.`,
         `Idi neat aakki wrap up cheyyaanulla avasaram illa.`,
     ];
 
@@ -3739,7 +3739,7 @@ export function buildLocalReply(
             `Aitaa sachchi nik hue jaabaa, kebal thakaan noy.`,
         ],
         okay: [
-            `Aaru thoda kahe.`,
+            `Aaru thoda kuha.`,
             `Ki heuuchhi?`,
             `Ebe tumara bhitare sab cheye beshi ki bujhi laaguchhi?`,
             `Ebe mathare sab cheye bada kotha ta ki?`,
@@ -3819,14 +3819,14 @@ export function buildLocalReply(
     const listeningOnlyExtrasOr = [
         `Ebe eitaaku figure out karibaa dorkaar nei.`,
         `Tume sab kichhi feel karipaaribaa — seta thik.`,
-        `Mu eithire achi. Je ichha hue bol — beshi naa kama.`,
+        `Mu eithire achi. Je ichha hue kuha — beshi naa kama.`,
         `Eitaaku neat kari wrap up karibaa dorkaar nei.`,
     ];
 
     // ─── Marathi (mr) ─────────────────────────────────────────────────────────
     const openersByToneMr: Record<LocalResponseTone, string[]> = {
-        calm: [`Mi ithe aahe.`, `Chala he haluhalu gheuya.`, `Theek aahe. He aaramaat gheuya.`, `Mi tuzhyasobat aahe. Ek ek bhaag pahilya.`],
-        supportive: [`Mi ithe aahe.`, `Mi aikto aahe.`, `Theek aahe — mi itheche aahe.`, `Barabar kela sangitles.`, `Samajla.`],
+        calm: [`Mi ithe aahe.`, `Chala he haluhalu gheuya.`, `Theek aahe. He aaramaat gheuya.`, `Mi tumchyasobat aahe. Ek ek bhaag pahilya.`],
+        supportive: [`Mi ithe aahe.`, `Mi aikto aahe.`, `Theek aahe — mi itheche aahe.`, `Barabar kela sangitlat.`, `Samajla.`],
         practical: [`Theek aahe. He spashta nazar ne pahilya.`, `Samajla. He step by step gheuya.`, `Chala sambalto ani baghto kashacha mahattva aahe.`, `Mi sobat aahe. He saral thauvuya.`],
         coach: [`Theek aahe — mi sobat aahe. Aadhi he steady karuya.`, `Samajla. He step by step kadhilya.`, `Thoda savakaash houn footing dharuya.`, `Mi aikto aahe. Ek ek bhaag pahilya.`],
         "gentle-humor": [`Theek aahe — mi ithe aahe.`, `Hmm, mi aikto aahe.`, `Samajla. Mi sobat aahe.`, `Chala, he thoda halke karuya — ek chhota step karun.`],
@@ -3837,10 +3837,10 @@ export function buildLocalReply(
         sad: [
             `He khare dukh dete.`,
             `Ya prakarche dard aapasap thik hoat nahi.`,
-            `Tula ya madun jaayche aahe mhantlyavar mala vaait vaatate.`,
+            `Tumhala ya madun jaayche aahe mhantlyavar mala vaait vaatate.`,
             `He kharch kashtdayak aahe — thode nahi, khup.`,
-            `Tu je feel kartoys te poorn samaajhte.`,
-            `Tu hya deserve nastos.`,
+            `Tumhi je feel karta te poorn samajte.`,
+            `Tumhi hya deserve nasta.`,
         ],
         anxious: [
             `Vatate dokyat poori speed aahe.`,
@@ -3848,7 +3848,7 @@ export function buildLocalReply(
             `Ya saravamedhe edge feel karane bilkul samajnyasarkhe aahe.`,
             `Ek saath itki uncertainty sambhalnee khupach kashtdayak aahe.`,
             `Yabaddal anxious rahane manawiy pratikriya aahe.`,
-            `Tuzha nervous system konyatari kharyaa goshticha pratikaara kartoy.`,
+            `Tumcha nervous system konyatari kharyaa goshticha pratikaara kartoy.`,
         ],
         angry: [
             `Ha raag khup samajhnya layak aahe.`,
@@ -3860,35 +3860,35 @@ export function buildLocalReply(
         ],
         tired: [
             `Hi thakaan sirf jhopet thik nahi hote.`,
-            `Tu khup divas dhare khupach kahi sambhaltoys.`,
+            `Tumhi khup divas dhare khupach kahi sambhalat aahat.`,
             `Ete saglya goshti niye energy kami hone banta aahe.`,
             `Hi thakaan halnhal jama hote ani ekdam lagte.`,
-            `Ithle thaklyasarkhe rahaycha tula hak aahe.`,
+            `Ithle thaklyasarkhe rahaycha tumhala hak aahe.`,
             `He khary nik houne aahe, sirf thakaan nahi.`,
         ],
-        okay: [`Adhik saang.`, `Kaay chaallu aahe?`, `Ata tujhyaat kaay jast bhaarite aahe?`, `Ata dokyat saglyyaat motha kaay aahe?`],
+        okay: [`Adhik saanga.`, `Kaay chaallu aahe?`, `Ata tumchyaat kaay jast bhaarite aahe?`, `Ata dokyat saglyyaat motha kaay aahe?`],
     };
 
     const carryValidationsMr = [
-        `He abhi pann tujhyasobat aahe — mi te samjhu shakto.`,
+        `He abhi pann tumchyasobat aahe — mi te samjhu shakto.`,
         `He abhi settle nahi zhale ase vaatate, ani te samajte.`,
-        `Tu ata pun yaachya madhye aahe, ho na?`,
-        `He tuza peeccha sodat nahi. Thodi velaa asa ika vaduye.`,
-        `Ya vishayaabaddal kainchik baar baar tujhyakade yete.`,
+        `Tumhi ata pun yaachya madhye aahat, ho na?`,
+        `He tumcha peeccha sodat nahi. Thodi velaa asa ika vaduye.`,
+        `Ya vishayaabaddal kainchik baar baar tumchyakade yete.`,
     ];
 
     const extrasByToneMr: Record<LocalResponseTone, string[]> = {
         calm: [``, `Ata faqt ek bhaag dharun chala shakato.`, `Sagle ek saath sambhalaychi ghai nahi.`, `He bina force karun steady thavata yete.`],
-        supportive: [``, `Tula sagle ek saath uthaava laagat nahi.`, `Jo saglyyaat jad vaatate, tya barober rahilya.`, `Sagle ata pun guntaycha thi theek aahe.`],
+        supportive: [``, `Tumhala sagle ek saath uthaava laagat nahi.`, `Jo saglyyaat jad vaatate, tya barober rahilya.`, `Sagle ata pun guntaycha thi theek aahe.`],
         practical: [``, `Aadhi kaay saglyyaat mahattvaache aahe te pahilya.`, `He manageable thavta yete.`, `Ata ek kamaache goshta pahe jaane puresar aahe.`],
-        coach: [``, `Aadhi saglyyaat workable bhaag shodhlya.`, `Ata faqt ek steady move puresar aahe.`, `Tula sagle ek saath sudhavayche nahi.`],
-        "gentle-humor": [``, `He ignore na karta halke thavta yete.`, `Ata ek chhota shift puresar aahe.`, `Mi ithe tujhyasobat aahe.`],
+        coach: [``, `Aadhi saglyyaat workable bhaag shodhlya.`, `Ata faqt ek steady move puresar aahe.`, `Tumhala sagle ek saath sudhavayche nahi.`],
+        "gentle-humor": [``, `He ignore na karta halke thavta yete.`, `Ata ek chhota shift puresar aahe.`, `Mi ithe tumchyasobat aahe.`],
         direct: [``, `Chala he spasht thauvuya.`, `Ek velela ek real bhaag pahata yeto.`, `Ata faqt pudha useful bhaag puresar aahe.`],
     };
 
     const carryExtrasMr: Record<LocalResponseTone, string[]> = {
         calm: [`Ata yaala kuthehi dhakalaaychi garj nahi.`, `Aapan thoda vel faqt yaच्याsobat rahu shakato.`],
-        supportive: [`Tula he perfectly samjaavayche ata garj nahi.`, `Mi ata pun tujhyasobat aahe.`],
+        supportive: [`Tumhala he perfectly samjaavayche ata garj nahi.`, `Mi ata pun tumchyasobat aahe.`],
         practical: [`Ata he simple thauvuya.`, `Pura jaab nahi, faqt pudha spasht bhaag pahilya.`],
         coach: [`Kaahi karayla aadhi he steady karuya.`, `Nantar ek grounded step puresar hail.`],
         "gentle-humor": [`He halke thavta yete bina guntavit.`, `Ata puri kushti laadaaychi garj nahi.`],
@@ -3896,23 +3896,23 @@ export function buildLocalReply(
     };
 
     const reflectLinesMr = [
-        keyTopic ? `Tumhi ${keyTopic} baadal sangitlas — tyaat ata kaay saglyyaat jast daabtay?` : `Yaatla kaay saglyyaat jast jaanvatoay ata?`,
+        keyTopic ? `Tumhi ${keyTopic} baadal sangitlat — tyaat ata kaay saglyyaat jast daabtay?` : `Yaatla kaay saglyyaat jast jaanvatoay ata?`,
         `Yaatlya kaay saglyyaat uncomfortable aahe?`,
         `Ek goshta nivadaychee asteel jo saglyyaat jast tras detoy — ti kaay aseel?`,
-        `Tu ya situation madhe kaay vegale hove ase vaatate?`,
+        `Tumhala ya situation madhe kaay vegale hove ase vaatate?`,
     ];
 
     const nextStepLinesMr = [
         `Bolat raha, ki ek chhoti goshta try karuya — jo yogya vaatate te.`,
-        `Kahi lok aaghi sab bolun taktat, kahina plan pahije. Tu ata kuthe aahes?`,
+        `Kahi lok aaghi sab bolun taktat, kahina plan pahije. Tumhi ata kuthe aahat?`,
         `He ughadat rahile, ki ek chhota paav. Kaay jast upyogi vaatel ata?`,
         `Mi sobat aahe — bolat raha ki kainchik concrete karuya.`,
     ];
 
     const listeningOnlyExtrasMr = [
         `Ata he figure out karayla ghai nahi.`,
-        `Tu he sab feel karayla harakhat nahi — bilkul theek aahe.`,
-        `Mi itheche aahe. Kaay vaatel te sang — zyada ki kami.`,
+        `Tumhi he sab feel karayla harakhat nahi — bilkul theek aahe.`,
+        `Mi itheche aahe. Kaay vaatel te sanga — zyada ki kami.`,
         `Yala neatly wrap up karayla nako.`,
     ];
 
@@ -3922,36 +3922,36 @@ export function buildLocalReply(
     // culturally-specific expressions. Mark reviewed with: // reviewed: [lang] [date]
 
     const openersByToneZh: Record<LocalResponseTone, string[]> = {
-        calm: [`我在你身边。`, `让我们慢慢来。`, `好的。我们一步一步来。`, `我在这里，不着急。`, `那种感觉是真实的。`, `慢慢来，我不会走。`],
-        supportive: [`我在听。`, `谢谢你告诉我这些。`, `说出来需要勇气。`, `我很高兴你联系了我。`, `我在，好好说说。`, `这听起来真的很难。`],
+        calm: [`我在您身边。`, `让我们慢慢来。`, `好的。我们一步一步来。`, `我在这里，不着急。`, `那种感觉是真实的。`, `慢慢来，我不会走。`],
+        supportive: [`我在听。`, `谢谢您告诉我这些。`, `说出来需要勇气。`, `我很高兴您联系了我。`, `我在，好好说说。`, `这听起来真的很难。`],
         practical: [`好的。我们来理清楚。`, `我明白了。我们一步一步看。`, `让我们找到最关键的地方。`, `我在。我们把这个理清楚。`],
         coach: [`好，我在。我们先稳住。`, `我明白了。我们一步一步来。`, `让我们慢下来，找到站稳的地方。`, `我在听。我们把这个理清楚。`],
-        "gentle-humor": [`好，我在这里。`, `嗯，我在听。`, `明白了。我在你身边。`, `来，我们把这个轻松一点——一小步一小步。`],
+        "gentle-humor": [`好，我在这里。`, `嗯，我在听。`, `明白了。我在您身边。`, `来，我们把这个轻松一点——一小步一小步。`],
         direct: [`好。我在。`, `直接说吧。`, `明白了。我们稳住。`, `我在听。直奔主题吧。`],
     };
 
     const validationsZh: Record<typeof signal, string[]> = {
-        sad: [`这真的很痛。`, `这种伤痛不会自己消失。`, `我很遗憾你正在经历这些。`, `这确实很难——不只是有点难，是真的很难。`, `你现在的感受完全说得通。`, `你不应该承受这些。`],
-        anxious: [`听起来你的脑子正在全速运转。`, `这种压力从里面把人榨干。`, `在这种情况下感到不安是完全正常的。`, `同时面对这么多不确定，真的很沉。`, `对此感到焦虑是非常人之常情的反应。`, `你的神经系统在对某种真实的东西作出反应。`],
+        sad: [`这真的很痛。`, `这种伤痛不会自己消失。`, `我很遗憾您正在经历这些。`, `这确实很难——不只是有点难，是真的很难。`, `您现在的感受完全说得通。`, `您不应该承受这些。`],
+        anxious: [`听起来您的脑子正在全速运转。`, `这种压力从里面把人榨干。`, `在这种情况下感到不安是完全正常的。`, `同时面对这么多不确定，真的很沉。`, `对此感到焦虑是非常人之常情的反应。`, `您的神经系统在对某种真实的东西作出反应。`],
         angry: [`这种愤怒完全说得通。`, `这里发生了真实的事情——这种挫败感是有根据的。`, `换我也会这样感觉。`, `对，这真的不公平。`, `这种事会让任何人都感到难受。`, `对此感到愤怒是完全可以的。`],
-        tired: [`这种疲惫不是睡一觉就能解决的。`, `你已经扛着很多东西很长时间了。`, `在这么多压力下精力不足是自然的。`, `这种疲惫慢慢积累，然后一下子就爆发出来。`, `你有权力被这些压垮。`, `这是真正的耗竭，不只是累。`],
-        okay: [`多说一点。`, `我在——发生什么了？`, `你现在心里最压着你的是什么？`, `好的。现在脑子里最大的事情是什么？`],
+        tired: [`这种疲惫不是睡一觉就能解决的。`, `您已经扛着很多东西很长时间了。`, `在这么多压力下精力不足是自然的。`, `这种疲惫慢慢积累，然后一下子就爆发出来。`, `您有权力被这些压垮。`, `这是真正的耗竭，不只是累。`],
+        okay: [`多说一点。`, `我在——发生什么了？`, `您现在心里最压着您的是什么？`, `好的。现在脑子里最大的事情是什么？`],
     };
 
-    const carryValidationsZh = [`这还在你心里——我感觉得到。`, `听起来这件事还没有沉淀下来，这说得通。`, `你还在这件事的中间，对吗？`, `它没有离开你。我们再多待一会儿。`, `有些事情总是在你那里反复出现。`];
+    const carryValidationsZh = [`这还在您心里——我感觉得到。`, `听起来这件事还没有沉淀下来，这说得通。`, `您还在这件事的中间，对吗？`, `它没有离开您。我们再多待一会儿。`, `有些事情总是在您那里反复出现。`];
 
     const extrasByToneZh: Record<LocalResponseTone, string[]> = {
         calm: [``, `现在只抓住一个部分就好。`, `不用着急把所有事情一次搞定。`, `我们可以不强迫自己，慢慢稳住。`],
-        supportive: [``, `你不必一次扛起所有的重量。`, `先停在感觉最重的那个地方。`, `现在还乱也没关系。`],
+        supportive: [``, `您不必一次扛起所有的重量。`, `先停在感觉最重的那个地方。`, `现在还乱也没关系。`],
         practical: [``, `先找到最重要的那一件事。`, `我们可以把这个拆开来看。`, `现在有一个有用的部分就够了。`],
         coach: [``, `先找到最可以行动的那个部分。`, `现在只需要一个稳定的行动。`, `不必一次把所有事情都想清楚。`],
-        "gentle-humor": [``, `我们可以轻松一点，但不忽略它。`, `现在一个小改变就够了。`, `我还在这里陪着你。`],
+        "gentle-humor": [``, `我们可以轻松一点，但不忽略它。`, `现在一个小改变就够了。`, `我还在这里陪着您。`],
         direct: [``, `我们保持清晰。`, `一次面对一个真实的部分。`, `现在只有下一个有用的部分重要。`],
     };
 
     const carryExtrasZh: Record<LocalResponseTone, string[]> = {
         calm: [`我们现在不必把这个推向任何地方。`, `我们可以就这样陪着它一会儿。`],
-        supportive: [`你现在不必把它解释得很清楚。`, `我还在这里陪着你。`],
+        supportive: [`您现在不必把它解释得很清楚。`, `我还在这里陪着您。`],
         practical: [`现在保持简单就好。`, `不需要整个答案，只要下一步清楚的部分。`],
         coach: [`先稳住，再行动。`, `之后一个扎实的步骤就够了。`],
         "gentle-humor": [`我们可以保持轻松，不要越搞越重。`, `现在不需要把整件事都解决掉。`],
@@ -3959,15 +3959,15 @@ export function buildLocalReply(
     };
 
     const reflectLinesZh = [
-        keyTopic ? `你提到了${keyTopic}——那里面什么让你感觉最急迫？` : `现在这件事里，什么让你感觉最压着你？`,
-        `这件事里，什么让你觉得最不舒服？`,
-        `如果只能选一件最困扰你的事——会是什么？`,
-        `你希望这个情况里什么是不同的？`,
+        keyTopic ? `您提到了${keyTopic}——那里面什么让您感觉最急迫？` : `现在这件事里，什么让您感觉最压着您？`,
+        `这件事里，什么让您觉得最不舒服？`,
+        `如果只能选一件最困扰您的事——会是什么？`,
+        `您希望这个情况里什么是不同的？`,
     ];
 
-    const nextStepLinesZh = [`我们可以继续聊，或者找一件小事去试试——哪个感觉对就哪个。`, `有些人需要先把话说出来。有些人想要一个计划。你现在是哪种状态？`, `我们可以继续摊开来看，或者找一个小动作。现在哪个更有用？`, `我在你身边——无论是继续聊还是找一件具体的事。`];
+    const nextStepLinesZh = [`我们可以继续聊，或者找一件小事去试试——哪个感觉对就哪个。`, `有些人需要先把话说出来。有些人想要一个计划。您现在是哪种状态？`, `我们可以继续摊开来看，或者找一个小动作。现在哪个更有用？`, `我在您身边——无论是继续聊还是找一件具体的事。`];
 
-    const listeningOnlyExtrasZh = [`你现在不必把这个想清楚。`, `我不会走。想说多少就说多少。`, `你可以有所有这些感受。`, `不需要把这件事整理得很好。`];
+    const listeningOnlyExtrasZh = [`您现在不必把这个想清楚。`, `我不会走。想说多少就说多少。`, `您可以有所有这些感受。`, `不需要把这件事整理得很好。`];
 
     const openersByToneEs: Record<LocalResponseTone, string[]> = {
         calm: [`Estoy aquí contigo.`, `Vamos despacio con esto.`, `Está bien. Lo tomamos con calma.`, `Estoy aquí. Vamos parte por parte.`, `Eso tiene mucho sentido.`, `Tómate tu tiempo. No voy a ningún lado.`],
@@ -4066,36 +4066,36 @@ export function buildLocalReply(
     const listeningOnlyExtrasAr = [`لا يجب عليك معرفة هذا الآن.`, `لن أذهب إلى أي مكان. قل ما تحتاج.`, `يمكنك الشعور بكل هذا.`, `لا تحتاج إلى تلخيص هذا بشكل أنيق.`];
 
     const openersByToneFr: Record<LocalResponseTone, string[]> = {
-        calm: [`Je suis là avec toi.`, `Prenons ça doucement.`, `D'accord. On y va à notre rythme.`, `Je suis là. Un pas à la fois.`, `Ça fait sens de se sentir comme ça.`, `Prends ton temps. Je ne vais nulle part.`],
-        supportive: [`Je t'écoute.`, `Merci de m'avoir dit ça.`, `Il fallait du courage pour le dire.`, `Je suis content·e que tu aies écrit.`, `Je t'écoute vraiment.`, `Ça a l'air vraiment difficile.`],
+        calm: [`Je suis là avec vous.`, `Prenons ça doucement.`, `D'accord. On y va à notre rythme.`, `Je suis là. Un pas à la fois.`, `Ça fait sens de se sentir comme ça.`, `Prenez votre temps. Je ne vais nulle part.`],
+        supportive: [`Je vous écoute.`, `Merci de m'avoir dit ça.`, `Il fallait du courage pour le dire.`, `Je suis content·e que vous ayez écrit.`, `Je vous écoute vraiment.`, `Ça a l'air vraiment difficile.`],
         practical: [`D'accord. Voyons ça clairement.`, `Je comprends. On y va étape par étape.`, `Trouvons ce qui est le plus important.`, `Je suis là. On fait ça de façon gérable.`],
-        coach: [`Bien, je suis là. On se stabilise d'abord.`, `Je comprends. On y va pas à pas.`, `Ralentissons et trouvons un point d'appui.`, `Je t'écoute. On voit ça partie par partie.`],
-        "gentle-humor": [`Bien, je suis là.`, `Hmm, je t'écoute.`, `Je comprends. Je suis avec toi.`, `On va alléger un peu tout ça — un petit pas à la fois.`],
-        direct: [`Bien. Je suis là.`, `On va droit au but.`, `Je comprends. On reste stable.`, `Je t'écoute. Allons à l'essentiel.`],
+        coach: [`Bien, je suis là. On se stabilise d'abord.`, `Je comprends. On y va pas à pas.`, `Ralentissons et trouvons un point d'appui.`, `Je vous écoute. On voit ça partie par partie.`],
+        "gentle-humor": [`Bien, je suis là.`, `Hmm, je vous écoute.`, `Je comprends. Je suis avec vous.`, `On va alléger un peu tout ça — un petit pas à la fois.`],
+        direct: [`Bien. Je suis là.`, `On va droit au but.`, `Je comprends. On reste stable.`, `Je vous écoute. Allons à l'essentiel.`],
     };
 
     const validationsFr: Record<typeof signal, string[]> = {
-        sad: [`C'est vraiment douloureux.`, `Ce genre de douleur ne s'en va pas tout seul.`, `Je suis désolé·e que tu traverses ça.`, `C'est vraiment difficile — pas juste un peu, vraiment.`, `Ce que tu ressens est tout à fait compréhensible.`, `Tu ne méritais pas ça.`],
-        anxious: [`On dirait que ton esprit tourne à plein régime.`, `Ce genre de pression épuise de l'intérieur.`, `Ça fait sens de se sentir sur les nerfs avec tout ça.`, `Tenir autant d'incertitude en même temps, c'est lourd.`, `Ressentir de l'anxiété pour ça, c'est humain.`, `Ton système nerveux réagit à quelque chose de réel.`],
-        angry: [`Cette colère est tout à fait compréhensible.`, `Il s'est passé quelque chose de réel ici — cette frustration est valide.`, `Je ressentirais la même chose à ta place.`, `Oui — c'est genuinement injuste.`, `Ce genre de chose affecte tout le monde.`, `C'est tout à fait normal d'être en colère pour ça.`],
-        tired: [`Cette fatigue va plus loin que ce que le sommeil peut réparer.`, `Tu portes beaucoup depuis longtemps.`, `Pas étonnant que ton énergie soit basse — c'est beaucoup.`, `Ce genre de fatigue s'accumule en silence puis tout s'effondre d'un coup.`, `Tu as le droit d'être épuisé·e par tout ça.`, `C'est un vrai épuisement, pas juste de la fatigue.`],
-        okay: [`Dis-m'en un peu plus.`, `Je suis là — qu'est-ce qui se passe ?`, `Qu'est-ce qui te pèse le plus en ce moment ?`, `C'est quoi la principale chose en tête ?`],
+        sad: [`C'est vraiment douloureux.`, `Ce genre de douleur ne s'en va pas tout seul.`, `Je suis désolé·e que vous traversiez ça.`, `C'est vraiment difficile — pas juste un peu, vraiment.`, `Ce que vous ressentez est tout à fait compréhensible.`, `Vous ne méritiez pas ça.`],
+        anxious: [`On dirait que votre esprit tourne à plein régime.`, `Ce genre de pression épuise de l'intérieur.`, `Ça fait sens de se sentir sur les nerfs avec tout ça.`, `Tenir autant d'incertitude en même temps, c'est lourd.`, `Ressentir de l'anxiété pour ça, c'est humain.`, `Votre système nerveux réagit à quelque chose de réel.`],
+        angry: [`Cette colère est tout à fait compréhensible.`, `Il s'est passé quelque chose de réel ici — cette frustration est valide.`, `Je ressentirais la même chose à votre place.`, `Oui — c'est genuinement injuste.`, `Ce genre de chose affecte tout le monde.`, `C'est tout à fait normal d'être en colère pour ça.`],
+        tired: [`Cette fatigue va plus loin que ce que le sommeil peut réparer.`, `Vous portez beaucoup depuis longtemps.`, `Pas étonnant que votre énergie soit basse — c'est beaucoup.`, `Ce genre de fatigue s'accumule en silence puis tout s'effondre d'un coup.`, `Vous avez le droit d'être épuisé·e par tout ça.`, `C'est un vrai épuisement, pas juste de la fatigue.`],
+        okay: [`Dites-m'en un peu plus.`, `Je suis là — qu'est-ce qui se passe ?`, `Qu'est-ce qui vous pèse le plus en ce moment ?`, `C'est quoi la principale chose en tête ?`],
     };
 
-    const carryValidationsFr = [`C'est toujours avec toi — je le sens.`, `On dirait que ça n'a pas encore été digéré, et c'est normal.`, `Tu es encore au milieu de tout ça, n'est-ce pas ?`, `Ça ne t'a pas lâché·e. Restons-y un peu plus longtemps.`, `Il y a quelque chose dans tout ça qui revient sans cesse.`];
+    const carryValidationsFr = [`C'est toujours avec vous — je le sens.`, `On dirait que ça n'a pas encore été digéré, et c'est normal.`, `Vous êtes encore au milieu de tout ça, n'est-ce pas ?`, `Ça ne vous a pas lâché·e. Restons-y un peu plus longtemps.`, `Il y a quelque chose dans tout ça qui revient sans cesse.`];
 
     const extrasByToneFr: Record<LocalResponseTone, string[]> = {
         calm: [``, `Pour l'instant, on peut s'arrêter sur une partie.`, `Pas besoin de tout régler d'un coup.`, `On peut rester stable sans se forcer.`],
-        supportive: [``, `Tu n'as pas à tout porter en même temps.`, `Restons avec ce qui semble le plus lourd en premier.`, `C'est okay si tout semble encore confus.`],
+        supportive: [``, `Vous n'avez pas à tout porter en même temps.`, `Restons avec ce qui semble le plus lourd en premier.`, `C'est okay si tout semble encore confus.`],
         practical: [``, `Regardons d'abord ce qui est le plus important.`, `On peut rendre ça gérable.`, `Un élément utile suffit pour l'instant.`],
-        coach: [``, `Trouvons d'abord la partie la plus actionnable.`, `On n'a besoin que d'un seul mouvement stable.`, `Tu n'as pas à tout démêler en même temps.`],
-        "gentle-humor": [``, `On peut garder ça un peu plus léger sans l'ignorer.`, `Un petit changement suffit pour l'instant.`, `Je suis toujours là avec toi.`],
+        coach: [``, `Trouvons d'abord la partie la plus actionnable.`, `On n'a besoin que d'un seul mouvement stable.`, `Vous n'avez pas à tout démêler en même temps.`],
+        "gentle-humor": [``, `On peut garder ça un peu plus léger sans l'ignorer.`, `Un petit changement suffit pour l'instant.`, `Je suis toujours là avec vous.`],
         direct: [``, `Restons clair·e·s.`, `On peut traiter une vraie partie à la fois.`, `Seule la prochaine étape utile compte maintenant.`],
     };
 
     const carryExtrasFr: Record<LocalResponseTone, string[]> = {
         calm: [`On n'a pas à forcer ça quelque part encore.`, `On peut juste rester avec ça un moment.`],
-        supportive: [`Tu n'as pas à l'expliquer parfaitement là.`, `Je suis toujours là avec toi dans ça.`],
+        supportive: [`Vous n'avez pas à l'expliquer parfaitement là.`, `Je suis toujours là avec vous dans ça.`],
         practical: [`On garde ça simple pour l'instant.`, `On n'a pas besoin de toute la réponse, juste la prochaine pièce claire.`],
         coach: [`On stabilise d'abord avant de faire quoi que ce soit.`, `Une étape solide plus tard suffit.`],
         "gentle-humor": [`On peut garder ça doux sans l'alourdir.`, `Pas besoin de tout résoudre maintenant.`],
@@ -4103,15 +4103,15 @@ export function buildLocalReply(
     };
 
     const reflectLinesFr = [
-        keyTopic ? `Tu as mentionné ${keyTopic} — quelle partie semble la plus urgente maintenant ?` : `Quelle partie de tout ça te pèse le plus en ce moment ?`,
-        `Qu'est-ce qui te semble le plus inconfortable là-dedans ?`,
-        `S'il fallait choisir une seule chose qui te dérange le plus — ce serait quoi ?`,
-        `Qu'est-ce que tu aimerais voir différemment dans cette situation ?`,
+        keyTopic ? `Vous avez mentionné ${keyTopic} — quelle partie semble la plus urgente maintenant ?` : `Quelle partie de tout ça vous pèse le plus en ce moment ?`,
+        `Qu'est-ce qui vous semble le plus inconfortable là-dedans ?`,
+        `S'il fallait choisir une seule chose qui vous dérange le plus — ce serait quoi ?`,
+        `Qu'est-ce que vous aimeriez voir différemment dans cette situation ?`,
     ];
 
-    const nextStepLinesFr = [`On peut continuer à en parler, ou trouver une petite chose à essayer — ce qui semble juste.`, `Certains ont besoin de tout dire d'abord. D'autres veulent un plan. Où en es-tu ?`, `On peut continuer à déposer tout ça, ou trouver un petit mouvement. Qu'est-ce qui serait le plus utile ?`, `Je suis là — que ce soit pour continuer à parler ou trouver quelque chose de concret.`];
+    const nextStepLinesFr = [`On peut continuer à en parler, ou trouver une petite chose à essayer — ce qui semble juste.`, `Certains ont besoin de tout dire d'abord. D'autres veulent un plan. Où en êtes-vous ?`, `On peut continuer à déposer tout ça, ou trouver un petit mouvement. Qu'est-ce qui serait le plus utile ?`, `Je suis là — que ce soit pour continuer à parler ou trouver quelque chose de concret.`];
 
-    const listeningOnlyExtrasFr = [`Tu n'as pas à comprendre ça maintenant.`, `Je ne vais nulle part. Dis autant ou aussi peu que tu as besoin.`, `Tu as le droit de ressentir tout ça.`, `Tu n'as pas à emballer ça proprement.`];
+    const listeningOnlyExtrasFr = [`Vous n'avez pas à comprendre ça maintenant.`, `Je ne vais nulle part. Dites autant ou aussi peu que vous en avez besoin.`, `Vous avez le droit de ressentir tout ça.`, `Vous n'avez pas à emballer ça proprement.`];
 
     const openersByTonePt: Record<LocalResponseTone, string[]> = {
         calm: [`Estou aqui com você.`, `Vamos devagar com isso.`, `Tá bom. Vamos com calma.`, `Estou aqui. Vamos por partes.`, `Faz sentido se sentir assim.`, `Pode levar o tempo que precisar. Não vou a lugar nenhum.`],
@@ -4162,36 +4162,36 @@ export function buildLocalReply(
     const listeningOnlyExtrasPt = [`Você não precisa resolver isso agora.`, `Não vou a lugar nenhum. Fala o quanto precisar.`, `Você pode sentir tudo isso.`, `Não precisa empacotar isso arrumado.`];
 
     const openersByToneRu: Record<LocalResponseTone, string[]> = {
-        calm: [`Я здесь с тобой.`, `Давай разберёмся с этим не спеша.`, `Хорошо. Возьмём это спокойно.`, `Я здесь. Давай разберём по частям.`, `Это понятно — так чувствовать.`, `Не торопись. Я никуда не уйду.`],
-        supportive: [`Я слушаю тебя.`, `Спасибо, что рассказал(а) мне.`, `Это требует смелости — говорить об этом.`, `Рад(а), что ты написал(а).`, `Я слушаю — внимательно.`, `Это звучит очень тяжело.`],
-        practical: [`Хорошо. Давай посмотрим на это чётко.`, `Понял(а). Разберём шаг за шагом.`, `Найдём самое важное.`, `Я здесь. Сделаем это управляемым.`],
-        coach: [`Хорошо, я здесь. Сначала стабилизируемся.`, `Понял(а). Разберём постепенно.`, `Давай замедлимся и найдём точку опоры.`, `Я слушаю. Разберём по частям.`],
-        "gentle-humor": [`Хорошо, я здесь.`, `Хм, слушаю тебя.`, `Понял(а). Я с тобой.`, `Давай сделаем это чуть легче — по одному маленькому шагу.`],
-        direct: [`Хорошо. Я здесь.`, `Говори прямо.`, `Понял(а). Держимся устойчиво.`, `Слушаю. Сразу к сути.`],
+        calm: [`Я здесь с вами.`, `Давайте разберёмся с этим не спеша.`, `Хорошо. Возьмём это спокойно.`, `Я здесь. Давайте разберём по частям.`, `Это понятно — так чувствовать.`, `Не торопитесь. Я никуда не уйду.`],
+        supportive: [`Я слушаю вас.`, `Спасибо, что рассказали мне.`, `Это требует смелости — говорить об этом.`, `Рад(а), что вы написали.`, `Я слушаю — внимательно.`, `Это звучит очень тяжело.`],
+        practical: [`Хорошо. Давайте посмотрим на это чётко.`, `Понял(а). Разберём шаг за шагом.`, `Найдём самое важное.`, `Я здесь. Сделаем это управляемым.`],
+        coach: [`Хорошо, я здесь. Сначала стабилизируемся.`, `Понял(а). Разберём постепенно.`, `Давайте замедлимся и найдём точку опоры.`, `Я слушаю. Разберём по частям.`],
+        "gentle-humor": [`Хорошо, я здесь.`, `Хм, слушаю вас.`, `Понял(а). Я с вами.`, `Давайте сделаем это чуть легче — по одному маленькому шагу.`],
+        direct: [`Хорошо. Я здесь.`, `Говорите прямо.`, `Понял(а). Держимся устойчиво.`, `Слушаю. Сразу к сути.`],
     };
 
     const validationsRu: Record<typeof signal, string[]> = {
-        sad: [`Это действительно больно.`, `Такая боль не проходит сама по себе.`, `Мне жаль, что ты через это проходишь.`, `Это действительно тяжело — не немного, а по-настоящему.`, `То, что ты чувствуешь, совершенно понятно.`, `Ты не заслужил(а) этого.`],
-        anxious: [`Похоже, твой ум работает на полной скорости.`, `Такое давление изматывает изнутри.`, `Чувствовать себя на грани в такой ситуации — это нормально.`, `Держать столько неопределённости сразу — это тяжело.`, `Тревога по этому поводу — очень человечная реакция.`, `Твоя нервная система реагирует на что-то реальное.`],
+        sad: [`Это действительно больно.`, `Такая боль не проходит сама по себе.`, `Мне жаль, что вы через это проходите.`, `Это действительно тяжело — не немного, а по-настоящему.`, `То, что вы чувствуете, совершенно понятно.`, `Вы не заслужили этого.`],
+        anxious: [`Похоже, ваш ум работает на полной скорости.`, `Такое давление изматывает изнутри.`, `Чувствовать себя на грани в такой ситуации — это нормально.`, `Держать столько неопределённости сразу — это тяжело.`, `Тревога по этому поводу — очень человечная реакция.`, `Ваша нервная система реагирует на что-то реальное.`],
         angry: [`Этот гнев совершенно понятен.`, `Здесь что-то реальное произошло — это раздражение обоснованно.`, `Я бы чувствовал(а) то же самое.`, `Да — это действительно несправедливо.`, `Такое задевает любого человека.`, `Злиться на это — нормально.`],
-        tired: [`Такая усталость глубже того, что сон может исправить.`, `Ты несёшь много уже долгое время.`, `Неудивительно, что нет сил — это много.`, `Такая усталость накапливается тихо, а потом бьёт разом.`, `Ты имеешь право быть измотан(а) этим.`, `Это настоящее истощение, а не просто усталость.`],
-        okay: [`Расскажи немного больше.`, `Я здесь — что происходит?`, `Что сейчас давит на тебя больше всего?`, `Что занимает твои мысли больше всего?`],
+        tired: [`Такая усталость глубже того, что сон может исправить.`, `Вы несёте много уже долгое время.`, `Неудивительно, что нет сил — это много.`, `Такая усталость накапливается тихо, а потом бьёт разом.`, `Вы имеете право быть этим измотаны.`, `Это настоящее истощение, а не просто усталость.`],
+        okay: [`Расскажите немного больше.`, `Я здесь — что происходит?`, `Что сейчас давит на вас больше всего?`, `Что занимает ваши мысли больше всего?`],
     };
 
-    const carryValidationsRu = [`Это всё ещё с тобой — я чувствую это.`, `Похоже, это ещё не осело — и это понятно.`, `Ты всё ещё в середине этого, правда?`, `Оно не отпустило тебя. Побудем с этим ещё немного.`, `Что-то в этом всё время возвращается к тебе.`];
+    const carryValidationsRu = [`Это всё ещё с вами — я чувствую это.`, `Похоже, это ещё не осело — и это понятно.`, `Вы всё ещё в середине этого, правда?`, `Оно не отпустило вас. Побудем с этим ещё немного.`, `Что-то в этом всё время возвращается к вам.`];
 
     const extrasByToneRu: Record<LocalResponseTone, string[]> = {
         calm: [``, `Сейчас можно сосредоточиться на одной части.`, `Не нужно торопиться с этим.`, `Можно держаться устойчиво без лишнего давления.`],
-        supportive: [``, `Тебе не нужно нести всё сразу.`, `Остановимся на том, что давит больше всего.`, `Хорошо, если всё ещё кажется запутанным.`],
-        practical: [``, `Давай сначала найдём самое важное.`, `Можно сделать это управляемым.`, `Одного полезного шага пока достаточно.`],
+        supportive: [``, `Вам не нужно нести всё сразу.`, `Остановимся на том, что давит больше всего.`, `Хорошо, если всё ещё кажется запутанным.`],
+        practical: [``, `Давайте сначала найдём самое важное.`, `Можно сделать это управляемым.`, `Одного полезного шага пока достаточно.`],
         coach: [``, `Найдём самую рабочую часть сначала.`, `Сейчас нужен только один устойчивый шаг.`, `Не нужно разбираться во всём сразу.`],
-        "gentle-humor": [``, `Можно немного облегчить это, не игнорируя.`, `Одного маленького сдвига пока достаточно.`, `Я всё ещё здесь с тобой.`],
+        "gentle-humor": [``, `Можно немного облегчить это, не игнорируя.`, `Одного маленького сдвига пока достаточно.`, `Я всё ещё здесь с вами.`],
         direct: [``, `Держимся ясности.`, `Можно разбирать одну реальную часть за раз.`, `Только следующий полезный шаг важен сейчас.`],
     };
 
     const carryExtrasRu: Record<LocalResponseTone, string[]> = {
         calm: [`Не нужно никуда подталкивать это сейчас.`, `Можно просто побыть с этим немного.`],
-        supportive: [`Тебе не нужно объяснять это идеально сейчас.`, `Я всё ещё здесь с тобой.`],
+        supportive: [`Вам не нужно объяснять это идеально сейчас.`, `Я всё ещё здесь с вами.`],
         practical: [`Держим это простым пока.`, `Не нужен весь ответ, только следующий чёткий шаг.`],
         coach: [`Сначала стабилизируемся, потом действуем.`, `Одного твёрдого шага позже достаточно.`],
         "gentle-humor": [`Можно держать это мягко, без лишних сложностей.`, `Не нужно решать всё сейчас.`],
@@ -4199,15 +4199,15 @@ export function buildLocalReply(
     };
 
     const reflectLinesRu = [
-        keyTopic ? `Ты упомянул(а) ${keyTopic} — что в этом кажется самым срочным сейчас?` : `Что из всего этого давит на тебя больше всего прямо сейчас?`,
+        keyTopic ? `Вы упомянули ${keyTopic} — что в этом кажется самым срочным сейчас?` : `Что из всего этого давит на вас больше всего прямо сейчас?`,
         `Что вызывает наибольший дискомфорт в этом?`,
-        `Если выбрать одно, что беспокоит тебя больше всего — что это?`,
-        `Что ты хотел(а) бы видеть по-другому в этой ситуации?`,
+        `Если выбрать одно, что беспокоит вас больше всего — что это?`,
+        `Что вы хотели бы видеть по-другому в этой ситуации?`,
     ];
 
-    const nextStepLinesRu = [`Можем продолжить разговор или найти одно маленькое дело — что кажется правильным.`, `Одним нужно сначала всё высказать. Другие хотят план. Где ты сейчас?`, `Можем продолжить разбирать это или найти маленькое действие. Что кажется полезнее?`, `Я с тобой — будь то продолжение разговора или что-то конкретное.`];
+    const nextStepLinesRu = [`Можем продолжить разговор или найти одно маленькое дело — что кажется правильным.`, `Одним нужно сначала всё высказать. Другие хотят план. Где вы сейчас?`, `Можем продолжить разбирать это или найти маленькое действие. Что кажется полезнее?`, `Я с вами — будь то продолжение разговора или что-то конкретное.`];
 
-    const listeningOnlyExtrasRu = [`Тебе не нужно разбираться в этом прямо сейчас.`, `Я никуда не ухожу. Говори столько, сколько нужно.`, `Ты можешь чувствовать всё это.`, `Не нужно всё это аккуратно упаковывать.`];
+    const listeningOnlyExtrasRu = [`Вам не нужно разбираться в этом прямо сейчас.`, `Я никуда не ухожу. Говорите столько, сколько нужно.`, `Вы можете чувствовать всё это.`, `Не нужно всё это аккуратно упаковывать.`];
 
     const openersByToneId: Record<LocalResponseTone, string[]> = {
         calm: [`Aku di sini bersamamu.`, `Mari kita hadapi ini pelan-pelan.`, `Oke. Kita ambil dengan tenang.`, `Aku di sini. Kita lihat satu per satu.`, `Wajar kalau merasa seperti itu.`, `Ambil waktumu. Aku tidak ke mana-mana.`],
@@ -4727,7 +4727,7 @@ export function buildLocalReply(
         zh: "让我换个方式来说 —",
         es: "Déjame intentarlo de otra manera —",
         ar: "دعني أحاول بطريقة مختلفة —",
-        fr: "Laisse-moi essayer autrement —",
+        fr: "Laissez-moi essayer autrement —",
         pt: "Deixa eu tentar de outro jeito —",
         ru: "Попробую по-другому —",
         id: "Izinkan saya mencoba dengan cara lain —",
@@ -4794,7 +4794,7 @@ export function buildLocalReply(
         ta: {
             work: "Indha maadiri velai azhutham mela varum.",
             relationship: "Uravugal romba paaram vahaikkum.",
-            health: "Ippovum unavvai paaththukkolla mudiyum.",
+            health: "Ippovum ungalai paaththukkolla mudiyum.",
             existential: "Indha periya kelvigalukku idam theva.",
             general: "",
         },
@@ -4829,7 +4829,7 @@ export function buildLocalReply(
         ml: {
             work: "Ithupola job pressure sacchi koodi varum.",
             relationship: "Bandhangal valare bharam vahikkunnundu.",
-            health: "Ippol ninne sheriyaagi naakaanulla samayam idan.",
+            health: "Ippol ningale sheriyaagi naakaanulla samayam idan.",
             existential: "Ee valiya chodyangalkku space venam.",
             general: "",
         },
@@ -4864,7 +4864,7 @@ export function buildLocalReply(
         fr: {
             work: "Ce genre de pression au travail s'accumule vraiment.",
             relationship: "Les relations peuvent peser beaucoup.",
-            health: "Prendre soin de toi est ce qui compte le plus maintenant.",
+            health: "Prendre soin de vous est ce qui compte le plus maintenant.",
             existential: "Ces grandes questions méritent de la place.",
             general: "",
         },
@@ -5089,49 +5089,49 @@ export function buildLocalReply(
             ar: "مجرد مشاركتك هذا أمر شجاع جداً.",
             fr: "Le fait d'en parler montre déjà beaucoup de courage.",
             pt: "Só de compartilhar isso você está indo muito bem.",
-            ru: "То, что ты поделился — это уже очень смело.",
+            ru: "То, что вы этим поделились — это уже очень смело.",
             id: "Sudah berani berbagi seperti ini itu keren.",
             ur: "Yeh share karna himmat ki baat hai.",
         },
         "13_17": {
             en: "You've got this.",
             hi: "Tum sambhal loge yaar.",
-            mr: "Tu handle karasheel.",
+            mr: "Tumhi handle karal.",
             bn: "Tumi thik korte parbe.",
-            ta: "Unakkale mudiyum.",
-            te: "Nuvvu manage cheyagalagaavu.",
+            ta: "Ungalaala mudiyum.",
+            te: "Meeru manage cheyagalaru.",
             kn: "Neevu handle maadabahudu.",
-            ml: "Ninakku parreyum.",
-            gu: "Tu sambhali laishe.",
-            pa: "Tu sambhal lavega.",
+            ml: "Ningalkku parreyum.",
+            gu: "Tame sambhali lesho.",
+            pa: "Tusi sambhal lavoge.",
             or: "Tume sambhaliba pariba.",
-            zh: "你能行的。",
+            zh: "您能行的。",
             es: "Tú puedes con esto.",
             ar: "أنت قادر على ذلك.",
-            fr: "Tu vas y arriver.",
+            fr: "Vous allez y arriver.",
             pt: "Você consegue.",
-            ru: "Ты справишься.",
+            ru: "Вы справитесь.",
             id: "Kamu bisa melewati ini.",
             ur: "Tum sambhal loge.",
         },
         "65_plus": {
             en: "Take your time — there is no rush.",
             hi: "Apni speed se chalo — koi jaldi nahi hai.",
-            mr: "Tuzha vel ghe — kaahlichi ghai nahi.",
+            mr: "Tumcha vel ghya — kaahlichi ghai nahi.",
             bn: "Tomar time nao — kono taratari nei.",
-            ta: "Un neram eduthukko — avasaara illai.",
-            te: "Nee samayam teesukundu — avasaara ledu.",
+            ta: "Unga neram eduthukkonga — avasaara illai.",
+            te: "Mee samayam teesukondi — avasaara ledu.",
             kn: "Nimma samaya tagondi — avasara illa.",
-            ml: "Nee samayam edukku — tharamillaa.",
+            ml: "Ningalude samayam edukkoo — tharamillaa.",
             gu: "Tamaro samay lejo — koi uchhat nathi.",
             pa: "Apna waqt lo — koi jaldi nahin.",
             or: "Tumara samay niao — kono jaldi nei.",
             zh: "慢慢来，不用着急。",
             es: "Tómate tu tiempo, no hay prisa.",
             ar: "خذ وقتك — لا داعي للتسرع.",
-            fr: "Prends ton temps — il n'y a aucune urgence.",
+            fr: "Prenez votre temps — il n'y a aucune urgence.",
             pt: "Leva o tempo que precisar — sem pressa.",
-            ru: "Не торопись — всё в порядке.",
+            ru: "Не торопитесь — всё в порядке.",
             id: "Santai saja, tidak perlu buru-buru.",
             ur: "Apni speed se chalo — koi jaldi nahi.",
         },
@@ -5152,28 +5152,28 @@ export function buildLocalReply(
             ar: "التحدث عن هذا هو الشيء الصحيح.",
             fr: "Parler de ça, c'est la bonne chose à faire.",
             pt: "Falar sobre isso é a coisa certa a fazer.",
-            ru: "Ты правильно делаешь, что говоришь об этом.",
+            ru: "Вы правильно делаете, что говорите об этом.",
             id: "Kamu sudah melakukan hal yang benar dengan membicarakannya.",
             ur: "Is baare mein baat karna sahi kadam hai.",
         },
         "25_34": {
             en: "You're not alone in this — a lot of people carry something like this.",
             hi: "Tum akele nahi ho isme — bahut log aise hi kuch uthate hain.",
-            mr: "Tu ekta nahi — aneka lok ase kahi sahan kartat.",
+            mr: "Tumhi ekte nahi — aneka lok ase kahi sahan kartat.",
             bn: "Tumi ekla nao — onek lok ai rokom kichhu bahan kore.",
-            ta: "Nee thani illai — neraya pera indha maadiri oru tholai irukku.",
-            te: "Nuvvu okkadivu kaadu — chala mandhi ila emi o mootukuntaaru.",
-            kn: "Neenu ontiiya alla — tumba jana heegey ennuva edanno bahoosuttaare.",
-            ml: "Nee thaaniyan alla — nireyaal peral ithupole entho vehikkunnundu.",
-            gu: "Tu eklo nathi — ghano log aavun kainchuk vahe chhe.",
-            pa: "Tu akela nahi — bahut log aisa kuch chuk de hain.",
+            ta: "Neenga thaniya illai — neraya pera indha maadiri oru tholai irukku.",
+            te: "Meeru okkare kaadu — chala mandhi ila emi o mootukuntaaru.",
+            kn: "Neevu ontiiya alla — tumba jana heegey ennuva edanno bahoosuttaare.",
+            ml: "Ningal thaaniyan alla — nireyaal peral ithupole entho vehikkunnundu.",
+            gu: "Tame ekla nathi — ghano log aavun kainchuk vahe chhe.",
+            pa: "Tusi akele nahi — bahut log aisa kuch chuk de hain.",
             or: "Tume eka nahi — onek lok eidharan kichhi bahi chaluchhi.",
-            zh: "你不是一个人——很多人都有过类似的感受。",
+            zh: "您不是一个人——很多人都有过类似的感受。",
             es: "No estás solo en esto — mucha gente carga con algo así.",
             ar: "أنت لست وحدك في هذا — كثير من الناس يحملون شيئاً مشابهاً.",
-            fr: "Tu n'es pas seul — beaucoup de gens portent quelque chose comme ça.",
+            fr: "Vous n'êtes pas seul — beaucoup de gens portent quelque chose comme ça.",
             pt: "Você não está sozinho nisso — muita gente carrega algo assim.",
-            ru: "Ты не один — многие люди несут в себе нечто подобное.",
+            ru: "Вы не одни — многие люди несут в себе нечто подобное.",
             id: "Kamu tidak sendirian — banyak orang merasakan hal serupa.",
             ur: "Tum akele nahi ho — bahut log aise hi kuch uthate hain.",
         },
@@ -5183,7 +5183,7 @@ export function buildLocalReply(
             mr: "Sab kahi clear nasale tari chalte.",
             bn: "Sob ta clear na hole chalta — ekhon thik ache.",
             ta: "Ellame theriyaama irundhaalum paravaillai.",
-            te: "Anni ardham kaakunda undi ante nee ledu.",
+            te: "Anni ardham kaakapoyina paravaledu.",
             kn: "Ellavu artha aagabekilla — adhu sari.",
             ml: "Ellaam manasilaakathe paravaailla.",
             gu: "Sab kainchuk clear na hoy to chalse.",
@@ -5203,17 +5203,17 @@ export function buildLocalReply(
             hi: "Abhi apne aap ko pehle rakhna bilkul theek hai.",
             mr: "Sthaavar rahane yogya aahe — swatahkade lakshy dya.",
             bn: "Ekhon nijeke agey rakhte para — eta thik.",
-            ta: "Ippovum unavvai munnu vaikka urimai irukkudhu.",
+            ta: "Ippovum ungalai munnu vaikka urimai irukkudhu.",
             te: "Ippudu meeru meemi mundu pettukovalsi inthe sari.",
             kn: "Ippudu nimage munnadhikarata koduvudu sari.",
-            ml: "Ippol ninnekku mukhyata kodukkaanulla avakasham undu.",
+            ml: "Ippol ningalkku mukhyata kodukkaanulla avakasham undu.",
             gu: "Abhi potane pahela rakhvo bilkul thik chhe.",
             pa: "Hun apne aap nu pehle rakhna bilkul theek hai.",
             or: "Ekhon nijekku age rakhiba thik.",
             zh: "现在把自己放在第一位是完全可以的。",
             es: "Está bien que te pongas a ti primero ahora mismo.",
             ar: "من حقك أن تضع نفسك في المقام الأول الآن.",
-            fr: "Tu as le droit de te mettre en premier en ce moment.",
+            fr: "Vous avez le droit de vous mettre en premier en ce moment.",
             pt: "Você tem permissão para se colocar em primeiro lugar agora.",
             ru: "Сейчас можно поставить себя на первое место.",
             id: "Boleh kok mendahulukan dirimu sendiri sekarang.",
@@ -5222,21 +5222,21 @@ export function buildLocalReply(
         "55_64": {
             en: "What you're feeling is completely valid — don't push it aside.",
             hi: "Jo tum feel kar rahe ho, woh bilkul sahi hai — ise ignore mat karo.",
-            mr: "Tu jo feel karto te khup valid aahe — te baajula dhakku nako.",
+            mr: "Tumhi je feel karta te khup valid aahe — te baajula dhakalu naka.",
             bn: "Tumi je feel korcho seta puroto sathik — eta ekpashe sarie diyo na.",
-            ta: "Nee feel panradhu konjam um thevaiyaana — adha oda vidalaadhey.",
+            ta: "Neenga feel panradhu konjam um thevaiyaana — adha oda vidalaadhey.",
             te: "Mee feel avutunnaaru adi bilkul valid — daanini tappinchukoboddu.",
             kn: "Neevu feel aaguttiruvadudu sampoornavagi sariyaagide — adannu agalagisi bidabedi.",
-            ml: "Nee feel aakkunnathu bilkul valid aanu — adhu marakkaathe.",
-            gu: "Tu je feel kare chhe te bilkul valid chhe — tene ek baaju nakho.",
-            pa: "Jo tu feel kar raha hai, bilkul sahi hai — ise ek passe na dhak.",
+            ml: "Ningal feel aakkunnathu bilkul valid aanu — adhu marakkenda.",
+            gu: "Tame je feel karo chho te bilkul valid chhe — tene ek baaju na nakho.",
+            pa: "Jo tusi feel kar rahe ho, bilkul sahi hai — ise ek passe na dhako.",
             or: "Tume je feel karuchha seta puro satya — eta ek paase thili diyo na.",
-            zh: "你的感受是完全正当的——不要把它推开。",
+            zh: "您的感受是完全正当的——不要把它推开。",
             es: "Lo que sientes es completamente válido — no lo ignores.",
             ar: "ما تشعر به صحيح تماماً — لا تتجاهله.",
-            fr: "Ce que tu ressens est tout à fait valide — ne le mets pas de côté.",
+            fr: "Ce que vous ressentez est tout à fait valide — ne le mettez pas de côté.",
             pt: "O que você sente é completamente válido — não empurre isso para o lado.",
-            ru: "Твои чувства полностью оправданы — не отмахивайся от них.",
+            ru: "Ваши чувства полностью оправданы — не отмахивайтесь от них.",
             id: "Apa yang kamu rasakan itu sah sepenuhnya — jangan dikesampingkan.",
             ur: "Jo tum feel kar rahe ho, woh bilkul sahi hai — ise ignore mat karo.",
         },

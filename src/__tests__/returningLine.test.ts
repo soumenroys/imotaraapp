@@ -50,7 +50,7 @@ describe("the words", () => {
     );
   });
   it("chosen language, else the language they wrote in, else English ('auto' is not a language)", () => {
-    expect(returningLine("sad", "bn")).toBe("গতবার আপনার মন খারাপ ছিল। আজ কেমন আছেন?");
+    expect(returningLine("sad", "bn")).toBe("গতবার তোমার মন খারাপ ছিল। আজ কেমন আছ?");
     expect(returningLine("sad", "auto", "hi-IN")).toBe(RETURNING_LINES.hi.sad);
     expect(returningLine("sad", "auto", null)).toBe(RETURNING_LINES.en.sad);
     expect(returningLangOf("xx")).toBeNull();

@@ -6,9 +6,9 @@ import { brandTitle } from "@/lib/seo/brandTitle";
 const SITE_URL = "https://www.imotara.com";
 
 export const metadata: Metadata = {
-  title: brandTitle("Imotara — आपकी भावनाओं का एक अमर साथी"),
+  title: brandTitle("Imotara — तुम्हारी भावनाओं का एक अमर साथी"),
   description:
-    "Imotara एक शांत, निजी साथी है जो आपकी भावनाओं को सुनता है, याद रखता है, और बिना किसी निर्णय के प्रतिक्रिया देता है। कोई विज्ञापन नहीं, कोई निगरानी नहीं।",
+    "Imotara एक शांत, निजी साथी है जो तुम्हारी भावनाओं को सुनता है, याद रखता है, और बिना किसी निर्णय के प्रतिक्रिया देता है। कोई विज्ञापन नहीं, कोई निगरानी नहीं।",
   keywords: [
     "Imotara हिंदी",
     "भावनात्मक साथी",
@@ -33,17 +33,17 @@ export const metadata: Metadata = {
     type: "website",
     url: `${SITE_URL}/hi`,
     siteName: "Imotara",
-    title: "Imotara — आपकी भावनाओं का एक अमर साथी",
+    title: "Imotara — तुम्हारी भावनाओं का एक अमर साथी",
     description:
-      "एक साथी जो सुनता है, याद रखता है, और आपके साथ बढ़ता है — चुपचाप, नैतिक रूप से, और हमेशा के लिए।",
+      "एक साथी जो सुनता है, याद रखता है, और तुम्हारे साथ बढ़ता है — चुपचाप, नैतिक रूप से, और हमेशा के लिए।",
     images: [{ url: `${SITE_URL}/og-image.png`, width: 1200, height: 630, alt: "Imotara" }],
     locale: "hi_IN",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Imotara — आपकी भावनाओं का एक अमर साथी",
+    title: "Imotara — तुम्हारी भावनाओं का एक अमर साथी",
     description:
-      "एक साथी जो सुनता है, याद रखता है, और आपके साथ बढ़ता है — चुपचाप, नैतिक रूप से, और हमेशा के लिए।",
+      "एक साथी जो सुनता है, याद रखता है, और तुम्हारे साथ बढ़ता है — चुपचाप, नैतिक रूप से, और हमेशा के लिए।",
     images: [`${SITE_URL}/og-image.png`],
   },
 };
@@ -52,11 +52,11 @@ export default function HindiPage() {
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "WebPage",
-    name: "Imotara — आपकी भावनाओं का एक अमर साथी",
+    name: "Imotara — तुम्हारी भावनाओं का एक अमर साथी",
     url: `${SITE_URL}/hi`,
     inLanguage: "hi",
     description:
-      "Imotara एक शांत, निजी भावनात्मक साथी है। यह आपकी भावनाओं को सुनता है, याद रखता है, और आपके पैटर्न को समझता है — बिना विज्ञापन, बिना निगरानी।",
+      "Imotara एक शांत, निजी भावनात्मक साथी है। यह तुम्हारी भावनाओं को सुनता है, याद रखता है, और तुम्हारे पैटर्न को समझता है — बिना विज्ञापन, बिना निगरानी।",
     isPartOf: { "@type": "WebSite", url: SITE_URL, name: "Imotara" },
   };
 
@@ -79,7 +79,7 @@ export default function HindiPage() {
             </div>
 
             <h1 className="mt-4 text-left text-4xl font-semibold tracking-tight text-zinc-50 sm:text-5xl">
-              आपकी भावनाओं का
+              तुम्हारी भावनाओं का
               <br />
               <span className="bg-gradient-to-r from-indigo-300 via-sky-300 to-emerald-200 bg-clip-text text-transparent">
                 एक अमर साथी
@@ -87,8 +87,8 @@ export default function HindiPage() {
             </h1>
 
             <p className="mt-5 max-w-xl text-left text-base leading-7 text-zinc-300 sm:text-lg">
-              Imotara चुपचाप सुनता है, कोमलता से याद रखता है, और आपके भावनात्मक
-              पैटर्न को बिना किसी निर्णय के दर्शाता है — आपकी गोपनीयता के प्रति
+              Imotara चुपचाप सुनता है, कोमलता से याद रखता है, और तुम्हारे भावनात्मक
+              पैटर्न को बिना किसी निर्णय के दर्शाता है — तुम्हारी गोपनीयता के प्रति
               गहरे सम्मान के साथ।
             </p>
 
@@ -97,23 +97,23 @@ export default function HindiPage() {
                 <Link
                   href="/chat"
                   className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-gradient-to-r from-indigo-500 via-sky-500 to-emerald-400 px-6 py-3 text-sm font-medium text-white shadow-lg shadow-sky-900/40 transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-indigo-400/70"
-                  aria-label="Imotara के साथ चैट शुरू करें"
+                  aria-label="Imotara के साथ चैट शुरू करो"
                 >
-                  <span>शुरू करें</span>
+                  <span>शुरू करो</span>
                   <span className="text-xs opacity-80">/chat</span>
                 </Link>
 
                 <Link
                   href="/history"
                   className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-medium text-zinc-100 shadow-sm transition hover:bg-white/10"
-                  aria-label="अपना भावना इतिहास देखें"
+                  aria-label="अपना भावना इतिहास देखो"
                 >
-                  <span>इतिहास देखें</span>
+                  <span>इतिहास देखो</span>
                 </Link>
               </div>
 
               <p className="max-w-sm text-xs text-zinc-400">
-                डिफ़ॉल्ट रूप से लोकल-फर्स्ट। आपके शब्द इसी ब्राउज़र में संग्रहीत हैं।
+                डिफ़ॉल्ट रूप से लोकल-फर्स्ट। तुम्हारे शब्द इसी ब्राउज़र में संग्रहीत हैं।
               </p>
             </div>
           </div>
@@ -125,14 +125,14 @@ export default function HindiPage() {
                 चैट
               </h2>
               <p className="mt-2 text-sm text-zinc-300">
-                कुछ भी साझा करें — Imotara एक सरल, निजी चैट में कोमल और
+                कुछ भी साझा करो — Imotara एक सरल, निजी चैट में कोमल और
                 संदर्भ-संवेदनशील प्रतिक्रिया देता है।
               </p>
               <Link
                 href="/chat"
                 className="mt-3 inline-block text-[11px] font-medium text-sky-300 underline-offset-2 hover:underline"
               >
-                चैट खोलें →
+                चैट खोलो →
               </Link>
             </div>
 
@@ -141,14 +141,14 @@ export default function HindiPage() {
                 भावना इतिहास
               </h2>
               <p className="mt-2 text-sm text-zinc-300">
-                एक शांत टाइमलाइन और मिनी-विज़ुअलाइज़ेशन के साथ देखें कि आपकी
+                एक शांत टाइमलाइन और मिनी-विज़ुअलाइज़ेशन के साथ देखो कि तुम्हारी
                 भावनाएँ दिनों और हफ्तों में कैसे बदलती हैं।
               </p>
               <Link
                 href="/history"
                 className="mt-3 inline-block text-[11px] font-medium text-emerald-300 underline-offset-2 hover:underline"
               >
-                इतिहास देखें →
+                इतिहास देखो →
               </Link>
             </div>
 
@@ -158,7 +158,7 @@ export default function HindiPage() {
               </h2>
               <p className="mt-2 text-sm text-zinc-300">
                 कोई विज्ञापन नहीं। कोई निगरानी नहीं। डिफ़ॉल्ट रूप से डिवाइस पर —
-                रिमोट विश्लेषण केवल आपकी सहमति से।
+                रिमोट विश्लेषण केवल तुम्हारी सहमति से।
               </p>
             </div>
           </div>
@@ -175,7 +175,7 @@ export default function HindiPage() {
               </li>
               <li className="flex items-start gap-2">
                 <span className="mt-0.5 text-emerald-300">◆</span>
-                <span>सामान्य चैटबॉट नहीं — यह इतिहास और टाइमलाइन के साथ आपके पैटर्न को समय के साथ दर्शाता है।</span>
+                <span>सामान्य चैटबॉट नहीं — यह इतिहास और टाइमलाइन के साथ तुम्हारे पैटर्न को समय के साथ दर्शाता है।</span>
               </li>
               <li className="flex items-start gap-2">
                 <span className="mt-0.5 text-indigo-300">◆</span>
@@ -187,10 +187,10 @@ export default function HindiPage() {
           {/* App download */}
           <div className="imotara-glass-soft px-5 py-6 sm:px-8">
             <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-zinc-500">
-              ऐप डाउनलोड करें
+              ऐप डाउनलोड करो
             </p>
             <p className="mt-1.5 text-sm text-zinc-300">
-              Imotara को अपने साथ ले जाएं — वॉयस इनपुट, ऑफलाइन सपोर्ट और
+              Imotara को अपने साथ ले जाओ — वॉयस इनपुट, ऑफलाइन सपोर्ट और
               मोबाइल पर मूड ट्रेंड।
             </p>
             <div className="mt-4 flex flex-wrap gap-3">
@@ -198,7 +198,7 @@ export default function HindiPage() {
                 href="https://play.google.com/store/apps/details?id=com.imotara.imotara"
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label="Google Play पर Imotara डाउनलोड करें"
+                aria-label="Google Play पर Imotara डाउनलोड करो"
                 className="group flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 transition hover:border-white/20 hover:bg-white/10"
               >
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-700/60 to-sky-700/60 text-emerald-200 shadow-sm">
@@ -216,7 +216,7 @@ export default function HindiPage() {
                 href="https://apps.apple.com/in/app/imotara/id6756697569"
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label="App Store पर Imotara डाउनलोड करें"
+                aria-label="App Store पर Imotara डाउनलोड करो"
                 className="group flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 transition hover:border-white/20 hover:bg-white/10"
               >
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-zinc-700 to-zinc-800 text-zinc-200 shadow-sm">
@@ -248,7 +248,7 @@ export default function HindiPage() {
 
           {/* Language switcher */}
           <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-500">
-            <span>भाषा बदलें:</span>
+            <span>भाषा बदलो:</span>
             <Link href="/" className="text-zinc-400 underline-offset-2 hover:text-zinc-200 hover:underline">English</Link>
             <Link href="/bn" className="text-zinc-400 underline-offset-2 hover:text-zinc-200 hover:underline">বাংলা</Link>
             <Link href="/ta" className="text-zinc-400 underline-offset-2 hover:text-zinc-200 hover:underline">தமிழ்</Link>

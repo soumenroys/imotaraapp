@@ -21,6 +21,16 @@ describe("ask which language will be spoken — once (website)", () => {
     expect(ask).toBeGreaterThan(-1);
     expect(ask).toBeLessThan(tv.indexOf("const rec = new SpeechRecognition();"));
   });
+  it("🔑 13 Dec 2026 (owner: Auto by default): the transcriber conversation never asks — it finds the language itself", () => {
+    const tv = PAGE.slice(PAGE.indexOf("  function toggleVoice() {"));
+    const decide = tv.indexOf("useTranscriber = !handsfreeRef.current && inputModeRef.current === \"voice\" && !confirmOn && serverVoiceTurnsSupported();");
+    const ask = tv.indexOf("if (!askVoiceLang && !useTranscriber) {");
+    const start = tv.indexOf("if (useTranscriber) {\n      startTranscriberConversation();");
+    expect(decide).toBeGreaterThan(-1);
+    expect(ask).toBeGreaterThan(decide);          // decided first …
+    expect(start).toBeGreaterThan(ask);           // … asked only on the other paths …
+    expect(start).toBeLessThan(tv.indexOf("const rec = new SpeechRecognition();")); // … the browser recogniser still asks
+  });
   it("the answer is saved as the person's language and listening starts from the SAME tap (Safari)", () => {
     const pick = PAGE.slice(PAGE.indexOf("function pickVoiceLang(code: string | null) {"), PAGE.indexOf("function toggleVoiceReadAloud() {"));
     expect(pick).toContain('localStorage.setItem("imotara.profile.v1", JSON.stringify(next));');

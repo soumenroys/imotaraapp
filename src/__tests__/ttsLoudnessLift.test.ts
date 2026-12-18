@@ -2,10 +2,15 @@
 import { describe, it, expect } from "vitest";
 import fs from "fs";
 import path from "path";
-import { TTS_LOUDNESS_LIFT, loudnessLift, AZURE_VOICES } from "@/lib/azure-tts/voices";
+import { TTS_LOUDNESS_LIFT, loudnessLift, AZURE_VOICES, buildSpeechBody, STANDARD_VOICE_BEFORE_HD } from "@/lib/azure-tts/voices";
 
 const ROUTE = fs.readFileSync(path.join(process.cwd(), "src/app/api/tts/route.ts"), "utf8");
-const ALL_VOICES = new Set(Object.values(AZURE_VOICES).flatMap((v) => [v.male, v.female, v.neutral]));
+// 13 Dec 2026: the voices bn/hi/ta/te/kn used before the HD switch are still used — as the backup when an
+// HD request fails — so their lift entries stay valid.
+const ALL_VOICES = new Set([
+  ...Object.values(AZURE_VOICES).flatMap((v) => [v.male, v.female, v.neutral]),
+  ...Object.values(STANDARD_VOICE_BEFORE_HD).flatMap((v) => [v.male, v.female]),
+]);
 
 describe("TTS loudness lift table", () => {
   it("only ever LIFTS, and never by more than +45%", () => {
@@ -28,8 +33,12 @@ describe("/api/tts applies it without changing anything else", () => {
   it("styled, prosody and plain bodies each carry their lift", () => {
     expect(ROUTE).toContain("const styleLift = style ? loudnessLift(voice, style) : undefined;");
     expect(ROUTE).toContain("const plainLift = loudnessLift(voice);");
-    expect(ROUTE).toContain('<prosody volume="${styleLift}">${escapedText}</prosody>');
-    expect(ROUTE).toContain('${plainLift ? ` volume="${plainLift}"` : ""}');
+    // 13 Dec 2026: the markup moved into buildSpeechBody (voices.ts); byte-identity with the old
+    // inline strings for every voice × emotion is proved in ttsSpeedBySsml.test.ts.
+    expect(ROUTE).toContain("style, styleLift, prosody, plainLift,");
+    expect(buildSpeechBody("t", { style: "sad", styleLift: "+9%" }).bodyXml).toContain('<prosody volume="+9%">t</prosody>');
+    expect(buildSpeechBody("t", { prosody: { rate: "-6%", pitch: "-2%" }, plainLift: "+21%" }).bodyXml).toContain(' volume="+21%"');
+    expect(buildSpeechBody("t", { plainLift: "+21%" }).bodyXml).toBe('<prosody volume="+21%">t</prosody>');
   });
   it("the plain retry keeps the voice's lift, and only runs when there WAS an emotion wrapper", () => {
     expect(ROUTE).toContain("if (!azureRes.ok && hadEmotionWrapper) {");

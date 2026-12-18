@@ -71,7 +71,9 @@ describe("🔴 U1 — auto-speak cannot hang", () => {
   });
 
   it("the caller's finally is still there — belt and braces", () => {
-    expect(s).toMatch(/await autoSpeakText\(text, emotion\);\s*\} finally \{/);
+    // 13 Dec 2026: the wrapper takes what to speak (autoSpeakText, or Option A's early speech).
+    expect(s).toMatch(/await speak\(\);\s*\} finally \{/);
+    expect(s).toMatch(/const speakReplyWithMicShut = \(text: string, emotion\?: string\) => speakWithMicShut\(\(\) => autoSpeakText\(text, emotion\)\);/);
     expect(s).toMatch(/speakingRef\.current = false;/);
   });
 });

@@ -25,7 +25,8 @@ function loadEnv() {
         const idx = trimmed.indexOf("=");
         if (idx < 0) continue;
         const key = trimmed.slice(0, idx).trim();
-        const val = trimmed.slice(idx + 1).trim();
+        // `vercel env pull` writes KEY="value" — the quotes are not part of the value.
+        const val = trimmed.slice(idx + 1).trim().replace(/^"(.*)"$/, "$1");
         if (val) process.env[key] = val;
     }
 }
@@ -48,16 +49,20 @@ if (!AZURE_KEY) {
 // redeployed. `en` deliberately still uses en-IN (not voices.ts's en-US) —
 // that divergence predates this change and is intentional for this preview's
 // target audience, not something this update touches.
+// 13 Dec 2026 (owner): bn hi ta te kn moved to Azure's HD voices in voices.ts — same here, so the Settings
+// preview is the voice the replies use. Regenerate just those: ONLY=bn,hi,ta,te,kn node scripts/generate-tts-previews.mjs
+const HD_AARTI = "en-IN-Aarti:DragonHDLatestNeural";
+const HD_ARJUN = "en-IN-Arjun:DragonHDLatestNeural";
 const VOICES = {
     en: { male: "en-IN-PrabhatNeural",   female: "en-IN-NeerjaNeural"      },
-    hi: { male: "hi-IN-Dhruv:MAI-Voice-2",  female: "hi-IN-Kavya:MAI-Voice-2"  },
+    hi: { male: HD_ARJUN,  female: HD_AARTI }, // 13 Dec 2026: HD (voices.ts)
     mr: { male: "mr-IN-ManoharNeural",  female: "mr-IN-AarohiNeural"      },
-    bn: { male: "bn-IN-BashkarNeural",  female: "bn-IN-TanishaaNeural"    },
-    ta: { male: "ta-IN-ValluvarNeural", female: "ta-IN-PallaviNeural"     },
-    te: { male: "te-IN-MohanNeural",    female: "te-IN-ShrutiNeural"      },
+    bn: { male: HD_ARJUN,  female: HD_AARTI }, // 13 Dec 2026: HD (voices.ts)
+    ta: { male: HD_ARJUN,  female: HD_AARTI }, // 13 Dec 2026: HD (voices.ts)
+    te: { male: HD_ARJUN,  female: HD_AARTI }, // 13 Dec 2026: HD (voices.ts)
     gu: { male: "gu-IN-NiranjanNeural", female: "gu-IN-DhwaniNeural"      },
     pa: { male: "pa-IN-OjasNeural",     female: "pa-IN-VaaniNeural"       },
-    kn: { male: "kn-IN-GaganNeural",    female: "kn-IN-SapnaNeural"       },
+    kn: { male: HD_ARJUN,  female: HD_AARTI }, // 13 Dec 2026: HD (voices.ts)
     ml: { male: "ml-IN-MidhunNeural",   female: "ml-IN-SobhanaNeural"     },
     or: { male: "or-IN-SukantNeural",   female: "or-IN-SubhasiniNeural"   },
     ur: { male: "ur-PK-AsadNeural",     female: "ur-PK-UzmaNeural"        },
@@ -115,8 +120,10 @@ function escapeXml(str) {
 }
 
 async function synthesize(voice, locale, text) {
+    // A multilingual HD voice must be told the language, or it reads in its own.
+    const inner = /:DragonHD/i.test(voice) ? `<lang xml:lang="${locale}">${escapeXml(text)}</lang>` : escapeXml(text);
     const ssml = `<speak version="1.0" xml:lang="${locale}" xmlns="http://www.w3.org/2001/10/synthesis">
-  <voice name="${voice}">${escapeXml(text)}</voice>
+  <voice name="${voice}">${inner}</voice>
 </speak>`;
 
     const res = await fetch(
@@ -146,7 +153,9 @@ async function synthesize(voice, locale, text) {
 const outDir = path.join(__dirname, "..", "public", "tts-preview");
 fs.mkdirSync(outDir, { recursive: true });
 
-const langs = Object.keys(VOICES);
+// ONLY=bn,hi — regenerate just these languages, overwriting their files.
+const ONLY = (process.env.ONLY ?? "").split(",").map(x => x.trim()).filter(Boolean);
+const langs = ONLY.length ? Object.keys(VOICES).filter(l => ONLY.includes(l)) : Object.keys(VOICES);
 const total = langs.length * 2;
 let done = 0;
 let failed = 0;
@@ -159,7 +168,7 @@ for (const lang of langs) {
         const outPath  = path.join(outDir, fileName);
 
         // Skip if already generated (re-run safe)
-        if (fs.existsSync(outPath)) {
+        if (fs.existsSync(outPath) && !ONLY.length) {
             console.log(`  ⏭  ${fileName} (already exists)`);
             done++;
             continue;

@@ -114,7 +114,7 @@ describe("#249 wiring in the chat page", () => {
 
   it("an explicit stop sends what was already said (as before) and the page closing drops the timer", () => {
     expect(CODE).toMatch(/stopping\?\.stop\(\);\s*handsfreeGatherRef\.current\?\.flush\(\);/);
-    expect(CODE).toContain("useEffect(() => () => handsfreeGatherRef.current?.cancel(), []);");
+    expect(CODE).toContain("useEffect(() => () => { handsfreeGatherRef.current?.cancel(); voiceGatherRef.current?.cancel(); }, []);");
   });
 
   it("voice mode (#185, one utterance per session) is unchanged", () => {

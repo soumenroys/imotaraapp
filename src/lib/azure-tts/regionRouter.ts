@@ -113,3 +113,16 @@ function buildConfig(suffix: string): AzureConfig {
     }
     return { key, region };
 }
+
+/**
+ * 🎙️ HD voices are not in every Azure region (checked 13 Dec 2026 with our own keys: eastus ✅
+ * centralindia ✅ northeurope ❌ japaneast ❌ — the voice list omits them and synthesis answers 400).
+ * A request for an HD voice from a region without them is sent to the nearest region that has them:
+ * Asia-Pacific → centralindia, Europe → eastus. Every other request keeps its region exactly as before.
+ */
+const HD_REGIONS = new Set(["eastus", "centralindia"]);
+export function azureConfigForHdVoice(current: AzureConfig): AzureConfig {
+    if (HD_REGIONS.has(current.region.toLowerCase())) return current;
+    const fallbackSuffix = current.region.toLowerCase().includes("europe") ? "US" : "IN";
+    try { return buildConfig(fallbackSuffix); } catch { return current; }
+}

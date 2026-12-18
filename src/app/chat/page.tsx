@@ -155,6 +155,8 @@ import BillingIssueBanner from "@/components/imotara/BillingIssueBanner";
 import { CRISIS_BANNER_BY_LANG } from "@/lib/safety/crisisCopy";
 import { isSoftDistress22 } from "@/lib/safety/softDistress22";
 import { ttsLangWithPunjabi } from "@/lib/azure-tts/punjabiRomanVoice"; // #205
+import { earlySpeechBlocker, finishedSentenceEnd, nextChunkEnd } from "@/lib/azure-tts/earlySpeech"; // Option A
+import { textForSpeech } from "@/lib/azure-tts/speechText"; // 13 Dec: emoji are never read aloud
 import { MOOD_GLIMPSE, moodGlimpseLabel, moodGlimpseText, type MoodGlimpseKey } from "@/lib/imotara/moodGlimpse"; // #205 // #222: the gentle card in all 22 languages
 import { detectCountryCode } from "@/lib/safety/detectCountry";
 import { getCrisisResourcesForCountry } from "@/lib/safety/crisisResources";
@@ -162,7 +164,8 @@ import { buildCrisisShownReport, crisisShownKey, sendCrisisShownReport } from "@
 import { getOrCreateAnonId } from "@/lib/legal/anonId";
 import { guestChatToken } from "@/lib/imotara/guestChatIdentity";
 import { hapticTap, hapticEmotion } from "@/lib/imotara/haptic";
-import { createSentenceGatherer, finalPiecesFrom, type SentenceGatherer } from "@/lib/imotara/handsfreeSentence";
+import { createSentenceGatherer, finalPiecesFrom, interimTextFrom, VOICE_MODE_SEND_PAUSE_MS, type SentenceGatherer } from "@/lib/imotara/handsfreeSentence";
+import { serverVoiceTurnsSupported, startVoiceTurnRecorder, type VoiceTurnRecorder } from "@/lib/imotara/voiceTurnRecorder";
 
 type Role = "user" | "assistant" | "system";
 type DebugEmotionSource = "analysis" | "fallback" | "unknown";
@@ -3134,6 +3137,7 @@ export default function ChatPage() {
       })();
       let aiReply: string | null = null;
       let aiMetaFrom: string | null = null;
+      let liveSpeech: StreamingAutoSpeech | null = null; // Option A: the reply spoken while it streams
       let reflectionSeed: ReflectionSeed | undefined;
       let followUp: string | undefined;
       let cloudQuotaHit = false;
@@ -3158,6 +3162,16 @@ export default function ChatPage() {
             ? `${griefSystemPrompt}\n\n${lastUserContent}`
             : lastUserContent;
 
+          // 🗣️ Option A (13 Dec 2026): if this reply will be read aloud, start speaking its finished
+          // sentences while it streams (same rule as the read-aloud call below; mic shut the same way).
+          if (readRepliesAloud()) {
+            liveSpeech = startStreamingAutoSpeech({
+              emotionP: analysisPromise.then((r) => mapDebugEmotionForTTS(r.emotion)),
+              userText: lastUserContent,
+            });
+            const l = liveSpeech;
+            void speakWithMicShut(() => l.done);
+          }
           const resp = await runRespondWithConsent(
             aiMessageContent,
             remoteAllowed,
@@ -3203,6 +3217,7 @@ export default function ChatPage() {
                 }
                 if (rafId !== null) cancelAnimationFrame(rafId);
                 rafId = requestAnimationFrame(() => { rafId = null; if (streamRunRef.current === myRun) setStreamingReply(partial); });
+                if (streamRunRef.current === myRun) liveSpeech?.update(partial.trimStart());
               };
             })(),
           );
@@ -3216,6 +3231,7 @@ export default function ChatPage() {
           const text = (resp?.message ?? "").toString().trim();
           if (text) {
             aiReply = text;
+            liveSpeech?.finish(text); // = assistantMsg.content below
             reflectionSeed = resp.reflectionSeed;
             followUp = resp.followUp;
 
@@ -3250,6 +3266,9 @@ export default function ChatPage() {
           console.warn("[imotara] /api/respond failed, falling back:", err);
         }
       }
+      // Not this reply after all (failed, quota, empty) ⇒ nothing spoken from it; the fallback below
+      // is read aloud exactly as before.
+      if (!aiReply) { liveSpeech?.abandon(); liveSpeech = null; }
 
       if (aiReply) {
         const assistantMsg: Message = {
@@ -3282,7 +3301,7 @@ export default function ChatPage() {
         };
 
         // If user pressed Undo — discard reply silently
-        if (abortCtrl?.signal.aborted) return;
+        if (abortCtrl?.signal.aborted) { liveSpeech?.abandon(); return; }
 
         // Previously there was an artificial 1.5s pacing delay here for heavy
         // emotions, paired with clearing streamingReply right after the stream
@@ -3312,7 +3331,8 @@ export default function ChatPage() {
           meta: { replySource: assistantMsg.replySource ?? "fallback" },
         });
 
-        if (handsfreeRef.current || (inputModeRef.current === "voice" && voiceReadAloudRef.current) || (() => { try { return localStorage.getItem("imotara.tts.autoRead.v1") === "1"; } catch { return false; } })()) void speakReplyWithMicShut(assistantMsg.content, mapDebugEmotionForTTS(assistantMsg.debugEmotion));
+        // Option A: already being spoken (finish() got this same text) — otherwise read aloud as before.
+        if (!liveSpeech && readRepliesAloud()) void speakReplyWithMicShut(assistantMsg.content, mapDebugEmotionForTTS(assistantMsg.debugEmotion));
 
         void logAssistantMessageToHistory(assistantMsg, respEmotionLabel, respEmotionIntensity);
 
@@ -3493,7 +3513,7 @@ export default function ChatPage() {
         meta: { replySource: assistantMsg.replySource ?? "fallback" },
       });
 
-      if (handsfreeRef.current || (inputModeRef.current === "voice" && voiceReadAloudRef.current) || (() => { try { return localStorage.getItem("imotara.tts.autoRead.v1") === "1"; } catch { return false; } })()) void speakReplyWithMicShut(assistantMsg.content, mapDebugEmotionForTTS(assistantMsg.debugEmotion));
+      if (readRepliesAloud()) void speakReplyWithMicShut(assistantMsg.content, mapDebugEmotionForTTS(assistantMsg.debugEmotion));
 
       void logAssistantMessageToHistory(assistantMsg, debugEmotion ?? "neutral", 0);
 
@@ -3726,7 +3746,44 @@ export default function ChatPage() {
       if (!analyzingRef.current) sendMessageRef.current(text);
     });
   }
-  useEffect(() => () => handsfreeGatherRef.current?.cancel(), []);
+  // Voice conversation (owner, 13 Dec 2026, "ChatGPT-like"): the big mic button. One tap starts
+  // a conversation — the person's words show live, are sent after ~2 s of quiet
+  // (VOICE_MODE_SEND_PAUSE_MS), and the mic opens again after each reply. Before, #185 voice mode
+  // was ONE-SHOT: Chrome ended at the first short pause and that fragment was sent ("sent after
+  // the first word"), and every turn needed another tap. Same send rules as hands-free.
+  const conversationRef = useRef(false);
+  // Last time something happened in the conversation (words heard, a message sent, a reply finished):
+  // the quiet limit counts from HERE — not from Chrome's own ~8 s restarts, which would reset it forever.
+  const voiceLastActivityRef = useRef(0);
+  const [voiceLiveText, setVoiceLiveText] = useState("");
+  // 13 Dec 2026 (owner): the conversation's speech goes to OUR transcriber (the phones' one), which
+  // detects the language itself — Chrome's recogniser cannot, and misheard local words.
+  const voiceRecorderRef = useRef<VoiceTurnRecorder | null>(null);
+  useEffect(() => () => { voiceRecorderRef.current?.stop(); voiceRecorderRef.current = null; }, []); // leaving the page closes the mic
+  const voiceTranscribingRef = useRef(false);
+  const [voiceTranscribing, setVoiceTranscribing] = useState(false);
+  const voiceLevelBarRef = useRef<HTMLDivElement | null>(null);
+  const [voiceMicShut, setVoiceMicShut] = useState(false);   // a reply is being read (or about to be): mic shut
+  const [voiceSpeaking, setVoiceSpeaking] = useState(false); // …and its sound has started
+  useEffect(() => {
+    autoSpeechSoundListener = () => { if (speakingRef.current) setVoiceSpeaking(true); };
+    return () => { autoSpeechSoundListener = null; };
+  }, []);
+  const voiceStatus = !isListening ? voiceUi.tap
+    : voiceSpeaking ? voiceUi.speaking
+    : (analyzing || voiceMicShut || voiceTranscribing) ? voiceUi.thinking
+    : voiceUi.listening;
+  const voiceGatherRef = useRef<SentenceGatherer | null>(null);
+  if (voiceGatherRef.current === null) {
+    voiceGatherRef.current = createSentenceGatherer((text) => {
+      setVoiceLiveText("");
+      voiceLastActivityRef.current = Date.now();
+      if (speakingRef.current) return;
+      pendingSpokenRef.current = !analyzingRef.current; // #229: marked only when it really sends
+      if (!analyzingRef.current) sendMessageRef.current(text);
+    }, { pauseMs: VOICE_MODE_SEND_PAUSE_MS });
+  }
+  useEffect(() => () => { handsfreeGatherRef.current?.cancel(); voiceGatherRef.current?.cancel(); }, []);
 
   // Set by toggleVoice for the live session: restarts recognition AND re-arms
   // the durSecs cap with the remaining time. Held in a ref because the speech
@@ -3740,18 +3797,27 @@ export default function ChatPage() {
    * recogniser exists (it is module-level and cannot reach one), so the guard
    * has to live here, at the call site, where the refs are.
    */
-  const speakReplyWithMicShut = async (text: string, emotion?: string) => {
+  // ONE read-aloud rule for every automatic path (13 Dec 2026: it was written out twice; Option A's
+  // early speech would have made it three). Hands-free, #185 voice mode with the speaker on, or auto-read.
+  const readRepliesAloud = (): boolean =>
+    handsfreeRef.current || (inputModeRef.current === "voice" && voiceReadAloudRef.current) || (() => { try { return localStorage.getItem("imotara.tts.autoRead.v1") === "1"; } catch { return false; } })();
+  const speakReplyWithMicShut = (text: string, emotion?: string) => speakWithMicShut(() => autoSpeakText(text, emotion));
+  // Option A (13 Dec 2026): the same mic-shut guarantee for a reply spoken WHILE it streams.
+  const speakWithMicShut = async (speak: () => Promise<void>) => {
     const rec = recognitionRef.current;
     speakingRef.current = true;
+    setVoiceMicShut(true);
     try {
       // onend will fire for this; its restart guard checks speakingRef and so
       // leaves the session alone until we are done talking.
       if (rec) { try { rec.stop(); } catch { /* already stopped */ } }
-      await autoSpeakText(text, emotion);
+      await speak();
     } finally {
       // In a finally so a TTS failure cannot wedge the microphone shut and
       // silently end hands-free.
       speakingRef.current = false;
+      setVoiceMicShut(false);
+      setVoiceSpeaking(false);
       // Resume only if this is still the live session and hands-free is still
       // on — an explicit stop (toggleVoice nulls the ref) must win.
       //
@@ -3760,12 +3826,104 @@ export default function ChatPage() {
       // session was feeding our own voice into their draft box. Stopping it is
       // the fix; silently restarting a mic the person opened by hand, without
       // them asking, is not something this should do on its own.
-      if (rec && recognitionRef.current === rec && handsfreeRef.current) {
+      // The voice conversation (big mic button, 13 Dec 2026) resumes too: the person started a
+      // conversation with one tap and asked for the mic to reopen after each reply.
+      if (rec && recognitionRef.current === rec && (handsfreeRef.current || conversationRef.current)) {
+        voiceLastActivityRef.current = Date.now(); // the reply just finished: their turn, full quiet window
         restartSessionRef.current?.();
       }
     }
   };
   const [pendingVoiceTranscript, setPendingVoiceTranscript] = useState<string | null>(null);
+
+  /** One spoken turn → our transcriber → sent like a typed message. */
+  async function transcribeVoiceTurn(blob: Blob) {
+    if (blob.size < 1200) return; // a click, not speech
+    voiceTranscribingRef.current = true;
+    setVoiceTranscribing(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", blob, "voice");
+      // A language the person CHOSE is passed on; with none (or "Auto") the transcriber
+      // detects it — measured exact for 19 of 22 languages with no language given.
+      const stated = String(getImotaraProfile()?.user?.preferredLang ?? "").trim().toLowerCase();
+      if (stated && stated !== "auto") fd.append("lang", stated);
+      const headers: Record<string, string> = {};
+      const guest = await guestChatToken(); // null when signed in (the cookie identifies them)
+      if (guest) headers["x-imotara-guest-token"] = guest;
+      const res = await fetch("/api/voice/transcribe", { method: "POST", body: fd, headers });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({} as any));
+        const quota = res.status === 503 && j?.error === "quota_exceeded";
+        setChatToast({ message: quota ? "Voice limit reached for today — you can still type." : "Couldn't hear that clearly — please try again.", type: "error" });
+        if (quota || res.status === 401) stopTranscriberConversation();
+        return;
+      }
+      const j = await res.json().catch(() => ({} as any));
+      const text = String(j?.text ?? "").trim();
+      // Sent even if they tapped stop meanwhile — words already said are sent (as on the Chrome path).
+      if (!text || speakingRef.current) return;
+      voiceLastActivityRef.current = Date.now();
+      pendingSpokenRef.current = !analyzingRef.current; // #229: marked only when it really sends
+      if (!analyzingRef.current) sendMessageRef.current(text);
+    } catch {
+      setChatToast({ message: "Voice input needs an internet connection. Please check your network and try again.", type: "error" });
+    } finally {
+      voiceTranscribingRef.current = false;
+      setVoiceTranscribing(false);
+    }
+  }
+
+  function stopTranscriberConversation() {
+    const r = voiceRecorderRef.current;
+    voiceRecorderRef.current = null;
+    conversationRef.current = false;
+    r?.stop();
+    setIsListening(false);
+    if (voiceAutoStopTimerRef.current) { clearTimeout(voiceAutoStopTimerRef.current); voiceAutoStopTimerRef.current = null; }
+  }
+
+  function startTranscriberConversation() {
+    const durSecs = parseInt(localStorage.getItem("imotara.voice.maxDuration.v1") ?? "60", 10);
+    conversationRef.current = true;
+    voiceLastActivityRef.current = Date.now();
+    setVoiceLiveText("");
+    // The duration setting counts QUIET since the last activity, as on the Chrome path.
+    const armQuiet = () => {
+      if (!(isFinite(durSecs) && durSecs > 0)) return;
+      if (voiceAutoStopTimerRef.current) clearTimeout(voiceAutoStopTimerRef.current);
+      const busy = speakingRef.current || analyzingRef.current || voiceTranscribingRef.current;
+      const left = busy ? durSecs * 1000 : durSecs * 1000 - (Date.now() - voiceLastActivityRef.current);
+      if (busy) voiceLastActivityRef.current = Date.now();
+      voiceAutoStopTimerRef.current = setTimeout(() => {
+        voiceAutoStopTimerRef.current = null;
+        if (!voiceRecorderRef.current) return;
+        if (speakingRef.current || analyzingRef.current || voiceTranscribingRef.current) { armQuiet(); return; }
+        if (Date.now() - voiceLastActivityRef.current < durSecs * 1000) { armQuiet(); return; }
+        stopTranscriberConversation();
+        setChatToast({ message: `Voice conversation paused after ${durSecs}s of quiet. Tap the mic to continue.`, type: "info" });
+      }, Math.max(0, left));
+    };
+    setIsListening(true);
+    startVoiceTurnRecorder({
+      // Nothing is recorded while we talk or while a reply is on its way (never hear ourselves).
+      shouldListen: () => conversationRef.current && !speakingRef.current && !analyzingRef.current && !voiceTranscribingRef.current,
+      onSpeechStart: () => { voiceLastActivityRef.current = Date.now(); armQuiet(); },
+      onTurn: (blob) => { void transcribeVoiceTurn(blob); },
+      onLevel: (lv) => {
+        const el = voiceLevelBarRef.current; // drawn directly — no page re-render 20×/s
+        if (el) el.style.transform = `scaleX(${Math.min(1, lv * 12).toFixed(3)})`;
+      },
+    }).then((r) => {
+      if (!conversationRef.current) { r.stop(); return; } // stopped while the mic was opening
+      voiceRecorderRef.current = r;
+      armQuiet();
+    }).catch(() => {
+      conversationRef.current = false;
+      setIsListening(false);
+      setChatToast({ message: "Microphone access denied — allow it in your browser settings.", type: "error" });
+    });
+  }
 
   function toggleVoice() {
     const SpeechRecognition =
@@ -3773,6 +3931,24 @@ export default function ChatPage() {
         ? (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition
         : null;
     if (!SpeechRecognition) return;
+
+    // Voice conversation: a tap while the reply is being read cuts the reading short and goes
+    // straight back to listening ("Speaking… tap to interrupt") — the conversation goes on.
+    if (isListening && conversationRef.current && speakingRef.current) {
+      stopAutoSpeech();
+      return;
+    }
+
+    if (isListening && voiceRecorderRef.current) {
+      // Transcriber conversation: words already said are still sent, as on the Chrome path.
+      const r = voiceRecorderRef.current;
+      voiceRecorderRef.current = null;
+      conversationRef.current = false;
+      r.stop({ sendWhatWasSaid: true });
+      setIsListening(false);
+      if (voiceAutoStopTimerRef.current) { clearTimeout(voiceAutoStopTimerRef.current); voiceAutoStopTimerRef.current = null; }
+      return;
+    }
 
     if (isListening) {
       // Null the ref BEFORE calling stop() so that onend's handsfree-restart
@@ -3783,14 +3959,28 @@ export default function ChatPage() {
       stopping?.stop();
       // #249: words already said are still sent at once, as before the pause was added.
       handsfreeGatherRef.current?.flush();
+      voiceGatherRef.current?.flush();
+      conversationRef.current = false;
+      setVoiceLiveText("");
       setIsListening(false);
       setPendingVoiceTranscript(null); // dismiss any lingering confirm banner
       if (voiceAutoStopTimerRef.current) { clearTimeout(voiceAutoStopTimerRef.current); voiceAutoStopTimerRef.current = null; }
       return;
     }
 
+    // The voice conversation (big mic button) uses OUR transcriber where the browser can record.
+    // Typing-mode mic, hands-free and "confirm what I said" keep the browser recogniser, as before.
+    let useTranscriber = false;
+    try {
+      const confirmOn = localStorage.getItem("imotara.voice.confirmTranscription.v1") === "1";
+      useTranscriber = !handsfreeRef.current && inputModeRef.current === "voice" && !confirmOn && serverVoiceTurnsSupported();
+    } catch { /* private mode: the browser recogniser, as before */ }
+
     // First mic tap with no language chosen: ask which language will be spoken (once; see pickVoiceLang).
-    if (!askVoiceLang) {
+    // 🔑 Owner, 13 Dec 2026: "Auto by default — never ask." Our transcriber finds the language itself
+    // (22-language test, same day), so the conversation never asks. The browser recogniser cannot — it
+    // hears English when told "auto" — so ITS paths still ask, exactly as since 29 Nov.
+    if (!askVoiceLang && !useTranscriber) {
       let asked: string | null = null;
       try { asked = localStorage.getItem(VOICE_LANG_ASKED_KEY); } catch { asked = "1"; }
       if (needsVoiceLangChoice(getImotaraProfile()?.user?.preferredLang ?? "", asked)) { setAskVoiceLang(true); return; }
@@ -3800,12 +3990,28 @@ export default function ChatPage() {
     // so this session is not muted by speakingRef (which would drop every word they say).
     if (speakingRef.current && stopAutoSpeech()) speakingRef.current = false;
 
+    if (useTranscriber) {
+      startTranscriberConversation();
+      return;
+    }
+
     const rec = new SpeechRecognition();
+    // Read voice settings from localStorage at start time
+    const durSecs = parseInt(localStorage.getItem("imotara.voice.maxDuration.v1") ?? "60", 10);
+    const voiceConfirmEnabled = localStorage.getItem("imotara.voice.confirmTranscription.v1") === "1";
+    // The big mic button (voice mode) is a CONVERSATION (13 Dec 2026). Not when the person turned
+    // on "confirm what I said" — they asked to check each sentence first; that stays one-shot.
+    const conversational = !handsfreeRef.current && inputModeRef.current === "voice" && !voiceConfirmEnabled;
+    conversationRef.current = conversational;
+    voiceGatherRef.current?.cancel();
+    setVoiceLiveText("");
     // In handsfree mode the user expects speak → auto-send → speak again without
     // re-tapping the mic. continuous=true keeps the session alive between utterances.
-    // In normal mode one utterance is enough so we keep continuous=false.
-    rec.continuous = handsfreeRef.current;
-    rec.interimResults = false;
+    // The voice conversation does the same, and also hears words AS they are said
+    // (interimResults) — shown live, and a pause mid-sentence does not send the sentence.
+    // Typing mode's mic: one utterance into the draft, as before.
+    rec.continuous = handsfreeRef.current || conversational;
+    rec.interimResults = conversational;
     // W-3: use the module-level LANG_TO_BCP47 which covers all supported languages
     // (the previous local copy was missing fr, zh, es, pt, ru, id, ja, ur).
     const profileLang = getImotaraProfile()?.user?.preferredLang ?? "";
@@ -3828,9 +4034,24 @@ export default function ChatPage() {
     // before the user can tap "Use". Only clear in onend when no result was received.
     let resultReceivedThisSession = false;
 
-    // Read voice settings from localStorage at start time
-    const durSecs = parseInt(localStorage.getItem("imotara.voice.maxDuration.v1") ?? "60", 10);
-    const voiceConfirmEnabled = localStorage.getItem("imotara.voice.confirmTranscription.v1") === "1";
+    // Voice conversation: the duration limit counts QUIET, not the whole conversation — a talk
+    // is not cut off mid-way at 60 s; it pauses after durSecs with nothing said.
+    const endConversationForQuiet = () => {
+      voiceAutoStopTimerRef.current = null;
+      recognitionRef.current = null; // before stop(): onend must not restart it
+      conversationRef.current = false;
+      try { rec.stop(); } catch { /* already stopped */ }
+      voiceGatherRef.current?.flush(); // words already said are still sent
+      setVoiceLiveText("");
+      setChatToast({ message: `Voice conversation paused after ${durSecs}s of quiet. Tap the mic to continue.`, type: "info" });
+    };
+    voiceLastActivityRef.current = Date.now();
+    const armQuietLimit = () => {
+      if (!(isFinite(durSecs) && durSecs > 0)) return;
+      if (voiceAutoStopTimerRef.current) clearTimeout(voiceAutoStopTimerRef.current);
+      const left = durSecs * 1000 - (Date.now() - voiceLastActivityRef.current);
+      voiceAutoStopTimerRef.current = setTimeout(endConversationForQuiet, Math.max(0, left));
+    };
 
     rec.onresult = (e: any) => {
       // In continuous mode the ResultList grows — e.resultIndex points to the
@@ -3842,6 +4063,22 @@ export default function ChatPage() {
       // in either guard above degrades to "a turn is dropped" rather than to
       // "the app starts conversing with itself and storing it as the user's".
       if (speakingRef.current) return;
+      if (conversational) {
+        // Their words were sent and the reply is on its way ("Thinking…"): nothing is taken now,
+        // as in hands-free (W-2) — never a second message on top of the first.
+        if (analyzingRef.current) return;
+        const finished = finalPiecesFrom(e.results, e.resultIndex);
+        const hearing = interimTextFrom(e.results, e.resultIndex);
+        if (!finished.length && !hearing) return;
+        resultReceivedThisSession = true;
+        voiceLastActivityRef.current = Date.now();
+        armQuietLimit();
+        const g = voiceGatherRef.current;
+        for (const p of finished) g?.add(p);
+        if (hearing) g?.touch(); // still talking — hold the send back
+        setVoiceLiveText(`${g?.pending() ?? ""} ${hearing}`.trim());
+        return;
+      }
       const transcript: string = e.results[e.resultIndex]?.[0]?.transcript ?? "";
       // #249: hands-free keeps EVERY finished piece of this event, not only the first.
       const pieces = handsfreeRef.current ? finalPiecesFrom(e.results, e.resultIndex) : [];
@@ -3864,6 +4101,10 @@ export default function ChatPage() {
       }
     };
     rec.onerror = (e: any) => {
+      // Voice conversation: a stretch of quiet is not a failure — Chrome reports "no-speech"
+      // and ends; onend opens the mic again (the quiet limit above ends it for good).
+      if (conversational && e?.error === "no-speech" && recognitionRef.current === rec) return;
+      if (recognitionRef.current === rec) { conversationRef.current = false; voiceGatherRef.current?.cancel(); setVoiceLiveText(""); }
       setIsListening(false);
       recognitionRef.current = null; // prevent stale callbacks firing into a new session
       setPendingVoiceTranscript(null); // BUG-11C: dismiss confirm banner on error (contradictory UI state)
@@ -3896,7 +4137,9 @@ export default function ChatPage() {
       try {
         rec.start();
         // setIsListening stays true — no visual flicker
-        if (isFinite(durSecs) && durSecs > 0) {
+        if (conversational) {
+          armQuietLimit();
+        } else if (isFinite(durSecs) && durSecs > 0) {
           const elapsed = Date.now() - sessionStartMs;
           const remaining = durSecs * 1000 - elapsed;
           if (remaining > 0) {
@@ -3917,6 +4160,8 @@ export default function ChatPage() {
       } catch {
         setIsListening(false);
         recognitionRef.current = null;
+        conversationRef.current = false;
+        setVoiceLiveText("");
       }
     };
     restartSessionRef.current = restartRecognitionSession;
@@ -3932,7 +4177,7 @@ export default function ChatPage() {
       // on purpose before a reply is read aloud, and this handler fires for
       // that stop too. Restarting here would re-open the microphone into our
       // own voice — the echo loop. The wrapper restarts it when speech ends.
-      if (handsfreeRef.current && recognitionRef.current === rec && !speakingRef.current) {
+      if ((handsfreeRef.current || conversational) && recognitionRef.current === rec && !speakingRef.current) {
         restartRecognitionSession();
       } else if (speakingRef.current) {
         // Deliberately idle: the mic is shut because we are talking.
@@ -3961,8 +4206,10 @@ export default function ChatPage() {
       return;
     }
 
-    // Auto-stop after max duration (V-1 setting)
-    if (isFinite(durSecs) && durSecs > 0) {
+    // Auto-stop after max duration (V-1 setting) — for the voice conversation, after that much quiet.
+    if (conversational) {
+      armQuietLimit();
+    } else if (isFinite(durSecs) && durSecs > 0) {
       voiceAutoStopTimerRef.current = setTimeout(() => {
         // Null ref before stop() so onend's restart guard evaluates false —
         // the durSecs limit must end the session, not restart it.
@@ -5645,7 +5892,7 @@ export default function ChatPage() {
                       type="button"
                       onClick={toggleVoice}
                       disabled={analyzing && !isListening}
-                      aria-label={isListening ? voiceUi.listening : voiceUi.tap}
+                      aria-label={voiceStatus}
                       className={`inline-flex h-14 w-14 items-center justify-center rounded-full border shadow-lg transition disabled:opacity-50 ${
                         isListening
                           ? "border-rose-400/60 bg-rose-500/25 text-rose-200 animate-pulse"
@@ -5654,7 +5901,7 @@ export default function ChatPage() {
                     >
                       {isListening ? <MicOff className="h-6 w-6" /> : <Mic className="h-6 w-6" />}
                     </button>
-                    <span className="mt-1 text-[11px] text-zinc-300">{isListening ? voiceUi.listening : voiceUi.tap}</span>
+                    <span className="mt-1 text-[11px] text-zinc-300" aria-live="polite">{voiceStatus}</span>
                   </div>
                   <button
                     type="button"
@@ -5669,6 +5916,18 @@ export default function ChatPage() {
                     {voiceReadAloud ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
                   </button>
                 </div>
+              )}
+              {/* Voice conversation: their words as they are heard — so they can see it is listening. */}
+              {/* Transcriber conversation: a sound bar shows it is hearing them. */}
+              {voicePanelShown && isListening && !voiceSpeaking && !voiceTranscribing && !analyzing && (
+                <div className="mx-auto mt-1 h-1 w-28 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+                  <div ref={voiceLevelBarRef} className="h-full w-full origin-left rounded-full bg-rose-300/80 transition-transform duration-75" style={{ transform: "scaleX(0)" }} />
+                </div>
+              )}
+              {voicePanelShown && isListening && voiceLiveText && (
+                <p className="mx-auto mt-1 max-w-md text-center text-sm text-zinc-100 line-clamp-3" dir="auto" aria-live="polite">
+                  {voiceLiveText}
+                </p>
               )}
 
               {/* Main composer row — textarea + desktop secondary buttons + send */}
@@ -6296,6 +6555,10 @@ function armedSignal(parent: AbortSignal, ms: number): {
 // Before this, tapping the mic while a reply was being read opened a session whose words were
 // all dropped (onresult ignores everything while speakingRef is true) — the person's answer was lost.
 let currentAutoSpeech: AbortController | null = null;
+// Voice conversation label (13 Dec 2026): "Speaking…" only once sound REALLY plays — the reading is
+// armed at send time (early speech), seconds before the first word is heard; until then "Thinking…".
+let autoSpeechSoundListener: (() => void) | null = null;
+function noteAutoSpeechSound() { try { autoSpeechSoundListener?.(); } catch { /* label only */ } }
 function stopAutoSpeech(): boolean {
   const a = currentAutoSpeech;
   if (!a) return false;
@@ -6304,7 +6567,18 @@ function stopAutoSpeech(): boolean {
   return true;
 }
 
+// #254 preview 5 (owner, 18 Dec: "two companions reading the same reply at once"): a message's
+// speaker button stopped only ITS OWN earlier reading — never the automatic one — and an automatic
+// reading never stopped a speaker reading. 🔑 One reading at a time, anywhere on the page.
+let currentBubbleSpeech: AbortController | null = null;
+function stopBubbleSpeech(): void {
+  const b = currentBubbleSpeech;
+  currentBubbleSpeech = null;
+  try { b?.abort(); } catch { /* already stopped */ }
+}
+
 async function autoSpeakText(text: string, emotion?: string): Promise<void> {
+  stopBubbleSpeech();                  // one reading at a time (#254)
   const abort = new AbortController();
   currentAutoSpeech = abort;
   // 🔴 THIS USED TO BE ABLE TO HANG FOREVER, WEDGING HANDS-FREE SHUT.
@@ -6337,6 +6611,237 @@ async function autoSpeakText(text: string, emotion?: string): Promise<void> {
   } finally {
     if (currentAutoSpeech === abort) currentAutoSpeech = null;
   }
+}
+
+// ── Option A (owner, 13 Dec 2026): speak while the reply is still arriving ─────────────────────────
+//
+// Same rules as the app (earlySpeech.ts, mirrored): only FINISHED sentences, only while nothing so far
+// is something the server's #197 repair could change; otherwise wait — the old path. The remainder is
+// cut from the FINAL reply and handed to playChunkedTTS (its prefetch, fallback and quota handling),
+// which starts fetching at once but plays only after the early sentences have finished.
+// Nothing spoken early ⇒ finish() is exactly autoSpeakText(final, emotion).
+// The tone is the one the finished reply would use: the parallel analysis result, awaited before the
+// FIRST request (it is usually done long before the first sentence is).
+type StreamingAutoSpeech = {
+  update: (textSoFar: string) => void;
+  finish: (finalText: string) => void;
+  abandon: () => void;
+  /** Settles when everything — early part and remainder — has been spoken, stopped or abandoned. */
+  done: Promise<void>;
+};
+
+function chosenConcreteLang(): string {
+  try {
+    const saved = JSON.parse(localStorage.getItem("imotara.profile.v1") ?? "{}")?.user?.preferredLang;
+    if (typeof saved === "string" && saved && saved !== "auto") return saved;
+  } catch { /* ignore */ }
+  return "en";
+}
+
+function startStreamingAutoSpeech(o: { emotionP: Promise<string | undefined>; userText?: string; onVoiceQuotaReached?: () => void }): StreamingAutoSpeech {
+  const FIRST_MAX = 110;
+  const REST_MAX = 240;
+  stopBubbleSpeech();                  // one reading at a time (#254)
+  const abort = new AbortController();
+  currentAutoSpeech = abort;           // barge-in (mic tap) and stop reach this like any reading
+  const chosen = chosenConcreteLang();
+  // The person's own message — tie-breaker for shared scripts (hi/mr, ar/ur, zh/ja).
+  const userLang = o.userText ? resolveTTSLang(o.userText).split("-")[0] : undefined;
+  const rate = getTTSRate();
+  const gender = getTTSGenderPref();
+
+  let text = "";
+  let spokenEnd = 0;
+  let playedEnd = 0;
+  let blocked: string | null = null;
+  let started = false;
+  let finished = false;
+  let abandoned = false;
+  let failed = false;
+  let bcp47: string | null = null;
+  let emotion: string | undefined;
+  let guestToken: string | null = null;
+  let inFlight = false;
+  let needMore = false;
+  let index = 0;
+  let starting: Promise<void> | null = null;
+  type Item = { p: Promise<{ blob: Blob; speedApplied: boolean }>; end: number };
+  const queue: Item[] = [];
+  let wake: (() => void) | null = null;
+  const signal = () => { const w = wake; wake = null; w?.(); };
+
+  let resolveDone: () => void = () => {};
+  const done = new Promise<void>((r) => { resolveDone = r; });
+  let resolveEarlyPlayed: () => void = () => {};
+  const earlyPlayed = new Promise<void>((r) => { resolveEarlyPlayed = r; });
+  const end = () => { if (currentAutoSpeech === abort) currentAutoSpeech = null; resolveEarlyPlayed(); resolveDone(); };
+
+  async function fetchOne(chunk: string, idx: number) {
+    const a = armedSignal(abort.signal, CHUNK_FETCH_TIMEOUT_MS);
+    try {
+      const res = await fetch("/api/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(guestToken ? { "x-imotara-guest-token": guestToken } : {}) },
+        body: JSON.stringify({ text: chunk, lang: (bcp47 ?? "en-US").split("-")[0], gender, chunkIndex: idx, speed: rate, ...(emotion ? { emotion } : {}) }),
+        signal: a.signal,
+      });
+      if (!res.ok) throw new Error(`TTS ${res.status}`);
+      return { blob: await res.blob(), speedApplied: res.headers.get("x-imotara-speed") === "applied" };
+    } catch (err) {
+      if (a.timedOut) throw new Error(`TTS chunk timed out after ${CHUNK_FETCH_TIMEOUT_MS}ms`);
+      throw err;
+    } finally {
+      a.disarm();
+    }
+  }
+
+  function play(blob: Blob, playRate: number): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      if (abort.signal.aborted) { reject(new DOMException("aborted", "AbortError")); return; }
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      audio.playbackRate = playRate;
+      const onAbort = () => { audio.pause(); settle(new DOMException("aborted", "AbortError")); };
+      const settle = (err?: Error) => {
+        URL.revokeObjectURL(url);
+        abort.signal.removeEventListener("abort", onAbort);
+        if (err) reject(err); else resolve();
+      };
+      abort.signal.addEventListener("abort", onAbort, { once: true });
+      audio.onplaying = noteAutoSpeechSound;
+      audio.onended = () => settle();
+      audio.onerror = () => settle(new Error("audio playback failed"));
+      audio.play().catch((err) => settle(err));
+    });
+  }
+
+  function request(chunk: string, upTo: number) {
+    const p = fetchOne(chunk, index++);
+    inFlight = true;
+    p.then(() => {}, () => {}).finally(() => { inFlight = false; pump(); });
+    queue.push({ p, end: upTo });
+    spokenEnd = upTo;
+    needMore = false;
+    signal();
+  }
+
+  function pump() {
+    if (finished || abandoned || failed || blocked || abort.signal.aborted || starting) return;
+    if (started && inFlight) return;
+    const upTo = nextChunkEnd(text, spokenEnd, index === 0 ? FIRST_MAX : REST_MAX);
+    if (upTo <= spokenEnd) return;
+    if (index > 0 && !needMore && finishedSentenceEnd(text) - spokenEnd < REST_MAX) return;
+    const prefix = text.slice(0, upTo);
+    const detected = resolveTTSLang(prefix).split("-")[0];
+    const why = earlySpeechBlocker(prefix, detected, chosen, userLang);
+    if (why) { blocked = why; return; }
+    const chunk = textForSpeech(stripMarkdown(text.slice(spokenEnd, upTo)));
+    if (!started) {
+      // First request: fix the voice, the tone and the guest identity for the whole reply.
+      starting = (async () => {
+        bcp47 = resolveTTSLang(prefix);
+        emotion = await o.emotionP.catch(() => undefined);
+        guestToken = await existingGuestChatToken();
+      })();
+      void starting.then(() => {
+        starting = null;
+        if (abandoned || abort.signal.aborted) return;
+        started = true;
+        void loop();
+        if (finished) return;            // finish() came while we were waiting — it takes over
+        // Re-cut: more text may have finished meanwhile; still one first chunk ≤ FIRST_MAX.
+        const cut = nextChunkEnd(text, spokenEnd, FIRST_MAX);
+        if (cut > spokenEnd) {
+          const first = textForSpeech(stripMarkdown(text.slice(spokenEnd, cut)));
+          if (first) request(first, cut); else { spokenEnd = cut; pump(); }
+        }
+      });
+      return;
+    }
+    if (chunk) request(chunk, upTo); else { spokenEnd = upTo; pump(); }
+  }
+
+  async function loop() {
+    try {
+      for (;;) {
+        if (abort.signal.aborted || abandoned) return;
+        if (queue.length === 0) {
+          if (finished) break;
+          await new Promise<void>((r) => { wake = r; });
+          continue;
+        }
+        const item = queue.shift()!;
+        if (queue.length === 0) { needMore = true; pump(); }
+        const { blob, speedApplied } = await item.p;
+        if (abort.signal.aborted || abandoned) return;
+        await play(blob, speedApplied ? 1.0 : rate);
+        playedEnd = item.end;
+      }
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") { end(); return; }
+      // An ordinary failure: stop early speech; the remainder (from what was HEARD) goes through
+      // playChunkedTTS at finish, which retries Azure and falls back to the browser voice itself.
+      failed = true;
+      if (err instanceof Error && /\bTTS 429\b/.test(err.message)) { try { o.onVoiceQuotaReached?.(); } catch { /* never block */ } }
+    }
+    resolveEarlyPlayed();
+  }
+
+  return {
+    update(t: string) {
+      if (finished || abandoned) return;
+      text = t;
+      pump();
+    },
+    finish(finalText: string) {
+      if (finished || abandoned) return;
+      finished = true;
+      signal();
+      void (async () => {
+        if (starting) await starting;
+        if (abandoned || abort.signal.aborted) { end(); return; }
+        if (!started) {
+          // Nothing spoken early — exactly autoSpeakText(final, emotion).
+          const e = await o.emotionP.catch(() => undefined);
+          await playChunkedTTS(finalText, { signal: abort.signal, emotion: e, onVoiceQuotaReached: o.onVoiceQuotaReached }).catch(() => {});
+          end();
+          return;
+        }
+        // The rest, from the FINAL text — fetched now, played after the early sentences.
+        const restOpts = (sig: AbortSignal, after?: Promise<void>) => ({
+          signal: sig, emotion, onVoiceQuotaReached: o.onVoiceQuotaReached,
+          startAfter: after, chunkIndexBase: index, bcp47: bcp47 ?? undefined, firstMax: REST_MAX,
+        });
+        const speakFrom = (from: number, sig: AbortSignal, after?: Promise<void>) => {
+          const rest = finalText.slice(from).trim();
+          return rest ? playChunkedTTS(rest, restOpts(sig, after)).catch(() => {}) : Promise.resolve();
+        };
+        const restAbort = new AbortController();
+        abort.signal.addEventListener("abort", () => restAbort.abort(), { once: true });
+        const plannedFrom = failed ? playedEnd : spokenEnd;
+        const restP = speakFrom(plannedFrom, restAbort.signal, earlyPlayed);
+        await earlyPlayed;
+        if (failed && playedEnd < plannedFrom && !abort.signal.aborted) {
+          // An early clip failed AFTER the rest was planned: replan from what was actually HEARD,
+          // so no sentence is skipped (playChunkedTTS falls back to the browser voice by itself).
+          restAbort.abort();
+          await restP;
+          await speakFrom(playedEnd, abort.signal);
+        } else {
+          await restP;
+        }
+        end();
+      })();
+    },
+    abandon() {
+      if (abandoned) return;
+      abandoned = true;
+      try { abort.abort(); } catch { /* already stopped */ }
+      signal();
+      end();
+    },
+    done,
+  };
 }
 
 // Normalizes this file's own local debug-emotion labels (from
@@ -6760,13 +7265,25 @@ async function playChunkedTTS(
     // comment, because there is nothing useful to say. This one has an
     // answer, so it gets said.
     onVoiceQuotaReached?: () => void;
+    // ── Option A (13 Dec 2026): continuing a reply whose first sentences were spoken EARLY. All
+    //    optional; absent ⇒ every line below behaves exactly as before.
+    /** Fetch at once, but play the first chunk only after this (the early sentences) has finished. */
+    startAfter?: Promise<void>;
+    /** Chunks already requested for this reply — the guest quota counts chunk 0 only, once. */
+    chunkIndexBase?: number;
+    /** The voice the early part used — one voice for the whole reply. */
+    bcp47?: string;
+    /** First-chunk cap; the early part already made the first sound fast. */
+    firstMax?: number;
   },
 ): Promise<void> {
   const { signal, onStart, onDone, emotion, onVoiceQuotaReached } = opts;
-  const bcp47  = resolveTTSLang(text);
+  const bcp47  = opts.bcp47 ?? resolveTTSLang(text);
   const lang   = bcp47.split("-")[0];
   const gender = getTTSGenderPref();
-  let   clean  = stripMarkdown(text);
+  // 13 Dec 2026: emoji stay in the bubble but are never read aloud (speechText.ts) — the voices said
+  // their English names or babbled after them. The browser-voice fallback below reads this too.
+  let   clean  = textForSpeech(stripMarkdown(text));
   const rate   = getTTSRate();
 
   // Romanized-Indic-input TTS pronunciation fix (2026-08-15) — see
@@ -6810,7 +7327,9 @@ async function playChunkedTTS(
   // server now counts only chunk 0, making the limit mean replies.
   // ⚖️ Omitting it is safe, not cheaper — the server counts a request with no
   // chunkIndex exactly as before.
-  async function fetchChunk(chunkText: string, chunkIndex: number): Promise<Blob> {
+  // Option A (owner, 13 Dec 2026): the chosen speed is sent and made by Azure; when the server says it
+  // did (X-Imotara-Speed: applied) the browser plays at 1.0 — no playbackRate time-stretch ("metallic").
+  async function fetchChunk(chunkText: string, chunkIndex: number): Promise<{ blob: Blob; speedApplied: boolean }> {
     // ⚠️ Its OWN controller, not the shared `signal`. A per-fetch timer firing
     // on the shared signal would poison every LATER chunk too — that is
     // exactly mobile's U2, and web must not grow its own copy of it.
@@ -6819,11 +7338,11 @@ async function playChunkedTTS(
       const res = await fetch("/api/tts", {
         method:  "POST",
         headers: { "Content-Type": "application/json", ...(guestToken ? { "x-imotara-guest-token": guestToken } : {}) },
-        body:    JSON.stringify({ text: chunkText, lang, gender, chunkIndex, ...(emotion ? { emotion } : {}) }),
+        body:    JSON.stringify({ text: chunkText, lang, gender, chunkIndex, speed: rate, ...(emotion ? { emotion } : {}) }),
         signal:  a.signal,
       });
       if (!res.ok) throw new Error(`TTS ${res.status}`);
-      return await res.blob();
+      return { blob: await res.blob(), speedApplied: res.headers.get("x-imotara-speed") === "applied" };
     } catch (err) {
       // 🔑 A TIMEOUT IS NOT A USER STOP. The catch in the chunk loop returns
       // silently on AbortError, on the (correct) assumption that an abort
@@ -6837,12 +7356,12 @@ async function playChunkedTTS(
     }
   }
 
-  function playBlob(blob: Blob): Promise<void> {
+  function playBlob(blob: Blob, playRate: number): Promise<void> {
     return new Promise<void>((resolve, reject) => {
       if (signal.aborted) { reject(new DOMException("aborted", "AbortError")); return; }
       const url   = URL.createObjectURL(blob);
       const audio = new Audio(url);
-      audio.playbackRate = rate;
+      audio.playbackRate = playRate;
       const onAbort = () => { audio.pause(); settle(new DOMException("aborted", "AbortError")); };
       const settle = (err?: Error) => {
         URL.revokeObjectURL(url);
@@ -6850,13 +7369,16 @@ async function playChunkedTTS(
         if (err) reject(err); else resolve();
       };
       signal.addEventListener("abort", onAbort, { once: true });
+      audio.onplaying = noteAutoSpeechSound;
       audio.onended = () => settle();
       audio.onerror = () => settle(new Error("audio playback failed"));
       audio.play().catch((err) => settle(err));
     });
   }
 
-  const chunks = splitIntoSpeechChunks(clean);
+  if (!clean.trim()) { onDone?.(); return; } // nothing but emoji — nothing to say
+  const chunks = splitIntoSpeechChunks(clean, opts.firstMax ?? 110);
+  const indexBase = opts.chunkIndexBase ?? 0;
   // How many chunks fully finished playing before any failure — the
   // speechSynthesis fallback below must only speak what's LEFT, not the
   // whole message again. Only incremented after playBlob resolves, so a
@@ -6876,20 +7398,24 @@ async function playChunkedTTS(
   // "preparing" delay before speech starts at all, not a between-sentence
   // pause).
   const PREFETCH_DEPTH = 2;
-  const queue: Promise<Blob>[] = [];
+  const queue: Promise<{ blob: Blob; speedApplied: boolean }>[] = [];
   for (let i = 0; i < Math.min(PREFETCH_DEPTH, chunks.length); i++) {
-    queue.push(fetchChunk(chunks[i], i));
+    queue.push(fetchChunk(chunks[i], indexBase + i));
   }
 
   try {
     for (let i = 0; i < chunks.length; i++) {
       if (signal.aborted) throw new DOMException("aborted", "AbortError");
-      const blob = await queue.shift()!;
+      const { blob, speedApplied } = await queue.shift()!;
       if (signal.aborted) throw new DOMException("aborted", "AbortError");
       const nextIndex = i + PREFETCH_DEPTH;
-      if (nextIndex < chunks.length) queue.push(fetchChunk(chunks[nextIndex], nextIndex));
+      if (nextIndex < chunks.length) queue.push(fetchChunk(chunks[nextIndex], indexBase + nextIndex));
+      if (i === 0 && opts.startAfter) {
+        await opts.startAfter;
+        if (signal.aborted) throw new DOMException("aborted", "AbortError");
+      }
       if (i === 0) onStart?.();
-      await playBlob(blob);
+      await playBlob(blob, speedApplied ? 1.0 : rate);
       playedChunks = i + 1;
     }
     onDone?.();
@@ -6937,6 +7463,7 @@ async function playChunkedTTS(
       signal.addEventListener("abort", onAbort, { once: true });
       utt.onend   = finish;
       utt.onerror = finish;
+      utt.onstart = noteAutoSpeechSound;
       onStart?.();
       synth.speak(utt);
     });
@@ -7019,8 +7546,12 @@ function Bubble({
   async function doSpeak() {
     // Cancel any previous in-flight request/playback for this bubble.
     ttsAbortRef.current?.abort();
+    // #254: and any OTHER reading — the automatic one, or another message's — so two never overlap.
+    stopAutoSpeech();
+    stopBubbleSpeech();
     const abort = new AbortController();
     ttsAbortRef.current = abort;
+    currentBubbleSpeech = abort;
 
     setPreparing(true);
     setSpeaking(false);
@@ -7036,6 +7567,14 @@ function Bubble({
       // the person a worse voice. Signing in removes the limit entirely.
       onVoiceQuotaReached: () => onNotice?.(VOICE_QUOTA_NUDGE),
     });
+    // Stopped by another reading: playChunkedTTS returns without onDone on abort — reset this
+    // button so it does not stay on "speaking".
+    if (abort.signal.aborted && ttsAbortRef.current === abort) {
+      ttsAbortRef.current = null;
+      setPreparing(false);
+      setSpeaking(false);
+    }
+    if (currentBubbleSpeech === abort) currentBubbleSpeech = null;
   }
 
   function toggleSpeak() {

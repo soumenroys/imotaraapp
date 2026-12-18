@@ -27,11 +27,12 @@ describe("counter", () => {
 });
 
 describe("wiring", () => {
-  it("only the hands-free and voice-mode sends mark a message as spoken", () => {
+  it("only the hands-free, voice-conversation and voice-mode sends mark a message as spoken", () => {
     const marked = /pendingSpokenRef\.current = !analyzingRef\.current;[^\n]*\n\s+if \(!analyzingRef\.current\) sendMessageRef\.current\((?:transcript\.trim\(\)|text)\);/g; // #249: hands-free sends the gathered `text`
-    expect((PAGE.match(marked) ?? []).length).toBe(2);
+    // hands-free gatherer · voice-conversation gatherer (13 Dec 2026) · transcriber turn (13 Dec) · one-shot voice mode
+    expect((PAGE.match(marked) ?? []).length).toBe(4);
     // nothing else ever sets it
-    expect((PAGE.match(/pendingSpokenRef\.current = (?!false)/g) ?? []).length).toBe(2);
+    expect((PAGE.match(/pendingSpokenRef\.current = (?!false)/g) ?? []).length).toBe(4);
   });
   it("sendMessage reads the mark once and clears it before any early return", () => {
     const fn = PAGE.slice(PAGE.indexOf("function sendMessage(override?: string) {"));

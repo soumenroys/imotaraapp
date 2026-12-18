@@ -21,16 +21,43 @@ export interface AzureVoiceSet {
 // The other 14 languages are unchanged; see PROSODY_FALLBACK_LANGS below for
 // why 13 of them can't get named styles at all (Azure has none for any
 // regional variant of those languages, checked exhaustively).
+/**
+ * 🎙️ HD VOICES (owner, 13 Dec 2026: "the reading sounds metallic / artificial, not like Claude or GPT").
+ *
+ * Azure's "DragonHD" voices are generative and context-aware: they choose the intonation from what the
+ * sentence MEANS, where the standard Neural voices read every sentence with the same rhythm (measured:
+ * the same ~1 s stop after every sentence, 960/960/970 ms). Owner picked Aarti by ear (blind set of 7)
+ * and OK'd Arjun as the male voice. Both are Indian personas that also speak these languages.
+ *
+ * ✅ WHY ONLY bn hi ta te kn — measured 13 Dec, 9 sentence types (short, question, steps, time, crisis
+ *    number, English words, long, happy, name/place) × current vs HD × repeats, read back by Azure
+ *    speech-to-text: same-or-better on all 9 in these five, no word added or dropped in 36 readings each.
+ * ⛔ ur: Aarti spoke NONSENSE after the sentence (2 of 2 short runs). ⛔ ml: Arjun dropped words.
+ * ⛔ mr gu pa or: Azure has no HD voice that speaks them. ar he es ru: Indian accent is wrong there.
+ *    Do not add a language here without re-running that suite for it.
+ *
+ * A multilingual voice must be told the language: see isMultilingualHdVoice + the <lang> wrapper in
+ * /api/tts. Emotion styles are silently ignored by these voices (they pick the tone themselves), so the
+ * route sends none; speed (prosody rate) and volume ARE honoured (measured, despite Azure's doc table).
+ */
+const HD_AARTI = "en-IN-Aarti:DragonHDLatestNeural";
+const HD_ARJUN = "en-IN-Arjun:DragonHDLatestNeural";
+
+/** True for Azure's generative multilingual HD voices (need <lang xml:lang>, no styles, length guard). */
+export function isMultilingualHdVoice(voice: string): boolean {
+    return /:DragonHD/i.test(voice);
+}
+
 export const AZURE_VOICES: Record<string, AzureVoiceSet> = {
     en: { male: "en-US-Ethan:MAI-Voice-2",  female: "en-US-Olivia:MAI-Voice-2",  neutral: "en-US-Olivia:MAI-Voice-2"  },
-    hi: { male: "hi-IN-Dhruv:MAI-Voice-2",  female: "hi-IN-Kavya:MAI-Voice-2",   neutral: "hi-IN-Kavya:MAI-Voice-2"   },
+    hi: { male: HD_ARJUN,  female: HD_AARTI,   neutral: HD_AARTI   },
     mr: { male: "mr-IN-ManoharNeural",  female: "mr-IN-AarohiNeural",      neutral: "mr-IN-AarohiNeural"      },
-    bn: { male: "bn-IN-BashkarNeural",  female: "bn-IN-TanishaaNeural",    neutral: "bn-IN-TanishaaNeural"    },
-    ta: { male: "ta-IN-ValluvarNeural", female: "ta-IN-PallaviNeural",     neutral: "ta-IN-PallaviNeural"     },
-    te: { male: "te-IN-MohanNeural",    female: "te-IN-ShrutiNeural",      neutral: "te-IN-ShrutiNeural"      },
+    bn: { male: HD_ARJUN,  female: HD_AARTI,   neutral: HD_AARTI   },
+    ta: { male: HD_ARJUN,  female: HD_AARTI,   neutral: HD_AARTI   },
+    te: { male: HD_ARJUN,  female: HD_AARTI,   neutral: HD_AARTI   },
     gu: { male: "gu-IN-NiranjanNeural", female: "gu-IN-DhwaniNeural",      neutral: "gu-IN-DhwaniNeural"      },
     pa: { male: "pa-IN-OjasNeural",     female: "pa-IN-VaaniNeural",       neutral: "pa-IN-VaaniNeural"       },
-    kn: { male: "kn-IN-GaganNeural",    female: "kn-IN-SapnaNeural",       neutral: "kn-IN-SapnaNeural"       },
+    kn: { male: HD_ARJUN,  female: HD_AARTI,   neutral: HD_AARTI   },
     ml: { male: "ml-IN-MidhunNeural",   female: "ml-IN-SobhanaNeural",     neutral: "ml-IN-SobhanaNeural"     },
     or: { male: "or-IN-SukantNeural",   female: "or-IN-SubhasiniNeural",   neutral: "or-IN-SubhasiniNeural"   },
     ur: { male: "ur-PK-AsadNeural",     female: "ur-PK-UzmaNeural",        neutral: "ur-PK-UzmaNeural"        },
@@ -216,6 +243,7 @@ export const AZURE_LOCALE: Record<string, string> = {
  * Key: `${voice}|${style ?? "plain"}` → SSML <prosody volume>.
  */
 export const TTS_LOUDNESS_LIFT: Readonly<Record<string, string>> = {
+    "en-IN-Arjun:DragonHDLatestNeural|plain": "+6%", // 13 Dec 2026: −20.5 LUFS (Aarti −18.1, no lift)
     "ar-SA-HamedNeural|plain": "+15%",
     "ar-SA-ZariyahNeural|plain": "+16%",
     "bn-IN-BashkarNeural|plain": "+25%",
@@ -240,4 +268,82 @@ export const TTS_LOUDNESS_LIFT: Readonly<Record<string, string>> = {
 
 export function loudnessLift(voice: string, style?: string): string | undefined {
     return TTS_LOUDNESS_LIFT[`${voice}|${style ?? "plain"}`];
+}
+
+/**
+ * Option A (owner, 13 Dec 2026): the person's chosen voice speed, made by AZURE, not by stretching
+ * the finished audio on the device.
+ *
+ * Both clients used to fetch audio at the voice's natural pace and then slow it to 0.95× (the
+ * default) with pitch correction — iOS's time-domain stretch, Android Media3, the browser's
+ * playbackRate. Time-stretching speech is what makes it warble ("metallic", owner 13 Dec). Asking
+ * Azure for the pace keeps the voice natural at any speed.
+ *
+ * `speed` is the client's multiplier (0.95 = 5% slower). Returns the SSML percentage, or undefined
+ * when it is absent, invalid or 1.0 — so OLD apps, which never send it, get byte-identical SSML.
+ * Clamped to the clients' own range (0.5–1.5).
+ */
+export function speedToSsmlPercent(speed: unknown): number | undefined {
+    if (typeof speed !== "number" || !isFinite(speed)) return undefined;
+    const s = Math.min(1.5, Math.max(0.5, speed));
+    const pct = Math.round((s - 1) * 100);
+    return pct === 0 ? undefined : pct;
+}
+
+/** "-6%" + (-5) ⇒ "-11%": an emotion nudge and the chosen speed in ONE rate attribute. */
+export function combineRate(emotionRate: string | undefined, speedPct: number | undefined): string | undefined {
+    const e = emotionRate ? parseFloat(emotionRate) : 0;
+    const total = (isFinite(e) ? e : 0) + (speedPct ?? 0);
+    if (total === 0) return emotionRate === undefined && speedPct === undefined ? undefined : "+0%";
+    return `${total > 0 ? "+" : ""}${total}%`;
+}
+
+/**
+ * The SSML inside <voice>: a named style, an emotion prosody nudge, or plain — each with its loudness
+ * lift and (Option A) the chosen speed. `plainXml` is the no-emotion body the route retries with.
+ * With speedPct undefined this returns exactly the strings the route built inline before 13 Dec.
+ */
+export function buildSpeechBody(
+    escapedText: string,
+    o: { style?: string; styleLift?: string; prosody?: { rate: string; pitch: string }; plainLift?: string; speedPct?: number },
+): { bodyXml: string; plainXml: string } {
+    const speedAttr = o.speedPct === undefined ? "" : ` rate="${combineRate(undefined, o.speedPct)}"`;
+    const plainXml = (o.plainLift || speedAttr)
+        ? `<prosody${speedAttr}${o.plainLift ? ` volume="${o.plainLift}"` : ""}>${escapedText}</prosody>`
+        : escapedText;
+    const bodyXml = o.style
+        ? `<mstts:express-as style="${o.style}" styledegree="1.4">${(o.styleLift || speedAttr) ? `<prosody${speedAttr}${o.styleLift ? ` volume="${o.styleLift}"` : ""}>${escapedText}</prosody>` : escapedText}</mstts:express-as>`
+        : o.prosody
+        ? `<prosody rate="${combineRate(o.prosody.rate, o.speedPct)}" pitch="${o.prosody.pitch}"${o.plainLift ? ` volume="${o.plainLift}"` : ""}>${escapedText}</prosody>`
+        : plainXml;
+    return { bodyXml, plainXml };
+}
+
+/**
+ * The voice each HD language used before 13 Dec 2026. If an HD request fails, /api/tts asks for this
+ * voice once instead of failing — the person still hears a cloud voice, not the device's.
+ */
+export const STANDARD_VOICE_BEFORE_HD: Readonly<Record<string, { male: string; female: string }>> = {
+    hi: { male: "hi-IN-Dhruv:MAI-Voice-2", female: "hi-IN-Kavya:MAI-Voice-2" },
+    bn: { male: "bn-IN-BashkarNeural",     female: "bn-IN-TanishaaNeural" },
+    ta: { male: "ta-IN-ValluvarNeural",    female: "ta-IN-PallaviNeural" },
+    te: { male: "te-IN-MohanNeural",       female: "te-IN-ShrutiNeural" },
+    kn: { male: "kn-IN-GaganNeural",       female: "kn-IN-SapnaNeural" },
+};
+export function standardVoiceBeforeHd(lang: string, gender: string | undefined): string | undefined {
+    const v = STANDARD_VOICE_BEFORE_HD[lang];
+    return v ? (gender === "male" ? v.male : v.female) : undefined;
+}
+
+/**
+ * 🛡️ LENGTH GUARD for generative voices. Measured 13 Dec 2026: an HD voice can finish the sentence and
+ * then keep talking — words that are not in the text (Urdu, 2 of 2 short runs). The audio is 48 kbit/s
+ * CBR = 6,000 bytes per second, so its length is known while it streams. Normal speech in these
+ * languages is ~12–16 characters a second; this allows 6 a second plus 2 s, at the chosen speed —
+ * more than twice any real reading — and the stream is ended there.
+ */
+export const HD_BYTES_PER_SECOND = 6_000;
+export function hdMaxBytes(textLength: number, speed?: number): number {
+    const s = typeof speed === "number" && isFinite(speed) ? Math.min(1.5, Math.max(0.5, speed)) : 1;
+    return Math.ceil(HD_BYTES_PER_SECOND * (2 + textLength / 6) / s);
 }

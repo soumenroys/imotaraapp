@@ -97,6 +97,7 @@ import { isRtlLang } from "@/lib/lang/rtlLangs";
 import VoiceStatusStrip, { voicePhaseOf } from "@/components/imotara/VoiceStatusStrip";
 import SideSlot, { SIDE_SLOT_ID } from "@/components/imotara/SideSlot";
 import { capsuleThemeName, fillCapsule, getCapsuleStrings } from "@/lib/imotara/capsuleStrings";
+import { composerLangOf, getComposerStrings } from "@/lib/imotara/composerStrings";
 import { CapsuleBell, CapsuleHubContext, isPhoneNow, usePhoneWidth, useCapsuleHub } from "@/components/imotara/CapsuleHub";
 import { isPastFirstDay, sideCapsuleFor } from "@/lib/imotara/sideCapsules";
 import { AUTO_MIC_PARAM, TERMS_ACCEPTED_EVENT, autoMicStep, dropAutoMicParam, readHasBeenActive, readTermsAccepted } from "@/lib/imotara/autoMic";
@@ -3850,6 +3851,11 @@ export default function ChatPage() {
   const voiceStatusUi = getVoiceStatusStrings(voiceStatusLang);
   // Owner 18 Dec 2026 (phones A–G): one card in the chat, the rest behind the 🔔 — see CapsuleHub.tsx.
   const capsuleUi = getCapsuleStrings(voiceStatusLang); // tips + "keeps coming up" in the person's language
+  // Owner 18 Dec 2026: the chat box hint in the person's language. English keeps its tone-based wording (chatTone.ts).
+  const composerUi = getComposerStrings(voiceStatusLang);
+  const composerHint = composerLangOf(voiceStatusLang) === "en"
+    ? composerPlaceholder
+    : (showFirstTimeTip ? composerUi.tryExample : composerUi.placeholder);
   const capsuleHub = useCapsuleHub({ phone: isPhone, pastFirstDay, drafting: draft.trim().length > 0, lang: voiceStatusLang });
   const [voiceGuideOn, setVoiceGuideOn] = useState(true);
   useEffect(() => {
@@ -6166,7 +6172,7 @@ export default function ChatPage() {
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
                     onKeyDown={onKeyDown}
-                    placeholder={composerPlaceholder}
+                    placeholder={composerHint}
                     aria-label={`Message ${companionDisplayName || "Imotara"}`}
                     suppressHydrationWarning
                     rows={1}

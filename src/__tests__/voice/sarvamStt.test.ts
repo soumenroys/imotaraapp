@@ -4,7 +4,7 @@ import fs from "fs";
 import path from "path";
 import {
     isSarvamSttOn, sarvamLanguageFor, needsCrossCheck, sarvamTranscribe,
-    SARVAM_LANGS, SARVAM_STT_MODEL, SARVAM_STT_MODE,
+    SARVAM_LANGS, SARVAM_STT_MODEL, SARVAM_STT_MODE, SARVAM_AUTO, sarvamAutoAccept,
 } from "@/lib/voice/sarvamStt";
 
 const ROUTE = fs.readFileSync(path.join(process.cwd(), "src/app/api/voice/transcribe/route.ts"), "utf8");
@@ -93,12 +93,52 @@ describe("route wiring", () => {
         expect(ROUTE).toMatch(/if \(sarvamText\) \{\s*if \(!rawText\) \{[\s\S]{0,260}discarded: "no_speech"/);
     });
     it("every path ends in the same finish: Odia repair + tidy-up (not skipped for Sarvam)", () => {
-        expect(ROUTE).toMatch(/async function finishTranscript\(rawText: string\) \{[\s\S]{0,300}repairOdiaScript\(rawText\)[\s\S]{0,900}tidyTranscript\(/);
+        expect(ROUTE).toMatch(/async function finishTranscript\(rawText: string\) \{[\s\S]{0,1200}repairOdiaScript\(rawText\)[\s\S]{0,900}tidyTranscript\(/);
         expect((ROUTE.match(/return finishTranscript\(/g) ?? []).length).toBe(3);
     });
     it("logs counts only — never the words", () => {
         const line = ROUTE.match(/console\.log\(`\[voice\/sarvam\][^;]*;/)?.[0] ?? "";
         expect(line).toMatch(/chars=/);
         expect(line).not.toMatch(/\$\{sv\.text\}|\$\{sarvamText\}/);
+    });
+});
+
+describe("Auto with no language to go by: Sarvam detects, alongside ours (owner 18 Dec 2026)", () => {
+    const ok = (text: string, detected: string, probability: number | null = 0.95) =>
+        ({ text, ms: 200, why: "ok" as const, detected, probability });
+    const bnSarvam = "আমি office-এ একটু problem নিয়ে আছি";
+    const bnOurs = "আমি অফিসে একটু প্রবলেম নিয়ে আছি";
+
+    it("reads the detected language and how sure it was", async () => {
+        const seen: { form?: FormData } = {};
+        const r = await sarvamTranscribe({ file: new Blob(["x"]), fileName: "v.webm", sarvamLang: SARVAM_AUTO, apiKey: "k",
+            fetchImpl: fakeFetch(200, { transcript: bnSarvam, language_code: "bn-IN", language_probability: 0.93 }, seen) });
+        expect(seen.form?.get("language_code")).toBe("unknown");
+        expect(r).toMatchObject({ text: bnSarvam, detected: "bn-IN", probability: 0.93 });
+    });
+    it("used: an Indian language, sure, a real sentence, and OUR transcriber wrote the same script", () => {
+        expect(sarvamAutoAccept(ok(bnSarvam, "bn-IN"), bnOurs)).toBe("bn");
+        expect(sarvamAutoAccept(ok("मैं office में थोड़ा परेशान हूँ", "hi-IN"), "मैं ऑफिस में थोड़ा परेशान हूँ")).toBe("hi");
+        expect(sarvamAutoAccept(ok("ଆଜି ମୋର ମନ ଭଲ ନାହିଁ", "od-IN"), "ଆଜି ମୋର ମନ ଭଲ ନାହିଁ")).toBe("or");
+    });
+    it("⛔ never English, never unsure, never a short 'yes' (silence), never a different script from ours", () => {
+        expect(sarvamAutoAccept(ok("I am a bit tired today", "en-IN"), "I am a bit tired today")).toBeNull();
+        expect(sarvamAutoAccept(ok(bnSarvam, "bn-IN", 0.5), bnOurs)).toBeNull();
+        expect(sarvamAutoAccept(ok("হ্যাঁ", "bn-IN"), "হ্যাঁ")).toBeNull();
+        expect(sarvamAutoAccept(ok(bnSarvam, "bn-IN"), "I am in the office with a small problem")).toBeNull(); // a Latin-script speaker stays ours
+        expect(sarvamAutoAccept(ok(bnSarvam, "bn-IN"), "我在办公室有点问题")).toBeNull();
+        expect(sarvamAutoAccept(null, bnOurs)).toBeNull();
+        expect(sarvamAutoAccept({ text: null, ms: 1, why: "timeout" }, bnOurs)).toBeNull();
+    });
+    it("route: started alongside ours only on Auto/no language, waited for at most a moment, logs counts only", () => {
+        expect(ROUTE).toMatch(/const sarvamAuto = !sarvamLang && autoLang && isSarvamSttOn\(\)/);
+        expect(ROUTE).toMatch(/sarvamLang: SARVAM_AUTO/);
+        expect(ROUTE).toMatch(/Promise\.race\(\[sarvamAuto, new Promise<null>\(\(r\) => setTimeout\(\(\) => r\(null\), 400\)\)\]\)/);
+        expect(ROUTE).toMatch(/const take = sarvamAutoAccept\(sv, rawText\);/);
+        const line = ROUTE.match(/console\.log\(`\[voice\/sarvam-auto\][^;]*;/)?.[0] ?? "";
+        expect(line).not.toMatch(/\$\{sv\??\.text\}|\$\{rawText\}/);
+        // the auto answer is only ever considered inside finishTranscript — after OUR transcriber heard speech
+        const fin = ROUTE.indexOf("async function finishTranscript");
+        expect(ROUTE.indexOf("sarvamAutoAccept(sv, rawText)")).toBeGreaterThan(fin);
     });
 });

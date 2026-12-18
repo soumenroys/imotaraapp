@@ -49,7 +49,46 @@ export function needsCrossCheck(text: string): boolean {
     return words.length <= 2;
 }
 
-export type SarvamResult = { text: string | null; ms: number; why: "ok" | "empty" | "error" | "timeout" | "refused" };
+export type SarvamResult = {
+    text: string | null;
+    ms: number;
+    why: "ok" | "empty" | "error" | "timeout" | "refused";
+    /** What Sarvam heard the language as (its BCP-47 code), and how sure it was — when it was asked to detect. */
+    detected?: string | null;
+    probability?: number | null;
+};
+
+/**
+ * Owner 18 Dec 2026: on "Auto" with no language to go by (the first spoken turn, or nothing in an Indian
+ * script yet) Sarvam never ran — preview logs showed only our transcriber. Sarvam can detect the language
+ * itself (language_code "unknown" ⇒ language_code + language_probability back). The route runs it
+ * ALONGSIDE our transcriber (never slower) and takes its words only when this says yes.
+ */
+export const SARVAM_AUTO = "unknown";
+export const SARVAM_AUTO_MIN_PROBABILITY = 0.7;
+export const SARVAM_AUTO_MIN_WORDS = 3;
+
+const SCRIPT_OF: Record<string, RegExp> = {
+    bn: /[\u0980-\u09FF]/u, hi: /[\u0900-\u097F]/u, mr: /[\u0900-\u097F]/u, ta: /[\u0B80-\u0BFF]/u,
+    te: /[\u0C00-\u0C7F]/u, gu: /[\u0A80-\u0AFF]/u, pa: /[\u0A00-\u0A7F]/u, kn: /[\u0C80-\u0CFF]/u,
+    ml: /[\u0D00-\u0D7F]/u, or: /[\u0B00-\u0B7F]/u, ur: /[\u0600-\u06FF]/u,
+};
+
+/**
+ * Should the route use Sarvam's auto-detected answer instead of ours? Returns our language code, or null.
+ * All of: an Indian language (never English), at least 70% sure, at least 3 words (Sarvam invents a short
+ * "yes" on silence), and our own transcriber wrote the SAME script — so it can only ever replace our
+ * attempt at the same language with a better one, never switch the language.
+ */
+export function sarvamAutoAccept(r: SarvamResult | null | undefined, ours: string): string | null {
+    if (!r?.text || !r.detected) return null;
+    const code = Object.entries(SARVAM_LANGS).find(([, v]) => v.toLowerCase() === String(r.detected).toLowerCase())?.[0];
+    if (!code) return null;
+    if (typeof r.probability === "number" && r.probability < SARVAM_AUTO_MIN_PROBABILITY) return null;
+    if (r.text.trim().split(/\s+/).filter(Boolean).length < SARVAM_AUTO_MIN_WORDS) return null;
+    if (!SCRIPT_OF[code]!.test(ours) || !SCRIPT_OF[code]!.test(r.text)) return null;
+    return code;
+}
 
 /** One request. Never throws; anything but a usable transcript ⇒ text null and the route goes on as before. */
 export async function sarvamTranscribe(o: {
@@ -77,9 +116,11 @@ export async function sarvamTranscribe(o: {
             signal: ctrl.signal,
         });
         if (!res.ok) return { text: null, ms: Date.now() - t0, why: res.status === 400 ? "refused" : "error" };
-        const j = (await res.json().catch(() => null)) as { transcript?: unknown } | null;
+        const j = (await res.json().catch(() => null)) as { transcript?: unknown; language_code?: unknown; language_probability?: unknown } | null;
         const text = typeof j?.transcript === "string" ? j.transcript.trim() : "";
-        return text ? { text, ms: Date.now() - t0, why: "ok" } : { text: null, ms: Date.now() - t0, why: "empty" };
+        const detected = typeof j?.language_code === "string" ? j.language_code : null;
+        const probability = typeof j?.language_probability === "number" ? j.language_probability : null;
+        return text ? { text, ms: Date.now() - t0, why: "ok", detected, probability } : { text: null, ms: Date.now() - t0, why: "empty", detected, probability };
     } catch (e) {
         const timeout = (e as { name?: string })?.name === "AbortError";
         return { text: null, ms: Date.now() - t0, why: timeout ? "timeout" : "error" };

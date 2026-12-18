@@ -17,7 +17,7 @@ import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { supabaseUserServer } from "@/lib/supabase/userServer";
 import { getClientIp, checkPersistentIpRateLimit } from "@/lib/imotara/ipRateLimit";
 import { resolvePlatform } from "@/lib/imotara/clientPlatform";
-import { isSarvamSttOn, sarvamLanguageFor, sarvamTranscribe, needsCrossCheck } from "@/lib/voice/sarvamStt";
+import { isSarvamSttOn, sarvamLanguageFor, sarvamTranscribe, needsCrossCheck, SARVAM_AUTO, sarvamAutoAccept } from "@/lib/voice/sarvamStt";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -616,6 +616,14 @@ export async function POST(req: NextRequest) {
 
     /** What happens to the words once heard — the same for every transcriber. */
     async function finishTranscript(rawText: string) {
+        // Owner 18 Dec 2026: on Auto, Sarvam ran alongside us (sarvamAuto below). It is usually done long
+        // before we are (~0.2 s vs ~0.9 s); never wait more than a moment for it.
+        if (sarvamAuto) {
+            const sv = await Promise.race([sarvamAuto, new Promise<null>((r) => setTimeout(() => r(null), 400))]);
+            const take = sarvamAutoAccept(sv, rawText);
+            console.log(`[voice/sarvam-auto] ${sv ? sv.why : "late"} ms=${sv?.ms ?? -1} detected=${sv?.detected ?? "-"} p=${sv?.probability ?? "-"} ${take ? "used " + take : "⇒ ours"}`);
+            if (take && sv?.text) rawText = sv.text;
+        }
         // #48 (27 Nov 2026): Odia transcripts can come back with Bengali letters mixed in.
         // Repairs only mostly-Odia text; everything else is returned unchanged.
         const heard = repairOdiaScript(rawText);
@@ -646,6 +654,18 @@ export async function POST(req: NextRequest) {
      */
     let sarvamText: string | null = null;
     const sarvamLang = isSarvamSttOn() ? sarvamLanguageFor(lang) : null;
+    // Owner 18 Dec 2026: no language to go by ("Auto", nothing in an Indian script yet) ⇒ Sarvam detects
+    // it itself, ALONGSIDE our transcriber (started now, not awaited here — never slower). Its words are
+    // used only if sarvamAutoAccept says so (Indian language, sure, ≥3 words, same script as ours).
+    const autoLang = lang == null || String(lang).trim() === "" || String(lang).trim().toLowerCase() === "auto";
+    const sarvamAuto = !sarvamLang && autoLang && isSarvamSttOn()
+        ? sarvamTranscribe({
+            file,
+            fileName: uploadNameFor(file.type),
+            sarvamLang: SARVAM_AUTO,
+            apiKey: (process.env.SARVAM_API_KEY ?? "").trim(),
+        })
+        : null;
     if (sarvamLang) {
         const sv = await sarvamTranscribe({
             file,

@@ -606,6 +606,25 @@ function spreadSeed(seed: number): number {
 }
 
 /**
+ * Owner 18 Dec 2026: the "sad" stories that are about a DEATH (someone died, or the dead are mourned).
+ * Hand-picked — a word test also caught Nachiketa and King Bharata, which are not about grieving someone.
+ * Every tradition has at least one (bereavement.test.ts).
+ */
+const BEREAVEMENT_MARKERS: readonly string[] = [
+    "Kisagotami", "Kisa Gotami", "Savitri", "King Dasharatha",
+    "Orpheus", "Patroclus", "Persephone",
+    "When Zhuangzi's wife died",
+    "Ya'qub", "Shams of Tabriz",
+    "Baldur", "cattle die",
+    "Iona has lost his son", "after the funeral",
+    "Izanagi", "mono no aware",
+    "Naomi lost her husband", "Lamentations",
+];
+export function isBereavementStory(text: string): boolean {
+    return BEREAVEMENT_MARKERS.some((m) => text.includes(m));
+}
+
+/**
  * Owner 18 Dec 2026: "Japanese → Japanese stories, Chinese → Chinese — and not Indian pushed everywhere;
  * there was a percentage." That mix (buildMythologyStory above) had stayed on the offline path only:
  * since 26 Oct the cloud offered just the person's own tradition. Same percentages, for the cloud:
@@ -636,7 +655,7 @@ export function verifiedStoriesFor(
     //   distinct  — identity keys of a story; the offered stories are all DIFFERENT
     //               (Nachiketa is in all four feelings; with a 5-story pool the two
     //               picks for a feeling could even be the same story).
-    opts: { wholeWord?: boolean; keepCount?: boolean; distinct?: (text: string) => readonly string[]; mix?: boolean } = {},
+    opts: { wholeWord?: boolean; keepCount?: boolean; distinct?: (text: string) => readonly string[]; mix?: boolean; bereaved?: boolean } = {},
 ): { theme: string; text: string }[] | null {
     // ✅ 26 Oct 2026: EVERY language now gets its own tradition's CHECKED pool.
     // Until then only English + the Indian languages did; Arabic, Urdu, Chinese,
@@ -658,6 +677,20 @@ export function verifiedStoriesFor(
         let pool = pools[signal].filter((t) => !used.some((u) => hit(t, u)));
         if (opts.keepCount && pool.length < Math.min(2, pools[signal].length))
             pool = [...pool, ...pools[signal].filter((t) => !pool.includes(t))].slice(0, Math.min(2, pools[signal].length));
+        // bereaved (owner 18 Dec, natural-speech switch): grief over a death gets the stories ABOUT a death —
+        // the "sad" group also holds humiliation and loneliness (Telugu grief was handed Draupadi in the court).
+        if (opts.bereaved && signal === "sad") {
+            const loss = pool.filter(isBereavementStory);
+            if (loss.length >= 2) pool = loss;
+            else if (loss.length === 1) {
+                const rest = pool.filter((t) => t !== loss[0]);
+                for (const text of [loss[0]!, ...(rest.length ? [rest[(seed + k * 7) % rest.length]!] : [])]) {
+                    out.push({ theme: SIGNAL_THEME[signal], text });
+                    opts.distinct?.(text).forEach((key) => takenKeys.add(key));
+                }
+                return;
+            }
+        }
         // ⚠️ TWO per feeling: with one, grief over a father was handed King
         // Bharata's deer as its only "sad" story — true, but a poor fit.
         if (!opts.distinct) {

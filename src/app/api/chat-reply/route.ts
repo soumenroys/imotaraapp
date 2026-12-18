@@ -32,6 +32,7 @@ import { isNaturalSpeechOn, naturalSpeechInstruction, naturalSpeechFinalCheck, N
 import { storyNamesLine, storyFinalCheck } from "@/lib/imotara/storyNames";
 import { nativeStoryTexts, storiesInLanguageLine, nativeStoryFinalCheck } from "@/lib/imotara/storyTexts";
 import { countWords } from "@/lib/imotara/wordCount";
+import { isBereaved } from "@/lib/imotara/bereavement";
 import { formatReplyTimingLine, timedCheck, type CheckTimings } from "@/lib/imotara/replyTiming";
 import { deriveAnalyticsEmotion } from "@/lib/emotion/analyticsEmotion";
 
@@ -1009,6 +1010,8 @@ export async function POST(req: Request) {
     // turn to turn (stable), while different chats see different ones.
     const lastUserText = [...allMessages].reverse().find((m) => m?.role === "user")?.content ?? "";
     const varietyRecord = varietyOn ? await varietyLoad : null;
+    // Owner 18 Dec 2026 (Preview 18): grief over a death ⇒ the stories about a death first (bereavement.ts).
+    const storyBereaved = isNaturalSpeechOn() && isBereaved(allMessages);
     const verifiedStoriesPicked = varietyOn
       // #228 (owner A, 3 Dec): ONE story per conversation — once told, none is offered
       // (the prompt's own rule "the ONLY stories you may tell are the checked ones below"
@@ -1018,10 +1021,10 @@ export async function POST(req: Request) {
           ? []
           : verifiedStoriesFor(resolvedLang || "en", String(lastUserText).length * 31 + allMessages.length,
               varietyStoryKeys(varietyRecord, assistantTexts),
-              { wholeWord: true, keepCount: true, distinct: checkedStoryIdentity, mix: isNaturalSpeechOn() }))
+              { wholeWord: true, keepCount: true, distinct: checkedStoryIdentity, mix: isNaturalSpeechOn(), bereaved: storyBereaved }))
       : verifiedStoriesFor(resolvedLang || "en", String(lastUserText).length * 31 + allMessages.length, usedFigures,
           // Owner 18 Dec 2026: the owner's tradition mix (storyCultureFor) — same natural-speech switch.
-          { mix: isNaturalSpeechOn() });
+          { mix: isNaturalSpeechOn(), bereaved: storyBereaved });
     // #229 (owner A, 5 Dec): early in a SPOKEN conversation — short replies, no story yet.
     // OFF unless IMOTARA_SPOKEN_OPENING=on; never on a crisis turn or a goodbye.
     const spokenOpening = isSpokenOpeningOn() ? spokenStage(body, { isCrisisAdjacent, isClosureIntent }) : null;
@@ -3765,7 +3768,13 @@ export async function POST(req: Request) {
               // (mythologyEngine.verifiedStoriesFor). See storiesMustBeReal.test.ts.
               "STORY SOURCE — CRITICAL: The ONLY stories you may tell are the checked ones below. Do NOT tell any other story, episode, saying, or parable from any tradition, and do NOT add details to these.",
               "Pick the ONE whose theme genuinely fits what the user is going through, or use none. If none fits naturally, tell no story — a reply without a story is always better than a forced or wrong one.",
-              "When you use one: retell it in your own words, shorter if you like, and translate it naturally into the user's language. Keep every fact as written — the same people, the same events, the same outcome. NEVER claim a character felt or said something the text does not say, and never project the user's situation onto the character ('X also felt not enough…'). Draw the connection to the user in YOUR voice, after the story.",
+              // Owner 18 Dec 2026 (Preview 18): with the stories already in the person's language, "retell in your
+              // own words" + "1–2 sentences, the essence" made the model squeeze and reword them — Bengali lost
+              // Kisa Gotami's mustard seed. The checked sentences are reused as they are instead.
+              (storiesInLang
+                ? "When you use one: it is already written in the user's language with the right names and facts — use two or three of its sentences AS THEY ARE (you may leave sentences out; do not reword, merge, translate or add to them)."
+                : "When you use one: retell it in your own words, shorter if you like, and translate it naturally into the user's language.") +
+              " Keep every fact as written — the same people, the same events, the same outcome. NEVER claim a character felt or said something the text does not say, and never project the user's situation onto the character ('X also felt not enough…'). Draw the connection to the user in YOUR voice, after the story.",
               "THE LESSON IS YOURS, NOT THE CHARACTER'S: state only what happened in the story. Any meaning or lesson must be framed as your own reflection ('that makes me think…', 'what stays with me is…') — NEVER as something the character realised, understood, decided about self-care, or tried to teach, unless the text above says so.",
               ...verifiedStories.map((v, i) => `CHECKED STORY ${i + 1} (fits: ${v.theme}): ${storiesInLang ? storiesInLang[i] : v.text}`),
               // Owner 18 Dec 2026: the stories already in the person's language (storyTexts/), else the right
@@ -3790,8 +3799,12 @@ export async function POST(req: Request) {
           "",
             ]),
         "HOW: Introduce it naturally — 'There's a story from the Mahabharata that comes to mind...' / 'Rumi wrote something that feels true here...' / 'A Zen story I keep thinking about...' / 'In Greek mythology...'",
-        "KEEP IT BRIEF: 1–2 sentences max — the essence of the story and why it connects to their situation.",
-        "LANGUAGE: Always share in the user's language. If the original story is from another language, translate naturally.",
+        storiesInLang
+          ? "KEEP IT BRIEF: two or three of the story's own sentences, then one line in your voice on why it connects to their situation."
+          : "KEEP IT BRIEF: 1–2 sentences max — the essence of the story and why it connects to their situation.",
+        storiesInLang
+          ? "LANGUAGE: The checked stories are already in the user's language — use their sentences as written."
+          : "LANGUAGE: Always share in the user's language. If the original story is from another language, translate naturally.",
         `NEVER USE when: fewer than ${storyConfig.mythMinTurns} user turns, the user is in crisis, asking a factual question, greeting, joking, sharing good news, or mentioning their cultural background/language/ethnicity — do NOT immediately reference cultural figures, poets, or literature just because a user says they are Bengali, Hindi-speaking, Tamil, etc.`,
         "TONE: Warm and human — like a friend who remembers a story. Never preachy or lecture-like.",
         "CRITICAL — QUOTE ACCURACY: NEVER attribute a quote, verse, or saying to any religious text, scripture, or religious figure (Krishna, Arjuna, Rumi, Buddha, Muhammad, Jesus, Torah, Quran, Gita, etc.) unless you are certain of the exact wording and canonical source. If you are not 100% certain a specific quote is real and verifiable, describe the STORY or CONCEPT from that tradition instead — do NOT invent or paraphrase as a direct quote. A fabricated quote attributed to a sacred figure is harmful and trust-breaking.",

@@ -167,7 +167,7 @@ export const NATURAL_GREETING_LINE =
  * check is general; an example is given only where the mistake was seen.
  */
 export const FEEL_CASE_EXAMPLE: Record<string, string> = {
-    bn: "Bengali says 'তোর/তোমার মনে হচ্ছে', 'তোমার কেমন লাগছে' — never the Hindi-style 'তোকে/তোমাকে মনে হচ্ছে'",
+    bn: "Bengali says 'তোর/তোমার মনে হচ্ছে', 'তোর খুব অসহায় লাগছে', 'তোমার কেমন লাগছে' — never the Hindi-style 'তোকে/তোমাকে মনে হচ্ছে'; 'তোকে অসহায় লাগছে' means 'you LOOK helpless', not 'you feel'",
 };
 
 export function naturalSpeechFinalCheck(lang: string | null | undefined): string {
@@ -180,7 +180,7 @@ export function naturalSpeechFinalCheck(lang: string | null | undefined): string
         `Rewrite any phrase that is an English expression translated word for word ('too heavy for you', 'stretch your body', 'it makes sense', 'running on empty', 'I hear you') into what a ${n} speaker would naturally say, ` +
         "and check every verb against its own subject, and that the person is in the right case for each verb — " +
         `verbs of feeling, seeming and wanting ('I feel', 'it seems to me', 'I want') take their own form in ${n}; never borrow another language's pattern${FEEL_CASE_EXAMPLE[code] ? ` (${FEEL_CASE_EXAMPLE[code]})` : ""}. ` +
-        "Keep ONE form of address for the person all through the reply (never two levels of 'you' mixed, e.g. Hindi तुम with तू/तेरी, Tamil நீ with நீங்க), " +
+        "Use the SAME level of 'you' the person uses with you (or the one used so far in this conversation) and keep it all through the reply (never two levels mixed, e.g. Hindi तुम with तू/तेरी, Tamil நீ with நீங்க, Odia ତୁମେ with ତୁ/କରିବୁ), " +
         "and do not guess the person's gender — if it is not known, use wording that fits anyone. " +
         "Shorter and plainer beats long and literary.";
 }

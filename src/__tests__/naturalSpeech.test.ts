@@ -100,7 +100,7 @@ describe("final check", () => {
         expect(t).toMatch(/too heavy for you/);
         expect(t).toMatch(/stretch your body/);
         expect(t).toMatch(/every verb against its own subject/);
-        expect(t).toMatch(/ONE form of address/);
+        expect(t).toMatch(/SAME level of .you. the person uses/);
         expect(t).toMatch(/do not guess the person's gender/);
     });
     it("English gets a plain-words check; unknown ⇒ English", () => {

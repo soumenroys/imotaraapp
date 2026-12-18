@@ -7,7 +7,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import fs from "fs";
 import path from "path";
 import {
-    isNaturalSpeechOn, naturalSpeechInstruction, NATURAL_SPEECH_GUIDES, NATURAL_GREETING_LINE,
+    isNaturalSpeechOn, naturalSpeechInstruction, naturalSpeechFinalCheck, NATURAL_SPEECH_GUIDES, NATURAL_GREETING_LINE,
 } from "@/lib/imotara/naturalSpeech";
 
 const ROUTE = fs.readFileSync(path.join(process.cwd(), "src/app/api/chat-reply/route.ts"), "utf8");
@@ -34,6 +34,14 @@ describe("switch", () => {
         expect(ROUTE).toContain("...(isNaturalSpeechOn() ? [NATURAL_GREETING_LINE] : []),");
         expect(ROUTE).toMatch(/isNaturalSpeechOn\(\)\s*\?\s*`NATURAL \$\{romanizedLangName\}/);
         expect(ROUTE).toMatch(/\+ naturalSpeech;/);
+        expect(ROUTE).toContain('isNaturalSpeechOn() ? naturalSpeechFinalCheck(resolvedLang || "en") : "",');
+    });
+    it("the final check is the last thing before 'Now write' (recency — measured 18 Dec: mid-prompt alone left longer replies translated)", () => {
+        const i = ROUTE.indexOf("naturalSpeechFinalCheck(resolvedLang");
+        const j = ROUTE.indexOf('"Now write " + effectiveCompanionName');
+        expect(i).toBeGreaterThan(0);
+        expect(j - i).toBeGreaterThan(0);
+        expect(j - i).toBeLessThan(120);
     });
 });
 
@@ -81,5 +89,19 @@ describe("the instruction", () => {
         for (const l of Object.keys(NATURAL_SPEECH_GUIDES)) {
             expect(naturalSpeechInstruction(l)).not.toMatch(/\bAI\b|OpenAI|GPT/);
         }
+    });
+});
+
+describe("final check", () => {
+    it("names the language, the translated phrases seen on 18 Dec, and the verb check", () => {
+        const t = naturalSpeechFinalCheck("bn");
+        expect(t).toMatch(/FINAL CHECK — BENGALI/);
+        expect(t).toMatch(/too heavy for you/);
+        expect(t).toMatch(/stretch your body/);
+        expect(t).toMatch(/every verb against its own subject/);
+    });
+    it("English gets a plain-words check; unknown ⇒ English", () => {
+        expect(naturalSpeechFinalCheck("en")).toMatch(/plain everyday words/);
+        expect(naturalSpeechFinalCheck("zz")).toMatch(/plain everyday words/);
     });
 });

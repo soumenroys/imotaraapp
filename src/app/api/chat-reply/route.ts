@@ -28,7 +28,7 @@ import { isReplyVarietyOn, loadVarietyRecord, saveReplyUsage, type VarietyDb } f
 import { isSpokenOpeningOn, spokenStage, spokenLengthInstruction, spokenOpeningNote, type SpokenStage } from "@/lib/imotara/spokenOpening";
 import { isReplyRhythmOn, shortTurnDue, SHORT_TURN_LENGTH, SHORT_TURN_NOTE } from "@/lib/imotara/replyRhythm";
 import { isNaturalBengaliOn, NATURAL_BN_INSTRUCTION, applyNaturalBengali } from "@/lib/imotara/naturalBengali";
-import { isNaturalSpeechOn, naturalSpeechInstruction, NATURAL_GREETING_LINE } from "@/lib/imotara/naturalSpeech";
+import { isNaturalSpeechOn, naturalSpeechInstruction, naturalSpeechFinalCheck, NATURAL_GREETING_LINE } from "@/lib/imotara/naturalSpeech";
 import { formatReplyTimingLine, timedCheck, type CheckTimings } from "@/lib/imotara/replyTiming";
 import { deriveAnalyticsEmotion } from "@/lib/emotion/analyticsEmotion";
 
@@ -3836,6 +3836,9 @@ export async function POST(req: Request) {
       varietyOn ? [varietyPromptNote(varietyRecord, assistantTexts), replyEnding ? replyEndingNote(replyEnding) : ""].filter(Boolean).join("\n") : "",
       spokenOpening ? spokenOpeningNote(spokenOpening, body!.spokenTurn as number) : "",
       shortTurn ? SHORT_TURN_NOTE : "",
+      // Owner 18 Dec 2026 (naturalSpeech.ts): the rule above sits mid-prompt, before thousands of English lines —
+      // measured: greetings came out natural, longer replies still translated ("দিনটা তোমার জন্য একটু বেশি ভারী ছিল").
+      isNaturalSpeechOn() ? naturalSpeechFinalCheck(resolvedLang || "en") : "",
       "Now write " + effectiveCompanionName + "'s next reply — warm, specific to what the user said, and feels like a natural continuation. CRITICAL: Always finish your last sentence completely — never end mid-sentence or mid-word.",
     ]
       .filter(Boolean)

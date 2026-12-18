@@ -153,3 +153,19 @@ export function naturalSpeechInstruction(lang: string | null | undefined): strin
 /** Added to the greeting rule: a hello back in the person's own everyday words. */
 export const NATURAL_GREETING_LINE =
     "Say hello back the way a native speaker of the person's language really would in a chat — a short, everyday phrase, never an English greeting or question translated word for word.";
+
+/**
+ * The last thing the model reads before writing (recency): the rule mid-prompt sits before thousands of
+ * English lines. Measured 18 Dec: greetings natural, longer replies still translated
+ * ("দিনটা তোমার জন্য একটু বেশি ভারী ছিল" = "a bit too heavy for you"; "শরীরটা ছড়িয়ে দাও" = "stretch your body").
+ */
+export function naturalSpeechFinalCheck(lang: string | null | undefined): string {
+    const code = String(lang ?? "").trim().toLowerCase().split("-")[0] || "en";
+    const n = (NATURAL_SPEECH_GUIDES[code] ?? NATURAL_SPEECH_GUIDES.en).name;
+    if (n === "English") {
+        return "FINAL CHECK — LANGUAGE: read your reply as a friend would hear it; replace anything stiff, formal or therapy-sounding with plain everyday words.";
+    }
+    return `FINAL CHECK — ${n.toUpperCase()}: before answering, read your reply as a native ${n} speaker would. ` +
+        `Rewrite any phrase that is an English expression translated word for word ('too heavy for you', 'stretch your body', 'it makes sense', 'running on empty', 'I hear you') into what a ${n} speaker would naturally say, ` +
+        "and check every verb against its own subject. Shorter and plainer beats long and literary.";
+}

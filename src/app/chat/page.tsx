@@ -3811,7 +3811,12 @@ export default function ChatPage() {
     handsfreeRef.current || (inputModeRef.current === "voice" && voiceReadAloudRef.current) || (() => { try { return localStorage.getItem("imotara.tts.autoRead.v1") === "1"; } catch { return false; } })();
   const speakReplyWithMicShut = (text: string, emotion?: string) => speakWithMicShut(() => autoSpeakText(text, emotion));
   // Option A (13 Dec 2026): the same mic-shut guarantee for a reply spoken WHILE it streams.
+  // #254 (18 Dec 2026): only the NEWEST reading may reopen the mic. When a new reply's reading stops the
+  // previous one, the old reading ends first — without this it marked "not speaking" while the new one
+  // was still talking, and the conversation mic could record our own voice.
+  const micShutGenRef = useRef(0);
   const speakWithMicShut = async (speak: () => Promise<void>) => {
+    const gen = ++micShutGenRef.current;
     const rec = recognitionRef.current;
     speakingRef.current = true;
     setVoiceMicShut(true);
@@ -3823,6 +3828,9 @@ export default function ChatPage() {
     } finally {
       // In a finally so a TTS failure cannot wedge the microphone shut and
       // silently end hands-free.
+      // A newer reading took over: it owns the mic now, and its own finally reopens it.
+      const latest = gen === micShutGenRef.current;
+      if (latest) {
       speakingRef.current = false;
       setVoiceMicShut(false);
       setVoiceSpeaking(false);
@@ -3839,6 +3847,7 @@ export default function ChatPage() {
       if (rec && recognitionRef.current === rec && (handsfreeRef.current || conversationRef.current)) {
         voiceLastActivityRef.current = Date.now(); // the reply just finished: their turn, full quiet window
         restartSessionRef.current?.();
+      }
       }
     }
   };
@@ -6671,6 +6680,10 @@ function stopBubbleSpeech(): void {
 
 async function autoSpeakText(text: string, emotion?: string): Promise<void> {
   stopBubbleSpeech();                  // one reading at a time (#254)
+  // #254 (found in the 22-language test, 18 Dec 2026): a NEW reply's reading also stops the reading of
+  // the previous reply still in progress — before, a message sent while a reply was being read gave
+  // two voices at once (each reply starts exactly one automatic reading, so the old one is stale).
+  stopAutoSpeech();
   const abort = new AbortController();
   currentAutoSpeech = abort;
   // 🔴 THIS USED TO BE ABLE TO HANG FOREVER, WEDGING HANDS-FREE SHUT.
@@ -6734,6 +6747,7 @@ function startStreamingAutoSpeech(o: { emotionP: Promise<string | undefined>; us
   const FIRST_MAX = 110;
   const REST_MAX = 240;
   stopBubbleSpeech();                  // one reading at a time (#254)
+  stopAutoSpeech();                    // … and the previous reply's reading, if still going (see autoSpeakText)
   const abort = new AbortController();
   currentAutoSpeech = abort;           // barge-in (mic tap) and stop reach this like any reading
   const chosen = chosenConcreteLang();

@@ -1,0 +1,148 @@
+// addressLevel — which "you" to use with the person, kept the same all through a conversation.
+//
+// Owner 18 Dec 2026 (Preview 21, Bengali voice): the first reply said তুমি, the second তুই. The prompt already
+// asked for "the same level of 'you' … or the one used so far", but nothing decided it, so the model chose afresh
+// each time. Now it is decided here and named exactly in the final check:
+//   1. the level the PERSON uses with the companion (their latest message that shows one), else
+//   2. the level the COMPANION has used so far in this conversation (its latest reply that shows one), else
+//   3. nothing is fixed yet — the first reply chooses, and every later reply keeps it.
+// Languages without such levels (English, Arabic, Hebrew, Japanese, Portuguese) are left alone.
+
+type Level = { name: string; forms: readonly string[] };
+
+// Forms are whole words; the first one is the name shown to the model.
+const LEVELS: Record<string, readonly Level[]> = {
+    bn: [
+        { name: "তুই", forms: ["তুই", "তোর", "তোকে", "তোরে"] },
+        { name: "তুমি", forms: ["তুমি", "তোমার", "তোমাকে", "তোমায়"] },
+        { name: "আপনি", forms: ["আপনি", "আপনার", "আপনাকে"] },
+    ],
+    hi: [
+        { name: "तू", forms: ["तू", "तेरा", "तेरी", "तेरे", "तुझे", "तुझको", "तुझसे"] },
+        { name: "तुम", forms: ["तुम", "तुम्हारा", "तुम्हारी", "तुम्हारे", "तुम्हें", "तुमको", "तुमसे"] },
+        { name: "आप", forms: ["आप", "आपका", "आपकी", "आपके", "आपको", "आपसे"] },
+    ],
+    mr: [
+        { name: "तू", forms: ["तू", "तुझा", "तुझी", "तुझे", "तुला", "तुझ्या", "तुझ्याशी"] },
+        { name: "तुम्ही", forms: ["तुम्ही", "तुमचा", "तुमची", "तुमचे", "तुम्हाला", "तुमच्या", "तुमच्याशी"] },
+    ],
+    pa: [
+        { name: "ਤੂੰ", forms: ["ਤੂੰ", "ਤੇਰਾ", "ਤੇਰੀ", "ਤੇਰੇ", "ਤੈਨੂੰ", "ਤੈਥੋਂ"] },
+        { name: "ਤੁਸੀਂ", forms: ["ਤੁਸੀਂ", "ਤੁਹਾਡਾ", "ਤੁਹਾਡੀ", "ਤੁਹਾਡੇ", "ਤੁਹਾਨੂੰ", "ਤੁਹਾਥੋਂ"] },
+    ],
+    gu: [
+        { name: "તું", forms: ["તું", "તારો", "તારી", "તારું", "તારા", "તને"] },
+        { name: "તમે", forms: ["તમે", "તમારો", "તમારી", "તમારું", "તમારા", "તમને"] },
+    ],
+    or: [
+        { name: "ତୁ", forms: ["ତୁ", "ତୋର", "ତୋତେ", "ତତେ"] },
+        { name: "ତୁମେ", forms: ["ତୁମେ", "ତୁମର", "ତୁମକୁ", "ତୁମ"] },
+        { name: "ଆପଣ", forms: ["ଆପଣ", "ଆପଣଙ୍କ", "ଆପଣଙ୍କୁ"] },
+    ],
+    ta: [
+        { name: "நீ", forms: ["நீ", "உன்", "உனக்கு", "உன்னை", "உன்னோட", "உன்கிட்ட"] },
+        { name: "நீங்க", forms: ["நீங்க", "நீங்கள்", "உங்க", "உங்கள்", "உங்களுக்கு", "உங்களை", "உங்ககிட்ட"] },
+    ],
+    te: [
+        { name: "నువ్వు", forms: ["నువ్వు", "నువు", "నీకు", "నీ", "నిన్ను", "నీతో"] },
+        { name: "మీరు", forms: ["మీరు", "మీకు", "మీ", "మిమ్మల్ని", "మీతో"] },
+    ],
+    kn: [
+        { name: "ನೀನು", forms: ["ನೀನು", "ನಿನಗೆ", "ನಿನ್ನ", "ನಿನ್ನನ್ನು", "ನಿಂಗೆ"] },
+        { name: "ನೀವು", forms: ["ನೀವು", "ನಿಮಗೆ", "ನಿಮ್ಮ", "ನಿಮ್ಮನ್ನು", "ನಿಮ್ಗೆ"] },
+    ],
+    ml: [
+        { name: "നീ", forms: ["നീ", "നിനക്ക്", "നിന്റെ", "നിന്നെ"] },
+        { name: "നിങ്ങൾ", forms: ["നിങ്ങൾ", "നിങ്ങളുടെ", "നിങ്ങൾക്ക്", "നിങ്ങളെ"] },
+    ],
+    // Urdu: not "تو" — it is also the everyday "then / so".
+    ur: [
+        { name: "تُو", forms: ["تیرا", "تیری", "تیرے", "تجھے", "تجھ"] },
+        { name: "تم", forms: ["تم", "تمہارا", "تمہاری", "تمہارے", "تمہیں"] },
+        { name: "آپ", forms: ["آپ"] },
+    ],
+    id: [
+        { name: "kamu", forms: ["kamu", "kau", "lo", "lu", "elo", "elu"] },
+        { name: "Anda", forms: ["anda"] },
+    ],
+    es: [
+        { name: "tú", forms: ["tú", "contigo", "ti"] },
+        { name: "usted", forms: ["usted", "ustedes"] },
+    ],
+    fr: [
+        { name: "tu", forms: ["tu", "toi", "ton", "ta", "tes", "t'"] },
+        { name: "vous", forms: ["vous", "votre", "vos"] },
+    ],
+    de: [
+        { name: "du", forms: ["du", "dich", "dir", "dein", "deine", "deinen", "deinem", "deiner"] },
+        { name: "Sie", forms: ["Ihnen"] },
+    ],
+    ru: [
+        { name: "ты", forms: ["ты", "тебя", "тебе", "тобой", "твой", "твоя", "твоё", "твое", "твои"] },
+        { name: "вы", forms: ["вы", "вас", "вам", "вами", "ваш", "ваша", "ваше", "ваши"] },
+    ],
+    zh: [
+        { name: "你", forms: ["你"] },
+        { name: "您", forms: ["您"] },
+    ],
+};
+
+const code = (lang: string | null | undefined) => String(lang ?? "").trim().toLowerCase().split("-")[0];
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+function matcher(form: string, lang: string): RegExp {
+    // Chinese has no spaces: the character itself. Everything else: a whole word (letters and marks around it
+    // are not part of it — so তুমি is not found inside another word).
+    if (lang === "zh") return new RegExp(esc(form), "u");
+    // "अपने आप" / "اپنے آپ" = "by oneself", not the polite "you".
+    if ((lang === "hi" && form === "आप") || (lang === "ur" && form === "آپ"))
+        return new RegExp(`(?<!(?:अपने|اپنے)\\s)(?<![\\p{L}\\p{M}])${esc(form)}(?![\\p{L}\\p{M}])`, "u");
+    const edge = form.endsWith("'") ? "" : "(?![\\p{L}\\p{M}])";
+    return new RegExp(`(?<![\\p{L}\\p{M}])${esc(form)}${edge}`, lang === "de" ? "u" : "iu");
+}
+
+/** The level a text uses, or null if it shows none (if several, the one that appears LAST). */
+export function addressLevelIn(lang: string | null | undefined, text: string): string | null {
+    const levels = LEVELS[code(lang)];
+    if (!levels || !text) return null;
+    let best: { name: string; at: number } | null = null;
+    for (const lv of levels) {
+        for (const f of lv.forms) {
+            const re = new RegExp(matcher(f, code(lang)).source, matcher(f, code(lang)).flags + "g");
+            for (const m of text.matchAll(re)) {
+                if (!best || (m.index ?? 0) >= best.at) best = { name: lv.name, at: m.index ?? 0 };
+            }
+        }
+    }
+    return best?.name ?? null;
+}
+
+/** The level for this reply: the person's own, else the one the companion has used so far, else null. */
+export function addressLevelFor(
+    lang: string | null | undefined,
+    messages: readonly { role: string; content: unknown }[],
+): { level: string; from: "person" | "companion" } | null {
+    if (!LEVELS[code(lang)]) return null;
+    const latestFirst = [...messages].reverse();
+    for (const m of latestFirst) {
+        if (m.role !== "user" || typeof m.content !== "string") continue;
+        const lv = addressLevelIn(lang, m.content);
+        if (lv) return { level: lv, from: "person" };
+    }
+    for (const m of latestFirst) {
+        if (m.role !== "assistant" || typeof m.content !== "string") continue;
+        const lv = addressLevelIn(lang, m.content);
+        if (lv) return { level: lv, from: "companion" };
+    }
+    return null;
+}
+
+/** The line for the final check — names the exact "you" for this reply (empty when nothing is fixed yet). */
+export function addressLevelLine(lang: string | null | undefined, messages: readonly { role: string; content: unknown }[]): string {
+    const a = addressLevelFor(lang, messages);
+    if (!a) return "";
+    const lv = LEVELS[code(lang)]!.find((l) => l.name === a.level)!;
+    const others = LEVELS[code(lang)]!.filter((l) => l.name !== a.level).map((l) => l.name).join(" / ");
+    const why = a.from === "person" ? "the person speaks to you that way" : "that is what you have called them so far in this conversation";
+    return `ADDRESS: call the person '${lv.name}' (${lv.forms.slice(0, 4).join(", ")} …) everywhere in this reply, with the verb forms that go with it — ${why}. Never ${others}.`;
+}

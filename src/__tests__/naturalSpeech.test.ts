@@ -42,7 +42,7 @@ describe("switch", () => {
         const j = ROUTE.indexOf('"Now write " + effectiveCompanionName');
         expect(i).toBeGreaterThan(0);
         expect(j - i).toBeGreaterThan(0);
-        expect(j - i).toBeLessThan(200); // the no-story line for five languages sits between
+        expect(j - i).toBeLessThan(450); // the address line ('you') and the no-story line sit between
     });
 });
 

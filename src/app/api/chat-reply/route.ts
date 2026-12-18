@@ -33,6 +33,7 @@ import { storyNamesLine, storyFinalCheck } from "@/lib/imotara/storyNames";
 import { nativeStoryTexts, storiesInLanguageLine, nativeStoryFinalCheck } from "@/lib/imotara/storyTexts";
 import { countWords } from "@/lib/imotara/wordCount";
 import { isBereaved } from "@/lib/imotara/bereavement";
+import { addressLevelLine } from "@/lib/imotara/addressLevel";
 import { formatReplyTimingLine, timedCheck, type CheckTimings } from "@/lib/imotara/replyTiming";
 import { deriveAnalyticsEmotion } from "@/lib/emotion/analyticsEmotion";
 
@@ -3873,6 +3874,8 @@ export async function POST(req: Request) {
         ? (storiesInLang ? nativeStoryFinalCheck(resolvedLang || "en") : storyFinalCheck(resolvedLang))
         : "",
       isNaturalSpeechOn() ? naturalSpeechFinalCheck(resolvedLang || "en") : "",
+      // Owner 18 Dec 2026 (Preview 21): তুমি in one reply, তুই in the next — the "you" is now decided in code.
+      isNaturalSpeechOn() ? addressLevelLine(resolvedLang || "en", allMessages) : "",
       storiesOff ? noStoryLine(resolvedLang) : "",
       "Now write " + effectiveCompanionName + "'s next reply — warm, specific to what the user said, and feels like a natural continuation. CRITICAL: Always finish your last sentence completely — never end mid-sentence or mid-word.",
     ]

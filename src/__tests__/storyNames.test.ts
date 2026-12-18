@@ -73,7 +73,7 @@ describe("route wiring", () => {
         const i = ROUTE.indexOf("storyFinalCheck(resolvedLang)");
         const j = ROUTE.indexOf('"Now write "', i);
         expect(i).toBeGreaterThan(0);
-        expect(j - i).toBeLessThan(300);
+        expect(j - i).toBeLessThan(550); // + the address line ('you', owner 18 Dec)
         expect(ROUTE.indexOf("naturalSpeechFinalCheck(resolvedLang", i)).toBeGreaterThan(i);
         expect(ROUTE).toMatch(/isNaturalSpeechOn\(\) && verifiedStories && verifiedStories\.length > 0\s*\? \(storiesInLang \? nativeStoryFinalCheck\(resolvedLang \|\| "en"\) : storyFinalCheck\(resolvedLang\)\)/);
     });

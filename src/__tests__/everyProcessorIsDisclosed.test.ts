@@ -85,7 +85,7 @@ const PROCESSOR_HOSTS: Record<string, string> = {
     //    Privacy law asks for recipients OR categories of recipients, so this still discloses them.
     "api.openai.com": "a service provider based in the USA",
     "generativelanguage.googleapis.com": "a second provider as a backup",
-    // #175 (wording written 19 Dec 2026 — ⛔ NOT pushed until the owner approves it): speech-to-text for the 11 Indian languages ⇒ lib/voice/sarvamStt.ts.
+    // #175 (owner APPROVED the wording 19 Dec 2026): speech-to-text for the 11 Indian languages ⇒ lib/voice/sarvamStt.ts.
     // Zero data retention confirmed in writing; audio processed in India. Named by category only.
     "api.sarvam.ai": "a speech-to-text service provider based in India",
     "tts.speech.microsoft.com": "Microsoft Azure Speech",

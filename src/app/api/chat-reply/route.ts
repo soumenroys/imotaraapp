@@ -27,6 +27,7 @@ import { varietyStoryKeys, varietyPromptNote, checkedStoryIdentity, storyAlready
 import { isReplyVarietyOn, loadVarietyRecord, saveReplyUsage, type VarietyDb } from "@/lib/imotara/replyVarietyStore";
 import { isSpokenOpeningOn, spokenStage, spokenLengthInstruction, spokenOpeningNote, type SpokenStage } from "@/lib/imotara/spokenOpening";
 import { isReplyRhythmOn, shortTurnDue, SHORT_TURN_LENGTH, SHORT_TURN_NOTE } from "@/lib/imotara/replyRhythm";
+import { isNaturalBengaliOn, NATURAL_BN_INSTRUCTION, applyNaturalBengali } from "@/lib/imotara/naturalBengali";
 import { formatReplyTimingLine, timedCheck, type CheckTimings } from "@/lib/imotara/replyTiming";
 import { deriveAnalyticsEmotion } from "@/lib/emotion/analyticsEmotion";
 
@@ -1056,8 +1057,11 @@ export async function POST(req: Request) {
       return getCulturalEmotionWord(signal, resolvedLang || "en", userTurnCount);
     })();
 
+    // #254: natural Bengali — OFF unless IMOTARA_NATURAL_BN=on (see naturalBengali.ts).
+    const naturalBn = resolvedLang === "bn" && isNaturalBengaliOn();
     const langInstruction = resolvedLang && resolvedLang !== "en"
       ? (langInstructionMap[resolvedLang] ?? `Respond in the same language as the user's current message (detected: ${resolvedLang}).`)
+        + (naturalBn ? " " + NATURAL_BN_INSTRUCTION : "")
       : "LANGUAGE: Always respond in English. Even if the user's messages contain text in another script or language, reply in English only — do not mirror their non-English script.";
 
     const nameHint = nameInstruction(preferredName, nameAllowed);
@@ -3936,8 +3940,10 @@ export async function POST(req: Request) {
      * perceptual gain nobody would notice for a guard that changes what the
      * companion actually says.
      */
+    // #254: Bengali samples in natural Bengali — only when the switch is on and the turn is Bengali.
+    const mainPrompt = naturalBn ? applyNaturalBengali(prompt) : prompt;
     if (requestUrl.searchParams.get("stream") === "1" && !isClosureIntent) {
-      const streamSystem = romanizedPrompt ?? prompt;
+      const streamSystem = romanizedPrompt ?? mainPrompt;
       const streamMaxTokens = romanizedPrompt
         ? Math.min(maxTokens, resolvedLang === "bn" ? 320 : 280)
         : maxTokens;
@@ -4039,7 +4045,7 @@ export async function POST(req: Request) {
     const tModelJson = Date.now();
     let usageJson: { promptTokens: number; cachedTokens: number } | null = null;
     const ai: ImotaraAIResponse = await callImotaraAI("Reply now.", {
-      system: romanizedPrompt ?? prompt,
+      system: romanizedPrompt ?? mainPrompt,
       maxTokens: romanizedPrompt ? Math.min(maxTokens, resolvedLang === "bn" ? 320 : 280) : maxTokens,
       temperature: replyTemperature,
       noQuestions: isClosureIntent,

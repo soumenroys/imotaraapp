@@ -21,7 +21,7 @@ const LEVELS: Record<string, readonly Level[]> = {
     ],
     hi: [
         { name: "तू", forms: ["तू", "तेरा", "तेरी", "तेरे", "तुझे", "तुझको", "तुझसे"] },
-        { name: "तुम", forms: ["तुम", "तुम्हारा", "तुम्हारी", "तुम्हारे", "तुम्हें", "तुमको", "तुमसे"] },
+        { name: "तुम", forms: ["तुम", "तुमने", "तुम्हारा", "तुम्हारी", "तुम्हारे", "तुम्हें", "तुमको", "तुमसे"] },
         { name: "आप", forms: ["आप", "आपका", "आपकी", "आपके", "आपको", "आपसे"] },
     ],
     mr: [
@@ -77,7 +77,8 @@ const LEVELS: Record<string, readonly Level[]> = {
     ],
     de: [
         { name: "du", forms: ["du", "dich", "dir", "dein", "deine", "deinen", "deinem", "deiner"] },
-        { name: "Sie", forms: ["Ihnen"] },
+        // Capitalised Sie / Ihr… mid-sentence = the polite "you" (at a sentence start it may be "she / they").
+        { name: "Sie", forms: ["Ihnen", "Sie", "Ihr", "Ihre", "Ihren", "Ihrem", "Ihrer", "Ihres"] },
     ],
     ru: [
         { name: "ты", forms: ["ты", "тебя", "тебе", "тобой", "твой", "твоя", "твоё", "твое", "твои"] },
@@ -109,6 +110,9 @@ function matcher(form: string, lang: string): RegExp {
     // "अपने आप" / "اپنے آپ" = "by oneself", not the polite "you".
     if ((lang === "hi" && form === "आप") || (lang === "ur" && form === "آپ"))
         return new RegExp(`(?<!(?:अपने|اپنے)\\s)(?<![\\p{L}\\p{M}])${esc(form)}(?![\\p{L}\\p{M}])`, "u");
+    // German Sie / Ihr…: not at the start of the text or of a sentence (there it can be "she" / "they" / "her").
+    if (lang === "de" && /^(Sie|Ihr|Ihre|Ihren|Ihrem|Ihrer|Ihres)$/.test(form))
+        return new RegExp(`(?<![.!?…:„“"«»]\\s*)(?<!^\\s*)(?<![\\p{L}\\p{M}])${esc(form)}(?![\\p{L}\\p{M}])`, "u");
     const edge = form.endsWith("'") ? "" : "(?![\\p{L}\\p{M}])";
     return new RegExp(`(?<![\\p{L}\\p{M}])${esc(form)}${edge}`, lang === "de" ? "u" : "iu");
 }
@@ -150,6 +154,14 @@ export function addressLevelFor(
     return d ? { level: d, from: "default" } : null;
 }
 
+// Where the VERB, not only the pronoun, carries the level and the model slipped (owner's test 19 Dec 2026:
+// Odia ତୁମେ asked, the reply said କୁହିପାରିବୁ — the ତୁ ending).
+const VERB_HINT: Readonly<Record<string, string>> = {
+    "ତୁମେ": "Odia verbs for ତୁମେ: କହିପାରିବ, କର, ଚାହିଁଲେ, ଅଛ — never the ତୁ endings କହିପାରିବୁ, କରିବୁ, କର୍, ଅଛୁ",
+    "ଆପଣ": "Odia verbs for ଆପଣ: କହିପାରିବେ, କରନ୍ତୁ, ଚାହିଁଲେ, ଅଛନ୍ତି — never କହିପାରିବୁ or କହିପାରିବ",
+    "ତୁ": "Odia verbs for ତୁ: କହିପାରିବୁ, କର୍, ଅଛୁ",
+};
+
 /** The line for the final check — names the exact "you" for this reply (empty when nothing is fixed yet). */
 export function addressLevelLine(lang: string | null | undefined, messages: readonly { role: string; content: unknown }[]): string {
     const a = addressLevelFor(lang, messages);
@@ -159,5 +171,6 @@ export function addressLevelLine(lang: string | null | undefined, messages: read
     const why = a.from === "person" ? "the person speaks to you that way"
         : a.from === "companion" ? "that is what you have called them so far in this conversation"
         : "the person has not shown yet how they speak to you, so start warmly with this; as soon as they use another level, you will switch to theirs";
-    return `ADDRESS: call the person '${lv.name}' (${lv.forms.slice(0, 4).join(", ")} …) everywhere in this reply, with the verb forms that go with it — ${why}. Never ${others}.`;
+    const verbs = VERB_HINT[lv.name] ? ` (${VERB_HINT[lv.name]})` : "";
+    return `ADDRESS: call the person '${lv.name}' (${lv.forms.slice(0, 4).join(", ")} …) everywhere in this reply, with the verb forms that go with it${verbs} — ${why}. Never ${others}.`;
 }

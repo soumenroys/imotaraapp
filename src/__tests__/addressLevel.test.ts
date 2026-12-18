@@ -38,6 +38,11 @@ describe("which 'you' a message uses — 17 languages", () => {
         expect(addressLevelIn("ur", "پھر تو میں چلا گیا")).toBeNull(); // تو = "then"
         expect(addressLevelIn("te", "నీళ్ళు తాగాను")).toBeNull(); // నీళ్ళు (water) is not నీ
         expect(addressLevelIn("de", "Sie war meine Oma")).toBeNull(); // sie = she
+        expect(addressLevelIn("de", "Sie hat mich verlassen. Sie fehlt mir.")).toBeNull(); // sentence starts = she
+        expect(addressLevelIn("de", "Ich habe mit ihr gesprochen")).toBeNull();
+        expect(addressLevelIn("de", "Können Sie mir kurz zuhören?")).toBe("Sie"); // owner 19 Dec test: the polite "you"
+        expect(addressLevelIn("de", "Danke für Ihre Geduld")).toBe("Sie");
+        expect(addressLevelIn("de", "Kannst du mir zuhören?")).toBe("du");
         expect(addressLevelIn("en", "Are you listening?")).toBeNull();
         expect(addressLevelIn("ar", "هل تسمعني؟")).toBeNull();
     });
@@ -73,6 +78,10 @@ describe("the owner's case: one 'you' all through the conversation", () => {
         ["de", "du"], ["ru", "вы"], ["zh", "您"],
     ])("%s starts with %s before the person shows a level", (lang, level) => {
         expect(addressLevelFor(lang, conv(["user", "..."]))).toEqual({ level, from: "default" });
+    });
+    it("Odia: the line names the verb endings too (owner's test 19 Dec: ତୁମେ asked, କୁହିପାରିବୁ came back)", () => {
+        expect(addressLevelLine("or", conv(["user", "ସକାଳୁ ମନଟା ବହୁତ ଖରାପ ଲାଗୁଛି"]))).toMatch(/'ତୁମେ'.*କହିପାରିବ.*never the ତୁ endings କହିପାରିବୁ/);
+        expect(addressLevelIn("hi", "तुमने कह दी")).toBe("तुम");
     });
     it("…and mirrors the person the moment they use another level (তুই / আপনি)", () => {
         const start = conv(["user", "ভালো নেই"], ["assistant", "কী হয়েছে, বলো তো? তোমার দিনটা কেমন গেল?"]);

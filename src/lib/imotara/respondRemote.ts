@@ -5,6 +5,7 @@ import { isBadPlaceholderText } from "@/lib/imotara/response/badPlaceholderText"
 import { englishSignal } from "./scriptDetection";
 import { guestChatToken } from "@/lib/imotara/guestChatIdentity";
 import { readShowConnect } from "@/lib/imotara/connectVisibility";
+import { detectReplyLatinLang } from "@/lib/lang/replyLatinLang";
 
 /** Script-based language detection — handles native scripts via Unicode ranges.
  *  Urdu-specific chars are checked before the generic Arabic block to avoid misclassification. */
@@ -181,7 +182,11 @@ function detectLangFromMessage(text: string): string {
     const scriptLang = detectLangFromScript(text);
     if (scriptLang !== "en") return scriptLang;
     const roman = detectLangFromRomanHints(text);
-    return detectRomanUrduOrArabizi(text, roman) ?? roman;
+    const romanOrOther = detectRomanUrduOrArabizi(text, roman) ?? roman;
+    if (romanOrOther !== "en") return romanOrOther;
+    // 18 Dec 2026 (22-language test): Spanish/French/Portuguese/Indonesian/German typed on Auto were
+    // sent as "en" and answered in English — see replyLatinLang.ts. Cautious: null keeps "en".
+    return detectReplyLatinLang(text) ?? "en";
 }
 
 /** Detects explicit language-switch intent in a message.

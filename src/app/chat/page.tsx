@@ -60,6 +60,7 @@ import { runLocalAnalysis } from "@/lib/imotara/runLocalAnalysis";
 import { runAnalysisWithConsent } from "@/lib/imotara/runAnalysisWithConsent";
 import { runRespondWithConsent } from "@/lib/imotara/runRespondWithConsent";
 import { detectLangFromRomanHints } from "@/lib/imotara/respondRemote";
+import { detectReplyLatinLang } from "@/lib/lang/replyLatinLang";
 import { nextSpokenState, spokenFields, type SpokenState } from "@/lib/imotara/spokenTurn";
 import { saveSample } from "@/lib/imotara/history";
 import { warmWelcomeBody } from "@/lib/imotara/warmWelcome";
@@ -7221,6 +7222,10 @@ function resolveTTSLang(text: string): string {
   // #205 (30 Nov 2026): Punjabi in English letters was read in a HINDI voice (1 of 3) ⇒ read-aloud only.
   const voiceLang = ttsLangWithPunjabi(fromRomanHints, text);
   if (voiceLang !== "en" && LANG_TO_BCP47[voiceLang]) return LANG_TO_BCP47[voiceLang];
+  // 2b. 18 Dec 2026: Spanish / French / Portuguese / Indonesian / German replies are Latin script too —
+  // on Auto they fell through to English (en-US voice). Same cautious detector as the reply language.
+  const latin = detectReplyLatinLang(text);
+  if (latin && LANG_TO_BCP47[latin]) return LANG_TO_BCP47[latin];
   // 3. Fall back to the user's saved preferredLang in their profile
   try {
     const raw = localStorage.getItem("imotara.profile.v1");

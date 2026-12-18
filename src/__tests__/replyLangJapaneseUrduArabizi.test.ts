@@ -23,8 +23,8 @@ describe("Japanese is not read as Chinese", () => {
     const route = fs.readFileSync(path.join(process.cwd(), "src/app/api/respond/route.ts"), "utf8");
     expect(route).toMatch(/: hasJapanese\s*\?\s*"ja"\s*: hasCJK\s*\?\s*"zh"/);
   });
-  it("detectLangFromMessage still runs script first, then roman hints, then ur/ar", () => {
-    expect(SRC).toMatch(/function detectLangFromMessage\(text: string\): string \{\s*const scriptLang = detectLangFromScript\(text\);\s*if \(scriptLang !== "en"\) return scriptLang;\s*const roman = detectLangFromRomanHints\(text\);\s*return detectRomanUrduOrArabizi\(text, roman\) \?\? roman;/);
+  it("detectLangFromMessage still runs script first, then roman hints, then ur/ar (then es/fr/pt/id/de, 18 Dec)", () => {
+    expect(SRC).toMatch(/function detectLangFromMessage\(text: string\): string \{\s*const scriptLang = detectLangFromScript\(text\);\s*if \(scriptLang !== "en"\) return scriptLang;\s*const roman = detectLangFromRomanHints\(text\);\s*const romanOrOther = detectRomanUrduOrArabizi\(text, roman\) \?\? roman;\s*if \(romanOrOther !== "en"\) return romanOrOther;[\s\S]{0,300}?return detectReplyLatinLang\(text\) \?\? "en";\s*\}/);
   });
 });
 

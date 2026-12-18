@@ -450,14 +450,22 @@ export function responseFormatFor(model: SttModel): "json" | "verbose_json" {
  * isPromptEcho has to be able to recognise it — so it is passed to that guard
  * as part of the same string it was sent as. Longer prompts make that MORE
  * important, not less.
+ *
+ * 🔀 18 Dec 2026 (owner said "going on going on" in Bengali and saw "বইবান"): the example ends with ONE
+ * neutral mixed sentence (English words in English letters), because people mix English into every Indian
+ * language and an all-native example pushed English words into native-looking non-words. Measured with
+ * synthetic voices (fast speech, low-quality audio): English words kept 11/30 ⇒ 13/30, pure sentences
+ * stayed pure 6/6 and unchanged in all six languages. Deliberately NEUTRAL words (actually/office/problem/
+ * sorry) — no new feeling words, since whatever is in here the decoder becomes readier to write.
+ * ⚖️ Small gain only: the real limit is the transcriber on fast mixed speech (Sarvam comparison, #175).
  */
 export const SCRIPT_PROMPTS: Record<string, string> = {
-    bn: "আমি ভালো আছি। আজ আমার মন ভালো নেই। তুমি কেমন আছো? আমার খুব ক্লান্ত লাগছে।",
-    gu: "હું ઠીક છું. આજે મારું મન સારું નથી. તમે કેમ છો? મને ખૂબ થાક લાગે છે.",
-    te: "నేను బాగున్నాను. ఈ రోజు నాకు మనసు బాగాలేదు. మీరు ఎలా ఉన్నారు? నాకు చాలా అలసటగా ఉంది.",
-    ml: "എനിക്ക് സുഖമാണ്. ഇന്ന് എനിക്ക് മനസ്സ് സുഖമില്ല. നിങ്ങൾക്ക് സുഖമാണോ? എനിക്ക് വളരെ ക്ഷീണം തോന്നുന്നു.",
-    pa: "ਮੈਂ ਠੀਕ ਹਾਂ। ਅੱਜ ਮੇਰਾ ਮਨ ਚੰਗਾ ਨਹੀਂ ਹੈ। ਤੁਸੀਂ ਕਿਵੇਂ ਹੋ? ਮੈਨੂੰ ਬਹੁਤ ਥਕਾਵਟ ਲੱਗ ਰਹੀ ਹੈ।",
-    or: "ମୁଁ ଭଲ ଅଛି। ଆଜି ମୋର ମନ ଭଲ ନାହିଁ। ଆପଣ କେମିତି ଅଛନ୍ତି? ମୋତେ ବହୁତ ଥକ୍କା ଲାଗୁଛି।",
+    bn: "আমি ভালো আছি। আজ আমার মন ভালো নেই। তুমি কেমন আছো? আমার খুব ক্লান্ত লাগছে। Actually, office-এ একটু problem হয়েছে, sorry।",
+    gu: "હું ઠીક છું. આજે મારું મન સારું નથી. તમે કેમ છો? મને ખૂબ થાક લાગે છે. Actually, office માં થોડો problem થયો, sorry.",
+    te: "నేను బాగున్నాను. ఈ రోజు నాకు మనసు బాగాలేదు. మీరు ఎలా ఉన్నారు? నాకు చాలా అలసటగా ఉంది. Actually, office లో కొంచెం problem అయింది, sorry.",
+    ml: "എനിക്ക് സുഖമാണ്. ഇന്ന് എനിക്ക് മനസ്സ് സുഖമില്ല. നിങ്ങൾക്ക് സുഖമാണോ? എനിക്ക് വളരെ ക്ഷീണം തോന്നുന്നു. Actually, office ൽ ചെറിയൊരു problem ഉണ്ടായി, sorry.",
+    pa: "ਮੈਂ ਠੀਕ ਹਾਂ। ਅੱਜ ਮੇਰਾ ਮਨ ਚੰਗਾ ਨਹੀਂ ਹੈ। ਤੁਸੀਂ ਕਿਵੇਂ ਹੋ? ਮੈਨੂੰ ਬਹੁਤ ਥਕਾਵਟ ਲੱਗ ਰਹੀ ਹੈ। Actually, office ਵਿੱਚ ਥੋੜ੍ਹੀ problem ਹੋ ਗਈ, sorry.",
+    or: "ମୁଁ ଭଲ ଅଛି। ଆଜି ମୋର ମନ ଭଲ ନାହିଁ। ଆପଣ କେମିତି ଅଛନ୍ତି? ମୋତେ ବହୁତ ଥକ୍କା ଲାଗୁଛି। Actually, office ରେ ଟିକେ problem ହେଲା, sorry।",
 };
 
 /**

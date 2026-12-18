@@ -265,3 +265,21 @@ describe("⚠️ the response format differs per model, and the guard depends on
         expect(responseFormatFor(STT_PRIMARY)).toBe("json");
     });
 });
+
+describe("🔀 the example shows English mixed in, in English letters (owner 18 Dec: 'going on' ⇒ 'বইবান')", () => {
+    it("every script example ends with ONE neutral mixed sentence and stays mostly in its own script", () => {
+        for (const [lang, text] of Object.entries(SCRIPT_PROMPTS)) {
+            expect(text, lang).toMatch(/Actually, office.*problem.*sorry[.।]$/u);
+            const latin = (text.match(/[A-Za-z]/g) ?? []).length;
+            const letters = (text.match(/[\p{L}\p{M}]/gu) ?? []).length; // Indic vowel signs are marks
+            expect(latin / letters, `${lang}: native script must dominate`).toBeLessThan(0.4);
+            // no feeling words in English — the decoder becomes readier to write whatever is here
+            expect(text, lang).not.toMatch(/tired|sad|low|upset|die|hurt/i);
+        }
+    });
+    it("an echo of the longer example is still caught, real speech is not", () => {
+        const combined = `Imotara. ${SCRIPT_PROMPTS.bn}`;
+        expect(isLikelyHallucination(combined, combined)).toBe(true);
+        expect(isLikelyHallucination("Going on, going on, চলছে চলছে।", combined)).toBe(false);
+    });
+});

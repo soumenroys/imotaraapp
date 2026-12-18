@@ -3853,7 +3853,11 @@ export default function ChatPage() {
   const capsuleUi = getCapsuleStrings(voiceStatusLang); // tips + "keeps coming up" in the person's language
   // Owner 18 Dec 2026: the chat box hint in the person's language. English keeps its tone-based wording (chatTone.ts).
   const composerUi = getComposerStrings(voiceStatusLang);
-  const composerHint = composerLangOf(voiceStatusLang) === "en"
+  // Owner 19 Dec 2026: when the mic is in the box, the hint says you can type OR speak (every language, English too).
+  const composerMicShown = mounted && typeof window !== "undefined" && Boolean((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
+  const composerHint = composerMicShown
+    ? (showFirstTimeTip ? composerUi.tryExampleVoice : composerUi.placeholderVoice)
+    : composerLangOf(voiceStatusLang) === "en"
     ? composerPlaceholder
     : (showFirstTimeTip ? composerUi.tryExample : composerUi.placeholder);
   const capsuleHub = useCapsuleHub({ phone: isPhone, pastFirstDay, drafting: draft.trim().length > 0, lang: voiceStatusLang });

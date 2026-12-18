@@ -34,7 +34,7 @@ describe("chat page: companion-voice strings follow the chosen name", () => {
         ["grief space",    /Grief &amp; Loss space — \{companionDisplayName \|\| "Imotara"\} will hold/],
         ["trial notice",   /After your trial, \{companionDisplayName \|\| "Imotara"\} continues to work/],
         ["offline card",   /Always here, even offline — \$\{companionDisplayName \|\| "Imotara"\} replies without internet/],
-        ["first-time tip", /Just talk — \{companionDisplayName \|\| "Imotara"\} listens without judgment\./],
+        // "first-time tip" line removed (owner, 18 Dec 2026: a clean first screen) ⇒ cleanFirstScreen.test.ts
         ["input label",    /aria-label=\{`Message \$\{companionDisplayName \|\| "Imotara"\}`\}/],
         ["reaction title", /title=\{`\$\{companionDisplayName \|\| "Imotara"\} reacted`\}/],
     ])("%s speaks as the companion", (_l, re) => { expect(CHAT).toMatch(re); });

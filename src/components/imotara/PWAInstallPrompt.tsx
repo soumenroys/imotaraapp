@@ -1,9 +1,18 @@
 // src/components/imotara/PWAInstallPrompt.tsx
 // Shows a subtle "Add to Home Screen" prompt once, after 30s of engagement.
+// 🔑 Owner, 18 Dec 2026 ("a clean first screen"): never on the first day, only once the person has
+// written a few messages in this visit, and at the top-right side — never over the typing box.
 "use client";
 
 import { useEffect, useState } from "react";
 import { Download } from "lucide-react";
+import { firstVisitDay, localDay, messagesThisVisit } from "@/lib/analytics/visitTallyClient";
+
+/** A returning person (not their first day) who has written at least this many messages this visit. */
+export const PWA_MIN_MESSAGES = 3;
+export function pwaPromptDue(firstDay: string | null, today: string, messages: number): boolean {
+  return Boolean(firstDay) && firstDay !== today && messages >= PWA_MIN_MESSAGES;
+}
 
 const DISMISSED_KEY = "imotara.pwaPromptDismissed.v1";
 
@@ -23,16 +32,27 @@ export default function PWAInstallPrompt() {
       (window.navigator as any).standalone === true;
     if (isStandalone) return;
 
+    let poll: ReturnType<typeof setInterval> | null = null;
     const handler = (e: Event) => {
       e.preventDefault();
       setPrompt(e);
-      // Show after 30s of engagement
-      setTimeout(() => setVisible(true), 30_000);
+      if (poll) return;
+      // At least 30 s of engagement, then only once it is due (checked every 10 s, never sent anywhere).
+      const startedAt = Date.now();
+      poll = setInterval(() => {
+        if (Date.now() - startedAt < 30_000) return;
+        if (!pwaPromptDue(firstVisitDay(), localDay(Date.now()), messagesThisVisit())) return;
+        if (poll) { clearInterval(poll); poll = null; }
+        setVisible(true);
+      }, 10_000);
     };
 
     window.addEventListener("beforeinstallprompt", handler as any);
     window.addEventListener("appinstalled", () => setInstalled(true));
-    return () => window.removeEventListener("beforeinstallprompt", handler as any);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", handler as any);
+      if (poll) clearInterval(poll);
+    };
   }, []);
 
   function dismiss() {
@@ -54,7 +74,7 @@ export default function PWAInstallPrompt() {
     <div
       role="dialog"
       aria-label="Add Imotara to your home screen"
-      className="fixed bottom-20 left-4 z-50 w-[calc(100%-2rem)] max-w-[280px] rounded-2xl border border-white/10 bg-black/85 px-4 py-3 shadow-xl backdrop-blur-xl animate-slide-up sm:bottom-6 sm:left-auto sm:w-auto"
+      className="fixed top-20 right-4 z-50 w-[calc(100%-2rem)] max-w-[280px] rounded-2xl border border-white/10 bg-black/85 px-4 py-3 shadow-xl backdrop-blur-xl animate-fade-in sm:w-auto"
     >
       <div className="flex items-start gap-3">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-sky-500 to-emerald-400 text-xs font-bold text-white shadow">

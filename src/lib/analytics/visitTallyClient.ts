@@ -102,6 +102,13 @@ export function noteVisit(now = Date.now()) {
 }
 
 /** Each message the person sends. */
+/** Messages sent in the current visit (0 when none / expired). Read-only; ⛔ never sent anywhere. */
+export function messagesThisVisit(now = Date.now()): number {
+    const v = load().visit;
+    if (!v || now - v.last > GAP_MS) return 0;
+    return v.messages;
+}
+
 export function noteMessageSent(now = Date.now()) {
     const s = load();
     touch(s, now).messages += 1;

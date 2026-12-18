@@ -1203,7 +1203,10 @@ export default function ChatPage() {
     try {
       const stored = localStorage.getItem(DAILY_CHECKIN_KEY);
       const today = new Date().toISOString().slice(0, 10);
-      if (stored !== today) setShowDailyCheckin(true);
+      // 🔑 Owner, 18 Dec 2026 ("a clean first screen"): never on the person's first day (no first day
+      // known yet = first visit), and gone once they have written today (see sendMessage).
+      const first = firstVisitDay();
+      if (stored !== today && first && first !== localDay(Date.now())) setShowDailyCheckin(true);
     } catch {}
   }, [mounted]);
 
@@ -3671,6 +3674,11 @@ export default function ChatPage() {
     // Track last-sent time for return check-in detection
     try { localStorage.setItem(LAST_SENT_KEY, String(Date.now())); } catch { /* ignore */ }
     setShowReturnGreeting(false);
+    // Owner, 18 Dec 2026: the "How are you right now?" bar has done its job once they are talking.
+    if (showDailyCheckin) {
+      setShowDailyCheckin(false);
+      try { localStorage.setItem(DAILY_CHECKIN_KEY, new Date().toISOString().slice(0, 10)); } catch { /* ignore */ }
+    }
 
     // Dismiss first-time onboarding hint on first send
     if (showFirstTimeTip) {
@@ -5049,6 +5057,8 @@ export default function ChatPage() {
                   </div>
                 )}
 
+                {/* Owner, 18 Dec 2026 ("a clean first screen"): only once there is something to sum up — 3 messages. */}
+                {appMessages.filter((m) => m.role === "user").length >= 3 && (
                 <div className="imotara-glass-card p-4">
                   <MoodSummaryCard
                     messages={appMessages}
@@ -5056,6 +5066,7 @@ export default function ChatPage() {
                     mode="local"
                   />
                 </div>
+                )}
 
                 {/* Reflection Seed Card (quiet prompts; optional) */}
                 {analysis?.reflectionSeedCard?.prompts?.length ? (
@@ -5826,7 +5837,8 @@ export default function ChatPage() {
               </div>
             )}
             {/* #11: Sentiment seed chips — quick-tap mood hints for active conversations */}
-            {sentimentChipsEnabled && !sentimentChipsDismissedSession && activeThread && activeThread.messages.length > 0 && !draft.trim() && (
+            {/* Owner, 18 Dec 2026 ("a clean first screen"): starters only — before the first message of a conversation. */}
+            {sentimentChipsEnabled && !sentimentChipsDismissedSession && activeThread && activeThread.messages.length > 0 && !activeThread.messages.some((m) => m.role === "user") && !draft.trim() && (
               <div {...capsuleHold("sentimentChips")} className="mx-auto mb-2 flex max-w-3xl flex-wrap items-center gap-1.5">
                 {(SENTIMENT_SEEDS_BY_LANG[preferredLang] ?? SENTIMENT_SEEDS_BY_LANG.en).map((seed) => (
                   <button
@@ -5857,11 +5869,8 @@ export default function ChatPage() {
                 {draft.length >= 2000 ? "2000 / 2000 — limit reached" : `${draft.length} / 2000${draft.length > 1800 ? " — approaching limit" : ""}`}
               </div>
             )}
-            {showFirstTimeTip && !showUnsentHint && (
-              <p className="mx-auto mb-2 max-w-3xl text-center text-[11px] italic text-zinc-500">
-                Just talk — {companionDisplayName || "Imotara"} listens without judgment.
-              </p>
-            )}
+            {/* "Just talk — … listens without judgment." line removed (owner, 18 Dec 2026: a clean first screen);
+                the box's own first-time hint (placeholder) stays, and the starter chips do the rest. */}
             {/* UX-3 — contextual unsent-letter hint */}
             {showUnsentHint && unsentHintShow && (
               <div {...capsuleHold("unsentHint")} className="mx-auto mb-2 max-w-3xl flex items-center gap-3 animate-fade-in rounded-xl border border-violet-500/25 bg-violet-500/8 px-3.5 py-2 text-xs text-violet-200/85">

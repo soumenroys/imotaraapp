@@ -28,7 +28,7 @@ export const NATURAL_SPEECH_GUIDES: Readonly<Record<string, LangGuide>> = {
     bn: {
         name: "Bengali",
         say: "'কেমন আছ?', 'দিনকাল কেমন কাটছে?', 'আজ দিনটা কেমন গেল?', 'কী করছ এখন?', 'বুঝতে পারছি'",
-        avoid: "'কেমন যাচ্ছ জীবন?' (wrong verb and a translation — say 'দিনকাল কেমন কাটছে?' or 'লাইফ কেমন চলছে?'), 'আমি তোমাকে শুনছি' ('I hear you' — say 'বুঝতে পারছি'), 'এটা খুব কঠিন শোনাচ্ছে' ('that sounds hard' — say 'এটা তো সত্যিই খুব কঠিন')",
+        avoid: "'কেমন যাচ্ছ জীবন?' (wrong verb and a translation — say 'দিনকাল কেমন কাটছে?' or 'লাইফ কেমন চলছে?'), 'আমি তোমাকে শুনছি' ('I hear you' — say 'বুঝতে পারছি'), 'এটা খুব কঠিন শোনাচ্ছে' ('that sounds hard' — say 'এটা তো সত্যিই খুব কঠিন'), 'তোকে/তোমাকে কী মনে হচ্ছে' (Hindi pattern तुझे लगता — Bengali feeling verbs মনে হওয়া, লাগা, ইচ্ছে করা take the possessive: 'তোর/তোমার এখন কোনটা সবচেয়ে বেশি চাপ মনে হচ্ছে?')",
     },
     hi: {
         name: "Hindi",
@@ -161,6 +161,15 @@ export const NATURAL_GREETING_LINE =
  * Long-conversation test 18 Dec: Hindi mixed तुम/तेरी in one reply, Tamil mixed நீ/நீங்க, Urdu assumed a woman
  * with no hint ⇒ one form of address, no guessed gender.
  */
+/**
+ * Owner 18 Dec 2026: a reply said "তোকে এখন সবচেয়ে বেশি কিসে চাপ মনে হচ্ছে?" — the Hindi pattern (तुझे लगता)
+ * copied into Bengali, where feeling verbs take the possessive ("তোর … মনে হচ্ছে"). The rule in the final
+ * check is general; an example is given only where the mistake was seen.
+ */
+export const FEEL_CASE_EXAMPLE: Record<string, string> = {
+    bn: "Bengali says 'তোর/তোমার মনে হচ্ছে', 'তোমার কেমন লাগছে' — never the Hindi-style 'তোকে/তোমাকে মনে হচ্ছে'",
+};
+
 export function naturalSpeechFinalCheck(lang: string | null | undefined): string {
     const code = String(lang ?? "").trim().toLowerCase().split("-")[0] || "en";
     const n = (NATURAL_SPEECH_GUIDES[code] ?? NATURAL_SPEECH_GUIDES.en).name;
@@ -169,7 +178,8 @@ export function naturalSpeechFinalCheck(lang: string | null | undefined): string
     }
     return `FINAL CHECK — ${n.toUpperCase()}: before answering, read your reply as a native ${n} speaker would. ` +
         `Rewrite any phrase that is an English expression translated word for word ('too heavy for you', 'stretch your body', 'it makes sense', 'running on empty', 'I hear you') into what a ${n} speaker would naturally say, ` +
-        "and check every verb against its own subject. " +
+        "and check every verb against its own subject, and that the person is in the right case for each verb — " +
+        `verbs of feeling, seeming and wanting ('I feel', 'it seems to me', 'I want') take their own form in ${n}; never borrow another language's pattern${FEEL_CASE_EXAMPLE[code] ? ` (${FEEL_CASE_EXAMPLE[code]})` : ""}. ` +
         "Keep ONE form of address for the person all through the reply (never two levels of 'you' mixed, e.g. Hindi तुम with तू/तेरी, Tamil நீ with நீங்க), " +
         "and do not guess the person's gender — if it is not known, use wording that fits anyone. " +
         "Shorter and plainer beats long and literary.";

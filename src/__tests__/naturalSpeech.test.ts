@@ -131,3 +131,23 @@ describe("no stories in the five weakest languages (owner decision A, 18 Dec)", 
     });
 });
 
+
+describe("feeling verbs take their own case for the person (owner 18 Dec: 'তোকে … মনে হচ্ছে' ⇒ 'তোর … মনে হচ্ছে')", () => {
+    it("every language's final check has the general rule", async () => {
+        const { naturalSpeechFinalCheck } = await import("@/lib/imotara/naturalSpeech");
+        for (const l of ["bn", "hi", "ta", "or", "ur", "es"]) {
+            expect(naturalSpeechFinalCheck(l), l).toMatch(/verbs of feeling, seeming and wanting/);
+            expect(naturalSpeechFinalCheck(l), l).toMatch(/never borrow another language's pattern/);
+        }
+    });
+    it("Bengali gets the concrete example; other languages do not get Bengali text", async () => {
+        const { naturalSpeechFinalCheck } = await import("@/lib/imotara/naturalSpeech");
+        expect(naturalSpeechFinalCheck("bn")).toMatch(/তোর\/তোমার মনে হচ্ছে/);
+        expect(naturalSpeechFinalCheck("bn")).toMatch(/never the Hindi-style 'তোকে\/তোমাকে মনে হচ্ছে'/);
+        for (const l of ["hi", "ta", "or", "en"]) expect(naturalSpeechFinalCheck(l), l).not.toMatch(/[\u0980-\u09FF]/u);
+    });
+    it("the Bengali guide lists the mistake under avoid", async () => {
+        const { NATURAL_SPEECH_GUIDES } = await import("@/lib/imotara/naturalSpeech");
+        expect(NATURAL_SPEECH_GUIDES.bn.avoid).toMatch(/তোকে\/তোমাকে কী মনে হচ্ছে/);
+    });
+});

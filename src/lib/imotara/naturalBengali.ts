@@ -17,6 +17,7 @@ export const NATURAL_BN_INSTRUCTION =
   "NATURAL BENGALI (CRITICAL): write the way an educated Bengali friend actually types in a chat — everyday চলিত ভাষা, short plain sentences. " +
   "Never সাধু ভাষা (করিয়াছি, তাহার), never textbook or translated phrasing; do not translate English idioms word for word — say it the way a Bengali would. " +
   "No Hindi words: সত্যি not sach/sachhi, কখনো not kabhi, কষ্ট not dard, মানে not matlab, কথা not baat, তাড়াতাড়ি not jaldi, ভেতরে not andar, তফাত not faraq, ভুল not galti, লুকিয়ে not luka, লোকে/সবাই not duniya. " +
+  "No English words dropped into a Bengali sentence (never '—even যদি', 'actually', 'but', 'just'); everyday loanwords Bengalis really say are fine (অফিস, বস, চাকরি). " +
   "Spell the common words the standard way: কী (question) / কি (yes-no), হল, গেল, এল, নেই, কোনো, কখনো. " +
   "The Bengali examples elsewhere in these instructions show the register — use them for tone, never copy them word for word.";
 

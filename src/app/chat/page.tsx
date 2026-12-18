@@ -96,6 +96,8 @@ import { isUnder18 } from "@/lib/checkinEmail/rules";
 import { isRtlLang } from "@/lib/lang/rtlLangs";
 import VoiceStatusStrip, { voicePhaseOf } from "@/components/imotara/VoiceStatusStrip";
 import SideSlot, { SIDE_SLOT_ID } from "@/components/imotara/SideSlot";
+import { capsuleThemeName, fillCapsule, getCapsuleStrings } from "@/lib/imotara/capsuleStrings";
+import { CapsuleBell, CapsuleHubContext, isPhoneNow, usePhoneWidth, useCapsuleHub } from "@/components/imotara/CapsuleHub";
 import { isPastFirstDay, sideCapsuleFor } from "@/lib/imotara/sideCapsules";
 import { AUTO_MIC_PARAM, TERMS_ACCEPTED_EVENT, autoMicStep, dropAutoMicParam, readHasBeenActive, readTermsAccepted } from "@/lib/imotara/autoMic";
 import { getVoiceStatusStrings } from "@/lib/imotara/voiceStatusStrings";
@@ -113,7 +115,6 @@ import {
   dismissLoop,
   deferLoop,
   getActiveLoop,
-  getLoopPrompt,
   type OpenLoop,
 } from "@/lib/imotara/openLoops";
 import OpenLoopCard from "@/components/imotara/OpenLoopCard";
@@ -1088,6 +1089,7 @@ export default function ChatPage() {
   const [inviteWays, setInviteWays] = useState<{ push: boolean; email: boolean }>({ push: true, email: false });
   // 🌿 #16 C: the "Welcome back" card for this visit (decided once, on arrival).
   const [welcomeBack, setWelcomeBack] = useState<LastSession | null>(null);
+  const isPhone = usePhoneWidth(); // below 640 px: no left panel — owner 18 Dec 2026 phone rules (CapsuleHub.tsx)
   // #196 (owner, 1 Dec 2026): "Share Imotara" — one quiet line under a reply after ❤️ or a thank-you.
   const [shareLine, setShareLine] = useState<{ lang: string; msgId: string } | null>(null);
   const offerShareRef = useRef<(msgId: string) => void>(() => {});
@@ -1166,6 +1168,8 @@ export default function ChatPage() {
 
   async function maybeOfferInvite(msgs: Message[], quotaHit: boolean) {
     if (quotaHit || inviteOfferedRef.current) return;
+    // Owner 18 Dec 2026 (C): no cards on a phone on the first day — it waits (only marked "seen" when shown).
+    if (isPhoneNow() && !isPastFirstDay(firstVisitDay(), localDay(Date.now()))) return;
     try {
       const userTexts = msgs.filter((m) => m.role === "user").map((m) => m.content ?? "");
       const crisisInThread = userTexts.some((t) =>
@@ -2058,6 +2062,8 @@ export default function ChatPage() {
       isCrisisTier2(t) || CRISIS_TIER1_RE.test(t) || CRISIS_INDIC_TIER1_RE.test(t) || CRISIS_ROMAN_INDIC_TIER1_RE.test(t) || isSoftDistress22(t));
     let seen = true;
     try { seen = Boolean(localStorage.getItem(EXIT_Q_KEY)); } catch { seen = true; } // no storage ⇒ could not keep "once" ⇒ never
+    // Owner 18 Dec 2026 (C): no cards on a phone on the first day — the survey waits for day 2.
+    if (!seen && isPhoneNow() && !isPastFirstDay(firstVisitDay(), localDay(Date.now()))) return;
     const ask = shouldAskExitQuestion({
       seen,
       userMessageCount: userTexts.length,
@@ -2515,10 +2521,11 @@ export default function ChatPage() {
 
   // Banner priority queue — max 1 Tier-2 banner visible at once
   const activeTier2Banner = useMemo((): "returnGreeting" | "dailyCheckin" | "trialCountdown" | "sessionGreeting" | "differentTip" | "milestoneLoop" | "weeklyRecap" | "collectivePulse" | "growNudge" | null => {
-    if (showReturnGreeting && returnGreetingShow) return "returnGreeting";
+    // Owner 18 Dec 2026 (D): phones get ONE welcome back (the 22-language card) — not these two English lines.
+    if (showReturnGreeting && returnGreetingShow && !isPhone) return "returnGreeting";
     if (showDailyCheckin && dailyCheckinShow) return "dailyCheckin";
     if (showTrialBanner && license.expiresAt) return "trialCountdown";
-    if (sessionGreeting) return "sessionGreeting";
+    if (sessionGreeting && !isPhone) return "sessionGreeting";
     // #214 ②: ⛔ never beside the crisis card
     if (differentTip && !differentTipClosed && !crisisCard) return "differentTip";
     if (milestoneLoop && milestoneShow) return "milestoneLoop";
@@ -2526,7 +2533,7 @@ export default function ChatPage() {
     if (collectivePulse && !pulseDismissed && collectivePulseShow) return "collectivePulse";
     // Owner 18 Dec 2026: the Grow nudge moved to the left panel — see sideCapsule.
     return null;
-  }, [showReturnGreeting, returnGreetingShow, showDailyCheckin, dailyCheckinShow, showTrialBanner, license.expiresAt, sessionGreeting, milestoneLoop, milestoneShow, weeklyRecap, weeklyRecapDismissed, weeklyRecapSettingEnabled, collectivePulse, pulseDismissed, collectivePulseShow, growNudgeDismissed, activeThread?.messages, analyzing, differentTip, differentTipClosed, crisisCard]);
+  }, [showReturnGreeting, returnGreetingShow, showDailyCheckin, dailyCheckinShow, showTrialBanner, license.expiresAt, sessionGreeting, milestoneLoop, milestoneShow, weeklyRecap, weeklyRecapDismissed, weeklyRecapSettingEnabled, collectivePulse, pulseDismissed, collectivePulseShow, growNudgeDismissed, activeThread?.messages, analyzing, differentTip, differentTipClosed, crisisCard, isPhone]);
 
   // 🔑 Owner 18 Dec 2026: "Tone Reflection" and "Grow" came too soon and opened right where the replies and the
   // typing are — cluttered, irritating. Now: ⛔ never on the person's first day, and they open SMALL at the top of
@@ -3627,6 +3634,7 @@ export default function ChatPage() {
     const text = straightApostrophes((override ?? draft).trim());
     if (!text) return;
     if (text.length > 2000) return; // enforced by UI counter; silently block
+    capsuleHub.noteSend(); // owner 18 Dec 2026 (B): the phone card shown while they wrote is done for this visit
     // #229: spoken messages in a row (a typed one or a 30-min pause starts over).
     spokenStateRef.current = nextSpokenState(spokenStateRef.current, spokenNow, Date.now());
     const spokenExtra = spokenFields(spokenStateRef.current, spokenNow);
@@ -3764,7 +3772,12 @@ export default function ChatPage() {
   function handleDailyCheckin(label: string) {
     try { localStorage.setItem(DAILY_CHECKIN_KEY, new Date().toISOString().slice(0, 10)); } catch {}
     setShowDailyCheckin(false);
-    sendMessage(`Feeling ${label.toLowerCase()} today.`);
+    // Owner 18 Dec 2026 (22 languages): the person's message in their own language (English unchanged).
+    const key = label.toLowerCase().replace("somewhere here", "somewhere") as keyof typeof capsuleUi.moods;
+    const shown = capsuleUi.moods[key] ?? label;
+    // after the colon, a small first letter reads right in these (German nouns keep theirs)
+    const lower = ["es", "pt", "fr", "ru", "id"].includes(voiceStatusLang) ? shown.charAt(0).toLocaleLowerCase() + shown.slice(1) : shown;
+    sendMessage(fillCapsule(capsuleUi.checkinSay, { mood: voiceStatusLang === "en" ? label.toLowerCase() : lower }));
   }
 
   const voiceAutoStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -3835,6 +3848,9 @@ export default function ChatPage() {
     return (detectScriptLang(lastUser) ?? detectLatinLang(lastUser) ?? "en").split("-")[0];
   })();
   const voiceStatusUi = getVoiceStatusStrings(voiceStatusLang);
+  // Owner 18 Dec 2026 (phones A–G): one card in the chat, the rest behind the 🔔 — see CapsuleHub.tsx.
+  const capsuleUi = getCapsuleStrings(voiceStatusLang); // tips + "keeps coming up" in the person's language
+  const capsuleHub = useCapsuleHub({ phone: isPhone, pastFirstDay, drafting: draft.trim().length > 0, lang: voiceStatusLang });
   const [voiceGuideOn, setVoiceGuideOn] = useState(true);
   useEffect(() => {
     setVoiceGuideOn(readGuidance());
@@ -4487,7 +4503,7 @@ export default function ChatPage() {
   }
 
   return (
-    <>
+    <CapsuleHubContext.Provider value={capsuleHub.value}>
       {chatToast && (
         <Toast message={chatToast.message} type={chatToast.type} onDismiss={() => setChatToast(null)} />
       )}
@@ -4580,10 +4596,10 @@ export default function ChatPage() {
           {/* #8 Grow nudge — owner 18 Dec 2026: small, in the left panel, not on day one */}
           <SideSlot name="growNudge" panelOpen={sidebarOpen}>{sideCapsule === "growNudge" && (
             <div {...capsuleHold("growNudge")} data-testid="side-capsule-grow" className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-400/15 bg-emerald-500/8 px-3 py-2 text-[11px] leading-snug text-emerald-300">
-              <span>You&apos;ve been opening up — would a short reflection help?</span>
+              <span>{capsuleUi.growLine}</span>
               <div className="flex shrink-0 items-center gap-2">
                 <a href="/grow" className="font-semibold underline underline-offset-2 hover:text-emerald-200 transition">
-                  Grow →
+                  {capsuleUi.growLink}
                 </a>
                 <div className="relative">
                   <button type="button" onClick={(e) => { e.stopPropagation(); setOpenCapsuleMenu(p => p === "growNudge" ? null : "growNudge"); }} className="opacity-50 hover:opacity-100 transition" aria-label="More options">
@@ -4855,6 +4871,8 @@ export default function ChatPage() {
                     </div>
                   )}
                 </div>
+                {/* 🔔 phones only — tips and updates tucked away from the chat (owner 18 Dec 2026, E) */}
+                <CapsuleBell hub={capsuleHub} />
                 {/* Search */}
                 <button
                   type="button"
@@ -5165,18 +5183,18 @@ export default function ChatPage() {
             <SideSlot name="dailyCheckin" panelOpen={sidebarOpen}>{mounted && activeTier2Banner === "dailyCheckin" && (
               <div {...capsuleHold("dailyCheckin")} className="mx-auto mb-4 max-w-3xl">
                 <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-sky-400/20 bg-sky-900/10 px-4 py-3">
-                  <span className="me-1 shrink-0 text-xs font-medium text-sky-300/80">How are you right now?</span>
+                  <span className="me-1 shrink-0 text-xs font-medium text-sky-300/80">{capsuleUi.checkinAsk}</span>
                   {[
-                    { emoji: "😔", label: "Heavy" }, { emoji: "😟", label: "Unsettled" }, { emoji: "😶", label: "Somewhere here" },
-                    { emoji: "🌱", label: "Okay" }, { emoji: "🙂", label: "Good" }, { emoji: "✨", label: "Bright" },
-                  ].map(({ emoji, label }) => (
+                    { emoji: "😔", label: "Heavy", k: "heavy" }, { emoji: "😟", label: "Unsettled", k: "unsettled" }, { emoji: "😶", label: "Somewhere here", k: "somewhere" },
+                    { emoji: "🌱", label: "Okay", k: "okay" }, { emoji: "🙂", label: "Good", k: "good" }, { emoji: "✨", label: "Bright", k: "bright" },
+                  ].map(({ emoji, label, k }) => (
                     <button
                       key={label}
                       type="button"
                       onClick={() => handleDailyCheckin(label)}
                       className="flex items-center gap-1 rounded-full border border-sky-400/20 bg-sky-900/20 px-2.5 py-1 text-xs text-sky-200 transition hover:bg-sky-500/20 hover:text-white"
                     >
-                      <span>{emoji}</span><span>{label}</span>
+                      <span>{emoji}</span><span>{capsuleUi.moods[k as keyof typeof capsuleUi.moods]}</span>
                     </button>
                   ))}
                   <div className="relative ms-auto">
@@ -5578,7 +5596,7 @@ export default function ChatPage() {
                 {/* Web → app handoff A — under the reply it was offered for, until the next reply arrives. */}
                 <SideSlot name="appHandoff" panelOpen={sidebarOpen} menu boxed>{handoffMsgId && activeThread?.messages?.[activeThread.messages.length - 1]?.id === handoffMsgId && (
                   <div className="flex items-center gap-2 px-1 ps-10 text-[12px] text-zinc-500 dark:text-zinc-400">
-                    <span>Want me with you on your phone?</span>
+                    <span>{capsuleUi.handoffLine}</span>
                     <a href={HANDOFF_APPSTORE_URL} target="_blank" rel="noopener noreferrer" onClick={() => tallyFunnel("app_handoff_click")} className="font-medium text-indigo-500 hover:underline dark:text-indigo-300">iPhone</a>
                     <span aria-hidden="true">·</span>
                     <a href={HANDOFF_PLAY_URL} target="_blank" rel="noopener noreferrer" onClick={() => tallyFunnel("app_handoff_click")} className="font-medium text-indigo-500 hover:underline dark:text-indigo-300">Android</a>
@@ -5833,8 +5851,11 @@ export default function ChatPage() {
               <div className="mx-auto max-w-3xl">
                 <OpenLoopCard
                   loop={activeOpenLoop}
+                  lang={voiceStatusLang}
                   onExplore={() => {
-                    const prompt = getLoopPrompt(activeOpenLoop.themeKey);
+                    // the person's own first line, in their language (was an English companion line)
+                    const seed = fillCapsule(capsuleUi.loopSeed, { theme: capsuleThemeName(voiceStatusLang, activeOpenLoop.themeKey, activeOpenLoop.themeName) });
+                    const prompt = seed.charAt(0).toLocaleUpperCase() + seed.slice(1);
                     dismissLoop(activeOpenLoop.id);
                     setActiveOpenLoop(null);
                     setUnsentLetterSetup(null);
@@ -5855,23 +5876,23 @@ export default function ChatPage() {
 
             {/* Feature discovery card — one per session, after 3+ user messages */}
             <SideSlot name="discovery" panelOpen={sidebarOpen} menu>{activeCard === "discovery" && discoveryCard && (
-              <div className="mx-auto mb-2 max-w-3xl flex items-center gap-3 rounded-xl border border-indigo-500/20 bg-indigo-500/8 px-3.5 py-2 text-xs text-indigo-200/80">
+              <div dir={isRtlLang(voiceStatusLang) ? "rtl" : "ltr"} className="mx-auto mb-2 max-w-3xl flex items-center gap-3 rounded-xl border border-indigo-500/20 bg-indigo-500/8 px-3.5 py-2 text-xs text-indigo-200/80">
                 <span className="shrink-0 text-base">
                   {discoveryCard === "trends" ? "📊" : discoveryCard === "companion" ? "✨" : discoveryCard === "unsent_letter" ? "✉️" : discoveryCard === "connect_translation" ? "🌐" : "📡"}
                 </span>
                 <span className="flex-1 leading-snug">
-                  {discoveryCard === "trends" && "Your mood over time — see your emotional patterns in"}
-                  {discoveryCard === "companion" && "Make Imotara yours — personalize your companion's name and tone in"}
-                  {discoveryCard === "offline" && `Always here, even offline — ${companionDisplayName || "Imotara"} replies without internet using local mode.`}
-                  {discoveryCard === "unsent_letter" && "Write to someone you can't reach — the Unsent Letter space is here for you."}
-                  {discoveryCard === "connect_translation" && "Talk to a companion in your language — Connect now supports auto-translation between you and your companion."}
+                  {discoveryCard === "trends" && capsuleUi.tipTrends}
+                  {discoveryCard === "companion" && capsuleUi.tipCompanion}
+                  {discoveryCard === "offline" && fillCapsule(capsuleUi.tipOffline, { name: companionDisplayName || "Imotara" })}
+                  {discoveryCard === "unsent_letter" && capsuleUi.tipUnsentLetter}
+                  {discoveryCard === "connect_translation" && capsuleUi.tipConnect}
                   {(discoveryCard === "trends" || discoveryCard === "companion") && (
                     <a
                       href={discoveryCard === "trends" ? "/history" : "/settings"}
                       onClick={dismissDiscoveryCard}
                       className="ms-1 font-semibold text-indigo-300 underline underline-offset-2 hover:text-indigo-200 transition"
                     >
-                      {discoveryCard === "trends" ? "History & Trends →" : "Settings →"}
+                      {discoveryCard === "trends" ? capsuleUi.linkTrends : capsuleUi.linkSettings}
                     </a>
                   )}
                   {discoveryCard === "unsent_letter" && (
@@ -5880,7 +5901,7 @@ export default function ChatPage() {
                       onClick={() => { dismissDiscoveryCard(); setUnsentLetterModalOpen(true); }}
                       className="ms-1 font-semibold text-indigo-300 underline underline-offset-2 hover:text-indigo-200 transition"
                     >
-                      Try it →
+                      {capsuleUi.linkTryIt}
                     </button>
                   )}
                   {discoveryCard === "connect_translation" && (
@@ -5889,14 +5910,14 @@ export default function ChatPage() {
                       onClick={dismissDiscoveryCard}
                       className="ms-1 font-semibold text-indigo-300 underline underline-offset-2 hover:text-indigo-200 transition"
                     >
-                      Explore Connect →
+                      {capsuleUi.linkConnect}
                     </a>
                   )}
                 </span>
                 <button
                   type="button"
                   onClick={dismissDiscoveryCard}
-                  aria-label="Dismiss tip"
+                  aria-label={capsuleUi.dismissTip}
                   className="shrink-0 text-zinc-500 hover:text-zinc-300 transition"
                 >
                   ✕
@@ -6265,7 +6286,7 @@ export default function ChatPage() {
         }}
         onCancel={() => setUnsentLetterModalOpen(false)}
       />
-    </>
+    </CapsuleHubContext.Provider>
   );
 }
 

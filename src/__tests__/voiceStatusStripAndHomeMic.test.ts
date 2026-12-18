@@ -205,11 +205,11 @@ describe("every capsule opens in the left panel, never in the chat (wide screens
         expect(crisis).toMatch(/\{crisisCard && \(/);
         expect(page).not.toMatch(/<SideSlot[^>]*>\{crisisCard/);
     });
-    it("capsules without a menu of their own get the ⋮ (Hide for now · Cancel) in the panel", () => {
+    it("capsules without a menu of their own get the ⋮ (Hide for now · Hide forever · Cancel) in the panel", () => {
         for (const n of ["differentTip", "appHandoff", "checkinInvite", "exitQuestion", "feelingHint", "shareLine", "companionInsight", "openLoop", "discovery", "welcomeBack"]) {
             expect(page, n).toMatch(new RegExp(`<SideSlot name="${n}" panelOpen=\\{sidebarOpen\\} menu`));
         }
-        expect(slot).toMatch(/Hide for now/);
+        expect(slot).toMatch(/\{menu && <div className="absolute end-1 top-1\.5">\{menuEl\}<\/div>\}/);
         expect(slot).toMatch(/createPortal\(/);
         expect(slot).toMatch(/if \(!\(panelOpen && wide && target\)\) return <>\{children\}<\/>;/); // phones / panel closed: old place
     });

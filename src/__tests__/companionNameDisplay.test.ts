@@ -33,7 +33,8 @@ describe("chat page: companion-voice strings follow the chosen name", () => {
         ["unsent letter",  /— \{companionDisplayName \|\| "Imotara"\} will/],
         ["grief space",    /Grief &amp; Loss space — \{companionDisplayName \|\| "Imotara"\} will hold/],
         ["trial notice",   /After your trial, \{companionDisplayName \|\| "Imotara"\} continues to work/],
-        ["offline card",   /Always here, even offline — \$\{companionDisplayName \|\| "Imotara"\} replies without internet/],
+        // Owner 18 Dec 2026: the tip now comes in 22 languages (capsuleStrings.ts) — the name still fills {name}
+        ["offline card",   /fillCapsule\(capsuleUi\.tipOffline, \{ name: companionDisplayName \|\| "Imotara" \}\)/],
         // "first-time tip" line removed (owner, 18 Dec 2026: a clean first screen) ⇒ cleanFirstScreen.test.ts
         ["input label",    /aria-label=\{`Message \$\{companionDisplayName \|\| "Imotara"\}`\}/],
         ["reaction title", /title=\{`\$\{companionDisplayName \|\| "Imotara"\} reacted`\}/],
@@ -44,8 +45,12 @@ describe("⚠️ chat page: brand strings are UNCHANGED", () => {
     it.each([
         ["privacy explainer", /Imotara analyzes emotions locally in your bro/],
         ["safety disclaimer", /Imotara is a reflection companion, not a substitute for professional support\./],
-        ["personalise card",  /Make Imotara yours — personalize your companion's name/],
     ])("%s still says Imotara", (_l, re) => { expect(CHAT).toMatch(re); });
+    // Owner 18 Dec 2026: the personalise tip moved to capsuleStrings.ts (22 languages) — still the brand there
+    it("personalise card still says Imotara", () => {
+        expect(CHAT).toMatch(/capsuleUi\.tipCompanion/);
+        expect(fs.readFileSync(path.join(process.cwd(), "src/lib/imotara/capsuleStrings.ts"), "utf8")).toMatch(/tipCompanion: "Make Imotara yours — personalize your companion's name/);
+    });
 });
 
 describe("chat-reply prompt: the model is told ONE name, consistently", () => {

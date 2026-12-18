@@ -230,6 +230,8 @@ html[data-theme="light"] .bg-zinc-900\/80 { background-color: rgba(0,0,0,0.06); 
 html[data-theme="light"] .bg-zinc-900\/90 { background-color: rgba(0,0,0,0.06); }
 
 /* Dropdown menus — always solid background regardless of color mode */
+/* the phone 🔔 sheet (CapsuleHub.tsx) — solid, never see-through */
+html[data-theme="light"] { --im-sheet-bg: #ffffff; }
 html[data-theme="light"] .im-dropdown-menu {
   background-color: #ffffff;
   border-color: rgba(0, 0, 0, 0.12);

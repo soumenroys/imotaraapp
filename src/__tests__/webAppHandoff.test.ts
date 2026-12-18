@@ -9,7 +9,8 @@ describe("the website invites people into the app, quietly", () => {
   it("A: one line after the 3rd message, once per visitor, dismissible", () => {
     expect(chat).toMatch(/if \(userCount < 3 \|\| !last/);
     expect(chat).toMatch(/localStorage\.getItem\(HANDOFF_SEEN_KEY\)/);
-    expect(chat).toMatch(/Want me with you on your phone\?/);
+    // owner 18 Dec 2026: the line now comes in 22 languages (capsuleStrings.ts handoffLine)
+    expect(chat).toMatch(/<span>\{capsuleUi\.handoffLine\}<\/span>/);
     expect(chat).toMatch(/aria-label="Dismiss"/);
   });
 

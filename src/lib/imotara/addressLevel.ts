@@ -5,7 +5,9 @@
 // each time. Now it is decided here and named exactly in the final check:
 //   1. the level the PERSON uses with the companion (their latest message that shows one), else
 //   2. the level the COMPANION has used so far in this conversation (its latest reply that shows one), else
-//   3. nothing is fixed yet — the first reply chooses, and every later reply keeps it.
+//   3. nothing shows yet — START from the language's default below (owner 19 Dec 2026: "তুমি দিয়ে শুরু করো,
+//      তারপরে ইউজার যেভাবে কথা বলবে সেইভাবে রিপ্লাই দাও" — in all 22 languages). The moment the person uses a
+//      level (তুই / তুমি / আপনি …), step 1 takes over and the companion mirrors it.
 // Languages without such levels (English, Arabic, Hebrew, Japanese, Portuguese) are left alone.
 
 type Level = { name: string; forms: readonly string[] };
@@ -87,6 +89,16 @@ const LEVELS: Record<string, readonly Level[]> = {
     ],
 };
 
+// Where to start before the person shows a level. Three levels ⇒ the middle, warm one (owner: Bengali তুমি, and
+// the same for Hindi / Odia / Urdu). Two levels ⇒ the one Imotara's own screens already use in that language,
+// so the reply and the app speak alike (Indian languages: the respectful-warm form — நீ / నువ్వు to a stranger
+// reads as rude; es tú, de du, id kamu, fr vous, ru вы, zh 您 as on our screens).
+export const DEFAULT_LEVEL: Readonly<Record<string, string>> = {
+    bn: "তুমি", hi: "तुम", or: "ତୁମେ", ur: "تم",
+    mr: "तुम्ही", pa: "ਤੁਸੀਂ", gu: "તમે", ta: "நீங்க", te: "మీరు", kn: "ನೀವು", ml: "നിങ്ങൾ",
+    id: "kamu", es: "tú", fr: "vous", de: "du", ru: "вы", zh: "您",
+};
+
 const code = (lang: string | null | undefined) => String(lang ?? "").trim().toLowerCase().split("-")[0];
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -117,11 +129,11 @@ export function addressLevelIn(lang: string | null | undefined, text: string): s
     return best?.name ?? null;
 }
 
-/** The level for this reply: the person's own, else the one the companion has used so far, else null. */
+/** The level for this reply: the person's own, else the one the companion has used so far, else the default. */
 export function addressLevelFor(
     lang: string | null | undefined,
     messages: readonly { role: string; content: unknown }[],
-): { level: string; from: "person" | "companion" } | null {
+): { level: string; from: "person" | "companion" | "default" } | null {
     if (!LEVELS[code(lang)]) return null;
     const latestFirst = [...messages].reverse();
     for (const m of latestFirst) {
@@ -134,7 +146,8 @@ export function addressLevelFor(
         const lv = addressLevelIn(lang, m.content);
         if (lv) return { level: lv, from: "companion" };
     }
-    return null;
+    const d = DEFAULT_LEVEL[code(lang)];
+    return d ? { level: d, from: "default" } : null;
 }
 
 /** The line for the final check — names the exact "you" for this reply (empty when nothing is fixed yet). */
@@ -143,6 +156,8 @@ export function addressLevelLine(lang: string | null | undefined, messages: read
     if (!a) return "";
     const lv = LEVELS[code(lang)]!.find((l) => l.name === a.level)!;
     const others = LEVELS[code(lang)]!.filter((l) => l.name !== a.level).map((l) => l.name).join(" / ");
-    const why = a.from === "person" ? "the person speaks to you that way" : "that is what you have called them so far in this conversation";
+    const why = a.from === "person" ? "the person speaks to you that way"
+        : a.from === "companion" ? "that is what you have called them so far in this conversation"
+        : "the person has not shown yet how they speak to you, so start warmly with this; as soon as they use another level, you will switch to theirs";
     return `ADDRESS: call the person '${lv.name}' (${lv.forms.slice(0, 4).join(", ")} …) everywhere in this reply, with the verb forms that go with it — ${why}. Never ${others}.`;
 }

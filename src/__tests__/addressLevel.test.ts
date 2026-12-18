@@ -60,9 +60,25 @@ describe("the owner's case: one 'you' all through the conversation", () => {
         const m = conv(["user", "आप सुन रहे हैं?"], ["assistant", "हाँ"], ["user", "तुम ही बताओ"]);
         expect(addressLevelFor("hi", m)?.level).toBe("तुम");
     });
-    it("first reply, nothing said yet ⇒ no line (the reply chooses, later replies keep it)", () => {
-        expect(addressLevelLine("bn", conv(["user", "ভালো নেই"]))).toBe("");
-        expect(addressLevelLine("en", conv(["user", "you there?"]))).toBe("");
+    // Owner 19 Dec 2026: "তুমি দিয়ে শুরু করো, তারপরে ইউজার যেভাবে কথা বলবে সেইভাবে" — in all 22 languages.
+    it("first reply, nothing said yet ⇒ START from the language's default (Bengali তুমি)", () => {
+        expect(addressLevelFor("bn", conv(["user", "ভালো নেই"]))).toEqual({ level: "তুমি", from: "default" });
+        expect(addressLevelLine("bn", conv(["user", "ভালো নেই"]))).toMatch(/^ADDRESS: call the person 'তুমি'.*start warmly.*switch to theirs/);
+        expect(addressLevelLine("en", conv(["user", "you there?"]))).toBe(""); // English has one "you"
+        expect(addressLevelLine("ar", conv(["user", "أنا متعب"]))).toBe("");
+    });
+    it.each([
+        ["bn", "তুমি"], ["hi", "तुम"], ["or", "ତୁମେ"], ["ur", "تم"], ["mr", "तुम्ही"], ["pa", "ਤੁਸੀਂ"], ["gu", "તમે"],
+        ["ta", "நீங்க"], ["te", "మీరు"], ["kn", "ನೀವು"], ["ml", "നിങ്ങൾ"], ["id", "kamu"], ["es", "tú"], ["fr", "vous"],
+        ["de", "du"], ["ru", "вы"], ["zh", "您"],
+    ])("%s starts with %s before the person shows a level", (lang, level) => {
+        expect(addressLevelFor(lang, conv(["user", "..."]))).toEqual({ level, from: "default" });
+    });
+    it("…and mirrors the person the moment they use another level (তুই / আপনি)", () => {
+        const start = conv(["user", "ভালো নেই"], ["assistant", "কী হয়েছে, বলো তো? তোমার দিনটা কেমন গেল?"]);
+        expect(addressLevelFor("bn", [...start, { role: "user", content: "তুই বুঝবি না" }])).toEqual({ level: "তুই", from: "person" });
+        expect(addressLevelFor("bn", [...start, { role: "user", content: "আপনি কি শুনছেন?" }])).toEqual({ level: "আপনি", from: "person" });
+        expect(addressLevelFor("bn", [...start, { role: "user", content: "জানি না" }])).toEqual({ level: "তুমি", from: "companion" });
     });
     it("route: in the final check, behind the natural-speech switch", () => {
         expect(ROUTE).toMatch(/isNaturalSpeechOn\(\) \? addressLevelLine\(resolvedLang \|\| "en", allMessages\) : ""/);

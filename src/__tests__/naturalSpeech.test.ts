@@ -1,0 +1,85 @@
+/**
+ * Natural speech in every reply language (owner, 18 Dec 2026): "কি গো কি করছো?" got
+ * "এই তো, তোমার খবর বলো — কেমন যাচ্ছ জীবন?" — wrong verb (যাচ্ছ for যাচ্ছে) and an English
+ * "how's life going?" translated word for word. See lib/imotara/naturalSpeech.ts.
+ */
+import { describe, it, expect, afterEach } from "vitest";
+import fs from "fs";
+import path from "path";
+import {
+    isNaturalSpeechOn, naturalSpeechInstruction, NATURAL_SPEECH_GUIDES, NATURAL_GREETING_LINE,
+} from "@/lib/imotara/naturalSpeech";
+
+const ROUTE = fs.readFileSync(path.join(process.cwd(), "src/app/api/chat-reply/route.ts"), "utf8");
+
+// The script each language's everyday examples must be written in.
+const SCRIPT: Record<string, RegExp> = {
+    en: /[A-Za-z]/, bn: /[\u0980-\u09FF]/, hi: /[\u0900-\u097F]/, mr: /[\u0900-\u097F]/, ta: /[\u0B80-\u0BFF]/,
+    te: /[\u0C00-\u0C7F]/, gu: /[\u0A80-\u0AFF]/, kn: /[\u0C80-\u0CFF]/, ml: /[\u0D00-\u0D7F]/, pa: /[\u0A00-\u0A7F]/,
+    or: /[\u0B00-\u0B7F]/, ur: /[\u0600-\u06FF]/, ar: /[\u0600-\u06FF]/, zh: /[\u4E00-\u9FFF]/, ja: /[\u3040-\u30FF]/,
+    he: /[\u0590-\u05FF]/, ru: /[\u0400-\u04FF]/, es: /[¿¡]|qué|todo/i, fr: /ça|quoi/i, de: /geht|machst/i,
+    pt: /você|tudo/i, id: /ngapain|kabar/i,
+};
+
+afterEach(() => { delete process.env.IMOTARA_NATURAL_SPEECH; });
+
+describe("switch", () => {
+    it("is OFF unless IMOTARA_NATURAL_SPEECH=on", () => {
+        expect(isNaturalSpeechOn()).toBe(false);
+        expect(isNaturalSpeechOn({ IMOTARA_NATURAL_SPEECH: "on" })).toBe(true);
+        expect(isNaturalSpeechOn({ IMOTARA_NATURAL_SPEECH: "yes" })).toBe(false);
+    });
+    it("every addition in the route is behind the switch (off ⇒ instructions unchanged)", () => {
+        expect(ROUTE).toContain('const naturalSpeech = isNaturalSpeechOn() ? " " + naturalSpeechInstruction(resolvedLang || "en") : "";');
+        expect(ROUTE).toContain("...(isNaturalSpeechOn() ? [NATURAL_GREETING_LINE] : []),");
+        expect(ROUTE).toMatch(/isNaturalSpeechOn\(\)\s*\?\s*`NATURAL \$\{romanizedLangName\}/);
+        expect(ROUTE).toMatch(/\+ naturalSpeech;/);
+    });
+});
+
+describe("every reply language has a guide", () => {
+    const routeLangs = [...ROUTE.slice(ROUTE.indexOf("const langInstructionMap"), ROUTE.indexOf("const resolvedLang"))
+        .matchAll(/^\s{6}([a-z]{2}): "/gm)].map((m) => m[1]);
+    it("covers all 21 languages of the route's language map, plus English", () => {
+        expect(routeLangs.length).toBeGreaterThanOrEqual(21);
+        for (const l of [...routeLangs, "en"]) expect(NATURAL_SPEECH_GUIDES[l], l).toBeTruthy();
+    });
+    it("the everyday examples are written in that language's own script", () => {
+        for (const [l, g] of Object.entries(NATURAL_SPEECH_GUIDES)) expect(g.say, l).toMatch(SCRIPT[l]);
+    });
+    it("no example carries the robotic phrases it warns against", () => {
+        for (const [l, g] of Object.entries(NATURAL_SPEECH_GUIDES)) {
+            expect(g.say, l).not.toMatch(/I hear you|hold space|যাচ্ছ জীবন/);
+        }
+    });
+});
+
+describe("the instruction", () => {
+    it("Bengali: names the owner's exact case and what people really say", () => {
+        const t = naturalSpeechInstruction("bn");
+        expect(t).toMatch(/NATURAL BENGALI/);
+        expect(t).toContain("কেমন যাচ্ছ জীবন?");
+        expect(t).toContain("দিনকাল কেমন কাটছে?");
+        expect(t).toMatch(/never form the sentence in English and translate it/);
+        expect(t).toMatch(/verb agrees with ITS OWN subject/);
+    });
+    it("examples are for feel only — never copied (repeats were cut by #228)", () => {
+        expect(naturalSpeechInstruction("hi")).toMatch(/never copy these word for word, and vary/);
+    });
+    it("romanised writers keep Latin letters", () => {
+        expect(naturalSpeechInstruction("ta")).toMatch(/stay in Latin letters/);
+    });
+    it("unknown or empty ⇒ English; region tags are cut", () => {
+        expect(naturalSpeechInstruction("")).toMatch(/NATURAL ENGLISH/);
+        expect(naturalSpeechInstruction("xx")).toMatch(/NATURAL ENGLISH/);
+        expect(naturalSpeechInstruction("pt-BR")).toMatch(/NATURAL PORTUGUESE/);
+    });
+    it("the greeting line forbids a translated hello", () => {
+        expect(NATURAL_GREETING_LINE).toMatch(/never an English greeting or question translated word for word/);
+    });
+    it("never names the model, the provider or 'AI'", () => {
+        for (const l of Object.keys(NATURAL_SPEECH_GUIDES)) {
+            expect(naturalSpeechInstruction(l)).not.toMatch(/\bAI\b|OpenAI|GPT/);
+        }
+    });
+});

@@ -28,6 +28,7 @@ import { isReplyVarietyOn, loadVarietyRecord, saveReplyUsage, type VarietyDb } f
 import { isSpokenOpeningOn, spokenStage, spokenLengthInstruction, spokenOpeningNote, type SpokenStage } from "@/lib/imotara/spokenOpening";
 import { isReplyRhythmOn, shortTurnDue, SHORT_TURN_LENGTH, SHORT_TURN_NOTE } from "@/lib/imotara/replyRhythm";
 import { isNaturalBengaliOn, NATURAL_BN_INSTRUCTION, applyNaturalBengali } from "@/lib/imotara/naturalBengali";
+import { isNaturalSpeechOn, naturalSpeechInstruction, NATURAL_GREETING_LINE } from "@/lib/imotara/naturalSpeech";
 import { formatReplyTimingLine, timedCheck, type CheckTimings } from "@/lib/imotara/replyTiming";
 import { deriveAnalyticsEmotion } from "@/lib/emotion/analyticsEmotion";
 
@@ -947,6 +948,8 @@ export async function POST(req: Request) {
           "Do NOT try to 'name the emotion' or 'reference the situation' — there is no situation yet.",
           "Just respond naturally and invite them to share whatever is on their mind, without pressure.",
           "Keep it to 1 sentence. No deep reflections. No mythology. No quotes.",
+          // Owner 18 Dec 2026 (naturalSpeech.ts): "কেমন যাচ্ছ জীবন?" was an English hello translated word for word.
+          ...(isNaturalSpeechOn() ? [NATURAL_GREETING_LINE] : []),
         ].join("\n")
       : "";
 
@@ -1061,10 +1064,13 @@ export async function POST(req: Request) {
 
     // #254: natural Bengali — OFF unless IMOTARA_NATURAL_BN=on (see naturalBengali.ts).
     const naturalBn = resolvedLang === "bn" && isNaturalBengaliOn();
-    const langInstruction = resolvedLang && resolvedLang !== "en"
+    // Owner 18 Dec 2026: natural speech in EVERY language — OFF unless IMOTARA_NATURAL_SPEECH=on (see naturalSpeech.ts).
+    const naturalSpeech = isNaturalSpeechOn() ? " " + naturalSpeechInstruction(resolvedLang || "en") : "";
+    const langInstruction = (resolvedLang && resolvedLang !== "en"
       ? (langInstructionMap[resolvedLang] ?? `Respond in the same language as the user's current message (detected: ${resolvedLang}).`)
         + (naturalBn ? " " + NATURAL_BN_INSTRUCTION : "")
-      : "LANGUAGE: Always respond in English. Even if the user's messages contain text in another script or language, reply in English only — do not mirror their non-English script.";
+      : "LANGUAGE: Always respond in English. Even if the user's messages contain text in another script or language, reply in English only — do not mirror their non-English script.")
+      + naturalSpeech;
 
     const nameHint = nameInstruction(preferredName, nameAllowed);
     // 🔑 The person's local time (owner, 29 Nov 2026: "a quiet afternoon" at 3:50 at night) — see replyNameAndTime.ts.
@@ -3873,6 +3879,10 @@ export async function POST(req: Request) {
           `You MUST reply in the same way — write ${romanizedLangName} words using English/Roman letters. ${romanizedExample}`,
           `DO NOT reply in English. DO NOT use any ${romanizedLangName} native script Unicode characters (no Cyrillic, no Arabic, no Hebrew script, no Devanagari, no Bengali script, no native script). Write ${romanizedLangName} language spelled out with English alphabet letters ONLY.`,
           `IMPORTANT: Even if you see native ${romanizedLangName} script in the conversation history, YOUR reply must ALWAYS use romanized Latin letters — never native script.`,
+          // Owner 18 Dec 2026 (naturalSpeech.ts) — the script-free part of the natural-speech rule.
+          isNaturalSpeechOn()
+            ? `NATURAL ${romanizedLangName}: write the way a native speaker really texts a close friend — think in ${romanizedLangName}, never an English sentence translated word for word; each verb agrees with its own subject; short everyday words.`
+            : "",
           // Punctuation and spacing, addressed explicitly because the script
           // rules above did not cover them. Two things were seen in real
           // replies: a native mark slipping in (the danda U+0964 especially),

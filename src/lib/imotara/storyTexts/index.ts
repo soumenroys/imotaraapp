@@ -57,6 +57,7 @@ const MAPS: Record<string, ReadonlyMap<string, string>> = Object.fromEntries(
 );
 
 const LANG_NAME: Record<string, string> = {
+    en: "English",
     bn: "Bengali", hi: "Hindi", mr: "Marathi", ta: "Tamil", te: "Telugu", gu: "Gujarati", pa: "Punjabi",
     kn: "Kannada", ml: "Malayalam", or: "Odia", ur: "Urdu", ar: "Arabic", zh: "Chinese", ja: "Japanese",
     es: "Spanish", pt: "Portuguese", fr: "French", de: "German", ru: "Russian", he: "Hebrew", id: "Indonesian",
@@ -74,6 +75,9 @@ export function storyTextRows(lang: string): ReadonlyArray<readonly [string, str
 
 /** The checked story in this language, or null if this language has no version of it. */
 export function nativeStoryText(lang: string | null | undefined, englishText: string): string | null {
+    // English: the checked text IS the English text (Preview 19 test: retold in its own words, the English
+    // reply gave Achilles something he never did) — so English is told as written too.
+    if (code(lang) === "en") return englishText;
     return MAPS[code(lang)]?.get(englishText) ?? null;
 }
 
@@ -91,14 +95,16 @@ export function nativeStoryTexts(lang: string | null | undefined, englishTexts: 
 export function storiesInLanguageLine(lang: string | null | undefined): string {
     const n = LANG_NAME[code(lang)];
     if (!n) return "";
-    return `These checked stories are already written in ${n}, with every name spelled right: if you tell one, tell it from this text — its own names and words, shorter if you like — and add nothing it does not say.`;
+    return `These checked stories are already written in ${n}, with every name spelled right: if you tell one, tell it from this text — its own sentences and names, every event in order — and add nothing it does not say.`;
 }
 
 /** The last word on stories (recency) when the stories were handed over in the person's language. */
 export function nativeStoryFinalCheck(lang: string | null | undefined): string {
     const n = LANG_NAME[code(lang)];
-    if (!n || !TABLES[code(lang)]) return "";
+    if (!n || (!TABLES[code(lang)] && code(lang) !== "en")) return "";
     // ₹50 test 18 Dec: where the model REWORDED a story while shortening it, it changed the facts
     // (Hindi: King Bharata "lost" his deer). Reusing the checked sentences as they are keeps them right.
-    return `IF YOU TELL A STORY IN ${n.toUpperCase()}: use two or three of its sentences from the checked ${n} text AS THEY ARE — you may leave sentences out, but do not reword, merge or add to them (names exactly as written there) — and only if what the story is about matches what the person is going through right now; otherwise tell none.`;
+    // Preview 19 (Japanese): allowed to leave sentences out, it left out the one that makes the story make sense
+    // (the Buddha's mustard seed). Now: every event, in order; only a closing reflection may go.
+    return `IF YOU TELL A STORY IN ${n.toUpperCase()}: tell it with the checked ${n} text's own sentences AS THEY ARE, every event in order — leave out no event (only a closing sentence that is a reflection, not something that happened, may be left out); do not reword, merge or add to them (names exactly as written there) — and only if what the story is about matches what the person is going through right now; otherwise tell none.`;
 }

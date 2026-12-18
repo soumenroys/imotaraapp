@@ -75,7 +75,7 @@ describe("route wiring", () => {
         expect(i).toBeGreaterThan(0);
         expect(j - i).toBeLessThan(300);
         expect(ROUTE.indexOf("naturalSpeechFinalCheck(resolvedLang", i)).toBeGreaterThan(i);
-        expect(ROUTE).toMatch(/isNaturalSpeechOn\(\) && verifiedStories && verifiedStories\.length > 0\s*\? \(storiesInLang \? nativeStoryFinalCheck\(resolvedLang\) : storyFinalCheck\(resolvedLang\)\)/);
+        expect(ROUTE).toMatch(/isNaturalSpeechOn\(\) && verifiedStories && verifiedStories\.length > 0\s*\? \(storiesInLang \? nativeStoryFinalCheck\(resolvedLang \|\| "en"\) : storyFinalCheck\(resolvedLang\)\)/);
     });
     it("the final story rule: short, only the checked facts, and only if it fits", () => {
         const t = storyFinalCheck("bn");

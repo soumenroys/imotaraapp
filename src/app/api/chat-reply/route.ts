@@ -1039,7 +1039,7 @@ export async function POST(req: Request) {
     // Owner 18 Dec 2026: correct names when a checked story is told in Bengali/Hindi (storyNames.ts). Same switch.
     // Owner 18 Dec 2026: when the person's language has its own checked version of EVERY offered story
     // (storyTexts/), hand over that text instead of the English one — names and facts already right.
-    const storiesInLang = isNaturalSpeechOn() && verifiedStories ? nativeStoryTexts(resolvedLang, verifiedStories.map((v) => v.text)) : null;
+    const storiesInLang = isNaturalSpeechOn() && verifiedStories ? nativeStoryTexts(resolvedLang || "en", verifiedStories.map((v) => v.text)) : null;
     const storyNames = isNaturalSpeechOn() && verifiedStories && !storiesInLang ? storyNamesLine(resolvedLang, verifiedStories.map((v) => v.text)) : "";
     // #228 step 5 (owner A): the ENDING only, rotated in code — not for light chat or a goodbye
     // (crisis already excluded by varietyOn). The chosen tool and every rule still win.
@@ -3772,14 +3772,14 @@ export async function POST(req: Request) {
               // own words" + "1–2 sentences, the essence" made the model squeeze and reword them — Bengali lost
               // Kisa Gotami's mustard seed. The checked sentences are reused as they are instead.
               (storiesInLang
-                ? "When you use one: it is already written in the user's language with the right names and facts — use two or three of its sentences AS THEY ARE (you may leave sentences out; do not reword, merge, translate or add to them)."
+                ? "When you use one: it is already written in the user's language with the right names and facts — tell it with its own sentences AS THEY ARE, every event in order (only a closing sentence that is a reflection may be left out; do not reword, merge, translate or add to them)."
                 : "When you use one: retell it in your own words, shorter if you like, and translate it naturally into the user's language.") +
               " Keep every fact as written — the same people, the same events, the same outcome. NEVER claim a character felt or said something the text does not say, and never project the user's situation onto the character ('X also felt not enough…'). Draw the connection to the user in YOUR voice, after the story.",
               "THE LESSON IS YOURS, NOT THE CHARACTER'S: state only what happened in the story. Any meaning or lesson must be framed as your own reflection ('that makes me think…', 'what stays with me is…') — NEVER as something the character realised, understood, decided about self-care, or tried to teach, unless the text above says so.",
               ...verifiedStories.map((v, i) => `CHECKED STORY ${i + 1} (fits: ${v.theme}): ${storiesInLang ? storiesInLang[i] : v.text}`),
               // Owner 18 Dec 2026: the stories already in the person's language (storyTexts/), else the right
               // spelling of the names (storyNames.ts).
-              ...(storiesInLang ? [storiesInLanguageLine(resolvedLang)] : []),
+              ...(storiesInLang ? [storiesInLanguageLine(resolvedLang || "en")] : []),
               ...(storyNames ? [storyNames] : []),
               "",
             ]
@@ -3800,7 +3800,7 @@ export async function POST(req: Request) {
             ]),
         "HOW: Introduce it naturally — 'There's a story from the Mahabharata that comes to mind...' / 'Rumi wrote something that feels true here...' / 'A Zen story I keep thinking about...' / 'In Greek mythology...'",
         storiesInLang
-          ? "KEEP IT BRIEF: two or three of the story's own sentences, then one line in your voice on why it connects to their situation."
+          ? "KEEP IT BRIEF: the story's own sentences (they are short), then one line in your voice on why it connects to their situation."
           : "KEEP IT BRIEF: 1–2 sentences max — the essence of the story and why it connects to their situation.",
         storiesInLang
           ? "LANGUAGE: The checked stories are already in the user's language — use their sentences as written."
@@ -3870,7 +3870,7 @@ export async function POST(req: Request) {
       // Owner 18 Dec 2026 (naturalSpeech.ts): the rule above sits mid-prompt, before thousands of English lines —
       // measured: greetings came out natural, longer replies still translated ("দিনটা তোমার জন্য একটু বেশি ভারী ছিল").
       isNaturalSpeechOn() && verifiedStories && verifiedStories.length > 0
-        ? (storiesInLang ? nativeStoryFinalCheck(resolvedLang) : storyFinalCheck(resolvedLang))
+        ? (storiesInLang ? nativeStoryFinalCheck(resolvedLang || "en") : storyFinalCheck(resolvedLang))
         : "",
       isNaturalSpeechOn() ? naturalSpeechFinalCheck(resolvedLang || "en") : "",
       storiesOff ? noStoryLine(resolvedLang) : "",

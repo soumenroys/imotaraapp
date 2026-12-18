@@ -126,19 +126,19 @@ describe("handing the stories over", () => {
         expect(nativeStoryTexts("bn-IN", [en0])).toEqual([bn0]);
         expect(nativeStoryTexts("bn", [en0, "a story with no Bengali version"])).toBeNull();
         expect(nativeStoryTexts("bn", [])).toBeNull();
-        expect(nativeStoryText("en", en0)).toBeNull();
+        expect(nativeStoryText("en", en0)).toBe(en0); // English: told as written (Preview 19 test)
     });
 
     it("the lines name the language and forbid additions", () => {
         expect(storiesInLanguageLine("bn")).toMatch(/already written in Bengali.*add nothing/);
         expect(nativeStoryFinalCheck("bn")).toMatch(/^IF YOU TELL A STORY IN BENGALI:.*AS THEY ARE.*do not reword, merge or add.*names exactly as written.*matches what the person is going through/);
-        expect(nativeStoryFinalCheck("en")).toBe("");
+        expect(nativeStoryFinalCheck("xx")).toBe("");
     });
 
     it("the route hands over the native text instead of the English, behind the natural-speech switch", () => {
         expect(ROUTE).toMatch(/storiesInLang = isNaturalSpeechOn\(\) && verifiedStories \? nativeStoryTexts\(/);
         expect(ROUTE).toMatch(/\$\{storiesInLang \? storiesInLang\[i\] : v\.text\}/);
-        expect(ROUTE).toMatch(/storiesInLang \? nativeStoryFinalCheck\(resolvedLang\) : storyFinalCheck\(resolvedLang\)/);
+        expect(ROUTE).toMatch(/storiesInLang \? nativeStoryFinalCheck\(resolvedLang \|\| "en"\) : storyFinalCheck\(resolvedLang\)/);
     });
 });
 
@@ -165,5 +165,21 @@ describe("the tradition mix (owner 18 Dec: own tradition first, a share of the o
     });
     it("the mix only with the natural-speech switch on — off ⇒ the own tradition, as in production", () => {
         expect(ROUTE).toMatch(/mix: isNaturalSpeechOn\(\)/);
+    });
+});
+
+describe("Preview 19 test: told whole, in order — and English as written too", () => {
+    it("no event may be left out (Japanese dropped the mustard seed and the story stopped making sense)", () => {
+        for (const l of ["bn", "te", "ja", "en"]) {
+            const f = nativeStoryFinalCheck(l);
+            expect(f, l).toMatch(/every event in order — leave out no event/);
+            expect(f, l).not.toMatch(/two or three|you may leave sentences out/);
+        }
+        expect(storiesInLanguageLine("ja")).not.toMatch(/shorter if you like/);
+    });
+    it("English: the checked English text is handed over as the story to tell as written", () => {
+        const t = ["In the Iliad, when Achilles learned that his companion Patroclus had been killed, x"];
+        expect(nativeStoryTexts("en", t)).toEqual(t);
+        expect(nativeStoryFinalCheck("en")).toMatch(/^IF YOU TELL A STORY IN ENGLISH:/);
     });
 });

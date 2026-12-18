@@ -75,8 +75,8 @@ describe("the stories about a death", () => {
 
 describe("stories already in the person's language are used as written (Bengali lost the mustard seed)", () => {
     it("no 'retell in your own words' / '1–2 sentences' / 'translate' when the story is already in their language", () => {
-        expect(ROUTE).toMatch(/storiesInLang\s*\?\s*"When you use one: it is already written in the user's language[^"]*AS THEY ARE/);
-        expect(ROUTE).toMatch(/storiesInLang\s*\?\s*"KEEP IT BRIEF: two or three of the story's own sentences/);
+        expect(ROUTE).toMatch(/storiesInLang\s*\?\s*"When you use one: it is already written in the user's language[^"]*AS THEY ARE, every event in order/);
+        expect(ROUTE).toMatch(/storiesInLang\s*\?\s*"KEEP IT BRIEF: the story's own sentences/);
         expect(ROUTE).toMatch(/storiesInLang\s*\?\s*"LANGUAGE: The checked stories are already in the user's language/);
         // the old lines stay for the other path (switch off = production unchanged)
         expect(ROUTE).toContain(": \"When you use one: retell it in your own words, shorter if you like, and translate it naturally into the user's language.\"");

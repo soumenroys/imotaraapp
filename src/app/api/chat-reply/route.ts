@@ -298,7 +298,9 @@ export function replyTokenBudget(
             ? 420
             : depth === "moderate"
                 ? 320
-                : 260;
+                // #254 (owner 18 Dec: "no reply may be cut, any language"): light 260 → 320. The
+                // 18 Dec 22-language test hit the non-English light limit (364) once in 226 replies.
+                : 320;
     // Non-English Unicode scripts (Bengali, Hindi, Tamil, etc.) require
     // significantly more tokens per unit of meaning than English — scale up
     // to prevent mid-sentence cutoff. Odia needs ~3x the tokens per letter of the other Indian
@@ -1013,10 +1015,10 @@ export async function POST(req: Request) {
     // #229 (owner A, 5 Dec): early in a SPOKEN conversation — short replies, no story yet.
     // OFF unless IMOTARA_SPOKEN_OPENING=on; never on a crisis turn or a goodbye.
     const spokenOpening = isSpokenOpeningOn() ? spokenStage(body, { isCrisisAdjacent, isClosureIntent }) : null;
-    // #254 (owner, 13 Dec): after two long replies, a short one — no story. OFF unless
+    // #254 (owner, 13/18 Dec): now and then a short reply, at random (likelier the longer the run of long ones) — no story. OFF unless
     // IMOTARA_REPLY_RHYTHM=on; never on a crisis turn, a goodbye, light chat or the spoken opening.
     const shortTurn = isReplyRhythmOn() && !spokenOpening && !isCrisisAdjacent && !isClosureIntent && !isLightCasual
-      && shortTurnDue(assistantTexts);
+      && shortTurnDue(assistantTexts, String(lastUserText).slice(0, 200));
     // An empty checked list = "tell none" (the prompt allows ONLY the checked stories).
     const verifiedStories = (spokenOpening || shortTurn) && verifiedStoriesPicked ? [] : verifiedStoriesPicked;
     // #228 step 5 (owner A): the ENDING only, rotated in code — not for light chat or a goodbye

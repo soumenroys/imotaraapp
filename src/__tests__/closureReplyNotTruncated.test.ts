@@ -69,12 +69,12 @@ describe("⚖️ what must NOT have changed", () => {
     });
 
     it("normal replies: #198 (28 Nov 2026) room measured from 178 unlimited replies — never lower than before", () => {
-        expect(budget("light", false, "en")).toBe(260);
+        expect(budget("light", false, "en")).toBe(320); // #254 18 Dec: 260 → 320 (a light reply was cut)
         expect(budget("moderate", false, "en")).toBe(320);
         expect(budget("deep", false, "en")).toBe(420);
-        expect(budget("light", false, "bn")).toBe(364);
+        expect(budget("light", false, "bn")).toBe(448);
         expect(budget("moderate", false, "bn")).toBe(448);
-        expect(budget("light", false, "or")).toBe(676);
+        expect(budget("light", false, "or")).toBe(832);
         // ⛔ never below the pre-#198 budgets (a lower limit would cut replies that finish today)
         for (const [d, old] of [["light", 200], ["moderate", 220], ["deep", 320]] as const) {
             for (const l of ["en", "bn", "hi", "ta", "or", "ja", "ar"]) expect(budget(d, false, l), `${d} ${l}`).toBeGreaterThanOrEqual(l === "en" ? old : Math.round(old * 1.4));

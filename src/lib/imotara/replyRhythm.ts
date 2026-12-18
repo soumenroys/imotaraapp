@@ -6,7 +6,10 @@
 // reply is told 3–5 sentences + an insight or story, so nothing short ever comes back.
 //
 // Rule, in CODE (a prompt "sometimes be short" is ignored — see the #17 / mythMinTurns trap):
-// when the last TWO replies were both long, this one is short — the same steps and the same
+// owner 18 Dec: "not mathematical (two long, one short) — mix it RANDOMLY". The longer the run
+// of long replies, the likelier a short one: 1 long ⇒ 20 %, 2 ⇒ 45 %, 3 ⇒ 75 %, 4+ ⇒ always.
+// Never two short in a row. The draw is seeded by the conversation (same chat + same turn ⇒
+// same answer, so a retry does not flip it). A short reply = the same steps and the same
 // tool, said in 1–2 sentences, and no story. Then the normal length returns.
 //
 // 🔑 OFF unless IMOTARA_REPLY_RHYTHM === "on". Off ⇒ the prompt is byte-identical.
@@ -41,11 +44,36 @@ export function isLongReply(text: string): boolean {
   return sentenceCount(t) >= 4 || [...t].length >= charBar;
 }
 
-/** The last two replies were both long ⇒ this one should be short. */
-export function shortTurnDue(assistantTexts: readonly string[]): boolean {
+/** How many replies in a row, counted from the latest, were long. */
+export function longRunLength(assistantTexts: readonly string[]): number {
+  let n = 0;
+  for (let i = assistantTexts.length - 1; i >= 0 && isLongReply(assistantTexts[i]); i--) n++;
+  return n;
+}
+
+/** Chance of a short reply after `run` long ones in a row (owner 18 Dec: random, not fixed). */
+export function shortTurnChance(run: number): number {
+  return run <= 0 ? 0 : run === 1 ? 0.2 : run === 2 ? 0.45 : run === 3 ? 0.75 : 1;
+}
+
+/** A stable number in [0, 1) from a string (FNV-1a) — same chat and turn ⇒ same draw. */
+export function seededUnit(seed: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return (h >>> 0) / 4294967296;
+}
+
+/**
+ * Should this reply be short? Only after at least two replies, never right after a short
+ * one; otherwise a seeded draw against the chance for the current run of long replies.
+ */
+export function shortTurnDue(assistantTexts: readonly string[], seed = ""): boolean {
   if (assistantTexts.length < 2) return false;
-  const [a, b] = assistantTexts.slice(-2);
-  return isLongReply(a) && isLongReply(b);
+  const run = longRunLength(assistantTexts);
+  const chance = shortTurnChance(run);
+  if (chance >= 1) return true;
+  if (chance <= 0) return false;
+  return seededUnit(`${seed}|${assistantTexts.length}|${String(assistantTexts[0] ?? "").slice(0, 80)}`) < chance;
 }
 
 /** Replaces the LENGTH line for this reply only. */
@@ -59,7 +87,7 @@ export const SHORT_TURN_LENGTH =
  */
 export const SHORT_TURN_NOTE = [
   "A SHORTER REPLY THIS TIME (this overrides only the LENGTH, STORY and QUOTE guidance above, for this reply; every safety rule above still wins):",
-  "- Your last two replies were long. Answer this one briefly, the way a caring person sometimes just says the one thing that matters.",
+  "- Your recent replies were long. Answer this one briefly, the way a caring person sometimes just says the one thing that matters.",
   "- Follow exactly the same steps and the same tool choice as above — just in the fewest words. If a tool fits, offer it in ONE short sentence.",
   "- Do NOT tell any story, myth, parable or anecdote, and do NOT share any quote in this reply.",
   "- At most 2 sentences in total. Still specific to what they said — never generic.",

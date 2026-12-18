@@ -1,8 +1,8 @@
-// #254 (owner, 13 Dec 2026): "mix short and long replies". After two long replies, a short one.
+// #254 (owner, 13 Dec 2026): "mix short and long replies". 18 Dec: mixed at RANDOM, not a fixed pattern.
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { isReplyRhythmOn, sentenceCount, isLongReply, shortTurnDue, SHORT_TURN_NOTE } from "@/lib/imotara/replyRhythm";
+import { isReplyRhythmOn, sentenceCount, isLongReply, shortTurnDue, shortTurnChance, longRunLength, seededUnit, SHORT_TURN_NOTE } from "@/lib/imotara/replyRhythm";
 
 const LONG_BN = "শুনে মনে হচ্ছে আজকের দিনটা তোমার ওপর দিয়ে অনেক ঝড় গেছে। অফিসের চাপ আর বাড়ির চিন্তা একসাথে এলে মাথা ভার হয়ে যায়। এটা খুব স্বাভাবিক। এখন একটু বসে জল খেয়েছ কি?";
 const SHORT_BN = "শুনে খারাপ লাগল। এখন একটু বসে জল খেয়েছ কি?";
@@ -27,14 +27,47 @@ describe("long or short — every script", () => {
     expect(isLongReply("x ".repeat(240))).toBe(true); // 480 chars, no full stop
   });
 
-  it("short is due only after TWO long replies in a row", () => {
+  it("never at the start, never two short in a row, always after 4 long", () => {
     expect(shortTurnDue([])).toBe(false);
     expect(shortTurnDue([LONG_BN])).toBe(false);
-    expect(shortTurnDue([LONG_BN, SHORT_BN])).toBe(false);
-    expect(shortTurnDue([SHORT_BN, LONG_BN])).toBe(false);
-    expect(shortTurnDue([SHORT_BN, LONG_BN, LONG_BN])).toBe(true);
-    // after the short one, normal length returns
-    expect(shortTurnDue([LONG_BN, LONG_BN, SHORT_BN])).toBe(false);
+    expect(shortTurnDue([LONG_BN, SHORT_BN], "x")).toBe(false);
+    expect(shortTurnDue([LONG_BN, LONG_BN, SHORT_BN], "x")).toBe(false);
+    expect(shortTurnDue([SHORT_BN, LONG_BN, LONG_BN, LONG_BN, LONG_BN], "any")).toBe(true);
+  });
+
+  it("the longer the run of long replies, the likelier a short one", () => {
+    expect(longRunLength([SHORT_BN, LONG_BN, LONG_BN])).toBe(2);
+    expect(longRunLength([LONG_BN, SHORT_BN])).toBe(0);
+    expect(shortTurnChance(0)).toBe(0);
+    expect(shortTurnChance(1)).toBeLessThan(shortTurnChance(2));
+    expect(shortTurnChance(2)).toBeLessThan(shortTurnChance(3));
+    expect(shortTurnChance(4)).toBe(1);
+  });
+
+  it("random across chats, but the same chat + turn always gives the same answer", () => {
+    const hist = [SHORT_BN, LONG_BN, LONG_BN];
+    const seeds = Array.from({ length: 400 }, (_, i) => `user message ${i}`);
+    const shorts = seeds.filter((sd) => shortTurnDue(hist, sd)).length;
+    expect(shorts).toBeGreaterThan(400 * 0.3); // ≈ 45 %
+    expect(shorts).toBeLessThan(400 * 0.6);
+    for (const sd of seeds.slice(0, 20)) expect(shortTurnDue(hist, sd)).toBe(shortTurnDue(hist, sd));
+    const u = seededUnit("abc");
+    expect(u).toBeGreaterThanOrEqual(0);
+    expect(u).toBeLessThan(1);
+  });
+
+  it("over a long chat, short replies come irregularly — not every third", () => {
+    // Simulate 40 conversations of 12 replies: a short reply is 'S', long 'L'.
+    const patterns = new Set<string>();
+    for (let c = 0; c < 40; c++) {
+      const texts: string[] = [SHORT_BN];
+      for (let t = 1; t < 12; t++) texts.push(shortTurnDue(texts, `chat ${c} turn ${t}`) ? SHORT_BN : LONG_BN);
+      const p = texts.map((x) => (x === SHORT_BN ? "S" : "L")).join("");
+      expect(p).not.toMatch(/SS/);
+      expect(p).not.toMatch(/LLLLL/);
+      patterns.add(p);
+    }
+    expect(patterns.size).toBeGreaterThan(10);
   });
 
   it("is OFF unless the switch says on", () => {
@@ -54,7 +87,7 @@ describe("wired into /api/chat-reply", () => {
   const route = fs.readFileSync(path.join(process.cwd(), "src/app/api/chat-reply/route.ts"), "utf8");
 
   it("never on crisis, goodbye, light chat or the spoken opening", () => {
-    expect(route).toMatch(/const shortTurn = isReplyRhythmOn\(\) && !spokenOpening && !isCrisisAdjacent && !isClosureIntent && !isLightCasual\s*&& shortTurnDue\(assistantTexts\);/);
+    expect(route).toMatch(/const shortTurn = isReplyRhythmOn\(\) && !spokenOpening && !isCrisisAdjacent && !isClosureIntent && !isLightCasual\s*&& shortTurnDue\(assistantTexts, String\(lastUserText\)\.slice\(0, 200\)\);/);
   });
 
   it("a short turn offers no checked story (empty list = tell none)", () => {

@@ -93,11 +93,34 @@ describe("wiring", () => {
     expect(ROUTE).toContain('form.append("file", file!, uploadNameFor(file!.type));');
   });
 
-  it("the big mic button uses the transcriber; typing mic, hands-free and confirm-mode keep Chrome's", () => {
-    expect(PAGE).toContain('useTranscriber = !handsfreeRef.current && inputModeRef.current === "voice" && !confirmOn && serverVoiceTurnsSupported();');
-    const i = PAGE.indexOf("if (useTranscriber) {\n      startTranscriberConversation();\n      return;");
+  it("🔑 18 Dec 2026 (owner: Auto by default, never ask): EVERY mic uses the transcriber where the browser can record", () => {
+    expect(PAGE).toContain("useTranscriber = serverVoiceTurnsSupported();");
+    // hands-free and the voice-mode big mic converse; typing-mode mic fills the box; confirm-mode shows the banner
+    expect(PAGE).toMatch(/transcriberMode = handsfreeRef\.current \|\| \(inputModeRef\.current === "voice" && !confirmOn\)\s*\? "conversation"\s*: confirmOn \? "confirm" : "draft";/);
+    const i = PAGE.indexOf('if (useTranscriber) {\n      if (transcriberMode === "conversation") startTranscriberConversation();\n      else startTranscriberDictation(transcriberMode);\n      return;');
     expect(i).toBeGreaterThan(-1);
     expect(i).toBeLessThan(PAGE.indexOf("const rec = new SpeechRecognition();"));
+  });
+
+  it("a dictated turn goes where the browser recogniser put it: the text box (added to it) or the confirm banner", () => {
+    const f = PAGE.slice(PAGE.indexOf("async function transcribeVoiceTurn"), PAGE.indexOf("function stopTranscriberConversation"));
+    expect(f).toContain('if (text && voiceTurnModeRef.current === "draft") {\n        setDraft((prev) => (prev.trim() ? `${prev} ${text}` : text));\n        return;');
+    expect(f).toContain('if (text && voiceTurnModeRef.current === "confirm") {\n        setPendingVoiceTranscript(text);\n        return;');
+    // both come before anything is sent
+    expect(f.indexOf('voiceTurnModeRef.current === "confirm"')).toBeLessThan(f.indexOf("sendMessageRef.current("));
+    // the conversation always sends
+    const conv = PAGE.slice(PAGE.indexOf("  function startTranscriberConversation() {"));
+    expect(conv.slice(0, 400)).toContain('voiceTurnModeRef.current = "send";');
+  });
+
+  it("dictation is ONE turn: it stops after it, after 10 s of nothing, at the max duration, or when stopped while the mic opens", () => {
+    const d = PAGE.slice(PAGE.indexOf("function startTranscriberDictation"), PAGE.indexOf("function startTranscriberConversation"));
+    expect(d).toContain("onTurn: (blob) => { finish(); void transcribeVoiceTurn(blob); },");
+    expect(d).toContain("shouldListen: () => open && !speakingRef.current,");
+    expect(d).toContain("if (!open) { r.stop(); return; }");
+    expect(d).toContain("}, 10_000);");
+    expect(d).toContain("r.stop({ sendWhatWasSaid: true });");
+    expect(PAGE).toContain("dictationCancelRef.current?.(); // a transcriber dictation still opening the mic");
   });
 
   it("a chosen language is passed on; with none the transcriber detects it", () => {

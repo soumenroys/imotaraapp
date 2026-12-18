@@ -21,15 +21,15 @@ describe("ask which language will be spoken — once (website)", () => {
     expect(ask).toBeGreaterThan(-1);
     expect(ask).toBeLessThan(tv.indexOf("const rec = new SpeechRecognition();"));
   });
-  it("🔑 13 Dec 2026 (owner: Auto by default): the transcriber conversation never asks — it finds the language itself", () => {
+  it("🔑 13 + 18 Dec 2026 (owner: Auto by default, never ask): no mic asks where the browser can record — the transcriber finds the language", () => {
     const tv = PAGE.slice(PAGE.indexOf("  function toggleVoice() {"));
-    const decide = tv.indexOf("useTranscriber = !handsfreeRef.current && inputModeRef.current === \"voice\" && !confirmOn && serverVoiceTurnsSupported();");
+    const decide = tv.indexOf("useTranscriber = serverVoiceTurnsSupported();");
     const ask = tv.indexOf("if (!askVoiceLang && !useTranscriber) {");
-    const start = tv.indexOf("if (useTranscriber) {\n      startTranscriberConversation();");
+    const start = tv.indexOf("if (useTranscriber) {\n      if (transcriberMode === \"conversation\") startTranscriberConversation();");
     expect(decide).toBeGreaterThan(-1);
     expect(ask).toBeGreaterThan(decide);          // decided first …
-    expect(start).toBeGreaterThan(ask);           // … asked only on the other paths …
-    expect(start).toBeLessThan(tv.indexOf("const rec = new SpeechRecognition();")); // … the browser recogniser still asks
+    expect(start).toBeGreaterThan(ask);           // … asked only when the browser cannot record …
+    expect(start).toBeLessThan(tv.indexOf("const rec = new SpeechRecognition();")); // … and only then the recogniser
   });
   it("the answer is saved as the person's language and listening starts from the SAME tap (Safari)", () => {
     const pick = PAGE.slice(PAGE.indexOf("function pickVoiceLang(code: string | null) {"), PAGE.indexOf("function toggleVoiceReadAloud() {"));

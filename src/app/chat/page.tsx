@@ -3837,6 +3837,13 @@ export default function ChatPage() {
   const [pendingVoiceTranscript, setPendingVoiceTranscript] = useState<string | null>(null);
 
   /** One spoken turn → our transcriber → sent like a typed message. */
+  // #254 (owner, 18 Dec 2026: "Auto by default — don't make people pick a language"): EVERY mic uses
+  // our transcriber where the browser can record — it finds the language itself, so nobody is asked.
+  // What a heard turn becomes: sent (conversation / hands-free / voice mode), put in the draft
+  // (typing-mode mic, as before), or shown for confirmation ("confirm what I said" setting).
+  const voiceTurnModeRef = useRef<"send" | "draft" | "confirm">("send");
+  // A dictation stopped while the mic is still opening (no recorder yet) must not start listening after.
+  const dictationCancelRef = useRef<(() => void) | null>(null);
   async function transcribeVoiceTurn(blob: Blob) {
     if (blob.size < 1200) return; // a click, not speech
     voiceTranscribingRef.current = true;
@@ -3861,6 +3868,14 @@ export default function ChatPage() {
       }
       const j = await res.json().catch(() => ({} as any));
       const text = String(j?.text ?? "").trim();
+      if (text && voiceTurnModeRef.current === "draft") {
+        setDraft((prev) => (prev.trim() ? `${prev} ${text}` : text));
+        return;
+      }
+      if (text && voiceTurnModeRef.current === "confirm") {
+        setPendingVoiceTranscript(text);
+        return;
+      }
       // Sent even if they tapped stop meanwhile — words already said are sent (as on the Chrome path).
       if (!text || speakingRef.current) return;
       voiceLastActivityRef.current = Date.now();
@@ -3883,8 +3898,67 @@ export default function ChatPage() {
     if (voiceAutoStopTimerRef.current) { clearTimeout(voiceAutoStopTimerRef.current); voiceAutoStopTimerRef.current = null; }
   }
 
+  /** Typing-mode mic / "confirm what I said": ONE spoken turn, through our transcriber (any language). */
+  function startTranscriberDictation(mode: "draft" | "confirm") {
+    voiceTurnModeRef.current = mode;
+    conversationRef.current = false;
+    let open = true;
+    let heard = false;
+    let capTimer: ReturnType<typeof setTimeout> | null = null;
+    dictationCancelRef.current = () => { open = false; };
+    const finish = () => {
+      open = false;
+      dictationCancelRef.current = null;
+      if (capTimer) { clearTimeout(capTimer); capTimer = null; }
+      const r = voiceRecorderRef.current;
+      voiceRecorderRef.current = null;
+      r?.stop();
+      setIsListening(false);
+      if (voiceAutoStopTimerRef.current) { clearTimeout(voiceAutoStopTimerRef.current); voiceAutoStopTimerRef.current = null; }
+    };
+    setIsListening(true);
+    startVoiceTurnRecorder({
+      shouldListen: () => open && !speakingRef.current,
+      onSpeechStart: () => { heard = true; },
+      onTurn: (blob) => { finish(); void transcribeVoiceTurn(blob); },
+      onLevel: (lv) => {
+        const el = voiceLevelBarRef.current;
+        if (el) el.style.transform = `scaleX(${Math.min(1, lv * 12).toFixed(3)})`;
+      },
+    }).then((r) => {
+      if (!open) { r.stop(); return; } // stopped while the mic was opening
+      voiceRecorderRef.current = r;
+      // Longest single turn, as the "max duration" setting: what was said so far is kept.
+      const durSecs = parseInt(localStorage.getItem("imotara.voice.maxDuration.v1") ?? "60", 10);
+      if (isFinite(durSecs) && durSecs > 0) {
+        capTimer = setTimeout(() => {
+          capTimer = null;
+          if (!open || voiceRecorderRef.current !== r) return;
+          open = false;
+          dictationCancelRef.current = null;
+          voiceRecorderRef.current = null;
+          r.stop({ sendWhatWasSaid: true });
+          setIsListening(false);
+        }, durSecs * 1000);
+      }
+      // Nothing said for 10 s: stop, as the browser recogniser did ("no-speech").
+      voiceAutoStopTimerRef.current = setTimeout(() => {
+        voiceAutoStopTimerRef.current = null;
+        if (!open || heard) return;
+        finish();
+        setChatToast({ message: "No speech detected — try speaking closer to your microphone.", type: "error" });
+      }, 10_000);
+    }).catch(() => {
+      open = false;
+      dictationCancelRef.current = null;
+      setIsListening(false);
+      setChatToast({ message: "Microphone access denied — allow it in your browser settings.", type: "error" });
+    });
+  }
+
   function startTranscriberConversation() {
     const durSecs = parseInt(localStorage.getItem("imotara.voice.maxDuration.v1") ?? "60", 10);
+    voiceTurnModeRef.current = "send";
     conversationRef.current = true;
     voiceLastActivityRef.current = Date.now();
     setVoiceLiveText("");
@@ -3941,6 +4015,7 @@ export default function ChatPage() {
 
     if (isListening && voiceRecorderRef.current) {
       // Transcriber conversation: words already said are still sent, as on the Chrome path.
+      dictationCancelRef.current = null;
       const r = voiceRecorderRef.current;
       voiceRecorderRef.current = null;
       conversationRef.current = false;
@@ -3961,6 +4036,8 @@ export default function ChatPage() {
       handsfreeGatherRef.current?.flush();
       voiceGatherRef.current?.flush();
       conversationRef.current = false;
+      dictationCancelRef.current?.(); // a transcriber dictation still opening the mic
+      dictationCancelRef.current = null;
       setVoiceLiveText("");
       setIsListening(false);
       setPendingVoiceTranscript(null); // dismiss any lingering confirm banner
@@ -3968,12 +4045,17 @@ export default function ChatPage() {
       return;
     }
 
-    // The voice conversation (big mic button) uses OUR transcriber where the browser can record.
-    // Typing-mode mic, hands-free and "confirm what I said" keep the browser recogniser, as before.
+    // Every mic uses OUR transcriber where the browser can record (it finds the language itself).
+    // Only a browser that cannot record falls back to the browser recogniser (and its language ask).
     let useTranscriber = false;
+    let transcriberMode: "conversation" | "draft" | "confirm" = "conversation";
     try {
       const confirmOn = localStorage.getItem("imotara.voice.confirmTranscription.v1") === "1";
-      useTranscriber = !handsfreeRef.current && inputModeRef.current === "voice" && !confirmOn && serverVoiceTurnsSupported();
+      // #254 (owner 18 Dec): every mic, not only the conversation — no language question anywhere.
+      useTranscriber = serverVoiceTurnsSupported();
+      transcriberMode = handsfreeRef.current || (inputModeRef.current === "voice" && !confirmOn)
+        ? "conversation"
+        : confirmOn ? "confirm" : "draft";
     } catch { /* private mode: the browser recogniser, as before */ }
 
     // First mic tap with no language chosen: ask which language will be spoken (once; see pickVoiceLang).
@@ -3991,7 +4073,8 @@ export default function ChatPage() {
     if (speakingRef.current && stopAutoSpeech()) speakingRef.current = false;
 
     if (useTranscriber) {
-      startTranscriberConversation();
+      if (transcriberMode === "conversation") startTranscriberConversation();
+      else startTranscriberDictation(transcriberMode);
       return;
     }
 

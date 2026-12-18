@@ -158,6 +158,8 @@ export const NATURAL_GREETING_LINE =
  * The last thing the model reads before writing (recency): the rule mid-prompt sits before thousands of
  * English lines. Measured 18 Dec: greetings natural, longer replies still translated
  * ("দিনটা তোমার জন্য একটু বেশি ভারী ছিল" = "a bit too heavy for you"; "শরীরটা ছড়িয়ে দাও" = "stretch your body").
+ * Long-conversation test 18 Dec: Hindi mixed तुम/तेरी in one reply, Tamil mixed நீ/நீங்க, Urdu assumed a woman
+ * with no hint ⇒ one form of address, no guessed gender.
  */
 export function naturalSpeechFinalCheck(lang: string | null | undefined): string {
     const code = String(lang ?? "").trim().toLowerCase().split("-")[0] || "en";
@@ -167,5 +169,8 @@ export function naturalSpeechFinalCheck(lang: string | null | undefined): string
     }
     return `FINAL CHECK — ${n.toUpperCase()}: before answering, read your reply as a native ${n} speaker would. ` +
         `Rewrite any phrase that is an English expression translated word for word ('too heavy for you', 'stretch your body', 'it makes sense', 'running on empty', 'I hear you') into what a ${n} speaker would naturally say, ` +
-        "and check every verb against its own subject. Shorter and plainer beats long and literary.";
+        "and check every verb against its own subject. " +
+        "Keep ONE form of address for the person all through the reply (never two levels of 'you' mixed, e.g. Hindi तुम with तू/तेरी, Tamil நீ with நீங்க), " +
+        "and do not guess the person's gender — if it is not known, use wording that fits anyone. " +
+        "Shorter and plainer beats long and literary.";
 }

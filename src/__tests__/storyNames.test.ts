@@ -65,8 +65,9 @@ describe("only the names in the offered stories, only for Bengali and Hindi", ()
 
 describe("route wiring", () => {
     it("the names list sits right after the checked stories, behind the natural-speech switch", () => {
-        expect(ROUTE).toMatch(/CHECKED STORY \$\{i \+ 1\}[\s\S]{0,300}\.\.\.\(storyNames \? \[storyNames\] : \[\]\)/);
-        expect(ROUTE).toMatch(/const storyNames = isNaturalSpeechOn\(\) && verifiedStories \? storyNamesLine\(resolvedLang, verifiedStories\.map\(\(v\) => v\.text\)\) : "";/);
+        expect(ROUTE).toMatch(/CHECKED STORY \$\{i \+ 1\}[\s\S]{0,500}\.\.\.\(storyNames \? \[storyNames\] : \[\]\)/);
+        // not needed when the stories are already handed over in the person's language (storyTexts/)
+        expect(ROUTE).toMatch(/const storyNames = isNaturalSpeechOn\(\) && verifiedStories && !storiesInLang \? storyNamesLine\(resolvedLang, verifiedStories\.map\(\(v\) => v\.text\)\) : "";/);
     });
     it("the short story rule is among the last lines (just before the language check), only when stories are offered", () => {
         const i = ROUTE.indexOf("storyFinalCheck(resolvedLang)");
@@ -74,7 +75,7 @@ describe("route wiring", () => {
         expect(i).toBeGreaterThan(0);
         expect(j - i).toBeLessThan(300);
         expect(ROUTE.indexOf("naturalSpeechFinalCheck(resolvedLang", i)).toBeGreaterThan(i);
-        expect(ROUTE).toMatch(/isNaturalSpeechOn\(\) && verifiedStories && verifiedStories\.length > 0 \? storyFinalCheck\(resolvedLang\)/);
+        expect(ROUTE).toMatch(/isNaturalSpeechOn\(\) && verifiedStories && verifiedStories\.length > 0\s*\? \(storiesInLang \? nativeStoryFinalCheck\(resolvedLang\) : storyFinalCheck\(resolvedLang\)\)/);
     });
     it("the final story rule: short, only the checked facts, and only if it fits", () => {
         const t = storyFinalCheck("bn");

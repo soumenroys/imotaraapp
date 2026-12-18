@@ -14,7 +14,7 @@ import { useAppearance, type Accent, type FontSize } from "@/hooks/useAppearance
 import EmotionalFingerprint from "@/components/imotara/EmotionalFingerprint";
 import useFeatureGate from "@/hooks/useFeatureGate";
 import { onLicenseRefresh } from "@/lib/imotara/licenseRefresh";
-import { readGuidance, writeGuidance } from "@/lib/imotara/guidance";
+import { readGuidance, writeGuidance, readVoiceStatusOn, writeVoiceStatus } from "@/lib/imotara/guidance";
 import { readShowConnect, writeShowConnect } from "@/lib/imotara/connectVisibility";
 import { useDonationPresets } from "@/hooks/useDonationPresets";
 import {
@@ -2304,6 +2304,13 @@ export default function SettingsPage() {
         setShowGuidance(val);
         writeGuidance(val);
     }
+    // Owner 18 Dec 2026: the status capsule above the mic ("Hide forever" in its ⋮ menu turns this off)
+    const [showVoiceStatus, setShowVoiceStatus] = useState(true);
+    useEffect(() => { setShowVoiceStatus(readVoiceStatusOn()); }, []);
+    function handleShowVoiceStatusToggle(val: boolean) {
+        setShowVoiceStatus(val);
+        writeVoiceStatus(val);
+    }
 
     // ─── #108: Show Connect in the menu (owner 22 Nov 2026: OFF by default) ──
     const [showConnectTab, setShowConnectTab] = useState(false);
@@ -4463,11 +4470,24 @@ export default function SettingsPage() {
                         </button>
                     </div>
 
-                    {/* Owner 18 Dec 2026: the voice guide lines in the chat (the status strip itself always shows) */}
+                    {/* Owner 18 Dec 2026: the status capsule above the mic */}
+                    <div className="mt-2 flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
+                        <div>
+                            <p className="text-xs font-medium text-zinc-200">Show voice status</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">The card above the mic that shows what Imotara is doing (listening, writing, speaking…). When it is off, a short line under the mic shows it instead.</p>
+                        </div>
+                        <button type="button" role="switch" aria-checked={showVoiceStatus} aria-label="Show voice status"
+                            onClick={() => handleShowVoiceStatusToggle(!showVoiceStatus)}
+                            className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${showVoiceStatus ? "bg-sky-500" : "bg-zinc-600"}`}>
+                            <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${showVoiceStatus ? "translate-x-4" : "translate-x-0"}`} />
+                        </button>
+                    </div>
+
+                    {/* Owner 18 Dec 2026: the voice guide lines in the chat */}
                     <div className="mt-2 flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                         <div>
                             <p className="text-xs font-medium text-zinc-200">Show guidance</p>
-                            <p className="mt-0.5 text-[11px] text-zinc-500">Short tips under the voice status in the chat (speak now, pause and I&apos;ll answer…). On for your first 3 days.</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">Short tips in the voice status card (speak now, pause and I&apos;ll answer…). On for your first 3 days.</p>
                         </div>
                         <button type="button" role="switch" aria-checked={showGuidance} aria-label="Show guidance"
                             onClick={() => handleShowGuidanceToggle(!showGuidance)}

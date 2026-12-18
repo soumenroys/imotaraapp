@@ -180,7 +180,8 @@ describe("wiring in the chat page", () => {
     // "Speaking…" only once sound really plays — all three playback paths report it
     expect((CODE.match(/audio\.onplaying = noteAutoSpeechSound;/g) ?? []).length).toBe(2);
     expect(CODE).toContain("utt.onstart = noteAutoSpeechSound;");
-    expect(CODE).toContain('aria-live="polite">{voiceStatus}</span>');
+    // Owner 18 Dec 2026: shown when the status capsule above the mic is hidden (no repeat while it shows)
+    expect(CODE).toContain('{!voiceStripShown && <span className="mt-1 text-[11px] text-zinc-300" aria-live="polite" data-testid="voice-mic-status">{voiceStatus}</span>}');
     expect(CODE).toContain("{voicePanelShown && isListening && voiceLiveText && (");
   });
 });

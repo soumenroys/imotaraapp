@@ -95,9 +95,10 @@ import { emailInviteOfferable } from "@/lib/imotara/checkInEmailStrings";
 import { isUnder18 } from "@/lib/checkinEmail/rules";
 import { isRtlLang } from "@/lib/lang/rtlLangs";
 import VoiceStatusStrip, { voicePhaseOf } from "@/components/imotara/VoiceStatusStrip";
+import { isPastFirstDay, sideCapsuleFor } from "@/lib/imotara/sideCapsules";
 import { AUTO_MIC_PARAM, TERMS_ACCEPTED_EVENT, autoMicStep, dropAutoMicParam, readHasBeenActive, readTermsAccepted } from "@/lib/imotara/autoMic";
 import { getVoiceStatusStrings } from "@/lib/imotara/voiceStatusStrings";
-import { readGuidance, writeGuidance, GUIDANCE_EVENT } from "@/lib/imotara/guidance";
+import { readGuidance, writeGuidance, GUIDANCE_EVENT, readVoiceStatusOn, writeVoiceStatus, VOICE_STATUS_EVENT } from "@/lib/imotara/guidance";
 import { getVoiceFirstStrings, initialInputMode, INPUT_MODE_KEY, VOICE_READ_ALOUD_KEY, voiceReadAloudOn, type InputMode, VOICE_LANG_ASKED_KEY, LANG_NATIVE_NAMES, needsVoiceLangChoice } from "@/lib/imotara/voiceFirstStrings";
 import { alreadySubscribed, pushPossible } from "@/lib/imotara/enableDailyCheckIn";
 import { existingGuestChatToken, signedInCookiePresent } from "@/lib/imotara/guestChatIdentity";
@@ -2520,10 +2521,25 @@ export default function ChatPage() {
     if (milestoneLoop && milestoneShow) return "milestoneLoop";
     if (weeklyRecap && !weeklyRecapDismissed && weeklyRecapSettingEnabled) return "weeklyRecap";
     if (collectivePulse && !pulseDismissed && collectivePulseShow) return "collectivePulse";
-    const userMsgCount = activeThread?.messages.filter((m) => m.role === "user").length ?? 0;
-    if (!growNudgeDismissed && userMsgCount >= 3 && !analyzing) return "growNudge";
+    // Owner 18 Dec 2026: the Grow nudge moved to the left panel — see sideCapsule.
     return null;
   }, [showReturnGreeting, returnGreetingShow, showDailyCheckin, dailyCheckinShow, showTrialBanner, license.expiresAt, sessionGreeting, milestoneLoop, milestoneShow, weeklyRecap, weeklyRecapDismissed, weeklyRecapSettingEnabled, collectivePulse, pulseDismissed, collectivePulseShow, growNudgeDismissed, activeThread?.messages, analyzing, differentTip, differentTipClosed, crisisCard]);
+
+  // 🔑 Owner 18 Dec 2026: "Tone Reflection" and "Grow" came too soon and opened right where the replies and the
+  // typing are — cluttered, irritating. Now: ⛔ never on the person's first day, and they open SMALL at the top of
+  // the left panel (not shown on phones, where that panel is hidden). ⇒ lib/imotara/sideCapsules.ts
+  const [pastFirstDay, setPastFirstDay] = useState(false);
+  useEffect(() => {
+    if (!mounted) return;
+    try { setPastFirstDay(isPastFirstDay(firstVisitDay(), localDay(Date.now()))); } catch { /* unknown ⇒ first day */ }
+  }, [mounted]);
+  const sideCapsule = useMemo(() => sideCapsuleFor({
+    pastFirstDay,
+    userMsgCount: activeThread?.messages.filter((m) => m.role === "user").length ?? 0,
+    analyzing,
+    toneOn: toneReflectionShow && !sessionToneCardDismissed && Boolean(analysis?.summary?.headline),
+    growOn: !growNudgeDismissed,
+  }), [pastFirstDay, activeThread?.messages, analyzing, toneReflectionShow, sessionToneCardDismissed, analysis?.summary?.headline, growNudgeDismissed]);
 
   // #196 "Share Imotara" (owner, 1 Dec 2026: ① ❤️ or ② thank-you, whichever first) ⇒ lib/growth/shareImotara.
   // Under the NEWEST reply only, from THIS visit; ⛔ crisis anywhere in the conversation, first day, beside another
@@ -2611,11 +2627,8 @@ export default function ChatPage() {
    * session-scoped, so it lapses rather than queues.
    */
   const activeCard = useMemo((): "toneReflection" | "moodGlimpse" | "openLoop" | "companionInsight" | "discovery" | null => {
-    const userMsgCount = activeThread?.messages.filter((m) => m.role === "user").length ?? 0;
-
     // Time-sensitive: about what was just said, or a thread left hanging.
-    if (!analyzing && !sessionToneCardDismissed && toneReflectionShow
-        && analysis?.summary?.headline && userMsgCount >= 3) return "toneReflection";
+    // Owner 18 Dec 2026: Tone Reflection no longer opens in the chat column — see sideCapsule (left panel).
     if (moodGlimpseEnabled && !moodGlimpseDismissedSession && latestMoodHint) return "moodGlimpse";
     if (activeOpenLoop) return "openLoop";
 
@@ -2623,8 +2636,7 @@ export default function ChatPage() {
     if (companionInsight) return "companionInsight";
     if (discoveryCard) return "discovery";
     return null;
-  }, [analyzing, sessionToneCardDismissed, toneReflectionShow, analysis?.summary?.headline,
-      activeThread?.messages, moodGlimpseEnabled, moodGlimpseDismissedSession, latestMoodHint,
+  }, [moodGlimpseEnabled, moodGlimpseDismissedSession, latestMoodHint,
       activeOpenLoop, companionInsight, discoveryCard]);
 
   // analysis side-effect (AnalysisResult stays on analysis pipeline)
@@ -3827,7 +3839,16 @@ export default function ChatPage() {
     window.addEventListener(GUIDANCE_EVENT, on);
     return () => window.removeEventListener(GUIDANCE_EVENT, on);
   }, []);
-  const voiceStripShown = mounted && speechSupported && inputMode === "voice" && (voicePanelShown || isListening || analyzing || voiceMicShut || voiceSpeaking);
+  // Owner 18 Dec 2026: the strip's ⋮ menu — hide for this visit, or for good (Settings → "Show voice status").
+  const [voiceStatusOn, setVoiceStatusOn] = useState(true);
+  const [voiceStatusHiddenNow, setVoiceStatusHiddenNow] = useState(false);
+  useEffect(() => {
+    setVoiceStatusOn(readVoiceStatusOn());
+    const on = (e: Event) => setVoiceStatusOn(Boolean((e as CustomEvent).detail));
+    window.addEventListener(VOICE_STATUS_EVENT, on);
+    return () => window.removeEventListener(VOICE_STATUS_EVENT, on);
+  }, []);
+  const voiceStripShown = voiceStatusOn && !voiceStatusHiddenNow && mounted && speechSupported && inputMode === "voice" && (voicePanelShown || isListening || analyzing || voiceMicShut || voiceSpeaking);
   const toggleVoiceRef = useRef<() => void>(() => {});
   useEffect(() => { toggleVoiceRef.current = toggleVoice; });
   useEffect(() => {
@@ -4506,6 +4527,76 @@ export default function ChatPage() {
               <Plus className="h-4 w-4" /> New
             </button>
           </div>
+
+          {/* L-2 Tone Reflection — owner 18 Dec 2026: small, in the left panel, not on day one */}
+          {sideCapsule === "toneReflection" && analysis?.summary?.headline && (() => {
+              const EMOTION_EMOJI_MAP: Record<string, string> = {
+                joy: "😄", happiness: "😄", gratitude: "🙏", hopeful: "💚",
+                sadness: "💙", sad: "💙", grief: "💜", loss: "💜",
+                anxiety: "😰", anxious: "😰", stressed: "💛", stress: "💛",
+                anger: "❤️", angry: "❤️", fear: "😨", confused: "🟣",
+                lonely: "🫂", surprise: "✨", disgust: "😶", neutral: "💭",
+              };
+              const dominant = analysis.snapshot?.dominant ?? "neutral";
+              const emoji = EMOTION_EMOJI_MAP[dominant] ?? "💭";
+              const emotionLabel = dominant.charAt(0).toUpperCase() + dominant.slice(1);
+              return (
+                <div {...capsuleHold("toneReflection")} data-testid="side-capsule-tone" className="animate-fade-in rounded-2xl border border-indigo-400/20 bg-gradient-to-br from-indigo-500/10 via-sky-500/7 to-emerald-500/7 px-3 py-2">
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-[10px] font-semibold uppercase tracking-widest text-indigo-400/70">
+                      Tone Reflection
+                    </p>
+                    <div className="relative">
+                      <button type="button" onClick={(e) => { e.stopPropagation(); setOpenCapsuleMenu(p => p === "toneReflection" ? null : "toneReflection"); }} className="text-zinc-600 hover:text-zinc-400 transition p-0.5" aria-label="More options">
+                        <MoreVertical className="h-3.5 w-3.5" />
+                      </button>
+                      {openCapsuleMenu === "toneReflection" && (
+                        <div className="absolute end-0 top-full z-50 mt-1 min-w-[150px] rounded-xl border border-white/10 bg-zinc-900 py-1 shadow-xl im-dropdown-menu" onClick={(e) => e.stopPropagation()}>
+                          <button type="button" onClick={() => { setToneReflectionShow(false); try { localStorage.setItem("imotara.tone.reflection.show.v1", "0"); } catch {} setOpenCapsuleMenu(null); }} className="w-full px-3 py-2 text-start text-xs text-rose-400 hover:bg-white/5 transition">Dismiss forever</button>
+                          <button type="button" onClick={() => { setSessionToneCardDismissed(true); setOpenCapsuleMenu(null); }} className="w-full px-3 py-2 text-start text-xs text-zinc-300 hover:bg-white/5 transition">Dismiss for now</button>
+                          <button type="button" onClick={() => setOpenCapsuleMenu(null)} className="w-full px-3 py-2 text-start text-xs text-zinc-400 hover:bg-white/5 transition">Cancel</button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 mb-1.5">
+                    <span className="text-base">{emoji}</span>
+                    <span className="text-[11px] font-medium text-indigo-300">{emotionLabel}</span>
+                  </div>
+                  <p className="text-[11px] text-zinc-300 leading-snug line-clamp-3">{moodPill.headline}</p>
+                  <div className="mt-2 flex items-center gap-3">
+                    <a href="/grow" className="text-[11px] text-indigo-400/80 underline underline-offset-2 hover:text-indigo-300 transition">
+                      Reflect on this →
+                    </a>
+                  </div>
+                </div>
+              );
+            })()
+          }
+
+          {/* #8 Grow nudge — owner 18 Dec 2026: small, in the left panel, not on day one */}
+          {sideCapsule === "growNudge" && (
+            <div {...capsuleHold("growNudge")} data-testid="side-capsule-grow" className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-400/15 bg-emerald-500/8 px-3 py-2 text-[11px] leading-snug text-emerald-300">
+              <span>You&apos;ve been opening up — would a short reflection help?</span>
+              <div className="flex shrink-0 items-center gap-2">
+                <a href="/grow" className="font-semibold underline underline-offset-2 hover:text-emerald-200 transition">
+                  Grow →
+                </a>
+                <div className="relative">
+                  <button type="button" onClick={(e) => { e.stopPropagation(); setOpenCapsuleMenu(p => p === "growNudge" ? null : "growNudge"); }} className="opacity-50 hover:opacity-100 transition" aria-label="More options">
+                    <MoreVertical className="h-3.5 w-3.5" />
+                  </button>
+                  {openCapsuleMenu === "growNudge" && (
+                    <div className="absolute end-0 top-full z-50 mt-1 min-w-[150px] rounded-xl border border-white/10 bg-zinc-900 py-1 shadow-xl im-dropdown-menu" onClick={(e) => e.stopPropagation()}>
+                      <button type="button" onClick={() => { setGrowNudgeDismissed(true); try { localStorage.setItem("imotara.grow.nudge.perm.v1", "1"); } catch {} setOpenCapsuleMenu(null); }} className="w-full px-3 py-2 text-start text-xs text-rose-400 hover:bg-white/5 transition">Dismiss forever</button>
+                      <button type="button" onClick={() => { setGrowNudgeDismissed(true); setOpenCapsuleMenu(null); }} className="w-full px-3 py-2 text-start text-xs text-zinc-300 hover:bg-white/5 transition">Dismiss for now</button>
+                      <button type="button" onClick={() => setOpenCapsuleMenu(null)} className="w-full px-3 py-2 text-start text-xs text-zinc-400 hover:bg-white/5 transition">Cancel</button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* User avatar card — top of sidebar */}
           {mounted && userAvatarData && (
@@ -5565,62 +5656,6 @@ export default function ChatPage() {
           </div>
           </div>{/* end emotion-ambient wrapper */}
 
-          {/* L-2: Post-session tone reflection card — shown when ≥3 user messages + analysis ready */}
-          {activeCard === "toneReflection" && analysis?.summary?.headline && (() => {
-              const EMOTION_EMOJI_MAP: Record<string, string> = {
-                joy: "😄", happiness: "😄", gratitude: "🙏", hopeful: "💚",
-                sadness: "💙", sad: "💙", grief: "💜", loss: "💜",
-                anxiety: "😰", anxious: "😰", stressed: "💛", stress: "💛",
-                anger: "❤️", angry: "❤️", fear: "😨", confused: "🟣",
-                lonely: "🫂", surprise: "✨", disgust: "😶", neutral: "💭",
-              };
-              const dominant = analysis.snapshot?.dominant ?? "neutral";
-              const emoji = EMOTION_EMOJI_MAP[dominant] ?? "💭";
-              const emotionLabel = dominant.charAt(0).toUpperCase() + dominant.slice(1);
-              const reflectionSeed = analysis.reflectionSeedCard?.prompts?.[0] ?? analysis.reflections?.[0]?.text ?? null;
-              return (
-                <div {...capsuleHold("toneReflection")} className="mx-auto mb-1 max-w-3xl animate-fade-in rounded-2xl border border-indigo-400/20 bg-gradient-to-br from-indigo-500/10 via-sky-500/7 to-emerald-500/7 px-4 py-3">
-                  <div className="flex items-center justify-between mb-2">
-                    <p className="text-[10px] font-semibold uppercase tracking-widest text-indigo-400/70">
-                      Tone Reflection
-                    </p>
-                    <div className="relative">
-                      <button type="button" onClick={(e) => { e.stopPropagation(); setOpenCapsuleMenu(p => p === "toneReflection" ? null : "toneReflection"); }} className="text-zinc-600 hover:text-zinc-400 transition p-0.5" aria-label="More options">
-                        <MoreVertical className="h-3.5 w-3.5" />
-                      </button>
-                      {openCapsuleMenu === "toneReflection" && (
-                        <div className="absolute end-0 top-full z-50 mt-1 min-w-[150px] rounded-xl border border-white/10 bg-zinc-900 py-1 shadow-xl im-dropdown-menu" onClick={(e) => e.stopPropagation()}>
-                          <button type="button" onClick={() => { setToneReflectionShow(false); try { localStorage.setItem("imotara.tone.reflection.show.v1", "0"); } catch {} setOpenCapsuleMenu(null); }} className="w-full px-3 py-2 text-start text-xs text-rose-400 hover:bg-white/5 transition">Dismiss forever</button>
-                          <button type="button" onClick={() => { setSessionToneCardDismissed(true); setOpenCapsuleMenu(null); }} className="w-full px-3 py-2 text-start text-xs text-zinc-300 hover:bg-white/5 transition">Dismiss for now</button>
-                          <button type="button" onClick={() => setOpenCapsuleMenu(null)} className="w-full px-3 py-2 text-start text-xs text-zinc-400 hover:bg-white/5 transition">Cancel</button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <span className="text-base">{emoji}</span>
-                    <span className="text-[11px] font-medium text-indigo-300">{emotionLabel}</span>
-                  </div>
-                  <p className="text-xs text-zinc-300 leading-relaxed">{moodPill.headline}</p>
-                  {analysis.summary.details && (
-                    <p className="mt-0.5 text-[11px] text-zinc-500">{analysis.summary.details}</p>
-                  )}
-                  {reflectionSeed && (
-                    <p className="mt-2 text-[11px] text-indigo-300/80 italic border-s-2 border-indigo-400/30 ps-2">{reflectionSeed}</p>
-                  )}
-                  <div className="mt-2 flex items-center gap-3">
-                    <a href="/grow" className="text-[11px] text-indigo-400/80 underline underline-offset-2 hover:text-indigo-300 transition">
-                      Reflect on this →
-                    </a>
-                    <a href="/history" className="text-[11px] text-zinc-500 hover:text-zinc-300 transition underline underline-offset-2">
-                      View history →
-                    </a>
-                  </div>
-                </div>
-              );
-            })()
-          }
-
           {/* Mood glimpse — local emotion hint from latest user message */}
           {activeCard === "moodGlimpse" && latestMoodHint && (
             <div {...capsuleHold("moodGlimpse")} className="mx-auto mb-1 max-w-3xl rounded-2xl border border-white/10 bg-white/5 px-4 py-2.5 backdrop-blur-md">
@@ -5659,30 +5694,6 @@ export default function ChatPage() {
                     <div className="absolute end-0 top-full z-50 mt-1 min-w-[150px] rounded-xl border border-white/10 bg-zinc-900 py-1 shadow-xl im-dropdown-menu" onClick={(e) => e.stopPropagation()}>
                       <button type="button" onClick={() => { setWeeklyRecapSettingEnabled(false); try { localStorage.setItem("imotara.weekly.recap.enabled.v1", "0"); } catch {} setOpenCapsuleMenu(null); }} className="w-full px-3 py-2 text-start text-xs text-rose-400 hover:bg-white/5 transition">Dismiss forever</button>
                       <button type="button" onClick={() => { setWeeklyRecapDismissed(true); setOpenCapsuleMenu(null); }} className="w-full px-3 py-2 text-start text-xs text-zinc-300 hover:bg-white/5 transition">Dismiss for now</button>
-                      <button type="button" onClick={() => setOpenCapsuleMenu(null)} className="w-full px-3 py-2 text-start text-xs text-zinc-400 hover:bg-white/5 transition">Cancel</button>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* #8: Reflection bridge — nudge to Grow after 3+ user messages */}
-          {activeTier2Banner === "growNudge" && (
-            <div {...capsuleHold("growNudge")} className="mx-auto mb-1 flex max-w-3xl items-center justify-between gap-3 rounded-2xl border border-emerald-400/15 bg-emerald-500/8 px-4 py-2 text-xs text-emerald-300">
-              <span>You&apos;ve been opening up — would a short reflection help?</span>
-              <div className="flex shrink-0 items-center gap-2">
-                <a href="/grow" className="font-semibold underline underline-offset-2 hover:text-emerald-200 transition">
-                  Grow →
-                </a>
-                <div className="relative">
-                  <button type="button" onClick={(e) => { e.stopPropagation(); setOpenCapsuleMenu(p => p === "growNudge" ? null : "growNudge"); }} className="opacity-50 hover:opacity-100 transition" aria-label="More options">
-                    <MoreVertical className="h-3.5 w-3.5" />
-                  </button>
-                  {openCapsuleMenu === "growNudge" && (
-                    <div className="absolute end-0 top-full z-50 mt-1 min-w-[150px] rounded-xl border border-white/10 bg-zinc-900 py-1 shadow-xl im-dropdown-menu" onClick={(e) => e.stopPropagation()}>
-                      <button type="button" onClick={() => { setGrowNudgeDismissed(true); try { localStorage.setItem("imotara.grow.nudge.perm.v1", "1"); } catch {} setOpenCapsuleMenu(null); }} className="w-full px-3 py-2 text-start text-xs text-rose-400 hover:bg-white/5 transition">Dismiss forever</button>
-                      <button type="button" onClick={() => { setGrowNudgeDismissed(true); setOpenCapsuleMenu(null); }} className="w-full px-3 py-2 text-start text-xs text-zinc-300 hover:bg-white/5 transition">Dismiss for now</button>
                       <button type="button" onClick={() => setOpenCapsuleMenu(null)} className="w-full px-3 py-2 text-start text-xs text-zinc-400 hover:bg-white/5 transition">Cancel</button>
                     </div>
                   )}
@@ -6054,6 +6065,8 @@ export default function ChatPage() {
                   strings={voiceStatusUi}
                   showGuide={voiceGuideOn || micNudge}
                   onHideGuide={() => { writeGuidance(false); setVoiceGuideOn(false); }}
+                  onHideForNow={() => setVoiceStatusHiddenNow(true)}
+                  onHideForever={() => { writeVoiceStatus(false); setVoiceStatusOn(false); }}
                   rtl={isRtlLang(voiceStatusLang)}
                 />
               )}
@@ -6086,7 +6099,9 @@ export default function ChatPage() {
                     >
                       {isListening ? <MicOff className="h-6 w-6" /> : <Mic className="h-6 w-6" />}
                     </button>
-                    <span className="mt-1 text-[11px] text-zinc-300" aria-live="polite">{voiceStatus}</span>
+                    {/* Owner 18 Dec 2026: while the status capsule above is showing, this line would only repeat it —
+                        it comes back when the person hides the capsule. */}
+                    {!voiceStripShown && <span className="mt-1 text-[11px] text-zinc-300" aria-live="polite" data-testid="voice-mic-status">{voiceStatus}</span>}
                   </div>
                   <button
                     type="button"

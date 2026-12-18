@@ -13,7 +13,9 @@ import path from "path";
 
 const SRC = fs.readFileSync(path.join(process.cwd(), "src/app/chat/page.tsx"), "utf8");
 
-const CARDS = ["toneReflection", "moodGlimpse", "openLoop", "companionInsight", "discovery"];
+// Owner 18 Dec 2026: Tone Reflection left the chat column — it is arbitrated with the Grow nudge in the LEFT PANEL
+// (sideCapsule, lib/imotara/sideCapsules.ts), never on the first day.
+const CARDS = ["moodGlimpse", "openLoop", "companionInsight", "discovery"];
 
 describe("every card goes through the arbiter", () => {
   it("the arbiter exists", () => {
@@ -49,7 +51,9 @@ describe("priority order is time-sensitive before evergreen", () => {
 
   it("orders the returns as agreed with the owner", () => {
     const order = [...body.matchAll(/return "(\w+)"/g)].map((m) => m[1]);
-    expect(order).toEqual(["toneReflection", "moodGlimpse", "openLoop", "companionInsight", "discovery"]);
+    expect(order).toEqual(["moodGlimpse", "openLoop", "companionInsight", "discovery"]);
+    expect(SRC).toMatch(/\{sideCapsule === "toneReflection"/);
+    expect(SRC).toMatch(/\{sideCapsule === "growNudge"/);
   });
 });
 

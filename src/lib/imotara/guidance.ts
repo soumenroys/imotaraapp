@@ -38,7 +38,7 @@ export function readGuidance(nowMs: number = Date.now()): boolean {
     }
 }
 
-/** The Settings switch / the ✕ on the strip. */
+/** The Settings switch / "Hide tips" in the strip's ⋮ menu. */
 export function writeGuidance(on: boolean): void {
     try {
         window.localStorage.setItem(GUIDANCE_PREF_KEY, on ? "1" : "0");
@@ -50,4 +50,18 @@ export function writeGuidance(on: boolean): void {
     } catch {
         /* ignore */
     }
+}
+
+// Owner 18 Dec 2026: the strip's ⋮ menu (same as the other capsules) can hide the STATUS itself — for this visit,
+// or for good. "For good" is undone by Settings → Appearance → "Show voice status". Default: shown.
+export const VOICE_STATUS_PREF_KEY = "imotara.showVoiceStatus.v1"; // "0" = hidden for good · anything else = shown
+export const VOICE_STATUS_EVENT = "imotara:show-voice-status-changed";
+
+export function readVoiceStatusOn(): boolean {
+    try { return window.localStorage.getItem(VOICE_STATUS_PREF_KEY) !== "0"; } catch { return true; }
+}
+
+export function writeVoiceStatus(on: boolean): void {
+    try { window.localStorage.setItem(VOICE_STATUS_PREF_KEY, on ? "1" : "0"); } catch { /* blocked */ }
+    try { window.dispatchEvent(new CustomEvent(VOICE_STATUS_EVENT, { detail: on })); } catch { /* ignore */ }
 }

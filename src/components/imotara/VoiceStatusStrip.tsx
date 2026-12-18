@@ -2,8 +2,11 @@
 // Owner 18 Dec 2026: "the tiny 'Thinking…' under the mic goes unnoticed — show, with a little picture, what
 // Imotara is doing right now (listening, writing, about to speak, speaking, your turn), in the person's
 // language, so they always know what to do." The strip is always there in a voice conversation; the guide
-// line under it only in the first days (guidance.ts) and it has a ✕.
-import { Mic, Volume2, X } from "lucide-react";
+// line under it only in the first days (guidance.ts).
+// Owner 18 Dec 2026 (Preview 23): no ✕ (closed by mistake) — the same ⋮ menu as the other capsules: Hide tips ·
+// Hide for now · Hide forever · Cancel.
+import { useState } from "react";
+import { Mic, MoreVertical, Volume2 } from "lucide-react";
 import type { VoiceStatusStrings } from "@/lib/imotara/voiceStatusStrings";
 
 export type VoicePhase = "yourTurn" | "listening" | "heard" | "writing" | "aboutToSpeak" | "speaking";
@@ -80,10 +83,15 @@ export default function VoiceStatusStrip(props: {
     strings: VoiceStatusStrings;
     showGuide: boolean;
     onHideGuide: () => void;
+    onHideForNow: () => void;
+    onHideForever: () => void;
     rtl?: boolean;
 }) {
-    const { phase, strings, showGuide, onHideGuide, rtl } = props;
+    const { phase, strings, showGuide, onHideGuide, onHideForNow, onHideForever, rtl } = props;
+    const [menuOpen, setMenuOpen] = useState(false);
     const guide = strings[GUIDE[phase]];
+    const item = "w-full px-3 py-2 text-start text-xs hover:bg-white/5 transition";
+    const pick = (fn: () => void) => () => { setMenuOpen(false); fn(); };
     return (
         <div
             className="mx-auto mb-2 flex w-full max-w-md items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2"
@@ -96,17 +104,27 @@ export default function VoiceStatusStrip(props: {
                 <p className="text-sm font-medium text-zinc-100">{strings[phase]}</p>
                 {showGuide && <p className="mt-0.5 text-xs text-zinc-400">{guide}</p>}
             </div>
-            {showGuide && (
+            <div className="relative shrink-0 self-start">
                 <button
                     type="button"
-                    onClick={onHideGuide}
-                    aria-label={strings.hideTips}
-                    title={strings.hideTips}
-                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-zinc-500 hover:bg-white/10 hover:text-zinc-300"
+                    onClick={(e) => { e.stopPropagation(); setMenuOpen((o) => !o); }}
+                    aria-label={strings.moreOptions}
+                    aria-expanded={menuOpen}
+                    title={strings.moreOptions}
+                    data-testid="voice-status-menu"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-full text-zinc-500 hover:bg-white/10 hover:text-zinc-300"
                 >
-                    <X className="h-3.5 w-3.5" />
+                    <MoreVertical className="h-3.5 w-3.5" />
                 </button>
-            )}
+                {menuOpen && (
+                    <div className="absolute end-0 top-full z-50 mt-1 min-w-[170px] rounded-xl border border-white/10 bg-zinc-900 py-1 shadow-xl im-dropdown-menu" onClick={(e) => e.stopPropagation()}>
+                        {showGuide && <button type="button" onClick={pick(onHideGuide)} className={`${item} text-zinc-300`}>{strings.hideTips}</button>}
+                        <button type="button" onClick={pick(onHideForNow)} className={`${item} text-zinc-300`}>{strings.hideForNow}</button>
+                        <button type="button" onClick={pick(onHideForever)} className={`${item} text-rose-400`}>{strings.hideForever}</button>
+                        <button type="button" onClick={() => setMenuOpen(false)} className={`${item} text-zinc-400`}>{strings.cancel}</button>
+                    </div>
+                )}
+            </div>
         </div>
     );
 }

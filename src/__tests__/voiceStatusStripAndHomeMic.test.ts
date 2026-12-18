@@ -13,7 +13,7 @@ import { LANDING_VOICE_URL } from "@/components/imotara/FirstMessageBox";
 const src = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 
 const LANGS = ["en", "hi", "bn", "mr", "ta", "te", "gu", "kn", "ml", "pa", "or", "ur", "ar", "zh", "ja", "es", "pt", "fr", "de", "ru", "he", "id"];
-const KEYS: (keyof VoiceStatusStrings)[] = ["yourTurn", "listening", "heard", "writing", "aboutToSpeak", "speaking", "gYourTurn", "gListening", "gHeard", "gWriting", "gAboutToSpeak", "gSpeaking", "hideTips"];
+const KEYS: (keyof VoiceStatusStrings)[] = ["yourTurn", "listening", "heard", "writing", "aboutToSpeak", "speaking", "gYourTurn", "gListening", "gHeard", "gWriting", "gAboutToSpeak", "gSpeaking", "hideTips", "hideForNow", "hideForever", "cancel", "moreOptions"];
 // Each language's own script (Latin languages: just not empty and not the English line).
 const SCRIPT: Record<string, RegExp> = {
     hi: /\p{Script=Devanagari}/u, mr: /\p{Script=Devanagari}/u, bn: /\p{Script=Bengali}/u, ta: /\p{Script=Tamil}/u,
@@ -137,5 +137,49 @@ describe("home Speak ⇒ the chat is already listening", () => {
     });
     it("only once: the marker leaves the address so a reload does not reopen the mic", () => {
         expect(src("src/app/chat/page.tsx")).toMatch(/autoMicRef\.current = true; dropAutoMicParam\(\);/);
+    });
+});
+
+// Owner 18 Dec 2026 (Preview 23 review): no ✕ on the status capsule — the ⋮ menu like the other capsules; the small
+// line under the mic only when the capsule is hidden; Tone Reflection / Grow not on day one, and in the left panel.
+import { isPastFirstDay, sideCapsuleFor } from "@/lib/imotara/sideCapsules";
+describe("status capsule: ⋮ menu, no repeat under the mic", () => {
+    const strip = src("src/components/imotara/VoiceStatusStrip.tsx");
+    const page = src("src/app/chat/page.tsx");
+    it("no ✕ — a ⋮ menu: Hide tips (while tips show) · Hide for now · Hide forever · Cancel, in the person's language", () => {
+        expect(strip).not.toMatch(/\bX\b.*from "lucide-react"|<X /);
+        expect(strip).toMatch(/MoreVertical/);
+        for (const k of ["hideTips", "hideForNow", "hideForever", "cancel", "moreOptions"]) expect(strip).toContain(`strings.${k}`);
+    });
+    it("the small status under the mic shows only when the capsule is hidden", () => {
+        expect(page).toMatch(/\{!voiceStripShown && <span[^>]*data-testid="voice-mic-status">\{voiceStatus\}<\/span>\}/);
+        expect(page).toMatch(/const voiceStripShown = voiceStatusOn && !voiceStatusHiddenNow && /);
+    });
+    it("Settings can bring the capsule back after 'Hide forever'", () => {
+        expect(src("src/app/settings/page.tsx")).toMatch(/Show voice status/);
+    });
+});
+describe("Tone Reflection and Grow: not on day one, small in the left panel", () => {
+    const base = { pastFirstDay: true, userMsgCount: 3, analyzing: false, toneOn: true, growOn: true };
+    it("never on the first day (or when the first day is unknown)", () => {
+        expect(isPastFirstDay(null, "2026-12-18")).toBe(false);
+        expect(isPastFirstDay("2026-12-18", "2026-12-18")).toBe(false);
+        expect(isPastFirstDay("2026-12-17", "2026-12-18")).toBe(true);
+        expect(sideCapsuleFor({ ...base, pastFirstDay: false })).toBeNull();
+    });
+    it("after 3 messages, not while a reply is being written; Tone Reflection first, then Grow", () => {
+        expect(sideCapsuleFor({ ...base, userMsgCount: 2 })).toBeNull();
+        expect(sideCapsuleFor({ ...base, analyzing: true })).toBeNull();
+        expect(sideCapsuleFor(base)).toBe("toneReflection");
+        expect(sideCapsuleFor({ ...base, toneOn: false })).toBe("growNudge");
+        expect(sideCapsuleFor({ ...base, toneOn: false, growOn: false })).toBeNull();
+    });
+    it("rendered inside the left panel, not in the chat column", () => {
+        const page = src("src/app/chat/page.tsx");
+        const aside = page.slice(page.indexOf("<aside"), page.indexOf("</aside>"));
+        expect(aside).toContain('data-testid="side-capsule-tone"');
+        expect(aside).toContain('data-testid="side-capsule-grow"');
+        expect(page.split('data-testid="side-capsule-tone"').length).toBe(2);
+        expect(page).not.toMatch(/activeCard === "toneReflection"|activeTier2Banner === "growNudge"/);
     });
 });

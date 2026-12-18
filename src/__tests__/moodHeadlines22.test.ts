@@ -64,7 +64,7 @@ describe("#220 wiring", () => {
     const p = read("src/app/chat/page.tsx");
     expect(p).toContain("<span className=\"w-full truncate text-center\">{moodPill.headline}</span>");
     expect(p).toContain("{moodPill.none}");
-    expect(p).toContain("leading-relaxed\">{moodPill.headline}</p>");
+    expect(p).toContain("line-clamp-3\">{moodPill.headline}</p>"); // tone card, small in the left panel (owner 18 Dec 2026)
     expect(p).not.toMatch(/>\s*No analysis yet\s*</);
   });
 });

@@ -158,6 +158,17 @@ describe("the instruction", () => {
         expect(sys).toMatch(/more casual/);
         expect(sys).not.toMatch(/colloquial and dialect forms are CORRECT/);
     });
+    it("checks the WHOLE sentence: verb endings fit person, tense and negation (owner 18 Dec: 'বলোনি' heard as 'বলোনে', first repaired to 'বলো না')", () => {
+        const sys = buildTidyMessages("x y z", "bn", null)[0].content;
+        expect(sys).toMatch(/read the WHOLE sentence as a native speaker/);
+        expect(sys).toMatch(/who is doing it, when it happens and whether it is negative/);
+        expect(sys).toMatch(/never turn a statement into a request/);
+        expect(sys).toMatch(/real regional or casual form that people actually say is NOT a mistake/);
+        // general rule, no language's words hard-coded
+        expect(sys).not.toMatch(/[\u0980-\u09FF]/u);
+        // the sentence check comes BEFORE the freeze rule, which still has the last word on everything else
+        expect(sys.indexOf("WHOLE sentence")).toBeLessThan(sys.indexOf("Every other word stays EXACTLY"));
+    });
     it("context is labelled do-not-copy and capped at 300 characters", () => {
         const user = buildTidyMessages("x y z", null, "c".repeat(1000))[1].content;
         expect(user).toMatch(/do NOT copy/);

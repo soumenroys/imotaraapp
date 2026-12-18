@@ -62,6 +62,8 @@ export function buildTidyMessages(raw: string, lang: string | null, context: str
         "Rules:",
         `- Keep the same language${name ? ` (${name})` : ""} and the same script exactly as written (romanised stays romanised).`,
         "- Change a word ONLY when it is clearly a mis-hearing or misspelling of the word the person meant (a word that does not exist, or makes no sense, in that place), or when one word was wrongly split or joined.",
+        "- Then read the WHOLE sentence as a native speaker would hear it. Check every verb: its ending must fit who is doing it, when it happens and whether it is negative. A verb form that no speaker would say there is a mis-hearing — replace it with the form that makes the sentence say what the person clearly meant (use the context to decide tense and meaning; never turn a statement into a request or the other way round).",
+        "- A real regional or casual form that people actually say is NOT a mistake — keep it as said.",
         "- Every other word stays EXACTLY as said: never make a word more formal, more casual, more standard or more dialectal; never shorten, contract, expand or swap it for a synonym; never add or drop small words or particles.",
         "- Keep the person's tone, slang, informality and any English words they mixed in.",
         "- Do not change punctuation or spacing alone.",

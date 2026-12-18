@@ -95,6 +95,7 @@ import { emailInviteOfferable } from "@/lib/imotara/checkInEmailStrings";
 import { isUnder18 } from "@/lib/checkinEmail/rules";
 import { isRtlLang } from "@/lib/lang/rtlLangs";
 import VoiceStatusStrip, { voicePhaseOf } from "@/components/imotara/VoiceStatusStrip";
+import { AUTO_MIC_PARAM, TERMS_ACCEPTED_EVENT, autoMicStep, dropAutoMicParam, readHasBeenActive, readTermsAccepted } from "@/lib/imotara/autoMic";
 import { getVoiceStatusStrings } from "@/lib/imotara/voiceStatusStrings";
 import { readGuidance, writeGuidance, GUIDANCE_EVENT } from "@/lib/imotara/guidance";
 import { getVoiceFirstStrings, initialInputMode, INPUT_MODE_KEY, VOICE_READ_ALOUD_KEY, voiceReadAloudOn, type InputMode, VOICE_LANG_ASKED_KEY, LANG_NATIVE_NAMES, needsVoiceLangChoice } from "@/lib/imotara/voiceFirstStrings";
@@ -1323,6 +1324,9 @@ export default function ChatPage() {
   // choice is remembered. ⛔ Nothing records until they tap. Replies are read aloud in voice mode
   // unless the speaker switch is off. Hands-free and every other voice setting are unchanged.
   const [inputMode, setInputModeState] = useState<InputMode>("type");
+  // Owner 18 Dec 2026: arriving from the home "Speak" ⇒ start listening without a second tap. ⇒ lib/imotara/autoMic.ts
+  const autoMicRef = useRef(false);
+  const [micNudge, setMicNudge] = useState(false); // could not start by itself ⇒ the mic glows, the status says "tap"
   const inputModeRef = useRef<InputMode>("type");
   const [voiceReadAloud, setVoiceReadAloud] = useState(true);
   const voiceReadAloudRef = useRef(true);
@@ -1332,8 +1336,8 @@ export default function ChatPage() {
       const sr = Boolean((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
       setSpeechSupported(sr);
       // Owner 18 Dec 2026: the home page's "Speak" mic opens /chat?voice=1 — that tap IS the choice of voice.
-      const fromHomeMic = sr && new URLSearchParams(window.location.search).get("voice") === "1";
-      if (fromHomeMic) localStorage.setItem(INPUT_MODE_KEY, "voice");
+      const fromHomeMic = sr && new URLSearchParams(window.location.search).get(AUTO_MIC_PARAM) === "1";
+      if (fromHomeMic) { localStorage.setItem(INPUT_MODE_KEY, "voice"); autoMicRef.current = true; dropAutoMicParam(); }
       const mode = fromHomeMic ? "voice" : initialInputMode({ saved: localStorage.getItem(INPUT_MODE_KEY), speechSupported: sr, lang: getImotaraProfile()?.user?.preferredLang ?? null });
       setInputModeState(mode); inputModeRef.current = mode;
       const ra = voiceReadAloudOn(localStorage.getItem(VOICE_READ_ALOUD_KEY));
@@ -3824,6 +3828,24 @@ export default function ChatPage() {
     return () => window.removeEventListener(GUIDANCE_EVENT, on);
   }, []);
   const voiceStripShown = mounted && speechSupported && inputMode === "voice" && (voicePanelShown || isListening || analyzing || voiceMicShut || voiceSpeaking);
+  const toggleVoiceRef = useRef<() => void>(() => {});
+  useEffect(() => { toggleVoiceRef.current = toggleVoice; });
+  useEffect(() => {
+    if (!mounted || !speechSupported || inputMode !== "voice" || !autoMicRef.current) return;
+    let done = false;
+    const go = (justAccepted: boolean) => {
+      if (done || !autoMicRef.current) return;
+      const step = autoMicStep({ termsAccepted: justAccepted || readTermsAccepted(), hasBeenActive: justAccepted ? true : readHasBeenActive() });
+      if (step === "waitTerms") return; // the terms screen is up: its accept tap starts the mic
+      done = true; autoMicRef.current = false;
+      if (step === "start") toggleVoiceRef.current();
+      else setMicNudge(true);
+    };
+    const onAccepted = () => { window.setTimeout(() => go(true), 250); }; // after the terms screen closes
+    window.addEventListener(TERMS_ACCEPTED_EVENT, onAccepted);
+    const t = window.setTimeout(() => go(false), 400);
+    return () => { window.clearTimeout(t); window.removeEventListener(TERMS_ACCEPTED_EVENT, onAccepted); };
+  }, [mounted, speechSupported, inputMode]);
   const voiceGatherRef = useRef<SentenceGatherer | null>(null);
   if (voiceGatherRef.current === null) {
     voiceGatherRef.current = createSentenceGatherer((text) => {
@@ -4066,6 +4088,7 @@ export default function ChatPage() {
   }
 
   function toggleVoice() {
+    setMicNudge(false); // the person found the mic — stop the glow
     const SpeechRecognition =
       typeof window !== "undefined"
         ? (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition
@@ -6029,7 +6052,7 @@ export default function ChatPage() {
                 <VoiceStatusStrip
                   phase={voicePhase}
                   strings={voiceStatusUi}
-                  showGuide={voiceGuideOn}
+                  showGuide={voiceGuideOn || micNudge}
                   onHideGuide={() => { writeGuidance(false); setVoiceGuideOn(false); }}
                   rtl={isRtlLang(voiceStatusLang)}
                 />
@@ -6058,7 +6081,8 @@ export default function ChatPage() {
                         isListening
                           ? "border-rose-400/60 bg-rose-500/25 text-rose-200 animate-pulse"
                           : "im-cta-bg border-white/20 text-white hover:brightness-110"
-                      }`}
+                      }${micNudge && !isListening ? " ring-4 ring-sky-400/70 motion-safe:animate-pulse" : ""}`}
+                      data-testid="voice-big-mic"
                     >
                       {isListening ? <MicOff className="h-6 w-6" /> : <Mic className="h-6 w-6" />}
                     </button>

@@ -17,6 +17,7 @@
 // rather than a private palette, so it follows the light/dark switch and any
 // future rebrand without being touched.
 
+import { TERMS_ACCEPTED_EVENT } from "@/lib/imotara/autoMic";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getConsentCopy } from "@/lib/legal/consentCopy";
@@ -85,6 +86,8 @@ export default function ConsentGate({ lang, countryCode, onAccepted }: Props) {
             // the durable copy is the server write in onAccepted.
         }
         onAccepted?.(record);
+        // Owner 18 Dec 2026: a chat opened from the home "Speak" waits for this tap to start its mic. ⇒ lib/imotara/autoMic.ts
+        try { window.dispatchEvent(new Event(TERMS_ACCEPTED_EVENT)); } catch { /* old browser */ }
         setShown(false);
         // Let the exit transition finish before unmounting.
         window.setTimeout(() => setNeeded(false), 180);

@@ -104,7 +104,7 @@ describe("wiring", () => {
         expect(LANDING_VOICE_URL).toBe("/chat?voice=1");
         expect(src("src/app/HomeClient.tsx")).toMatch(/<FirstMessageBox from="home"[^>]*\bmic\b/);
         expect(src("src/app/HomeClient.tsx")).toMatch(/readHomeJump\(\)/);
-        expect(src("src/app/chat/page.tsx")).toMatch(/get\("voice"\) === "1"/);
+        expect(src("src/app/chat/page.tsx")).toMatch(/get\(AUTO_MIC_PARAM\) === "1"/);
     });
     it("chat renders the strip; status language = chosen language, else the language they write in, else English", () => {
         const p = src("src/app/chat/page.tsx");
@@ -115,5 +115,27 @@ describe("wiring", () => {
         const s = src("src/app/settings/page.tsx");
         expect(s).toMatch(/writeGuidance\(/);
         expect(s).toMatch(/Show guidance/);
+    });
+});
+
+// Owner 18 Dec 2026 (Preview 22): after "Speak" on the home page the person had to press the mic AGAIN in the chat.
+import { autoMicStep } from "@/lib/imotara/autoMic";
+describe("home Speak ⇒ the chat is already listening", () => {
+    it("starts by itself once the terms are accepted and the person has tapped on the page", () => {
+        expect(autoMicStep({ termsAccepted: true, hasBeenActive: true })).toBe("start");
+        expect(autoMicStep({ termsAccepted: true, hasBeenActive: undefined })).toBe("start"); // browser lacks the flag: try
+    });
+    it("never behind the terms screen — its accept tap starts it", () => {
+        expect(autoMicStep({ termsAccepted: false, hasBeenActive: true })).toBe("waitTerms");
+        expect(src("src/components/legal/ConsentGate.tsx")).toMatch(/dispatchEvent\(new Event\(TERMS_ACCEPTED_EVENT\)\)/);
+    });
+    it("no tap on the page yet (link opened directly) ⇒ the mic glows and the status says tap", () => {
+        expect(autoMicStep({ termsAccepted: true, hasBeenActive: false })).toBe("nudge");
+        const p = src("src/app/chat/page.tsx");
+        expect(p).toMatch(/showGuide=\{voiceGuideOn \|\| micNudge\}/);
+        expect(p).toMatch(/micNudge && !isListening \? " ring-4/);
+    });
+    it("only once: the marker leaves the address so a reload does not reopen the mic", () => {
+        expect(src("src/app/chat/page.tsx")).toMatch(/autoMicRef\.current = true; dropAutoMicParam\(\);/);
     });
 });

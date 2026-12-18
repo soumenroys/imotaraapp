@@ -67,6 +67,8 @@ export type SarvamResult = {
 export const SARVAM_AUTO = "unknown";
 export const SARVAM_AUTO_MIN_PROBABILITY = 0.7;
 export const SARVAM_AUTO_MIN_WORDS = 3;
+/** On Auto, how long to wait for Sarvam after our own transcriber is done (it usually is done first). */
+export const SARVAM_AUTO_WAIT_MS = 700;
 
 const SCRIPT_OF: Record<string, RegExp> = {
     bn: /[\u0980-\u09FF]/u, hi: /[\u0900-\u097F]/u, mr: /[\u0900-\u097F]/u, ta: /[\u0B80-\u0BFF]/u,
@@ -90,6 +92,17 @@ export function sarvamAutoAccept(r: SarvamResult | null | undefined, ours: strin
     return code;
 }
 
+/**
+ * The audio type Sarvam accepts (Preview 20, owner's own voice test, 18 Dec 2026): Chrome labels its recordings
+ * "audio/webm;codecs=opus" and Sarvam answers 400 "Invalid file type" — EVERY website voice message fell back to
+ * our transcriber. Measured: the same audio as "audio/webm" ✅, "audio/ogg" ✅, "audio/x-m4a" ✅, "audio/mp4" ✅,
+ * "audio/mpeg" ✅, no type ✅; with any ";codecs=…" ❌, "audio/m4a" ❌.
+ */
+export function sarvamMimeFor(type: string | null | undefined): string {
+    const base = String(type ?? "").split(";")[0]!.trim().toLowerCase();
+    return base === "audio/m4a" ? "audio/x-m4a" : base;
+}
+
 /** One request. Never throws; anything but a usable transcript ⇒ text null and the route goes on as before. */
 export async function sarvamTranscribe(o: {
     file: Blob;
@@ -105,7 +118,9 @@ export async function sarvamTranscribe(o: {
     const timer = setTimeout(() => ctrl.abort(), o.timeoutMs ?? SARVAM_TIMEOUT_MS);
     try {
         const form = new FormData();
-        form.append("file", o.file, o.fileName);
+        // Re-labelled only — the same bytes (see sarvamMimeFor).
+        const audio = o.file.type === sarvamMimeFor(o.file.type) ? o.file : new Blob([o.file], { type: sarvamMimeFor(o.file.type) });
+        form.append("file", audio, o.fileName);
         form.append("model", SARVAM_STT_MODEL);
         form.append("mode", SARVAM_STT_MODE);
         form.append("language_code", o.sarvamLang);

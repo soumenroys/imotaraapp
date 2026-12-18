@@ -4,7 +4,7 @@ import fs from "fs";
 import path from "path";
 import {
     isSarvamSttOn, sarvamLanguageFor, needsCrossCheck, sarvamTranscribe,
-    SARVAM_LANGS, SARVAM_STT_MODEL, SARVAM_STT_MODE, SARVAM_AUTO, sarvamAutoAccept,
+    SARVAM_LANGS, SARVAM_STT_MODEL, SARVAM_STT_MODE, SARVAM_AUTO, sarvamAutoAccept, sarvamMimeFor, SARVAM_AUTO_WAIT_MS,
 } from "@/lib/voice/sarvamStt";
 
 const ROUTE = fs.readFileSync(path.join(process.cwd(), "src/app/api/voice/transcribe/route.ts"), "utf8");
@@ -133,12 +133,38 @@ describe("Auto with no language to go by: Sarvam detects, alongside ours (owner 
     it("route: started alongside ours only on Auto/no language, waited for at most a moment, logs counts only", () => {
         expect(ROUTE).toMatch(/const sarvamAuto = !sarvamLang && autoLang && isSarvamSttOn\(\)/);
         expect(ROUTE).toMatch(/sarvamLang: SARVAM_AUTO/);
-        expect(ROUTE).toMatch(/Promise\.race\(\[sarvamAuto, new Promise<null>\(\(r\) => setTimeout\(\(\) => r\(null\), 400\)\)\]\)/);
+        expect(ROUTE).toMatch(/Promise\.race\(\[sarvamAuto, new Promise<null>\(\(r\) => setTimeout\(\(\) => r\(null\), SARVAM_AUTO_WAIT_MS\)\)\]\)/);
         expect(ROUTE).toMatch(/const take = sarvamAutoAccept\(sv, rawText\);/);
         const line = ROUTE.match(/console\.log\(`\[voice\/sarvam-auto\][^;]*;/)?.[0] ?? "";
         expect(line).not.toMatch(/\$\{sv\??\.text\}|\$\{rawText\}/);
         // the auto answer is only ever considered inside finishTranscript — after OUR transcriber heard speech
         const fin = ROUTE.indexOf("async function finishTranscript");
         expect(ROUTE.indexOf("sarvamAutoAccept(sv, rawText)")).toBeGreaterThan(fin);
+    });
+});
+
+describe("the audio type Sarvam accepts (Preview 20: every website voice message was refused)", () => {
+    it("browser and phone labels become ones Sarvam takes — measured 18 Dec", () => {
+        expect(sarvamMimeFor("audio/webm;codecs=opus")).toBe("audio/webm");
+        expect(sarvamMimeFor("audio/ogg;codecs=opus")).toBe("audio/ogg");
+        expect(sarvamMimeFor("audio/mp4;codecs=mp4a.40.2")).toBe("audio/mp4");
+        expect(sarvamMimeFor("audio/m4a")).toBe("audio/x-m4a");
+        expect(sarvamMimeFor("audio/mpeg")).toBe("audio/mpeg");
+        expect(sarvamMimeFor("")).toBe("");
+        expect(sarvamMimeFor(undefined)).toBe("");
+    });
+    it("the file Sarvam receives carries the clean type, same bytes", async () => {
+        let sent: Blob | null = null;
+        const f = (async (_u: unknown, init?: { body?: FormData }) => {
+            sent = init?.body?.get("file") as Blob;
+            return new Response(JSON.stringify({ transcript: "ঠিক আছে তো", language_code: "bn-IN", language_probability: 1 }), { status: 200 });
+        }) as unknown as typeof fetch;
+        const r = await sarvamTranscribe({ file: new Blob(["abc"], { type: "audio/webm;codecs=opus" }), fileName: "voice.webm", sarvamLang: "bn-IN", apiKey: "k", fetchImpl: f });
+        expect(r.why).toBe("ok");
+        expect(sent!.type).toBe("audio/webm");
+        expect(await sent!.text()).toBe("abc");
+    });
+    it("on Auto it waits at most 0.7 s for Sarvam after ours is done", () => {
+        expect(SARVAM_AUTO_WAIT_MS).toBe(700);
     });
 });

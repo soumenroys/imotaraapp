@@ -17,7 +17,7 @@ import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { supabaseUserServer } from "@/lib/supabase/userServer";
 import { getClientIp, checkPersistentIpRateLimit } from "@/lib/imotara/ipRateLimit";
 import { resolvePlatform } from "@/lib/imotara/clientPlatform";
-import { isSarvamSttOn, sarvamLanguageFor, sarvamTranscribe, needsCrossCheck, SARVAM_AUTO, sarvamAutoAccept } from "@/lib/voice/sarvamStt";
+import { isSarvamSttOn, sarvamLanguageFor, sarvamTranscribe, needsCrossCheck, SARVAM_AUTO, SARVAM_AUTO_WAIT_MS, sarvamAutoAccept } from "@/lib/voice/sarvamStt";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -617,9 +617,10 @@ export async function POST(req: NextRequest) {
     /** What happens to the words once heard — the same for every transcriber. */
     async function finishTranscript(rawText: string) {
         // Owner 18 Dec 2026: on Auto, Sarvam ran alongside us (sarvamAuto below). It is usually done long
-        // before we are (~0.2 s vs ~0.9 s); never wait more than a moment for it.
+        // before we are (~0.2 s vs ~0.9 s); never wait more than a moment for it (Preview 20: 0.4 s was
+        // too short when the function runs far from India — 0.7 s).
         if (sarvamAuto) {
-            const sv = await Promise.race([sarvamAuto, new Promise<null>((r) => setTimeout(() => r(null), 400))]);
+            const sv = await Promise.race([sarvamAuto, new Promise<null>((r) => setTimeout(() => r(null), SARVAM_AUTO_WAIT_MS))]);
             const take = sarvamAutoAccept(sv, rawText);
             console.log(`[voice/sarvam-auto] ${sv ? sv.why : "late"} ms=${sv?.ms ?? -1} detected=${sv?.detected ?? "-"} p=${sv?.probability ?? "-"} ${take ? "used " + take : "⇒ ours"}`);
             if (take && sv?.text) rawText = sv.text;

@@ -478,7 +478,7 @@ const JEWISH: CulturePool = {
 // ─────────────────────────────────────────────────────────────────────────────
 // Culture registry
 // ─────────────────────────────────────────────────────────────────────────────
-type CultureKey = "indian" | "greek_roman" | "chinese" | "islamic_sufi" | "norse" | "russian" | "japanese_zen" | "jewish";
+export type CultureKey = "indian" | "greek_roman" | "chinese" | "islamic_sufi" | "norse" | "russian" | "japanese_zen" | "jewish";
 
 const CULTURE_POOLS: Record<CultureKey, CulturePool> = {
     indian:       INDIAN,
@@ -597,6 +597,34 @@ const SIGNAL_THEME: Record<MythSignal, string> = {
  * Every language gets its own tradition's checked pool (26 Oct 2026); the
  * return type still allows null so a future unchecked pool can opt out.
  */
+// Scramble a small seed (the route's seed is a message length × 31 + a count) so every bit is used.
+function spreadSeed(seed: number): number {
+    let h = (seed | 0) ^ 0x9e3779b9;
+    h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+    h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+    return (h ^ (h >>> 16)) >>> 0;
+}
+
+/**
+ * Owner 18 Dec 2026: "Japanese → Japanese stories, Chinese → Chinese — and not Indian pushed everywhere;
+ * there was a percentage." That mix (buildMythologyStory above) had stayed on the offline path only:
+ * since 26 Oct the cloud offered just the person's own tradition. Same percentages, for the cloud:
+ *   Indian-primary languages (and en, id): 70% Indian, 30% one world tradition
+ *   every other language: 60% its own tradition, 30% Indian, 10% another world tradition
+ * One tradition per reply (all offered stories from it), chosen by the turn's seed.
+ */
+export function storyCultureFor(lang: string, seed: number): CultureKey {
+    const h = spreadSeed(seed);
+    const primary = LANG_PRIMARY[lang] ?? "indian";
+    const choice = h % 10;
+    const pick = h >>> 8;
+    if (primary === "indian") return choice < 7 ? "indian" : WORLD_CULTURES[pick % WORLD_CULTURES.length]!;
+    if (choice < 6) return primary;
+    if (choice < 9) return "indian";
+    const others = WORLD_CULTURES.filter((c) => c !== primary);
+    return others[pick % others.length]!;
+}
+
 export function verifiedStoriesFor(
     lang: string,
     seed: number,
@@ -608,13 +636,14 @@ export function verifiedStoriesFor(
     //   distinct  — identity keys of a story; the offered stories are all DIFFERENT
     //               (Nachiketa is in all four feelings; with a 5-story pool the two
     //               picks for a feeling could even be the same story).
-    opts: { wholeWord?: boolean; keepCount?: boolean; distinct?: (text: string) => readonly string[] } = {},
+    opts: { wholeWord?: boolean; keepCount?: boolean; distinct?: (text: string) => readonly string[]; mix?: boolean } = {},
 ): { theme: string; text: string }[] | null {
     // ✅ 26 Oct 2026: EVERY language now gets its own tradition's CHECKED pool.
     // Until then only English + the Indian languages did; Arabic, Urdu, Chinese,
     // Japanese, the European languages, Russian and Hebrew fell back to stories
     // told from memory — the path where episodes and quotes get invented.
-    const pools = CULTURE_POOLS[LANG_PRIMARY[lang] ?? "indian"];
+    // mix (owner 18 Dec, natural-speech switch): the tradition is chosen by the owner's percentages.
+    const pools = CULTURE_POOLS[opts.mix ? storyCultureFor(lang, seed) : (LANG_PRIMARY[lang] ?? "indian")];
     const used = alreadyUsed.map((u) => u.toLowerCase());
     const out: { theme: string; text: string }[] = [];
     const takenKeys = new Set<string>();
@@ -658,6 +687,13 @@ export function verifiedStoriesFor(
  * reply-variety marker table can be tested against EVERY story (a story with
  * no marker could never be recognised as told, and would repeat).
  */
+/** Every checked story, by tradition (for the story-text coverage tests). */
+export function checkedStoriesByCulture(): Readonly<Record<CultureKey, readonly string[]>> {
+    return Object.fromEntries(
+        (Object.keys(CULTURE_POOLS) as CultureKey[]).map((c) => [c, [...new Set((Object.keys(CULTURE_POOLS[c]) as MythSignal[]).flatMap((s) => CULTURE_POOLS[c][s]))]]),
+    ) as unknown as Record<CultureKey, readonly string[]>;
+}
+
 export function checkedStoriesForLang(lang: string): readonly string[] {
     const pools = CULTURE_POOLS[LANG_PRIMARY[lang] ?? "indian"];
     return (Object.keys(pools) as MythSignal[]).flatMap((s) => pools[s]);

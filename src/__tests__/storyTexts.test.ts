@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest";
 import fs from "fs";
 import path from "path";
 import { STORY_TEXT_LANGS, storyTextRows, nativeStoryText, nativeStoryTexts, storiesInLanguageLine, nativeStoryFinalCheck } from "@/lib/imotara/storyTexts";
-import { checkedStoriesForLang } from "@/lib/ai/orchestrator/mythologyEngine";
+import { checkedStoriesForLang, checkedStoriesByCulture, storyCultureFor } from "@/lib/ai/orchestrator/mythologyEngine";
 import { STORY_NAME_TABLE } from "@/lib/imotara/storyNames";
 
 const ROUTE = fs.readFileSync(path.join(process.cwd(), "src/app/api/chat-reply/route.ts"), "utf8");
@@ -13,7 +13,7 @@ const SCRIPT: Record<string, RegExp> = {
     bn: /\p{Script=Bengali}/u, hi: /\p{Script=Devanagari}/u, mr: /\p{Script=Devanagari}/u, ta: /\p{Script=Tamil}/u,
     te: /\p{Script=Telugu}/u, gu: /\p{Script=Gujarati}/u, pa: /\p{Script=Gurmukhi}/u, kn: /\p{Script=Kannada}/u,
     ml: /\p{Script=Malayalam}/u, or: /\p{Script=Oriya}/u, ur: /\p{Script=Arabic}/u, ar: /\p{Script=Arabic}/u,
-    zh: /\p{Script=Han}/u, ja: /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u, ru: /\p{Script=Cyrillic}/u,
+    zh: /\p{Script=Han}/u, ja: /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]/u, ru: /\p{Script=Cyrillic}/u,
     he: /\p{Script=Hebrew}/u, es: /\p{Script=Latin}/u, pt: /\p{Script=Latin}/u, fr: /\p{Script=Latin}/u,
     de: /\p{Script=Latin}/u, id: /\p{Script=Latin}/u,
 };
@@ -35,11 +35,18 @@ const hanNumber = (n: number): string => {
     return d[Math.floor(n / 100)] + "百" + (r === 0 ? "" : r < 10 ? "零" + d[r] : r < 20 ? "一" + hanNumber(r) : hanNumber(r));
 };
 
+const STORIES_OFF = ["ta", "kn", "gu", "ml", "or"];
+
 describe.each(STORY_TEXT_LANGS.map((l) => [l]))("checked stories written in %s", (lang) => {
     const rows = storyTextRows(lang);
 
-    it("covers EXACTLY this language's checked pool — none missing, none stale", () => {
-        const pool = [...new Set(checkedStoriesForLang(lang))].sort();
+    it("covers EXACTLY the stories this language can be offered — none missing, none stale", () => {
+        // Owner 18 Dec: each language mostly its own tradition, a share of the others ⇒ every tradition written.
+        // ta/kn/gu/ml/or: stories are off for now (owner 18 Dec) ⇒ their own tradition only, as before.
+        const all = STORIES_OFF.includes(lang)
+            ? checkedStoriesForLang(lang)
+            : Object.values(checkedStoriesByCulture()).flat();
+        const pool = [...new Set(all)].sort();
         expect(rows.map((r) => r[0]).sort()).toEqual(pool);
     });
 
@@ -124,7 +131,7 @@ describe("handing the stories over", () => {
 
     it("the lines name the language and forbid additions", () => {
         expect(storiesInLanguageLine("bn")).toMatch(/already written in Bengali.*add nothing/);
-        expect(nativeStoryFinalCheck("bn")).toMatch(/^IF YOU TELL A STORY IN BENGALI:.*names exactly as written/);
+        expect(nativeStoryFinalCheck("bn")).toMatch(/^IF YOU TELL A STORY IN BENGALI:.*AS THEY ARE.*do not reword, merge or add.*names exactly as written.*matches what the person is going through/);
         expect(nativeStoryFinalCheck("en")).toBe("");
     });
 
@@ -132,5 +139,31 @@ describe("handing the stories over", () => {
         expect(ROUTE).toMatch(/storiesInLang = isNaturalSpeechOn\(\) && verifiedStories \? nativeStoryTexts\(/);
         expect(ROUTE).toMatch(/\$\{storiesInLang \? storiesInLang\[i\] : v\.text\}/);
         expect(ROUTE).toMatch(/storiesInLang \? nativeStoryFinalCheck\(resolvedLang\) : storyFinalCheck\(resolvedLang\)/);
+    });
+});
+
+describe("the tradition mix (owner 18 Dec: own tradition first, a share of the others)", () => {
+    const share = (lang: string) => {
+        const n: Record<string, number> = {};
+        for (let seed = 0; seed < 20000; seed++) { const c = storyCultureFor(lang, seed); n[c] = (n[c] ?? 0) + 1 / 20000; }
+        return n;
+    };
+    it("Indian languages, English, Indonesian: ~70% Indian, ~30% the world traditions", () => {
+        for (const l of ["bn", "hi", "mr", "te", "pa", "en", "id"]) {
+            const n = share(l);
+            expect(n.indian, l).toBeGreaterThan(0.66); expect(n.indian, l).toBeLessThan(0.74);
+            expect(Object.keys(n).length, l).toBe(8);
+        }
+    });
+    it("every other language: ~60% its own, ~30% Indian, ~10% the rest — Japanese gets Japanese, Chinese gets Chinese", () => {
+        const own: Record<string, string> = { ja: "japanese_zen", zh: "chinese", ru: "russian", he: "jewish", ar: "islamic_sufi", ur: "islamic_sufi", es: "greek_roman", pt: "greek_roman", fr: "greek_roman", de: "greek_roman" };
+        for (const [l, c] of Object.entries(own)) {
+            const n = share(l);
+            expect(n[c], l).toBeGreaterThan(0.56); expect(n[c], l).toBeLessThan(0.64);
+            expect(n.indian, l).toBeGreaterThan(0.26); expect(n.indian, l).toBeLessThan(0.34);
+        }
+    });
+    it("the mix only with the natural-speech switch on — off ⇒ the own tradition, as in production", () => {
+        expect(ROUTE).toMatch(/mix: isNaturalSpeechOn\(\)/);
     });
 });

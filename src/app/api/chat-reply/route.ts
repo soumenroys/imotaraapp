@@ -31,6 +31,7 @@ import { isNaturalBengaliOn, NATURAL_BN_INSTRUCTION, applyNaturalBengali } from 
 import { isNaturalSpeechOn, naturalSpeechInstruction, naturalSpeechFinalCheck, NATURAL_GREETING_LINE, storiesOffFor, noStoryLine } from "@/lib/imotara/naturalSpeech";
 import { storyNamesLine, storyFinalCheck } from "@/lib/imotara/storyNames";
 import { nativeStoryTexts, storiesInLanguageLine, nativeStoryFinalCheck } from "@/lib/imotara/storyTexts";
+import { countWords } from "@/lib/imotara/wordCount";
 import { formatReplyTimingLine, timedCheck, type CheckTimings } from "@/lib/imotara/replyTiming";
 import { deriveAnalyticsEmotion } from "@/lib/emotion/analyticsEmotion";
 
@@ -135,7 +136,7 @@ const MAX_CHARS = 10000;
 //              Tamil (ta) · Telugu (te) · Kannada (kn) · Malayalam (ml) · Odia (or)
 //              Arabic script (ar/ur) · Chinese (zh) · Japanese (ja) · Hebrew (he) · Cyrillic (ru)
 const EMOTIONAL_SIGNAL_RE =
-  /\b(sad|anxious|anxiety|stress(?:ed|ful)?|overwhelm(?:ed|ing)?|depressed|depression|lonely|exhaust(?:ed|ing)?|drained|frustrated|angry|upset|hurt|scared|fearful?|worried|worry|hopeless|empty|numb|cry(?:ing)?|lost|stuck|panic(?:ked|king)?|brok(?:en|e)|heavy|grief|grieve|grieving|tired|burnt?\s*out|traurig|ängstlich|einsam|erschöpft|hoffnungslos|wütend|Angst|triste|ansioso|ansiosa|sola|miedo|enojado|enojada|agotado|agotada|llorar|dolor|desesperado|desesperada|estrés|preocupado|preocupada|anxieux|anxieuse|seule|peur|épuisé|épuisée|désespéré|désespérée|sedih|cemas|kesepian|takut|marah|lelah|menangis|putus\s+asa|udaas|pareshan|ghabrana|akela|thaka|gussa|dard|rona|khauf|takleef|dukhi|nirash|kosto|bhoy|klanto|raag|kanna|hotash|kashtam|thanimai|payam|kopam|sorvu|kavalai|baadha|bhayam|ontariga|alasata|ikalla|ekutia)\b|दुखी|उदास|परेशान|चिंता|थका|थकान|डर|अकेला|टूटा|निराश|गुस्सा|घबराहट|रोना|दर्द|खोया|दुःख|त्रास|एकटा|काळजी|रडणे|भीती|दुखावलेलो|ਦੁੱਖ|ਡਰ|ਇਕੱਲਾ|ਥਕਾਵਟ|ਗੁੱਸਾ|ਰੋਣਾ|ਚਿੰਤਾ|દુઃખ|ચિંતા|ભય|એકલો|ગુસ્સો|થાક|રડવું|નિરાશ|দুঃখী|কষ্ট|একা|ভয়|চিন্তা|ক্লান্ত|রাগ|কান্না|হতাশ|ব্যথা|கஷ்டம்|தனிமை|பயம்|கோபம்|சோர்வு|கவலை|బాధ|భయం|ఒంటరిగా|అలసట|కోపం|ఆందోళన|ನೋವು|ಭಯ|ಒಂಟಿ|ಸುಸ್ತು|ಕೋಪ|ಅಳು|ಚಿಂತೆ|ನಿರಾಶ|വേദന|ഭയം|ഒറ്റപ്പെടൽ|ക്ഷീണം|ദേഷ്യം|കരച്ചിൽ|ഉത്കണ്ഠ|നിരാശ|ଦୁଃଖ|ଭୟ|ଏକୁଟିଆ|ଥକା|ଚିନ୍ତା|حزين|قلق|خائف|وحيد|غاضب|مرهق|ألم|يأس|ضغط|متعب|难过|焦虑|孤独|害怕|愤怒|疲惫|哭泣|痛苦|绝望|压力|伤心|悲しい|不安|怖い|怒り|疲れた|泣く|痛み|絶望|ストレス|עצוב|חרדה|בודד|פחד|כועס|עייף|בוכה|כאב|ייאוש|לחץ|грустн|тревог|одинок|страх|злой|устал|плакать|боль|отчаян|стресс/iu;
+  /\b(sad|anxious|anxiety|stress(?:ed|ful)?|overwhelm(?:ed|ing)?|depressed|depression|lonely|exhaust(?:ed|ing)?|drained|frustrated|angry|upset|hurt|scared|fearful?|worried|worry|hopeless|empty|numb|cry(?:ing)?|lost|stuck|panic(?:ked|king)?|brok(?:en|e)|heavy|grief|grieve|grieving|tired|burnt?\s*out|died|death|funeral|passed\s+away|traurig|ängstlich|einsam|erschöpft|hoffnungslos|wütend|Angst|triste|ansioso|ansiosa|sola|miedo|enojado|enojada|agotado|agotada|llorar|dolor|desesperado|desesperada|estrés|preocupado|preocupada|anxieux|anxieuse|seule|peur|épuisé|épuisée|désespéré|désespérée|sedih|cemas|kesepian|takut|marah|lelah|menangis|putus\s+asa|udaas|pareshan|ghabrana|akela|thaka|gussa|dard|rona|khauf|takleef|dukhi|nirash|kosto|bhoy|klanto|raag|kanna|hotash|kashtam|thanimai|payam|kopam|sorvu|kavalai|baadha|bhayam|ontariga|alasata|ikalla|ekutia)\b|दुखी|उदास|परेशान|चिंता|थका|थकान|डर|अकेला|टूटा|निराश|गुस्सा|घबराहट|रोना|दर्द|खोया|दुःख|त्रास|एकटा|काळजी|रडणे|भीती|दुखावलेलो|ਦੁੱਖ|ਡਰ|ਇਕੱਲਾ|ਥਕਾਵਟ|ਗੁੱਸਾ|ਰੋਣਾ|ਚਿੰਤਾ|દુઃખ|ચિંતા|ભય|એકલો|ગુસ્સો|થાક|રડવું|નિરાશ|দুঃখী|কষ্ট|একা|ভয়|চিন্তা|ক্লান্ত|রাগ|কান্না|হতাশ|ব্যথা|கஷ்டம்|தனிமை|பயம்|கோபம்|சோர்வு|கவலை|బాధ|భయం|ఒంటరిగా|అలసట|కోపం|ఆందోళన|ನೋವು|ಭಯ|ಒಂಟಿ|ಸುಸ್ತು|ಕೋಪ|ಅಳು|ಚಿಂತೆ|ನಿರಾಶ|വേദന|ഭയം|ഒറ്റപ്പെടൽ|ക്ഷീണം|ദേഷ്യം|കരച്ചിൽ|ഉത്കണ്ഠ|നിരാശ|ଦୁଃଖ|ଭୟ|ଏକୁଟିଆ|ଥକା|ଚିନ୍ତା|حزين|قلق|خائف|وحيد|غاضب|مرهق|ألم|يأس|ضغط|متعب|难过|焦虑|孤独|害怕|愤怒|疲惫|哭泣|痛苦|绝望|压力|伤心|悲しい|不安|怖い|怒り|疲れた|泣く|痛み|絶望|ストレス|עצוב|חרדה|בודד|פחד|כועס|עייף|בוכה|כאב|ייאוש|לחץ|грустн|тревог|одинок|страх|злой|устал|плакать|боль|отчаян|стресс|murió|falleció|muerte|morreu|faleceu|morte|enterro|décédé|décès|enterrement|est morte?|gestorben|verstorben|Beerdigung|meninggal|wafat|गुज़र गए|गुज़र गईं|गुजर गए|गुजर गई|मृत्यु|मौत|देहांत|निधन|मृत्यू|वारल|মারা গেছে|মারা গেছেন|মারা গেলেন|মারা গেল|মৃত্যু|ਗੁਜ਼ਰ ਗਏ|ਮੌਤ|ਚਲਾਣਾ|ગુજરી ગયા|ગુજરી ગયાં|અવસાન|મૃત્યુ|இறந்து|மரணம்|చనిపోయ|మరణం|ತೀರಿಕೊಂಡ|ಸಾವು|മരിച്ചു|മരണം|ମୃତ୍ୟୁ|ମରିଗଲେ|انتقال|وفات|فوت ہو|توفي|توفيت|وفاة|ماتت|去世|过世|離世|离世|死了|葬礼|亡くなった|亡くなり|死んだ|葬式|נפטר|נפטרה|הלוויה|מוות|умер|умерла|смерть|похорон/iu;
 
 type EmotionalArcResult = {
   depth: "light" | "moderate" | "deep";
@@ -936,7 +937,9 @@ export async function POST(req: Request) {
     // If the latest user message is a simple greeting or casual opener (≤5 words,
     // no emotional keywords), tell the AI to respond lightly — NOT to infer hidden
     // emotion from a one-word "hi". A greeting is not a cry for help.
-    const lastUserWordCount = lastUserMsg.trim().split(/\s+/).filter(Boolean).length;
+    // Owner 18 Dec 2026: counted per language (wordCount.ts) — Chinese/Japanese have no spaces and
+    // every message counted as 1–2 words, so it always got the one-sentence "hello" reply.
+    const lastUserWordCount = countWords(lastUserMsg);
     const isLightCasual =
       lastUserWordCount <= 5 &&
       arc.emotionalTurnCount === 0 &&
@@ -1015,8 +1018,10 @@ export async function POST(req: Request) {
           ? []
           : verifiedStoriesFor(resolvedLang || "en", String(lastUserText).length * 31 + allMessages.length,
               varietyStoryKeys(varietyRecord, assistantTexts),
-              { wholeWord: true, keepCount: true, distinct: checkedStoryIdentity }))
-      : verifiedStoriesFor(resolvedLang || "en", String(lastUserText).length * 31 + allMessages.length, usedFigures);
+              { wholeWord: true, keepCount: true, distinct: checkedStoryIdentity, mix: isNaturalSpeechOn() }))
+      : verifiedStoriesFor(resolvedLang || "en", String(lastUserText).length * 31 + allMessages.length, usedFigures,
+          // Owner 18 Dec 2026: the owner's tradition mix (storyCultureFor) — same natural-speech switch.
+          { mix: isNaturalSpeechOn() });
     // #229 (owner A, 5 Dec): early in a SPOKEN conversation — short replies, no story yet.
     // OFF unless IMOTARA_SPOKEN_OPENING=on; never on a crisis turn or a goodbye.
     const spokenOpening = isSpokenOpeningOn() ? spokenStage(body, { isCrisisAdjacent, isClosureIntent }) : null;

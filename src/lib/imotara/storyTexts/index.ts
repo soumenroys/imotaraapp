@@ -98,5 +98,7 @@ export function storiesInLanguageLine(lang: string | null | undefined): string {
 export function nativeStoryFinalCheck(lang: string | null | undefined): string {
     const n = LANG_NAME[code(lang)];
     if (!n || !TABLES[code(lang)]) return "";
-    return `IF YOU TELL A STORY IN ${n.toUpperCase()}: two or three short sentences from the checked ${n} text — its names exactly as written there, no new names, objects, events or feelings — and only if it truly fits what the person said; otherwise tell none.`;
+    // ₹50 test 18 Dec: where the model REWORDED a story while shortening it, it changed the facts
+    // (Hindi: King Bharata "lost" his deer). Reusing the checked sentences as they are keeps them right.
+    return `IF YOU TELL A STORY IN ${n.toUpperCase()}: use two or three of its sentences from the checked ${n} text AS THEY ARE — you may leave sentences out, but do not reword, merge or add to them (names exactly as written there) — and only if what the story is about matches what the person is going through right now; otherwise tell none.`;
 }

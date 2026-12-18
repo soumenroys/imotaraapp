@@ -95,6 +95,7 @@ import { emailInviteOfferable } from "@/lib/imotara/checkInEmailStrings";
 import { isUnder18 } from "@/lib/checkinEmail/rules";
 import { isRtlLang } from "@/lib/lang/rtlLangs";
 import VoiceStatusStrip, { voicePhaseOf } from "@/components/imotara/VoiceStatusStrip";
+import SideSlot, { SIDE_SLOT_ID } from "@/components/imotara/SideSlot";
 import { isPastFirstDay, sideCapsuleFor } from "@/lib/imotara/sideCapsules";
 import { AUTO_MIC_PARAM, TERMS_ACCEPTED_EVENT, autoMicStep, dropAutoMicParam, readHasBeenActive, readTermsAccepted } from "@/lib/imotara/autoMic";
 import { getVoiceStatusStrings } from "@/lib/imotara/voiceStatusStrings";
@@ -2317,6 +2318,8 @@ export default function ChatPage() {
     if (!mounted || userMessageCount < 3 || discoveryShownRef.current || discoveryCard) return;
     try {
       if (localStorage.getItem(DISCOVERY_CARDS_ENABLED_KEY) === "0") return;
+      // 🔑 Owner 18 Dec 2026: "Your mood over time" (and the other feature tips) — not on the person's first day.
+      if (!isPastFirstDay(firstVisitDay(), localDay(Date.now()))) return;
       const dismissed: DiscoveryCardId[] = JSON.parse(localStorage.getItem(DISCOVERY_CARDS_KEY) ?? "[]");
       // #108: no tip pointing at Connect unless the person switched Connect on (Settings → Appearance).
       const next = DISCOVERY_CARD_ORDER.find((id) => !dismissed.includes(id) && (id !== "connect_translation" || readShowConnect())) ?? null;
@@ -4529,7 +4532,7 @@ export default function ChatPage() {
           </div>
 
           {/* L-2 Tone Reflection — owner 18 Dec 2026: small, in the left panel, not on day one */}
-          {sideCapsule === "toneReflection" && analysis?.summary?.headline && (() => {
+          <SideSlot name="toneReflection" panelOpen={sidebarOpen}>{sideCapsule === "toneReflection" && analysis?.summary?.headline && (() => {
               const EMOTION_EMOJI_MAP: Record<string, string> = {
                 joy: "😄", happiness: "😄", gratitude: "🙏", hopeful: "💚",
                 sadness: "💙", sad: "💙", grief: "💜", loss: "💜",
@@ -4572,10 +4575,10 @@ export default function ChatPage() {
                 </div>
               );
             })()
-          }
+          }</SideSlot>
 
           {/* #8 Grow nudge — owner 18 Dec 2026: small, in the left panel, not on day one */}
-          {sideCapsule === "growNudge" && (
+          <SideSlot name="growNudge" panelOpen={sidebarOpen}>{sideCapsule === "growNudge" && (
             <div {...capsuleHold("growNudge")} data-testid="side-capsule-grow" className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-400/15 bg-emerald-500/8 px-3 py-2 text-[11px] leading-snug text-emerald-300">
               <span>You&apos;ve been opening up — would a short reflection help?</span>
               <div className="flex shrink-0 items-center gap-2">
@@ -4596,7 +4599,7 @@ export default function ChatPage() {
                 </div>
               </div>
             </div>
-          )}
+          )}</SideSlot>
 
           {/* User avatar card — top of sidebar */}
           {mounted && userAvatarData && (
@@ -4773,6 +4776,9 @@ export default function ChatPage() {
               }
             </div>
           )}
+
+          {/* 🔑 Owner 18 Dec 2026: every capsule opens HERE, small, under Conversations — not in the chat. ⇒ components/imotara/SideSlot.tsx */}
+          <div id={SIDE_SLOT_ID} data-testid="side-capsules" className="mt-auto flex shrink-0 flex-col gap-2 empty:hidden" />
 
           {/* Delete-thread confirmation inline panel */}
           {deleteThreadConfirmId && (
@@ -5141,7 +5147,7 @@ export default function ChatPage() {
           >
             {/* #214 ② "Why Imotara is different" — one tip, closable. Drawn OUTSIDE the message list so it also shows on an empty
                 conversation (seen 29 Nov: inside the list it was counted but never drawn). */}
-            {mounted && activeTier2Banner === "differentTip" && differentTip && (() => {
+            <SideSlot name="differentTip" panelOpen={sidebarOpen} menu>{mounted && activeTier2Banner === "differentTip" && differentTip && (() => {
               const t = getDifferentStrings(differentTip.lang);
               return (
                 <div dir={isRtlLang(differentTip.lang) ? "rtl" : "ltr"} className="animate-fade-in mx-auto mb-4 flex max-w-3xl items-start gap-3 rounded-2xl border border-indigo-400/20 bg-indigo-500/10 px-4 py-3 text-sm text-zinc-800 dark:text-zinc-100 backdrop-blur-sm" role="note">
@@ -5153,10 +5159,10 @@ export default function ChatPage() {
                   <button type="button" onClick={() => { setDifferentTipClosed(true); tallyFunnel("different_tip_close"); }} aria-label={t.close} className="shrink-0 p-0.5 text-zinc-500 transition hover:text-zinc-300">✕</button>
                 </div>
               );
-            })()}
+            })()}</SideSlot>
 
             {/* EN-3 — Daily micro check-in pulse (once per day) */}
-            {mounted && activeTier2Banner === "dailyCheckin" && (
+            <SideSlot name="dailyCheckin" panelOpen={sidebarOpen}>{mounted && activeTier2Banner === "dailyCheckin" && (
               <div {...capsuleHold("dailyCheckin")} className="mx-auto mb-4 max-w-3xl">
                 <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-sky-400/20 bg-sky-900/10 px-4 py-3">
                   <span className="me-1 shrink-0 text-xs font-medium text-sky-300/80">How are you right now?</span>
@@ -5192,7 +5198,7 @@ export default function ChatPage() {
                   </div>
                 </div>
               </div>
-            )}
+            )}</SideSlot>
 
             {!mounted ? (
               <div className="mx-auto max-w-3xl">
@@ -5308,7 +5314,7 @@ export default function ChatPage() {
                 )}
 
                 {/* Return check-in banner — shown after >24h since last message */}
-                {activeTier2Banner === "returnGreeting" && (
+                <SideSlot name="returnGreeting" panelOpen={sidebarOpen}>{activeTier2Banner === "returnGreeting" && (
                   <div {...capsuleHold("returnGreeting")} className="animate-fade-in mb-3 flex items-start gap-3 rounded-2xl border border-indigo-400/20 bg-indigo-500/10 px-4 py-3 text-sm text-zinc-100 backdrop-blur-sm">
                     <span className="mt-0.5 text-lg" aria-hidden="true">💙</span>
                     <div className="flex-1 min-w-0">
@@ -5330,7 +5336,7 @@ export default function ChatPage() {
                       )}
                     </div>
                   </div>
-                )}
+                )}</SideSlot>
 
                 {/* P4 — Unsent Letter mode banner */}
                 {unsentLetterSetup && (
@@ -5376,7 +5382,7 @@ export default function ChatPage() {
                 )}
 
                 {/* Trial countdown banner — once per day, ≤14 days before free trial ends */}
-                {activeTier2Banner === "trialCountdown" && license.expiresAt && (() => {
+                <SideSlot name="trialCountdown" panelOpen={sidebarOpen}>{activeTier2Banner === "trialCountdown" && license.expiresAt && (() => {
                   const daysLeft = Math.ceil((new Date(license.expiresAt).getTime() - Date.now()) / 86_400_000);
                   if (daysLeft <= 0) return null;
                   return (
@@ -5407,10 +5413,10 @@ export default function ChatPage() {
                       </div>
                     </div>
                   );
-                })()}
+                })()}</SideSlot>
 
                 {/* NF-1 — Emotional Milestone Celebration */}
-                {activeTier2Banner === "milestoneLoop" && milestoneLoop && (
+                <SideSlot name="milestoneLoop" panelOpen={sidebarOpen}>{activeTier2Banner === "milestoneLoop" && milestoneLoop && (
                   <div {...capsuleHold("milestone")} className="flex justify-start animate-fade-in">
                     <div className="max-w-[82%] rounded-2xl border border-emerald-400/30 bg-gradient-to-br from-emerald-900/40 to-teal-900/30 px-4 py-3 text-sm backdrop-blur-md">
                       <p className="text-emerald-300 font-medium mb-0.5">You closed a loop ✦</p>
@@ -5431,10 +5437,10 @@ export default function ChatPage() {
                       )}
                     </div>
                   </div>
-                )}
+                )}</SideSlot>
 
                 {/* NF-5 — Anonymous Collective Pulse */}
-                {activeTier2Banner === "collectivePulse" && collectivePulse && (
+                <SideSlot name="collectivePulse" panelOpen={sidebarOpen}>{activeTier2Banner === "collectivePulse" && collectivePulse && (
                   <div {...capsuleHold("collectivePulse")} className="flex justify-start animate-fade-in">
                     <div className="im-inline-card max-w-[82%] rounded-2xl border border-indigo-400/20 bg-gradient-to-br from-slate-800/60 to-indigo-950/40 px-4 py-2.5 text-xs backdrop-blur-md">
                       <p className="text-zinc-400 leading-relaxed">
@@ -5454,10 +5460,10 @@ export default function ChatPage() {
                       )}
                     </div>
                   </div>
-                )}
+                )}</SideSlot>
 
                 {/* UX-4 — emotion continuation greeting */}
-                {activeTier2Banner === "sessionGreeting" && sessionGreeting && (
+                <SideSlot name="sessionGreeting" panelOpen={sidebarOpen}>{activeTier2Banner === "sessionGreeting" && sessionGreeting && (
                   <div {...capsuleHold("sessionGreeting")} className="flex justify-start animate-fade-in gap-1">
                     <div className="im-inline-card max-w-[82%] rounded-2xl bg-gradient-to-br from-slate-700/60 to-slate-800/60 px-4 py-3 text-sm text-zinc-200 border border-white/10">
                       {sessionGreeting}
@@ -5480,7 +5486,7 @@ export default function ChatPage() {
                       )}
                     </div>
                   </div>
-                )}
+                )}</SideSlot>
 
                 {activeThread.messages
                   .filter((m) =>
@@ -5570,7 +5576,7 @@ export default function ChatPage() {
                 ))}
 
                 {/* Web → app handoff A — under the reply it was offered for, until the next reply arrives. */}
-                {handoffMsgId && activeThread?.messages?.[activeThread.messages.length - 1]?.id === handoffMsgId && (
+                <SideSlot name="appHandoff" panelOpen={sidebarOpen} menu boxed>{handoffMsgId && activeThread?.messages?.[activeThread.messages.length - 1]?.id === handoffMsgId && (
                   <div className="flex items-center gap-2 px-1 ps-10 text-[12px] text-zinc-500 dark:text-zinc-400">
                     <span>Want me with you on your phone?</span>
                     <a href={HANDOFF_APPSTORE_URL} target="_blank" rel="noopener noreferrer" onClick={() => tallyFunnel("app_handoff_click")} className="font-medium text-indigo-500 hover:underline dark:text-indigo-300">iPhone</a>
@@ -5578,35 +5584,35 @@ export default function ChatPage() {
                     <a href={HANDOFF_PLAY_URL} target="_blank" rel="noopener noreferrer" onClick={() => tallyFunnel("app_handoff_click")} className="font-medium text-indigo-500 hover:underline dark:text-indigo-300">Android</a>
                     <button type="button" onClick={() => setHandoffMsgId(null)} aria-label="Dismiss" className="ms-1 rounded px-1 text-zinc-400 hover:text-zinc-200">×</button>
                   </div>
-                )}
+                )}</SideSlot>
 
                 {/* 🌙 One-time check-in invite — under the replies, never inside one */}
-                {inviteLang && (
+                <SideSlot name="checkinInvite" panelOpen={sidebarOpen} menu>{inviteLang && (
                   <CheckInInviteCard
                     lang={inviteLang}
                     push={inviteWays.push}
                     email={inviteWays.email}
                     onDone={(toast) => { setInviteLang(null); if (toast) setChatToast(toast); }}
                   />
-                )}
+                )}</SideSlot>
 
                 {/* 💬 #191 One-time question — under the replies, never inside one; only while its reply is the last */}
-                {exitQ && activeThread?.messages?.[activeThread.messages.length - 1]?.id === exitQ.msgId && (
+                <SideSlot name="exitQuestion" panelOpen={sidebarOpen} menu>{exitQ && activeThread?.messages?.[activeThread.messages.length - 1]?.id === exitQ.msgId && (
                   <ExitQuestionCard
                     lang={exitQ.lang}
                     onDone={(thanks) => { setExitQ({ lang: exitQ.lang, msgId: "__done__" }); if (thanks) setChatToast({ message: thanks, type: "info" }); }}
                   />
-                )}
+                )}</SideSlot>
 
                 {/* #214 ④ One-time line — under its reply, never inside one; only while that reply is the last */}
-                {feelingHint && activeThread?.messages?.[activeThread.messages.length - 1]?.id === feelingHint.msgId && (
+                <SideSlot name="feelingHint" panelOpen={sidebarOpen} menu boxed>{feelingHint && activeThread?.messages?.[activeThread.messages.length - 1]?.id === feelingHint.msgId && (
                   <p dir={isRtlLang(feelingHint.lang) ? "rtl" : "ltr"} className="animate-fade-in px-1 ps-10 text-[12px] leading-relaxed text-zinc-500 dark:text-zinc-400" role="note">
                     {getDifferentStrings(feelingHint.lang).hint}
                   </p>
-                )}
+                )}</SideSlot>
 
                 {/* #196 "Share Imotara" — one quiet line under its reply, only while that reply is the last */}
-                {shareLine && activeThread?.messages?.[activeThread.messages.length - 1]?.id === shareLine.msgId && (() => {
+                <SideSlot name="shareLine" panelOpen={sidebarOpen} menu boxed>{shareLine && activeThread?.messages?.[activeThread.messages.length - 1]?.id === shareLine.msgId && (() => {
                   const sc = shareCopy(shareLine.lang);
                   return (
                     <div dir={sc.dir} lang={sc.lang} className="animate-fade-in flex flex-wrap items-center gap-x-2 gap-y-1 px-1 ps-10 text-[12px] leading-relaxed text-zinc-500 dark:text-zinc-400" role="note">
@@ -5625,7 +5631,7 @@ export default function ChatPage() {
                       <button type="button" onClick={() => setShareLine({ lang: shareLine.lang, msgId: "__done__" })} aria-label="Dismiss" className="rounded px-1 text-zinc-400 hover:text-zinc-200">×</button>
                     </div>
                   );
-                })()}
+                })()}</SideSlot>
 
                 {/* #9: Typing indicator — shows while Imotara is composing a reply */}
                 {analyzing && !pendingUndo && (
@@ -5657,7 +5663,7 @@ export default function ChatPage() {
           </div>{/* end emotion-ambient wrapper */}
 
           {/* Mood glimpse — local emotion hint from latest user message */}
-          {activeCard === "moodGlimpse" && latestMoodHint && (
+          <SideSlot name="moodGlimpse" panelOpen={sidebarOpen}>{activeCard === "moodGlimpse" && latestMoodHint && (
             <div {...capsuleHold("moodGlimpse")} className="mx-auto mb-1 max-w-3xl rounded-2xl border border-white/10 bg-white/5 px-4 py-2.5 backdrop-blur-md">
               <div className="flex items-center justify-between mb-1">
                 <p className="text-[10px] font-semibold uppercase tracking-widest text-zinc-500" lang={latestMoodHint.lang} dir={crisisBannerDir(latestMoodHint.lang)}>{latestMoodHint.label}</p>
@@ -5676,10 +5682,10 @@ export default function ChatPage() {
               </div>
               <p className="text-xs text-zinc-300 leading-relaxed" lang={latestMoodHint.lang} dir={crisisBannerDir(latestMoodHint.lang)}>{latestMoodHint.text}</p>
             </div>
-          )}
+          )}</SideSlot>
 
           {/* #6: Weekly mood recap banner */}
-          {activeTier2Banner === "weeklyRecap" && weeklyRecap && (
+          <SideSlot name="weeklyRecap" panelOpen={sidebarOpen}>{activeTier2Banner === "weeklyRecap" && weeklyRecap && (
             <div {...capsuleHold("weeklyRecap")} className="mx-auto mb-1 flex max-w-3xl items-start justify-between gap-3 rounded-2xl border border-indigo-400/20 bg-indigo-500/10 px-4 py-2.5 text-xs text-indigo-200">
               <span>{weeklyRecap}</span>
               <div className="flex shrink-0 items-center gap-2">
@@ -5700,7 +5706,7 @@ export default function ChatPage() {
                 </div>
               </div>
             </div>
-          )}
+          )}</SideSlot>
 
           {/* #4: Crisis intervention banner — localized + geo-aware */}
           {crisisCard && (() => {
@@ -5811,7 +5817,7 @@ export default function ChatPage() {
           {/* COMPOSER */}
           <div className="border-t border-white/10 px-3 pb-1 pt-1 sm:px-4">
             {/* P3/P5 — Companion Insight Card */}
-            {activeCard === "companionInsight" && companionInsight && (
+            <SideSlot name="companionInsight" panelOpen={sidebarOpen} menu>{activeCard === "companionInsight" && companionInsight && (
               <div className="mx-auto max-w-3xl">
                 <CompanionInsightCard
                   variant={companionInsight.variant}
@@ -5820,10 +5826,10 @@ export default function ChatPage() {
                   onDismiss={() => setCompanionInsight(null)}
                 />
               </div>
-            )}
+            )}</SideSlot>
 
             {/* P1 — Open Loop Card */}
-            {activeCard === "openLoop" && activeOpenLoop && (
+            <SideSlot name="openLoop" panelOpen={sidebarOpen} menu>{activeCard === "openLoop" && activeOpenLoop && (
               <div className="mx-auto max-w-3xl">
                 <OpenLoopCard
                   loop={activeOpenLoop}
@@ -5845,10 +5851,10 @@ export default function ChatPage() {
                   }}
                 />
               </div>
-            )}
+            )}</SideSlot>
 
             {/* Feature discovery card — one per session, after 3+ user messages */}
-            {activeCard === "discovery" && discoveryCard && (
+            <SideSlot name="discovery" panelOpen={sidebarOpen} menu>{activeCard === "discovery" && discoveryCard && (
               <div className="mx-auto mb-2 max-w-3xl flex items-center gap-3 rounded-xl border border-indigo-500/20 bg-indigo-500/8 px-3.5 py-2 text-xs text-indigo-200/80">
                 <span className="shrink-0 text-base">
                   {discoveryCard === "trends" ? "📊" : discoveryCard === "companion" ? "✨" : discoveryCard === "unsent_letter" ? "✉️" : discoveryCard === "connect_translation" ? "🌐" : "📡"}
@@ -5896,10 +5902,10 @@ export default function ChatPage() {
                   ✕
                 </button>
               </div>
-            )}
+            )}</SideSlot>
 
             {/* 🌿 #16 C: "Welcome back. Last time we talked about: <topic>." — a card, never part of a reply */}
-            {welcomeBack && (() => {
+            <SideSlot name="welcomeBack" panelOpen={sidebarOpen} menu>{welcomeBack && (() => {
               const w = welcomeBackText(preferredLang, welcomeBack.topic);
               const wb = welcomeBack;
               return (
@@ -5917,7 +5923,7 @@ export default function ChatPage() {
                   </div>
                 </div>
               );
-            })()}
+            })()}</SideSlot>
 
             {/* "Your last payment didn't go through" — only while a store subscription is in grace (6 Nov 2026) */}
             <BillingIssueBanner lang={preferredLang} />

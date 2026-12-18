@@ -183,3 +183,37 @@ describe("Tone Reflection and Grow: not on day one, small in the left panel", ()
         expect(page).not.toMatch(/activeCard === "toneReflection"|activeTier2Banner === "growNudge"/);
     });
 });
+
+// Owner 18 Dec 2026 (Preview 24 review): "whatever capsule comes, show it small at the bottom of the left panel
+// under Conversations, closable from a ⋮ menu — keep the chat window clear". ⇒ components/imotara/SideSlot.tsx
+describe("every capsule opens in the left panel, never in the chat (wide screens)", () => {
+    const page = src("src/app/chat/page.tsx");
+    const slot = src("src/components/imotara/SideSlot.tsx");
+    const NAMES = ["differentTip", "dailyCheckin", "returnGreeting", "trialCountdown", "milestoneLoop", "collectivePulse",
+        "sessionGreeting", "appHandoff", "checkinInvite", "exitQuestion", "feelingHint", "shareLine", "moodGlimpse",
+        "weeklyRecap", "companionInsight", "openLoop", "discovery", "welcomeBack", "toneReflection", "growNudge"];
+    it("all 20 capsules go through SideSlot", () => {
+        for (const n of NAMES) expect(page, n).toMatch(new RegExp(`<SideSlot name="${n}" panelOpen=\\{sidebarOpen\\}`));
+        expect((page.match(/<SideSlot /g) ?? []).length).toBe(NAMES.length);
+    });
+    it("the slot is at the bottom of the left panel", () => {
+        const aside = page.slice(page.indexOf("<aside"), page.indexOf("</aside>"));
+        expect(aside).toContain('<div id={SIDE_SLOT_ID} data-testid="side-capsules" className="mt-auto');
+    });
+    it("⛔ the crisis card is never moved out of the conversation", () => {
+        const crisis = /#4: Crisis intervention banner[\s\S]{0,300}/.exec(page)?.[0] ?? "";
+        expect(crisis).toMatch(/\{crisisCard && \(/);
+        expect(page).not.toMatch(/<SideSlot[^>]*>\{crisisCard/);
+    });
+    it("capsules without a menu of their own get the ⋮ (Hide for now · Cancel) in the panel", () => {
+        for (const n of ["differentTip", "appHandoff", "checkinInvite", "exitQuestion", "feelingHint", "shareLine", "companionInsight", "openLoop", "discovery", "welcomeBack"]) {
+            expect(page, n).toMatch(new RegExp(`<SideSlot name="${n}" panelOpen=\\{sidebarOpen\\} menu`));
+        }
+        expect(slot).toMatch(/Hide for now/);
+        expect(slot).toMatch(/createPortal\(/);
+        expect(slot).toMatch(/if \(!\(panelOpen && wide && target\)\) return <>\{children\}<\/>;/); // phones / panel closed: old place
+    });
+    it("'Your mood over time' (and the other feature tips) not on the first day", () => {
+        expect(page).toMatch(/if \(!isPastFirstDay\(firstVisitDay\(\), localDay\(Date\.now\(\)\)\)\) return;\n\s*const dismissed: DiscoveryCardId\[\]/);
+    });
+});

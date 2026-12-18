@@ -178,11 +178,14 @@ export default function PrivacyPage() {
                 <p className="text-sm font-semibold text-zinc-100">Voice (optional)</p>
                 <p className="mt-1 text-sm leading-7 text-zinc-300">
                   If you tap the microphone, Imotara records what you say so it can be turned
-                  into text. On Android and iOS the recording is sent to our server and on to
-                  a speech-to-text service provider (based in the USA) to be transcribed; it is not stored, by us or by them, once the text
-                  comes back. On the web, speech is handled by your own browser&apos;s built-in
-                  speech recognition, which may send the audio to your browser vendor under
-                  their privacy policy rather than ours. When Imotara reads a reply aloud, the
+                  into text. On Android and iOS, and in a voice conversation on the website, the
+                  recording is sent to our server and on to a speech-to-text service provider to
+                  be transcribed: one based in India for the 11 Indian languages, and one based in the USA for
+                  other languages or when the first cannot answer. Neither we nor they keep the
+                  recording once the text comes back. The small microphone inside the
+                  website&apos;s message box uses your browser&apos;s own built-in speech
+                  recognition, which may send the audio to your browser vendor under their
+                  privacy policy rather than ours. When Imotara reads a reply aloud, the
                   text of that reply is sent to <strong>Microsoft Azure Speech</strong> to be
                   turned into audio. The microphone is never opened unless you ask for it, and
                   you can use Imotara entirely by typing.
@@ -461,7 +464,7 @@ export default function PrivacyPage() {
                 <strong>Response generation</strong>: a service provider based in the USA (with a second provider as a backup) processes the text of your message to generate a reply. This is the default; replies made on your phone (chosen in Settings) do not use it. Only your message text is sent — no account info, name, or device data is attached.
               </li>
               <li>
-                <strong>Voice</strong>: a speech-to-text service provider based in the USA transcribes recordings you choose to make on Android and iOS, and <strong>Microsoft Azure Speech</strong> turns replies into audio when you ask Imotara to read them aloud. Recordings are not kept once the text comes back.
+                <strong>Voice</strong>: a speech-to-text service provider based in India transcribes recordings in the 11 Indian languages, and one based in the USA transcribes other languages (or steps in when the first cannot answer), for recordings you choose to make in the app or in a voice conversation on the website. <strong>Microsoft Azure Speech</strong> turns replies into audio when you ask Imotara to read them aloud. Recordings are not kept once the text comes back.
               </li>
               <li>
                 <strong>Translation in Connect</strong>: if you turn on automatic translation, the message being translated is sent to <strong>Google Cloud Translation</strong>, or to a backup translation provider or <strong>MyMemory (Translated srl)</strong> when that service does not return a usable result.
@@ -529,7 +532,7 @@ export default function PrivacyPage() {
               here and, when appropriate, notify you in-app or via email.
             </p>
             <p className="mt-2 text-xs text-zinc-400">
-              Effective date: Nov 1, 2025 • Last updated: Dec 12, 2026
+              Effective date: Nov 1, 2025 • Last updated: Dec 19, 2026
             </p>
           </section>
 

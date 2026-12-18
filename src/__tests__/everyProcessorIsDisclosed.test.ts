@@ -85,6 +85,9 @@ const PROCESSOR_HOSTS: Record<string, string> = {
     //    Privacy law asks for recipients OR categories of recipients, so this still discloses them.
     "api.openai.com": "a service provider based in the USA",
     "generativelanguage.googleapis.com": "a second provider as a backup",
+    // #175 (wording written 19 Dec 2026 — ⛔ NOT pushed until the owner approves it): speech-to-text for the 11 Indian languages ⇒ lib/voice/sarvamStt.ts.
+    // Zero data retention confirmed in writing; audio processed in India. Named by category only.
+    "api.sarvam.ai": "a speech-to-text service provider based in India",
     "tts.speech.microsoft.com": "Microsoft Azure Speech",
     "translation.googleapis.com": "Google Cloud Translation",
     "api.mymemory.translated.net": "MyMemory",
@@ -116,12 +119,6 @@ const PROCESSORS_NOT_YET_DISCLOSED: Record<string, string> = {
     // partner Vobiz; the contact list and call outcomes live in a Google Sheet.
     "api.bolna.ai": "Bolna",
     "sheets.googleapis.com": "Google Sheets",
-    // 🆕 18 Dec 2026 (#175): speech-to-text for the 11 Indian languages ⇒ lib/voice/sarvamStt.ts.
-    // OFF unless IMOTARA_STT_SARVAM=on — switched on for PREVIEW only. Zero data retention confirmed by
-    // Sarvam in writing (9 + 11 Dec), audio processed in India. ⛔ Before the switch goes on in
-    // production, the owner approves the policy wording ("a speech-to-text service provider based in
-    // India", by category) and this host moves to PROCESSOR_HOSTS in the same commit.
-    "api.sarvam.ai": "a speech-to-text service provider based in India",
 };
 
 /**

@@ -174,3 +174,20 @@ export function naturalSpeechFinalCheck(lang: string | null | undefined): string
         "and do not guess the person's gender — if it is not known, use wording that fits anyone. " +
         "Shorter and plainer beats long and literary.";
 }
+
+/**
+ * Owner 18 Dec 2026 (decision A after the long-conversation test): NO stories in the five languages the
+ * model writes worst — most of the broken text sat inside retold epic stories (Kannada "ಹಾರೆ ಫ‌ಳ", Odia
+ * "କିଂ ବରହତ"), while languages with no story (Chinese, Japanese) were the best. Same switch as the rest.
+ */
+export const NO_STORY_LANGS: ReadonlySet<string> = new Set(["ta", "kn", "gu", "ml", "or"]);
+
+export function storiesOffFor(lang: string | null | undefined): boolean {
+    return NO_STORY_LANGS.has(String(lang ?? "").trim().toLowerCase().split("-")[0]);
+}
+
+/** The last word on stories for those languages (recency — see naturalSpeechFinalCheck). */
+export function noStoryLine(lang: string | null | undefined): string {
+    const n = NATURAL_SPEECH_GUIDES[String(lang ?? "").trim().toLowerCase().split("-")[0]]?.name ?? "this language";
+    return `NO STORIES IN ${n.toUpperCase()}: do not tell, retell or mention any story, myth, epic episode, parable, fable, scripture verse or famous quote in this reply — talk plainly, in your own simple everyday words, about what the person said.`;
+}

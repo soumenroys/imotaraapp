@@ -8,6 +8,7 @@ import fs from "fs";
 import path from "path";
 import {
     isNaturalSpeechOn, naturalSpeechInstruction, naturalSpeechFinalCheck, NATURAL_SPEECH_GUIDES, NATURAL_GREETING_LINE,
+    storiesOffFor, noStoryLine, NO_STORY_LANGS,
 } from "@/lib/imotara/naturalSpeech";
 
 const ROUTE = fs.readFileSync(path.join(process.cwd(), "src/app/api/chat-reply/route.ts"), "utf8");
@@ -41,7 +42,7 @@ describe("switch", () => {
         const j = ROUTE.indexOf('"Now write " + effectiveCompanionName');
         expect(i).toBeGreaterThan(0);
         expect(j - i).toBeGreaterThan(0);
-        expect(j - i).toBeLessThan(120);
+        expect(j - i).toBeLessThan(200); // the no-story line for five languages sits between
     });
 });
 
@@ -107,3 +108,26 @@ describe("final check", () => {
         expect(naturalSpeechFinalCheck("zz")).toMatch(/plain everyday words/);
     });
 });
+
+describe("no stories in the five weakest languages (owner decision A, 18 Dec)", () => {
+    it("exactly Tamil, Kannada, Gujarati, Malayalam, Odia", () => {
+        expect([...NO_STORY_LANGS].sort()).toEqual(["gu", "kn", "ml", "or", "ta"]);
+        for (const l of ["ta", "kn", "gu", "ml", "or", "ta-IN"]) expect(storiesOffFor(l), l).toBe(true);
+        for (const l of ["bn", "hi", "mr", "te", "pa", "en", "ur", "zh", "", null]) expect(storiesOffFor(l as string), String(l)).toBe(false);
+    });
+    it("the line names the language and forbids stories, myths, parables and quotes", () => {
+        const t = noStoryLine("kn");
+        expect(t).toMatch(/NO STORIES IN KANNADA/);
+        expect(t).toMatch(/story, myth, epic episode, parable, fable, scripture verse or famous quote/);
+    });
+    it("route: behind the same switch; the checked-story list is emptied; the line sits at the end", () => {
+        expect(ROUTE).toContain("const storiesOff = isNaturalSpeechOn() && storiesOffFor(resolvedLang);");
+        expect(ROUTE).toContain("const verifiedStories = storiesOff ? [] : (spokenOpening || shortTurn) && verifiedStoriesPicked ? [] : verifiedStoriesPicked;");
+        const i = ROUTE.indexOf('storiesOff ? noStoryLine(resolvedLang) : "",');
+        const j = ROUTE.indexOf('"Now write " + effectiveCompanionName');
+        expect(i).toBeGreaterThan(0);
+        expect(j - i).toBeGreaterThan(0);
+        expect(j - i).toBeLessThan(80);
+    });
+});
+

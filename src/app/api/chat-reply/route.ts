@@ -28,7 +28,7 @@ import { isReplyVarietyOn, loadVarietyRecord, saveReplyUsage, type VarietyDb } f
 import { isSpokenOpeningOn, spokenStage, spokenLengthInstruction, spokenOpeningNote, type SpokenStage } from "@/lib/imotara/spokenOpening";
 import { isReplyRhythmOn, shortTurnDue, SHORT_TURN_LENGTH, SHORT_TURN_NOTE } from "@/lib/imotara/replyRhythm";
 import { isNaturalBengaliOn, NATURAL_BN_INSTRUCTION, applyNaturalBengali } from "@/lib/imotara/naturalBengali";
-import { isNaturalSpeechOn, naturalSpeechInstruction, naturalSpeechFinalCheck, NATURAL_GREETING_LINE } from "@/lib/imotara/naturalSpeech";
+import { isNaturalSpeechOn, naturalSpeechInstruction, naturalSpeechFinalCheck, NATURAL_GREETING_LINE, storiesOffFor, noStoryLine } from "@/lib/imotara/naturalSpeech";
 import { formatReplyTimingLine, timedCheck, type CheckTimings } from "@/lib/imotara/replyTiming";
 import { deriveAnalyticsEmotion } from "@/lib/emotion/analyticsEmotion";
 
@@ -1023,7 +1023,9 @@ export async function POST(req: Request) {
     const shortTurn = isReplyRhythmOn() && !spokenOpening && !isCrisisAdjacent && !isClosureIntent && !isLightCasual
       && shortTurnDue(assistantTexts, String(lastUserText).slice(0, 200));
     // An empty checked list = "tell none" (the prompt allows ONLY the checked stories).
-    const verifiedStories = (spokenOpening || shortTurn) && verifiedStoriesPicked ? [] : verifiedStoriesPicked;
+    // Owner 18 Dec 2026 (naturalSpeech.ts): no stories in Tamil, Kannada, Gujarati, Malayalam, Odia — same switch.
+    const storiesOff = isNaturalSpeechOn() && storiesOffFor(resolvedLang);
+    const verifiedStories = storiesOff ? [] : (spokenOpening || shortTurn) && verifiedStoriesPicked ? [] : verifiedStoriesPicked;
     // #228 step 5 (owner A): the ENDING only, rotated in code — not for light chat or a goodbye
     // (crisis already excluded by varietyOn). The chosen tool and every rule still win.
     const replyEnding = varietyOn && arc.depth !== "light" && !isClosureIntent && !isLightCasual
@@ -3839,6 +3841,7 @@ export async function POST(req: Request) {
       // Owner 18 Dec 2026 (naturalSpeech.ts): the rule above sits mid-prompt, before thousands of English lines —
       // measured: greetings came out natural, longer replies still translated ("দিনটা তোমার জন্য একটু বেশি ভারী ছিল").
       isNaturalSpeechOn() ? naturalSpeechFinalCheck(resolvedLang || "en") : "",
+      storiesOff ? noStoryLine(resolvedLang) : "",
       "Now write " + effectiveCompanionName + "'s next reply — warm, specific to what the user said, and feels like a natural continuation. CRITICAL: Always finish your last sentence completely — never end mid-sentence or mid-word.",
     ]
       .filter(Boolean)

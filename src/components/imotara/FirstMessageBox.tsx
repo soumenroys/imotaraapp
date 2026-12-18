@@ -20,20 +20,24 @@ import { tallyFunnel } from "@/lib/analytics/visitTallyClient";
 import { gaEvent } from "@/lib/analytics/gaEvent";
 
 /** #186 (30 Nov 2026): the box's own words, so a blog post in Hindi / Arabic / … can show it in that language. */
-export type FirstMessageCopy = { label: string; placeholder: string; send: string; footer: string; speak?: string };
+export type FirstMessageCopy = { label: string; placeholder: string; send: string; footer: string; speak?: string; start?: string };
 const EN_COPY: FirstMessageCopy = {
   label: "What's on your mind?",
   placeholder: "Type it the way you'd say it…",
   send: "Send",
   speak: "Speak",
+  start: "Start here — type or tap Speak",
   footer: "Free · no sign-up · Send opens the chat and sends it; a mood just starts the sentence for you.",
 };
 
 /** Owner 18 Dec 2026: the home page had no way to SPEAK — the mic opens the chat ready for voice. */
 export const LANDING_VOICE_URL = "/chat?voice=1";
 
-export default function FirstMessageBox({ from, openers = true, moods = false, mic = false, copy, lang, dir }: {
+export default function FirstMessageBox({ from, openers = true, moods = false, mic = false, startHere = false, copy, lang, dir }: {
   from: string; openers?: boolean; moods?: boolean;
+  /** Owner 18 Dec 2026: "on the home page a visitor can't tell where to begin" — a "Start here" marker
+   *  pointing at the box, and a soft glow on it until they start typing. */
+  startHere?: boolean;
   /** Show a "Speak" mic beside Send (only where the browser can take speech). */
   mic?: boolean;
   /** Overrides for the visible words (defaults: English, as on the home page). */
@@ -86,10 +90,18 @@ export default function FirstMessageBox({ from, openers = true, moods = false, m
       lang={lang}
       dir={dir}
     >
-      <label htmlFor={`first-message-${from}`} className="text-sm font-medium text-zinc-200">
-        {c.label}
-      </label>
-      <div className="mt-3 flex items-end gap-2 rounded-2xl border border-white/15 bg-white/5 p-2 focus-within:ring-2 focus-within:ring-sky-400/60">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <label htmlFor={`first-message-${from}`} className="text-sm font-medium text-zinc-200">
+          {c.label}
+        </label>
+        {startHere && !ready && (
+          <span data-testid="start-here" className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/40 bg-emerald-400/15 px-3 py-1 text-xs font-semibold text-emerald-100">
+            <span aria-hidden="true" className="motion-safe:animate-bounce">👇</span>
+            {c.start ?? EN_COPY.start}
+          </span>
+        )}
+      </div>
+      <div className={`mt-3 flex flex-wrap items-end justify-end gap-2 sm:flex-nowrap rounded-2xl border bg-white/5 p-2 focus-within:ring-2 focus-within:ring-sky-400/60 ${startHere && !ready ? "border-emerald-300/50 shadow-[0_0_0_4px_rgba(52,211,153,0.12)]" : "border-white/15"}`}>
         <textarea
           id={`first-message-${from}`}
           ref={ref}
@@ -101,7 +113,7 @@ export default function FirstMessageBox({ from, openers = true, moods = false, m
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); go(); }
           }}
           placeholder={c.placeholder}
-          className="min-h-[3rem] flex-1 resize-none bg-transparent px-2 py-1.5 text-base text-zinc-50 placeholder:text-zinc-500 focus:outline-none"
+          className="min-h-[3rem] min-w-0 basis-full flex-1 sm:basis-auto resize-none bg-transparent px-2 py-1.5 text-base text-zinc-50 placeholder:text-zinc-500 focus:outline-none"
         />
         <button
           type="submit"

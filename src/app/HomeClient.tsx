@@ -165,7 +165,7 @@ export default function Home() {
           {/* #130 D (11 Nov 2026) + owner option A (12 Nov): ONE way in — the box, with the moods
               under it. The three openers and the big "Start talking" button are gone (three ways
               in, stacked, looked odd). ⇒ components/imotara/FirstMessageBox.tsx */}
-          <FirstMessageBox from="home" openers={false} moods mic />
+          <FirstMessageBox from="home" openers={false} moods mic startHere />
 
           <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
             <div className="flex flex-wrap items-center gap-3">

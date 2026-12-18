@@ -102,7 +102,7 @@ describe("returning visitors go straight to the chat", () => {
 describe("wiring", () => {
     it("home page shows the mic, which opens the chat ready for voice", () => {
         expect(LANDING_VOICE_URL).toBe("/chat?voice=1");
-        expect(src("src/app/HomeClient.tsx")).toMatch(/<FirstMessageBox from="home"[^>]*\bmic\b/);
+        expect(src("src/app/HomeClient.tsx")).toMatch(/<FirstMessageBox from="home"[^>]*\bmic\b[^>]*\bstartHere\b/);
         expect(src("src/app/HomeClient.tsx")).toMatch(/readHomeJump\(\)/);
         expect(src("src/app/chat/page.tsx")).toMatch(/get\(AUTO_MIC_PARAM\) === "1"/);
     });

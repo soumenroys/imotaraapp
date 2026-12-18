@@ -1559,15 +1559,15 @@ export function buildLocalReply(
         if (isTopicRecurring && keyTopic) {
             return pick([
                 `${keyTopic} ବିଷୟ ବାରବାର ଆସୁଛି — ଏହା ଦର୍ଶାଉଛି ଯେ ଏହା ତୁମ ପାଇଁ ସତ୍ୟ ଅର୍ଥ ରଖୁଛି।`,
-                `ଆମେ ${keyTopic} ଆଡ଼କୁ ବାରବାର ଫେରୁଛୁ। ଏ ଉପରେ ଟିକ ଧ୍ୟାନ ଦେବା ଦରକାର।`,
-                `${keyTopic.charAt(0).toUpperCase() + keyTopic.slice(1)} ଆଜ ଅନେକ ଥର ଆସିଛି — ଏହା clearly କିଛି କହୁଛି।`,
+                `ଆମେ ${keyTopic} ଆଡ଼କୁ ବାରବାର ଫେରୁଛୁ। ଏ ଉପରେ ଟିକେ ଧ୍ୟାନ ଦେବା ଦରକାର।`,
+                `${keyTopic.charAt(0).toUpperCase() + keyTopic.slice(1)} ଆଜି ଅନେକ ଥର ଆସିଛି — ଏହା clearly କିଛି କହୁଛି।`,
             ], seed >>> 14);
         }
         if (isEmotionPersisting) {
             return pick([
-                `ଏହା ଆମ ସମ୍ପୂର୍ଣ ବାର୍ତ୍ତାଳାପରେ ତୁମ ସହ ଥିଲା — ଏହା ଶୁଧୁ ଚାଲୁଥିବା ଭାବ ନୁହେଁ।`,
+                `ଏହା ଆମ ସମ୍ପୂର୍ଣ୍ଣ ବାର୍ତ୍ତାଳାପରେ ତୁମ ସହ ଥିଲା — ଏହା କେବଳ କ୍ଷଣିକ ଭାବ ନୁହେଁ।`,
                 `ଆମେ ଏ ସହ ଅନେକ ସମୟ ବସିଛୁ। ଏହା ନିଜେ କିଛି କହୁଛି।`,
-                `ଏହା ଅଧିକ shift ହୋଇ ନାହିଁ ବୋଲି ଦେଖୁଛି — ଏ ପ୍ରକାର ବିଷୟ ତ୍ୱରିତ ଉତ୍ତର ପ୍ରାପ୍ୟ ନୁହଁ।`,
+                `ଏହା ଅଧିକ shift ହୋଇ ନାହିଁ ବୋଲି ଦେଖୁଛି — ଏ ପ୍ରକାର ବିଷୟ ତ୍ୱରିତ ଉତ୍ତର ପ୍ରାପ୍ୟ ନୁହେଁ।`,
                 `ତୁମେ ଏ ସମ୍ପୂର୍ଣ୍ଣ ଆଲୋଚନାରେ ଏହା ଧରି ଚାଲିଛ। ଏହା ସତ।`,
             ], seed >>> 14);
         }
@@ -1576,18 +1576,18 @@ export function buildLocalReply(
                 sad: "ଅଧିକ ଦୁଃଖୀ",
                 anxious: "ଅଧିକ ଚିନ୍ତିତ",
                 angry: "ଅଧିକ ରାଗୀ",
-                tired: "ଅଧିକ ଥକ୍କା",
+                tired: "ଅଧିକ କ୍ଲାନ୍ତ",
             };
             const desc = shiftDescOr[signal] ?? "ଅଲଗା";
             return pick([
                 `ଏବେ କିଛି ବଦଳି ଗଲା — ତୁମେ ଆଗ ତୁଳନାରେ ${desc} ଲାଗୁଛ।`,
-                `ସେ ${desc} ଆଡ଼କୁ ଗଲା। ମୁଁ ତାହା ବୁଝିବାକୁ ଚାହୁଁ।`,
+                `ଏହା ${desc} ଆଡ଼କୁ ଗଲା। ମୁଁ ତାହା ବୁଝିବାକୁ ଚାହୁଁଛି।`,
             ], seed >>> 14);
         }
         if (isDeepConversation && (seed >>> 14) % 4 === 0) {
             return pick([
                 `ଆଜି ତୁମେ ଅନେକ କିଛି share କଲ — ମୁଁ ତାହାକୁ ହାଲ୍କାରେ ନେଉ ନାହିଁ।`,
-                `ଆମେ ଅନେକ ବିଷୟ ଏକ ସାଥ ଅତିକ୍ରମ କଲୁ। ମୁଁ ଏବ ମଧ୍ୟ ସମ୍ପୂର୍ଣ ଭାବରେ ଏଠି ଅଛି।`,
+                `ଆମେ ଅନେକ ବିଷୟ ଏକାସାଙ୍ଗରେ ଅତିକ୍ରମ କଲୁ। ମୁଁ ଏବେ ମଧ୍ୟ ସମ୍ପୂର୍ଣ୍ଣ ଭାବରେ ଏଠି ଅଛି।`,
             ], seed >>> 14);
         }
         return null;
@@ -3810,7 +3810,7 @@ export function buildLocalReply(
     ];
 
     const nextStepLinesOr = [
-        `Aage kathaa karati thaa, naa ek chota jinisha try karaa — je thik laage sei ta.`,
+        `Aau tike kathaa heba, naa gotie chhota jinisha try kariba — jaha thik laage sei ta.`,
         `Keu aagau sab bol dei, keu plan dorkar pade. Tume ebe kauthi?`,
         `Eitaaku kholite thaa, naa ek chota kadam. Ki beshi sahayya hebe ebe?`,
         `Mu tumara saathire achi — kahibaa naa kainchik concrete karaa.`,

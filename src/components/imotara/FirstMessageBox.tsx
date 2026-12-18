@@ -11,7 +11,8 @@
 // Send, Enter, a mood, the Chat menu — carries them (only Send did, and the rest lost them).
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Mic } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { LANDING_CHAT_URL, LANDING_DRAFT_MAX, LANDING_OPENERS, keepLandingDraft, saveLandingDraft } from "@/lib/imotara/landingDraft";
 import { HOME_MOODS } from "@/lib/imotara/homeMoods";
@@ -19,16 +20,22 @@ import { tallyFunnel } from "@/lib/analytics/visitTallyClient";
 import { gaEvent } from "@/lib/analytics/gaEvent";
 
 /** #186 (30 Nov 2026): the box's own words, so a blog post in Hindi / Arabic / … can show it in that language. */
-export type FirstMessageCopy = { label: string; placeholder: string; send: string; footer: string };
+export type FirstMessageCopy = { label: string; placeholder: string; send: string; footer: string; speak?: string };
 const EN_COPY: FirstMessageCopy = {
   label: "What's on your mind?",
   placeholder: "Type it the way you'd say it…",
   send: "Send",
+  speak: "Speak",
   footer: "Free · no sign-up · Send opens the chat and sends it; a mood just starts the sentence for you.",
 };
 
-export default function FirstMessageBox({ from, openers = true, moods = false, copy, lang, dir }: {
+/** Owner 18 Dec 2026: the home page had no way to SPEAK — the mic opens the chat ready for voice. */
+export const LANDING_VOICE_URL = "/chat?voice=1";
+
+export default function FirstMessageBox({ from, openers = true, moods = false, mic = false, copy, lang, dir }: {
   from: string; openers?: boolean; moods?: boolean;
+  /** Show a "Speak" mic beside Send (only where the browser can take speech). */
+  mic?: boolean;
   /** Overrides for the visible words (defaults: English, as on the home page). */
   copy?: Partial<FirstMessageCopy>;
   lang?: string; dir?: "ltr" | "rtl";
@@ -38,6 +45,19 @@ export default function FirstMessageBox({ from, openers = true, moods = false, c
   const ref = useRef<HTMLTextAreaElement>(null);
   const router = useRouter();
   const ready = text.trim().length > 0;
+  const [canSpeak, setCanSpeak] = useState(false);
+  useEffect(() => {
+    if (!mic) return;
+    const w = window as unknown as Record<string, unknown>;
+    const t = window.setTimeout(() => setCanSpeak(Boolean(w.SpeechRecognition || w.webkitSpeechRecognition)), 0);
+    return () => window.clearTimeout(t);
+  }, [mic]);
+
+  function speak() {
+    // Words already typed are kept as they type (keepLandingDraft) — the chat shows them in its box.
+    gaEvent("landing_speak", { from });
+    router.push(LANDING_VOICE_URL);
+  }
 
   function go() {
     if (!saveLandingDraft(text)) return;
@@ -90,6 +110,18 @@ export default function FirstMessageBox({ from, openers = true, moods = false, c
         >
           {c.send}
         </button>
+        {canSpeak && (
+          <button
+            type="button"
+            onClick={speak}
+            aria-label={c.speak ?? "Speak"}
+            data-testid="landing-speak"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-sky-400/50 bg-sky-500/15 px-4 py-2 text-sm font-medium text-sky-100 transition hover:bg-sky-500/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
+          >
+            <Mic className="h-4 w-4" aria-hidden="true" />
+            {c.speak ?? "Speak"}
+          </button>
+        )}
       </div>
       {openers && (
         <div className="mt-3 flex flex-wrap gap-2" aria-label="Or start with one of these">

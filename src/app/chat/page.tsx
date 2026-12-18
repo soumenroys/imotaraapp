@@ -94,6 +94,9 @@ import { getInviteState, setInviteState, shouldOfferInvite } from "@/lib/imotara
 import { emailInviteOfferable } from "@/lib/imotara/checkInEmailStrings";
 import { isUnder18 } from "@/lib/checkinEmail/rules";
 import { isRtlLang } from "@/lib/lang/rtlLangs";
+import VoiceStatusStrip, { voicePhaseOf } from "@/components/imotara/VoiceStatusStrip";
+import { getVoiceStatusStrings } from "@/lib/imotara/voiceStatusStrings";
+import { readGuidance, writeGuidance, GUIDANCE_EVENT } from "@/lib/imotara/guidance";
 import { getVoiceFirstStrings, initialInputMode, INPUT_MODE_KEY, VOICE_READ_ALOUD_KEY, voiceReadAloudOn, type InputMode, VOICE_LANG_ASKED_KEY, LANG_NATIVE_NAMES, needsVoiceLangChoice } from "@/lib/imotara/voiceFirstStrings";
 import { alreadySubscribed, pushPossible } from "@/lib/imotara/enableDailyCheckIn";
 import { existingGuestChatToken, signedInCookiePresent } from "@/lib/imotara/guestChatIdentity";
@@ -1328,7 +1331,10 @@ export default function ChatPage() {
     try {
       const sr = Boolean((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
       setSpeechSupported(sr);
-      const mode = initialInputMode({ saved: localStorage.getItem(INPUT_MODE_KEY), speechSupported: sr, lang: getImotaraProfile()?.user?.preferredLang ?? null });
+      // Owner 18 Dec 2026: the home page's "Speak" mic opens /chat?voice=1 — that tap IS the choice of voice.
+      const fromHomeMic = sr && new URLSearchParams(window.location.search).get("voice") === "1";
+      if (fromHomeMic) localStorage.setItem(INPUT_MODE_KEY, "voice");
+      const mode = fromHomeMic ? "voice" : initialInputMode({ saved: localStorage.getItem(INPUT_MODE_KEY), speechSupported: sr, lang: getImotaraProfile()?.user?.preferredLang ?? null });
       setInputModeState(mode); inputModeRef.current = mode;
       const ra = voiceReadAloudOn(localStorage.getItem(VOICE_READ_ALOUD_KEY));
       setVoiceReadAloud(ra); voiceReadAloudRef.current = ra;
@@ -3797,6 +3803,27 @@ export default function ChatPage() {
     : voiceSpeaking ? voiceUi.speaking
     : (analyzing || voiceMicShut || voiceTranscribing) ? voiceUi.thinking
     : voiceUi.listening;
+  // Owner 18 Dec 2026: the big status strip — what the companion is doing, in the person's language:
+  // English at first, then the language they write or speak in (their chosen language if they set one).
+  const voicePhase = voicePhaseOf({ isListening, voiceSpeaking, voiceTranscribing, analyzing, voiceMicShut });
+  const voiceStatusLang = (() => {
+    const pref = mounted ? getImotaraProfile()?.user?.preferredLang : null;
+    if (pref && String(pref) !== "auto") return String(pref);
+    let lastUser = "";
+    for (let i = appMessages.length - 1; i >= 0; i--) {
+      if (appMessages[i].role === "user") { lastUser = String(appMessages[i].content ?? ""); break; }
+    }
+    return (detectScriptLang(lastUser) ?? detectLatinLang(lastUser) ?? "en").split("-")[0];
+  })();
+  const voiceStatusUi = getVoiceStatusStrings(voiceStatusLang);
+  const [voiceGuideOn, setVoiceGuideOn] = useState(true);
+  useEffect(() => {
+    setVoiceGuideOn(readGuidance());
+    const on = (e: Event) => setVoiceGuideOn(Boolean((e as CustomEvent).detail));
+    window.addEventListener(GUIDANCE_EVENT, on);
+    return () => window.removeEventListener(GUIDANCE_EVENT, on);
+  }, []);
+  const voiceStripShown = mounted && speechSupported && inputMode === "voice" && (voicePanelShown || isListening || analyzing || voiceMicShut || voiceSpeaking);
   const voiceGatherRef = useRef<SentenceGatherer | null>(null);
   if (voiceGatherRef.current === null) {
     voiceGatherRef.current = createSentenceGatherer((text) => {
@@ -5995,6 +6022,17 @@ export default function ChatPage() {
                     </button>
                   </div>
                 </div>
+              )}
+
+              {/* Owner 18 Dec 2026: what the companion is doing right now — big, with a picture, in their language. */}
+              {voiceStripShown && (
+                <VoiceStatusStrip
+                  phase={voicePhase}
+                  strings={voiceStatusUi}
+                  showGuide={voiceGuideOn}
+                  onHideGuide={() => { writeGuidance(false); setVoiceGuideOn(false); }}
+                  rtl={isRtlLang(voiceStatusLang)}
+                />
               )}
 
               {/* 🎤 #185 Voice first — replaces the text row in voice mode (only while the box is empty). */}

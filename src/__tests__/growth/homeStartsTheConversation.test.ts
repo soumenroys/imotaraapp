@@ -46,7 +46,7 @@ describe("wiring", () => {
   it("home asks the question and opens each mood by KEY (no words in the URL)", () => {
     // 12 Nov 2026 (owner, option A): the moods moved UNDER the message box — one way in.
     const box = readFileSync("src/components/imotara/FirstMessageBox.tsx", "utf8");
-    expect(home).toContain('<FirstMessageBox from="home" openers={false} moods />');
+    expect(home).toContain('<FirstMessageBox from="home" openers={false} moods mic />'); // mic: owner 18 Dec 2026
     expect(box).toMatch(/Or start with how you feel:/);
     expect(box).toMatch(/router\.push\(`\/chat\?mood=\$\{key\}`\)/);
     expect(box).toMatch(/gaEvent\("home_mood", \{ mood: key \}\)/);

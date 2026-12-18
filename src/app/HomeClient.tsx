@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { isWithinLaunchOffer, getLaunchOfferEndsAt } from "@/lib/imotara/license";
 import { HOME_FAQ_SCHEMA } from "@/lib/seo/homeFaqSchema";
 import FirstMessageBox from "@/components/imotara/FirstMessageBox";
+import { useRouter } from "next/navigation";
+import { HOME_JUMP_TARGET, markHomeJumped, readHomeJump } from "@/lib/imotara/homeJump";
 
 function IconChat(props: React.SVGProps<SVGSVGElement>) {
   return (
@@ -84,6 +86,15 @@ function IconChevron(props: React.SVGProps<SVGSVGElement>) {
 }
 
 export default function Home() {
+  // Owner 18 Dec 2026: someone who has already talked to Imotara and opens imotara.com again goes straight
+  // to the chat. First-timers and search engines keep this page. ⇒ lib/imotara/homeJump.ts
+  const router = useRouter();
+  useEffect(() => {
+    if (!readHomeJump()) return;
+    markHomeJumped();
+    router.replace(HOME_JUMP_TARGET);
+  }, [router]);
+
   // First-visit pulse on the Basics tile (only once per browser)
   const [pulseBasics, setPulseBasics] = useState(false);
   const [launchBanner, setLaunchBanner] = useState<{ show: boolean; endsAt: string | null }>({
@@ -154,7 +165,7 @@ export default function Home() {
           {/* #130 D (11 Nov 2026) + owner option A (12 Nov): ONE way in — the box, with the moods
               under it. The three openers and the big "Start talking" button are gone (three ways
               in, stacked, looked odd). ⇒ components/imotara/FirstMessageBox.tsx */}
-          <FirstMessageBox from="home" openers={false} moods />
+          <FirstMessageBox from="home" openers={false} moods mic />
 
           <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
             <div className="flex flex-wrap items-center gap-3">

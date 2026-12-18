@@ -14,6 +14,7 @@ import { useAppearance, type Accent, type FontSize } from "@/hooks/useAppearance
 import EmotionalFingerprint from "@/components/imotara/EmotionalFingerprint";
 import useFeatureGate from "@/hooks/useFeatureGate";
 import { onLicenseRefresh } from "@/lib/imotara/licenseRefresh";
+import { readGuidance, writeGuidance } from "@/lib/imotara/guidance";
 import { readShowConnect, writeShowConnect } from "@/lib/imotara/connectVisibility";
 import { useDonationPresets } from "@/hooks/useDonationPresets";
 import {
@@ -2296,6 +2297,14 @@ export default function SettingsPage() {
         try { localStorage.setItem(DISCOVERY_ENABLED_KEY, val ? "1" : "0"); } catch { /* ignore */ }
     }
 
+    // ─── Owner 18 Dec 2026: the chat's short voice guide (first 3 days by default; ✕ or this switch) ──
+    const [showGuidance, setShowGuidance] = useState(true);
+    useEffect(() => { setShowGuidance(readGuidance()); }, []);
+    function handleShowGuidanceToggle(val: boolean) {
+        setShowGuidance(val);
+        writeGuidance(val);
+    }
+
     // ─── #108: Show Connect in the menu (owner 22 Nov 2026: OFF by default) ──
     const [showConnectTab, setShowConnectTab] = useState(false);
     useEffect(() => { setShowConnectTab(readShowConnect()); }, []);
@@ -4451,6 +4460,19 @@ export default function SettingsPage() {
                             onClick={() => handleVoiceConfirmToggle(!voiceConfirm)}
                             className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${voiceConfirm ? "bg-sky-500" : "bg-zinc-600"}`}>
                             <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${voiceConfirm ? "translate-x-4" : "translate-x-0"}`} />
+                        </button>
+                    </div>
+
+                    {/* Owner 18 Dec 2026: the voice guide lines in the chat (the status strip itself always shows) */}
+                    <div className="mt-2 flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
+                        <div>
+                            <p className="text-xs font-medium text-zinc-200">Show guidance</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">Short tips under the voice status in the chat (speak now, pause and I&apos;ll answer…). On for your first 3 days.</p>
+                        </div>
+                        <button type="button" role="switch" aria-checked={showGuidance} aria-label="Show guidance"
+                            onClick={() => handleShowGuidanceToggle(!showGuidance)}
+                            className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${showGuidance ? "bg-sky-500" : "bg-zinc-600"}`}>
+                            <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${showGuidance ? "translate-x-4" : "translate-x-0"}`} />
                         </button>
                     </div>
 

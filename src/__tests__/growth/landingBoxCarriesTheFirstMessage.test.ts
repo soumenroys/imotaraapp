@@ -49,8 +49,10 @@ describe("⛔ the words never travel in a URL", () => {
   it("the box navigates only to that constant", () => {
     const box = readFileSync("src/components/imotara/FirstMessageBox.tsx", "utf8");
     const pushes = [...box.matchAll(/router\.push\(([^)]*)\)/g)].map((m) => m[1].trim());
-    // the draft URL, or a mood KEY (the chat writes that mood's line in the person's language)
-    expect(pushes).toEqual(["LANDING_CHAT_URL", "`/chat?mood=${key}`"]);
+    // the draft URL, the home mic (owner 18 Dec 2026: a marker only — "/chat?voice=1"), or a mood KEY
+    // (the chat writes that mood's line in the person's language)
+    expect(pushes).toEqual(["LANDING_VOICE_URL", "LANDING_CHAT_URL", "`/chat?mood=${key}`"]);
+    expect(box).toMatch(/LANDING_VOICE_URL = "\/chat\?voice=1";/);
     expect(box).not.toMatch(/encodeURIComponent|[?&](q|text|msg|draft)=/);
   });
 });

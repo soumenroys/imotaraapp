@@ -1,0 +1,119 @@
+// Owner 18 Dec 2026 (Preview 21 findings): a big status in the chat — listening / writing / about to speak /
+// speaking / your turn — with a small picture, English first then the person's language; guide lines for the
+// first 3 days that can be turned off; a mic on the home page; returning visitors straight to the chat.
+import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { voicePhaseOf } from "@/components/imotara/VoiceStatusStrip";
+import { guidanceOn, GUIDANCE_DAYS } from "@/lib/imotara/guidance";
+import { VOICE_STATUS, getVoiceStatusStrings, type VoiceStatusStrings } from "@/lib/imotara/voiceStatusStrings";
+import { shouldJumpToChat, type HomeJumpInput } from "@/lib/imotara/homeJump";
+import { LANDING_VOICE_URL } from "@/components/imotara/FirstMessageBox";
+
+const src = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
+
+const LANGS = ["en", "hi", "bn", "mr", "ta", "te", "gu", "kn", "ml", "pa", "or", "ur", "ar", "zh", "ja", "es", "pt", "fr", "de", "ru", "he", "id"];
+const KEYS: (keyof VoiceStatusStrings)[] = ["yourTurn", "listening", "heard", "writing", "aboutToSpeak", "speaking", "gYourTurn", "gListening", "gHeard", "gWriting", "gAboutToSpeak", "gSpeaking", "hideTips"];
+// Each language's own script (Latin languages: just not empty and not the English line).
+const SCRIPT: Record<string, RegExp> = {
+    hi: /\p{Script=Devanagari}/u, mr: /\p{Script=Devanagari}/u, bn: /\p{Script=Bengali}/u, ta: /\p{Script=Tamil}/u,
+    te: /\p{Script=Telugu}/u, gu: /\p{Script=Gujarati}/u, kn: /\p{Script=Kannada}/u, ml: /\p{Script=Malayalam}/u,
+    pa: /\p{Script=Gurmukhi}/u, or: /\p{Script=Oriya}/u, ur: /\p{Script=Arabic}/u, ar: /\p{Script=Arabic}/u,
+    zh: /\p{Script=Han}/u, ja: /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u, ru: /\p{Script=Cyrillic}/u, he: /\p{Script=Hebrew}/u,
+};
+
+const f = { isListening: false, voiceSpeaking: false, voiceTranscribing: false, analyzing: false, voiceMicShut: false };
+
+describe("what the companion is doing", () => {
+    it("each state of the voice turn has its own status", () => {
+        expect(voicePhaseOf(f)).toBe("yourTurn");
+        expect(voicePhaseOf({ ...f, isListening: true })).toBe("listening");
+        expect(voicePhaseOf({ ...f, voiceTranscribing: true })).toBe("heard");
+        expect(voicePhaseOf({ ...f, analyzing: true })).toBe("writing");
+        expect(voicePhaseOf({ ...f, voiceMicShut: true })).toBe("aboutToSpeak");
+        expect(voicePhaseOf({ ...f, voiceSpeaking: true })).toBe("speaking");
+    });
+    it("speaking wins over everything; writing over the mic being shut", () => {
+        expect(voicePhaseOf({ isListening: true, voiceSpeaking: true, voiceTranscribing: true, analyzing: true, voiceMicShut: true })).toBe("speaking");
+        expect(voicePhaseOf({ ...f, analyzing: true, voiceMicShut: true })).toBe("writing");
+    });
+});
+
+describe("the status in all 22 languages", () => {
+    it("every language has every line", () => {
+        expect(Object.keys(VOICE_STATUS).sort()).toEqual([...LANGS].sort());
+        for (const l of LANGS) for (const k of KEYS) expect(VOICE_STATUS[l]![k], `${l}.${k}`).toMatch(/\S/);
+    });
+    it("every line is written in that language's own script (or, for Latin languages, not left in English)", () => {
+        for (const l of LANGS) {
+            if (l === "en") continue;
+            for (const k of KEYS) {
+                const t = VOICE_STATUS[l]![k];
+                if (SCRIPT[l]) expect(t, `${l}.${k}`).toMatch(SCRIPT[l]!);
+                else if (k !== "hideTips") expect(t, `${l}.${k}`).not.toBe(VOICE_STATUS.en![k]);
+            }
+        }
+    });
+    it("unknown or regional codes fall back sensibly", () => {
+        expect(getVoiceStatusStrings("bn-IN")).toBe(VOICE_STATUS.bn);
+        expect(getVoiceStatusStrings("xx")).toBe(VOICE_STATUS.en);
+        expect(getVoiceStatusStrings(null)).toBe(VOICE_STATUS.en);
+    });
+});
+
+describe("guide lines: first 3 days, can be turned off", () => {
+    const day = 24 * 60 * 60 * 1000;
+    it("on for the first visit and the first 3 days, then off", () => {
+        expect(GUIDANCE_DAYS).toBe(3);
+        expect(guidanceOn(null, null, 0)).toBe(true);
+        expect(guidanceOn(null, 0, 2.9 * day)).toBe(true);
+        expect(guidanceOn(null, 0, 3.1 * day)).toBe(false);
+    });
+    it("the person's own choice wins either way", () => {
+        expect(guidanceOn("0", 0, 0)).toBe(false);
+        expect(guidanceOn("1", 0, 100 * day)).toBe(true);
+    });
+});
+
+describe("returning visitors go straight to the chat", () => {
+    const base: HomeJumpInput = {
+        firstMsgSeen: "1", jumpedThisTab: null, navType: "navigate", navPathname: "/", pathname: "/",
+        referrer: "", origin: "https://example.com", search: "",
+    };
+    it("someone who has talked before and opens imotara.com fresh ⇒ chat", () => {
+        expect(shouldJumpToChat(base)).toBe(true);
+        expect(shouldJumpToChat({ ...base, referrer: "https://example.test/" })).toBe(true);
+    });
+    it("first-timers (and search engines, which keep no storage) keep the home page", () => {
+        expect(shouldJumpToChat({ ...base, firstMsgSeen: null })).toBe(false);
+    });
+    it("Home clicked inside the site keeps the home page", () => {
+        expect(shouldJumpToChat({ ...base, referrer: "https://example.com/chat" })).toBe(false);
+        expect(shouldJumpToChat({ ...base, navPathname: "/chat" })).toBe(false); // in-app navigation: referrer unchanged
+    });
+    it("never on reload / back, never twice in a tab, never with ?home=1", () => {
+        expect(shouldJumpToChat({ ...base, navType: "reload" })).toBe(false);
+        expect(shouldJumpToChat({ ...base, navType: "back_forward" })).toBe(false);
+        expect(shouldJumpToChat({ ...base, jumpedThisTab: "1" })).toBe(false);
+        expect(shouldJumpToChat({ ...base, search: "?home=1" })).toBe(false);
+    });
+});
+
+describe("wiring", () => {
+    it("home page shows the mic, which opens the chat ready for voice", () => {
+        expect(LANDING_VOICE_URL).toBe("/chat?voice=1");
+        expect(src("src/app/HomeClient.tsx")).toMatch(/<FirstMessageBox from="home"[^>]*\bmic\b/);
+        expect(src("src/app/HomeClient.tsx")).toMatch(/readHomeJump\(\)/);
+        expect(src("src/app/chat/page.tsx")).toMatch(/get\("voice"\) === "1"/);
+    });
+    it("chat renders the strip; status language = chosen language, else the language they write in, else English", () => {
+        const p = src("src/app/chat/page.tsx");
+        expect(p).toMatch(/<VoiceStatusStrip/);
+        expect(p).toMatch(/detectScriptLang\(lastUser\) \?\? detectLatinLang\(lastUser\) \?\? "en"/);
+    });
+    it("Settings has the switch", () => {
+        const s = src("src/app/settings/page.tsx");
+        expect(s).toMatch(/writeGuidance\(/);
+        expect(s).toMatch(/Show guidance/);
+    });
+});

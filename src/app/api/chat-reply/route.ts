@@ -29,6 +29,7 @@ import { isSpokenOpeningOn, spokenStage, spokenLengthInstruction, spokenOpeningN
 import { isReplyRhythmOn, shortTurnDue, SHORT_TURN_LENGTH, SHORT_TURN_NOTE } from "@/lib/imotara/replyRhythm";
 import { isNaturalBengaliOn, NATURAL_BN_INSTRUCTION, applyNaturalBengali } from "@/lib/imotara/naturalBengali";
 import { isNaturalSpeechOn, naturalSpeechInstruction, naturalSpeechFinalCheck, NATURAL_GREETING_LINE, storiesOffFor, noStoryLine } from "@/lib/imotara/naturalSpeech";
+import { storyNamesLine, storyFinalCheck } from "@/lib/imotara/storyNames";
 import { formatReplyTimingLine, timedCheck, type CheckTimings } from "@/lib/imotara/replyTiming";
 import { deriveAnalyticsEmotion } from "@/lib/emotion/analyticsEmotion";
 
@@ -1026,6 +1027,8 @@ export async function POST(req: Request) {
     // Owner 18 Dec 2026 (naturalSpeech.ts): no stories in Tamil, Kannada, Gujarati, Malayalam, Odia — same switch.
     const storiesOff = isNaturalSpeechOn() && storiesOffFor(resolvedLang);
     const verifiedStories = storiesOff ? [] : (spokenOpening || shortTurn) && verifiedStoriesPicked ? [] : verifiedStoriesPicked;
+    // Owner 18 Dec 2026: correct names when a checked story is told in Bengali/Hindi (storyNames.ts). Same switch.
+    const storyNames = isNaturalSpeechOn() && verifiedStories ? storyNamesLine(resolvedLang, verifiedStories.map((v) => v.text)) : "";
     // #228 step 5 (owner A): the ENDING only, rotated in code — not for light chat or a goodbye
     // (crisis already excluded by varietyOn). The chosen tool and every rule still win.
     const replyEnding = varietyOn && arc.depth !== "light" && !isClosureIntent && !isLightCasual
@@ -3756,6 +3759,8 @@ export async function POST(req: Request) {
               "When you use one: retell it in your own words, shorter if you like, and translate it naturally into the user's language. Keep every fact as written — the same people, the same events, the same outcome. NEVER claim a character felt or said something the text does not say, and never project the user's situation onto the character ('X also felt not enough…'). Draw the connection to the user in YOUR voice, after the story.",
               "THE LESSON IS YOURS, NOT THE CHARACTER'S: state only what happened in the story. Any meaning or lesson must be framed as your own reflection ('that makes me think…', 'what stays with me is…') — NEVER as something the character realised, understood, decided about self-care, or tried to teach, unless the text above says so.",
               ...verifiedStories.map((v, i) => `CHECKED STORY ${i + 1} (fits: ${v.theme}): ${v.text}`),
+              // Owner 18 Dec 2026: correct names when a story is told in Bengali/Hindi (storyNames.ts).
+              ...(storyNames ? [storyNames] : []),
               "",
             ]
           : [
@@ -3840,6 +3845,7 @@ export async function POST(req: Request) {
       shortTurn ? SHORT_TURN_NOTE : "",
       // Owner 18 Dec 2026 (naturalSpeech.ts): the rule above sits mid-prompt, before thousands of English lines —
       // measured: greetings came out natural, longer replies still translated ("দিনটা তোমার জন্য একটু বেশি ভারী ছিল").
+      isNaturalSpeechOn() && verifiedStories && verifiedStories.length > 0 ? storyFinalCheck(resolvedLang) : "",
       isNaturalSpeechOn() ? naturalSpeechFinalCheck(resolvedLang || "en") : "",
       storiesOff ? noStoryLine(resolvedLang) : "",
       "Now write " + effectiveCompanionName + "'s next reply — warm, specific to what the user said, and feels like a natural continuation. CRITICAL: Always finish your last sentence completely — never end mid-sentence or mid-word.",

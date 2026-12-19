@@ -168,3 +168,30 @@ describe("the audio type Sarvam accepts (Preview 20: every website voice message
         expect(SARVAM_AUTO_WAIT_MS).toBe(700);
     });
 });
+
+describe("#253 (owner 19 Dec 2026): short Punjabi on Auto — Gurmukhi from Sarvam beats our Hindi letters", () => {
+    const pa = (text: string, p: number | null = 0.997) =>
+        ({ text, ms: 200, why: "ok" as const, detected: "pa-IN", probability: p });
+    // measured pairs (own clips): ours wrote Devanagari, Sarvam Gurmukhi
+    it("used: Sarvam ≥ 95% sure of Punjabi, Gurmukhi, ours the same sentence in Devanagari", () => {
+        expect(sarvamAutoAccept(pa("ਮੈਂ ਠੀਕ ਨਹੀਂ ਹਾਂ।"), "मैं ठीक नहीं हाँ।")).toBe("pa");
+        expect(sarvamAutoAccept(pa("ਬਹੁਤ ਇਕੱਲਾ ਲੱਗ ਰਿਹਾ।", 0.999), "बहुत एकल्ला लग रहा।")).toBe("pa");
+        expect(sarvamAutoAccept(pa("ਕੀ ਤੁਸੀਂ ਸੁਣ ਰਹੇ ਹੋ?", 1), "की तुसीं सुन रहे हो।")).toBe("pa");
+    });
+    it("⛔ not when Sarvam is less sure, not for Hindi, not for a different hearing, not for English", () => {
+        expect(sarvamAutoAccept(pa("ਮੈਂ ਠੀਕ ਨਹੀਂ ਹਾਂ।", 0.9), "मैं ठीक नहीं हाँ।")).toBeNull();
+        expect(sarvamAutoAccept(pa("ਮੈਂ ਠੀਕ ਨਹੀਂ ਹਾਂ।", null), "मैं ठीक नहीं हाँ।")).toBeNull();
+        expect(sarvamAutoAccept({ ...pa("ਮੈਂ ਠੀਕ ਨਹੀਂ ਹਾਂ।"), detected: "hi-IN" }, "मैं ठीक नहीं हाँ।")).toBeNull();
+        expect(sarvamAutoAccept(pa("ਮੈਂ ਠੀਕ ਨਹੀਂ ਹਾਂ।"), "मैं आज ऑफिस में बहुत परेशान था और घर देर से आया")).toBeNull();
+        expect(sarvamAutoAccept(pa("ਮੈਂ ਠੀਕ ਨਹੀਂ ਹਾਂ।"), "I am not okay")).toBeNull();
+        expect(sarvamAutoAccept(pa("ਠੀਕ ਹੈ"), "ठीक है")).toBeNull(); // under 3 words — the silence rule still holds
+    });
+    it("the danda । is not a Hindi letter (Bengali/Punjabi text ends with it too)", () => {
+        const bnAsHi = { text: "আজ আমার মন ভালো নেই।", ms: 200, why: "ok" as const, detected: "hi-IN", probability: 1 };
+        expect(sarvamAutoAccept(bnAsHi, "आज मेरा मन ठीक नहीं है।")).toBeNull();
+    });
+    it("Hindi stays Hindi (measured: 5/5 short Hindi phrases detected hi-IN at p = 1)", () => {
+        const hi = { text: "मैं ठीक नहीं हूँ।", ms: 200, why: "ok" as const, detected: "hi-IN", probability: 1 };
+        expect(sarvamAutoAccept(hi, "मैं ठीक नहीं हूँ।")).toBe("hi");
+    });
+});

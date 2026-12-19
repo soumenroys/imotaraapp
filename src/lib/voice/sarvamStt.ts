@@ -71,7 +71,9 @@ export const SARVAM_AUTO_MIN_WORDS = 3;
 export const SARVAM_AUTO_WAIT_MS = 700;
 
 const SCRIPT_OF: Record<string, RegExp> = {
-    bn: /[\u0980-\u09FF]/u, hi: /[\u0900-\u097F]/u, mr: /[\u0900-\u097F]/u, ta: /[\u0B80-\u0BFF]/u,
+    // #253 (19 Dec 2026): Devanagari LETTERS only — the danda । ॥ (U+0964/5) is shared by Bengali, Gurmukhi and
+    // Odia text, so "ends with ।" made a Punjabi or Bengali sentence look like Hindi letters.
+    bn: /[\u0980-\u09FF]/u, hi: /[\u0900-\u0963\u0966-\u097F]/u, mr: /[\u0900-\u0963\u0966-\u097F]/u, ta: /[\u0B80-\u0BFF]/u,
     te: /[\u0C00-\u0C7F]/u, gu: /[\u0A80-\u0AFF]/u, pa: /[\u0A00-\u0A7F]/u, kn: /[\u0C80-\u0CFF]/u,
     ml: /[\u0D00-\u0D7F]/u, or: /[\u0B00-\u0B7F]/u, ur: /[\u0600-\u06FF]/u,
 };
@@ -88,8 +90,28 @@ export function sarvamAutoAccept(r: SarvamResult | null | undefined, ours: strin
     if (!code) return null;
     if (typeof r.probability === "number" && r.probability < SARVAM_AUTO_MIN_PROBABILITY) return null;
     if (r.text.trim().split(/\s+/).filter(Boolean).length < SARVAM_AUTO_MIN_WORDS) return null;
+    if (punjabiOverHindiLetters(code, r, ours)) return code;
     if (!SCRIPT_OF[code]!.test(ours) || !SCRIPT_OF[code]!.test(r.text)) return null;
     return code;
+}
+
+/**
+ * #253 (owner 19 Dec 2026): short PUNJABI on Auto came back in Hindi letters from our transcriber, and the
+ * same-script rule above then threw away Sarvam's correct Gurmukhi. Measured (own clips, silent): ours wrote
+ * Devanagari for 3 of 5 short Punjabi phrases; Sarvam wrote Gurmukhi for 4 of 5 at p ≥ 0.997; 5 of 5 short
+ * HINDI phrases were detected hi-IN at p = 1 (never Punjabi). So ONE exception, narrow on purpose:
+ * Sarvam ≥ 95% sure of Punjabi, its text Gurmukhi, ours Devanagari with no Gurmukhi, and the two about the
+ * same length (same sentence, different letters — not a different hearing).
+ */
+export const SARVAM_PUNJABI_MIN_PROBABILITY = 0.95;
+function punjabiOverHindiLetters(code: string, r: SarvamResult, ours: string): boolean {
+    if (code !== "pa") return false;
+    if (typeof r.probability !== "number" || r.probability < SARVAM_PUNJABI_MIN_PROBABILITY) return false;
+    const text = r.text ?? "";
+    if (!SCRIPT_OF.pa!.test(text) || SCRIPT_OF.hi!.test(text)) return false;
+    if (!SCRIPT_OF.hi!.test(ours) || SCRIPT_OF.pa!.test(ours)) return false;
+    const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
+    return Math.abs(words(text) - words(ours)) <= 1;
 }
 
 /**

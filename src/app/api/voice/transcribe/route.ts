@@ -11,6 +11,7 @@
 
 import { tidyTranscript, tidyModel, tidyLangFor } from "@/lib/voice/transcriptTidy";
 import { repairOdiaScript } from "@/lib/voice/odiaScriptRepair";
+import { repairUrduScript } from "@/lib/voice/urduScriptRepair";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
@@ -635,7 +636,15 @@ export async function POST(req: NextRequest) {
         }
         // #48 (27 Nov 2026): Odia transcripts can come back with Bengali letters mixed in.
         // Repairs only mostly-Odia text; everything else is returned unchanged.
-        const heard = repairOdiaScript(rawText);
+        let heard = repairOdiaScript(rawText);
+
+        // #253 (owner 19 Dec 2026): Urdu speech comes back in Hindi letters ⇒ same words, Urdu script.
+        // Only when the person chose Urdu; any doubt ⇒ the words as heard. Counts only in the log.
+        const urdu = await repairUrduScript(heard, lang, { apiKey });
+        if (urdu.why !== "not_urdu") {
+            console.log(`[voice/urdu-script] ${urdu.why} ms=${urdu.ms} chars=${heard.length}`);
+        }
+        heard = urdu.text;
 
         // Owner 18 Dec 2026: a light grammar/spelling repair of what was heard (see transcriptTidy.ts) —
         // OFF unless IMOTARA_TRANSCRIPT_TIDY=on; never on a crisis message; any doubt ⇒ the words as heard.

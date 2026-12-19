@@ -21,9 +21,12 @@ describe("a claim about a word, in any order, is caught", () => {
     ["Tamil has a word for this: solamal puriyum.", "Tamil"],
     ["Bengali has its own word for it.", "Bengali"],
     ["In Hindi, people say apnapan.", "Hindi"],
-    ["In Bengali we call it mon kharap.", "Bengali"],
+    // adda + mon kharap were the examples here until the owner confirmed both
+    // (19 Dec 2026) — a confirmed word is meant to pass; maya is DECLINED, so
+    // it must still be caught.
+    ["In Bengali we call it maya.", "Bengali"],
     ["Tamil speakers say it differently.", "Tamil"],
-    ["It is what we call in Bengali adda.", "Bengali"],
+    ["It is what we call in Bengali maya.", "Bengali"],
     ["There's a phrase from Marathi that fits.", "Marathi"],
   ];
   for (const [text, lang] of claims) {

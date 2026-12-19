@@ -136,8 +136,8 @@ export const UNTRANSLATABLE_WORDS: UntranslatableWord[] = [
     meaning:
       "the long, unhurried, going-nowhere talk among friends that is not leading anywhere and is " +
       "not meant to — the talk itself is the point",
-    confirmedBy: null,
-    confirmedAt: null,
+    confirmedBy: "Soumen Roy",
+    confirmedAt: "2026-12-19",
     note:
       "⚠️ Strictly this is something people DO rather than something they feel, which is why the " +
       "angle was widened to 'a feeling, or a kind of closeness between people'. If that widening " +
@@ -160,8 +160,8 @@ export const UNTRANSLATABLE_WORDS: UntranslatableWord[] = [
     meaning:
       "the flat, heavy mood that is not quite sadness and often has no single cause you could " +
       "name if someone asked",
-    confirmedBy: null,
-    confirmedAt: null,
+    confirmedBy: "Soumen Roy",
+    confirmedAt: "2026-12-19",
     note:
       "⚠️ WEAKER EVIDENCE THAN THE OTHERS — no dictionary entry was found for the phrase itself, " +
       "only for related forms and for how it is used. ⛔ Treat the meaning line below as my " +

@@ -65,7 +65,7 @@ export const AR: ReadonlyArray<readonly [string, string]> = [
         "Sabr, patience, is one of the great virtues in Islamic teaching — not passive waiting, but steadily continuing without bitterness while a hard time lasts.",
         "الصبر من الفضائل العظيمة في تعاليم الإسلام — ليس انتظارًا سلبيًا، بل مواصلةً ثابتة بلا مرارة ما دامت المحنة قائمة.",
     ],
-    // ── indian (47) ──
+    // ── indian (46) ──
     [
         "In the Mahabharata, Karna was born with divine armor fused to his skin — a gift of the sun god — yet abandoned by his mother at birth and raised by a charioteer. He was mocked again and again for his birth, though he was the equal of any warrior there. He kept showing up anyway — loyal, generous, and whole — not because the world was fair, but because that was who he chose to be.",
         "في المهابهاراتا، وُلد كارنا ودرعٌ إلهيّ ملتصق بجلده — هبةٌ من إله الشمس — لكن أمّه تخلّت عنه عند ولادته، فربّاه سائق عربة. سخروا منه مرةً بعد مرة بسبب نسبه، مع أنه كان ندًّا لأيّ محارب هناك. ومع ذلك ظلّ يحضر ويقف في مكانه — وفيًّا، كريمًا، متماسكًا — لا لأن العالم كان عادلًا، بل لأن هذا هو الإنسان الذي اختار أن يكونه.",
@@ -73,10 +73,6 @@ export const AR: ReadonlyArray<readonly [string, string]> = [
     [
         "There is the story of Savitri in the ancient texts, who followed Death itself into the forest when it came for her husband. She did not beg for miracles — she simply refused to stop walking, and answered Death's questions so wisely that it eventually relented. Her love did not need permission to be powerful.",
         "في النصوص القديمة قصة سافيتري، التي تبعت الموت نفسه إلى الغابة حين جاء ليأخذ زوجها. لم تتوسّل طلبًا للمعجزات — بل رفضت ببساطة أن تتوقّف عن المشي، وأجابت عن أسئلة الموت بحكمة بالغة حتى لان في النهاية. لم يكن حبّها بحاجة إلى إذنٍ كي يكون قويًّا.",
-    ],
-    [
-        "A Buddhist story tells of Kisagotami, who carried her dead child from door to door asking for medicine, until the Buddha asked her to bring a mustard seed from a house where no one had ever died. She went from house to house, and slowly she understood — grief is not punishment; it is the price of having loved.",
-        "تحكي قصة بوذية عن كيسا غوتامي، التي حملت طفلها الميت من بابٍ إلى باب تطلب له دواءً، حتى طلب منها بوذا أن تأتيه بحبّة خردل من بيتٍ لم يمت فيه أحدٌ قط. فمضت من بيت إلى بيت، وشيئًا فشيئًا فهمت: الحزن ليس عقابًا؛ إنه ثمنُ أن نكون قد أحببنا.",
     ],
     [
         "In the Ramayana, Sita was exiled into the forest by the very person she had stood beside through every trial. She raised her sons alone, in silence, and when she was finally asked to prove herself again — she chose the earth instead. Her dignity was never contingent on being believed.",

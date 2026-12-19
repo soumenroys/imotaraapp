@@ -45,7 +45,7 @@ describe("the stories about a death", () => {
     const all = Object.values(checkedStoriesByCulture()).flat();
     it("every tradition has at least one, and every marker finds a story", () => {
         for (const [c, texts] of Object.entries(checkedStoriesByCulture())) expect(texts.filter(isBereavementStory).length, c).toBeGreaterThan(0);
-        expect(all.filter(isBereavementStory).length).toBeGreaterThanOrEqual(18);
+        expect(all.filter(isBereavementStory).length).toBeGreaterThanOrEqual(17); // 17 since 19 Dec: the duplicate Kisa Gotami went (owner)
     });
     it("humiliation, abandonment and wisdom stories are not counted as grief over a death", () => {
         for (const who of ["Draupadi was dragged", "Karna was born", "young Nachiketa", "King Bharata gave up"]) {

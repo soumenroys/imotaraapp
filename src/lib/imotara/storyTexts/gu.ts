@@ -11,10 +11,6 @@ export const GU: ReadonlyArray<readonly [string, string]> = [
         "પ્રાચીન ગ્રંથોમાં સાવિત્રીની કથા છે. જ્યારે મૃત્યુ તેમના પતિને લેવા આવ્યું, ત્યારે તેઓ ખુદ મૃત્યુની પાછળ પાછળ વનમાં ચાલી નીકળ્યાં. તેમણે કોઈ ચમત્કાર માટે આજીજી ન કરી — બસ ચાલવાનું બંધ કરવાની ના પાડી, અને મૃત્યુના પ્રશ્નોના એટલા સમજદારીભર્યા જવાબ આપ્યા કે આખરે તે પીગળી ગયું. તેમના પ્રેમને શક્તિશાળી બનવા માટે કોઈની પરવાનગીની જરૂર નહોતી.",
     ],
     [
-        "A Buddhist story tells of Kisagotami, who carried her dead child from door to door asking for medicine, until the Buddha asked her to bring a mustard seed from a house where no one had ever died. She went from house to house, and slowly she understood — grief is not punishment; it is the price of having loved.",
-        "એક બૌદ્ધ કથા કિસા ગોતમીની છે. તે પોતાના મૃત બાળકને લઈને ઘરે ઘરે દવા માગતી ફરી, ત્યારે બુદ્ધે તેને એવા ઘરેથી રાઈનો એક દાણો લાવવા કહ્યું, જ્યાં ક્યારેય કોઈનું મૃત્યુ ન થયું હોય. તે એક ઘરેથી બીજે ઘરે ગઈ, અને ધીરે ધીરે તેને સમજાયું — શોક કોઈ સજા નથી; એ તો પ્રેમ કર્યાની કિંમત છે.",
-    ],
-    [
         "In the Ramayana, Sita was exiled into the forest by the very person she had stood beside through every trial. She raised her sons alone, in silence, and when she was finally asked to prove herself again — she chose the earth instead. Her dignity was never contingent on being believed.",
         "રામાયણમાં સીતાને એ જ વ્યક્તિએ વનવાસ આપ્યો, જેમની સાથે તેઓ દરેક કસોટીમાં અડગ ઊભાં રહ્યાં હતાં. તેમણે પોતાના પુત્રોને એકલા હાથે, ચૂપચાપ ઉછેર્યા, અને જ્યારે આખરે ફરી એક વાર પોતાને સાબિત કરવાનું કહેવામાં આવ્યું — ત્યારે તેમણે એને બદલે ધરતીને પસંદ કરી. તેમનું ગૌરવ ક્યારેય કોઈ તેમની વાત માને એના પર આધારિત નહોતું.",
     ],

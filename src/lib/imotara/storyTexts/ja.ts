@@ -61,7 +61,7 @@ export const JA: ReadonlyArray<readonly [string, string]> = [
         "Wabi-sabi is the Japanese way of finding beauty in what is simple, worn and imperfect — the chipped bowl, the old path. Tiredness, too, can be the mark of something given fully.",
         "侘び寂びは、質素なもの、使い込まれたもの、不完全なものに美を見いだす日本の心だ——欠けた茶碗、古い小道。疲れもまた、何かを惜しみなく注いだしるしなのかもしれない。",
     ],
-    // ── indian (47) ──
+    // ── indian (46) ──
     [
         "In the Mahabharata, Karna was born with divine armor fused to his skin — a gift of the sun god — yet abandoned by his mother at birth and raised by a charioteer. He was mocked again and again for his birth, though he was the equal of any warrior there. He kept showing up anyway — loyal, generous, and whole — not because the world was fair, but because that was who he chose to be.",
         "『マハーバーラタ』のカルナは、太陽神から授かった神の鎧を肌と一体にして生まれた。けれど生まれてすぐ母に捨てられ、御者に育てられた。そこにいたどの戦士にも引けを取らなかったのに、生まれのことで何度もあざけられた。それでも彼は、人々の前に立ち続けた。誠実で、気前がよく、欠けたところのない人として。世の中が公平だったからではない。それが、彼が自分で選んだ生き方だったからだ。",
@@ -69,10 +69,6 @@ export const JA: ReadonlyArray<readonly [string, string]> = [
     [
         "There is the story of Savitri in the ancient texts, who followed Death itself into the forest when it came for her husband. She did not beg for miracles — she simply refused to stop walking, and answered Death's questions so wisely that it eventually relented. Her love did not need permission to be powerful.",
         "古い経典に、サーヴィトリーの物語がある。死が夫を連れ去りに来たとき、彼女は死そのものの後を追って森へ入った。奇跡を乞うたのではない。ただ歩みを止めず、死の問いにとても賢く答えたので、ついには死のほうが折れた。彼女の愛は、力をもつのに誰の許しもいらなかった。",
-    ],
-    [
-        "A Buddhist story tells of Kisagotami, who carried her dead child from door to door asking for medicine, until the Buddha asked her to bring a mustard seed from a house where no one had ever died. She went from house to house, and slowly she understood — grief is not punishment; it is the price of having loved.",
-        "仏教の物語に、キサー・ゴータミーの話がある。彼女は死んだわが子を抱き、薬を求めて一軒一軒戸をたたいて回った。するとブッダは、一度も死者を出したことのない家から芥子の実をもらってくるように言った。彼女は家から家へと歩き、少しずつわかっていった。悲しみは罰ではない。愛したことの代価なのだと。",
     ],
     [
         "In the Ramayana, Sita was exiled into the forest by the very person she had stood beside through every trial. She raised her sons alone, in silence, and when she was finally asked to prove herself again — she chose the earth instead. Her dignity was never contingent on being believed.",

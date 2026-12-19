@@ -11,10 +11,6 @@ export const ML: ReadonlyArray<readonly [string, string]> = [
         "പുരാതന ഗ്രന്ഥങ്ങളിൽ സാവിത്രിയുടെ കഥയുണ്ട്. ഭർത്താവിന്റെ ജീവനെടുക്കാൻ യമൻ വന്നപ്പോൾ, അവൾ യമനെത്തന്നെ പിന്തുടർന്ന് കാട്ടിലേക്കു നടന്നു. അവൾ അത്ഭുതങ്ങൾക്കായി യാചിച്ചില്ല — നടത്തം നിർത്താൻ കൂട്ടാക്കിയില്ല, അത്രമാത്രം. യമന്റെ ചോദ്യങ്ങൾക്ക് അവൾ അത്ര ജ്ഞാനത്തോടെ മറുപടി പറഞ്ഞു; ഒടുവിൽ യമന്റെ മനസ്സലിഞ്ഞു. അവളുടെ സ്നേഹത്തിന് ശക്തിയുള്ളതാകാൻ ആരുടെയും അനുവാദം വേണ്ടിയിരുന്നില്ല.",
     ],
     [
-        "A Buddhist story tells of Kisagotami, who carried her dead child from door to door asking for medicine, until the Buddha asked her to bring a mustard seed from a house where no one had ever died. She went from house to house, and slowly she understood — grief is not punishment; it is the price of having loved.",
-        "ഒരു ബുദ്ധകഥ കിസാഗോതമിയെക്കുറിച്ചു പറയുന്നു. മരിച്ചുപോയ കുഞ്ഞിനെയും എടുത്ത്, മരുന്നു ചോദിച്ച് അവൾ വീടുവീടാന്തരം കയറിയിറങ്ങി. ഒടുവിൽ ബുദ്ധൻ അവളോട്, ഇതുവരെ ആരും മരിച്ചിട്ടില്ലാത്ത ഒരു വീട്ടിൽനിന്ന് ഒരു കടുകുമണി കൊണ്ടുവരാൻ പറഞ്ഞു. അവൾ വീടുകൾ തോറും പോയി; പതുക്കെപ്പതുക്കെ അവൾക്കു മനസ്സിലായി — ദുഃഖം ഒരു ശിക്ഷയല്ല; സ്നേഹിച്ചതിനു കൊടുക്കുന്ന വിലയാണ്.",
-    ],
-    [
         "In the Ramayana, Sita was exiled into the forest by the very person she had stood beside through every trial. She raised her sons alone, in silence, and when she was finally asked to prove herself again — she chose the earth instead. Her dignity was never contingent on being believed.",
         "രാമായണത്തിൽ, ഓരോ പരീക്ഷണത്തിലും സീത ആരുടെ കൂടെ നിന്നോ, അതേ ആൾ തന്നെയാണ് അവരെ കാട്ടിലേക്ക് അയച്ചത്. അവർ മക്കളെ തനിയെ, മൗനമായി വളർത്തി. ഒടുവിൽ, തന്നെത്തന്നെ വീണ്ടും തെളിയിക്കാൻ ആവശ്യപ്പെട്ടപ്പോൾ — അവർ ഭൂമിയെ തിരഞ്ഞെടുത്തു. മറ്റുള്ളവർ വിശ്വസിക്കുന്നതിനെ ആശ്രയിച്ചായിരുന്നില്ല ഒരിക്കലും അവരുടെ അന്തസ്സ്.",
     ],

@@ -11,10 +11,6 @@ export const KN: ReadonlyArray<readonly [string, string]> = [
         "ಪ್ರಾಚೀನ ಗ್ರಂಥಗಳಲ್ಲಿ ಸಾವಿತ್ರಿಯ ಕಥೆ ಇದೆ. ಅವಳ ಗಂಡನ ಪ್ರಾಣಕ್ಕಾಗಿ ಯಮನೇ ಬಂದಾಗ, ಅವಳು ಅವರ ಹಿಂದೆಯೇ ಕಾಡಿನೊಳಗೆ ನಡೆದಳು. ಅವಳು ಪವಾಡಕ್ಕಾಗಿ ಬೇಡಿಕೊಳ್ಳಲಿಲ್ಲ — ನಡೆಯುವುದನ್ನು ನಿಲ್ಲಿಸಲಿಲ್ಲ, ಅಷ್ಟೇ; ಯಮನ ಪ್ರಶ್ನೆಗಳಿಗೆ ಎಷ್ಟು ಜಾಣತನದಿಂದ ಉತ್ತರಿಸಿದಳೆಂದರೆ, ಕೊನೆಗೆ ಅವರೇ ಮಣಿದರು. ಅವಳ ಪ್ರೀತಿ ಶಕ್ತಿಶಾಲಿಯಾಗಲು ಯಾರ ಅನುಮತಿಯೂ ಬೇಕಿರಲಿಲ್ಲ.",
     ],
     [
-        "A Buddhist story tells of Kisagotami, who carried her dead child from door to door asking for medicine, until the Buddha asked her to bring a mustard seed from a house where no one had ever died. She went from house to house, and slowly she understood — grief is not punishment; it is the price of having loved.",
-        "ಒಂದು ಬೌದ್ಧ ಕಥೆಯಲ್ಲಿ, ಕಿಸಾ ಗೌತಮಿ ಸತ್ತ ತನ್ನ ಮಗುವನ್ನು ಎತ್ತಿಕೊಂಡು ಔಷಧಿ ಕೇಳುತ್ತಾ ಮನೆಯಿಂದ ಮನೆಗೆ ಅಲೆದಳು. ಕೊನೆಗೆ ಬುದ್ಧರು, ಯಾರೂ ಎಂದೂ ಸಾಯದ ಮನೆಯಿಂದ ಒಂದು ಸಾಸಿವೆ ಕಾಳು ತರಲು ಅವಳಿಗೆ ಹೇಳಿದರು. ಅವಳು ಮನೆಮನೆಗೆ ಹೋದಳು, ನಿಧಾನವಾಗಿ ಅವಳಿಗೆ ಅರ್ಥವಾಯಿತು — ದುಃಖ ಶಿಕ್ಷೆಯಲ್ಲ; ಪ್ರೀತಿಸಿದ್ದಕ್ಕೆ ತೆರುವ ಬೆಲೆ ಅದು.",
-    ],
-    [
         "In the Ramayana, Sita was exiled into the forest by the very person she had stood beside through every trial. She raised her sons alone, in silence, and when she was finally asked to prove herself again — she chose the earth instead. Her dignity was never contingent on being believed.",
         "ರಾಮಾಯಣದಲ್ಲಿ, ಪ್ರತಿಯೊಂದು ಕಷ್ಟದಲ್ಲೂ ಸೀತೆ ಯಾರ ಪಕ್ಕದಲ್ಲಿ ನಿಂತಿದ್ದಳೋ, ಅದೇ ವ್ಯಕ್ತಿ ಅವಳನ್ನು ಕಾಡಿಗೆ ಕಳಿಸಿದರು. ಅವಳು ತನ್ನ ಮಗಂದಿರನ್ನು ಒಬ್ಬಳೇ, ಮೌನವಾಗಿ ಬೆಳೆಸಿದಳು. ಕೊನೆಗೆ ಮತ್ತೊಮ್ಮೆ ತನ್ನನ್ನು ಸಾಬೀತುಪಡಿಸಲು ಕೇಳಿದಾಗ — ಅವಳು ಬದಲಿಗೆ ಭೂಮಿಯನ್ನೇ ಆರಿಸಿಕೊಂಡಳು. ಅವಳ ಘನತೆ ಯಾರೋ ನಂಬುವುದನ್ನು ಎಂದೂ ಅವಲಂಬಿಸಿರಲಿಲ್ಲ.",
     ],

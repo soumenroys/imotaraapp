@@ -69,7 +69,7 @@ export const ZH: ReadonlyArray<readonly [string, string]> = [
         "The Tao Te Ching speaks of the valley spirit that never dies. A valley endures because it receives rather than resists. Some tiredness comes from holding too tightly.",
         "《道德经》说“谷神不死”。山谷能够长存，是因为它容纳，而不是抗拒。有些疲惫，来自抓得太紧。",
     ],
-    // ── indian (47) ──
+    // ── indian (46) ──
     [
         "In the Mahabharata, Karna was born with divine armor fused to his skin — a gift of the sun god — yet abandoned by his mother at birth and raised by a charioteer. He was mocked again and again for his birth, though he was the equal of any warrior there. He kept showing up anyway — loyal, generous, and whole — not because the world was fair, but because that was who he chose to be.",
         "《摩诃婆罗多》里，迦尔纳生来就带着与皮肤长在一起的神甲——那是太阳神的恩赐；可他一出生就被母亲抛弃，由一位车夫抚养长大。尽管他的本领不输在场的任何一位武士，他却一次又一次因为出身遭人嘲笑。他依然一次次挺身而出——忠诚、慷慨、完整如初——不是因为世界公平，而是因为那是他选择成为的人。",
@@ -77,10 +77,6 @@ export const ZH: ReadonlyArray<readonly [string, string]> = [
     [
         "There is the story of Savitri in the ancient texts, who followed Death itself into the forest when it came for her husband. She did not beg for miracles — she simply refused to stop walking, and answered Death's questions so wisely that it eventually relented. Her love did not need permission to be powerful.",
         "古代典籍里有莎维德丽的故事。死神来带走她的丈夫时，她跟着死神一路走进了森林。她没有乞求奇迹——只是不肯停下脚步，并且把死神的问题回答得那样睿智，最后死神让步了。她的爱，不需要谁的允许，也自有力量。",
-    ],
-    [
-        "A Buddhist story tells of Kisagotami, who carried her dead child from door to door asking for medicine, until the Buddha asked her to bring a mustard seed from a house where no one had ever died. She went from house to house, and slowly she understood — grief is not punishment; it is the price of having loved.",
-        "一个佛教故事讲到翅舍·瞿昙弥：她抱着死去的孩子挨家挨户求药，直到佛陀请她从一户从没死过人的人家要来一粒芥子。她一家一家地走，慢慢明白了——悲伤不是惩罚，而是爱过的代价。",
     ],
     [
         "In the Ramayana, Sita was exiled into the forest by the very person she had stood beside through every trial. She raised her sons alone, in silence, and when she was finally asked to prove herself again — she chose the earth instead. Her dignity was never contingent on being believed.",

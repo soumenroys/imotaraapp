@@ -81,7 +81,7 @@ export const ES: ReadonlyArray<readonly [string, string]> = [
         "Albert Camus wrote about Sisyphus, condemned to push a stone up a hill forever and watch it roll down again. He ended: 'One must imagine Sisyphus happy.' Not because the work ends, but because the one doing it can choose how to meet it.",
         "Albert Camus escribió sobre Sísifo, condenado a empujar una piedra cuesta arriba para siempre y a verla rodar de nuevo hacia abajo. Terminó así: «Hay que imaginarse a Sísifo feliz». No porque el trabajo termine, sino porque quien lo hace puede elegir cómo afrontarlo.",
     ],
-    // ── indian (47) ──
+    // ── indian (46) ──
     [
         "In the Mahabharata, Karna was born with divine armor fused to his skin — a gift of the sun god — yet abandoned by his mother at birth and raised by a charioteer. He was mocked again and again for his birth, though he was the equal of any warrior there. He kept showing up anyway — loyal, generous, and whole — not because the world was fair, but because that was who he chose to be.",
         "En el Mahabharata, Karna nació con una armadura divina unida a la piel, regalo del dios del sol; aun así, su madre lo abandonó al nacer y lo crio un auriga. Se burlaron de él una y otra vez por su origen, aunque estaba a la altura de cualquier guerrero de los que allí había. Y él seguía presentándose: leal, generoso, entero. No porque el mundo fuera justo, sino porque eso era lo que había decidido ser.",
@@ -89,10 +89,6 @@ export const ES: ReadonlyArray<readonly [string, string]> = [
     [
         "There is the story of Savitri in the ancient texts, who followed Death itself into the forest when it came for her husband. She did not beg for miracles — she simply refused to stop walking, and answered Death's questions so wisely that it eventually relented. Her love did not need permission to be powerful.",
         "En los textos antiguos se cuenta la historia de Savitri, que siguió a la Muerte misma hasta el bosque cuando esta vino a llevarse a su esposo. No suplicó milagros: simplemente se negó a dejar de caminar, y respondió a las preguntas de la Muerte con tanta sabiduría que al final la Muerte cedió. Su amor no necesitaba permiso para ser poderoso.",
-    ],
-    [
-        "A Buddhist story tells of Kisagotami, who carried her dead child from door to door asking for medicine, until the Buddha asked her to bring a mustard seed from a house where no one had ever died. She went from house to house, and slowly she understood — grief is not punishment; it is the price of having loved.",
-        "Una historia budista habla de Kisa Gotami, que llevaba a su hijo muerto de puerta en puerta pidiendo una medicina, hasta que el Buda le pidió que le trajera un grano de mostaza de una casa donde nunca hubiera muerto nadie. Fue de casa en casa y poco a poco lo entendió: el duelo no es un castigo; es el precio de haber amado.",
     ],
     [
         "In the Ramayana, Sita was exiled into the forest by the very person she had stood beside through every trial. She raised her sons alone, in silence, and when she was finally asked to prove herself again — she chose the earth instead. Her dignity was never contingent on being believed.",

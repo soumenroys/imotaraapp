@@ -4,7 +4,7 @@
 // mix can offer (owner 18 Dec: each language mostly its own tradition, a share of the others).
 // ⛔ Generated from the checked pools — if an English story changes, its row must be rewritten (storyTexts.test.ts).
 export const MR: ReadonlyArray<readonly [string, string]> = [
-    // ── indian (47) ──
+    // ── indian (46) ──
     [
         "In the Mahabharata, Karna was born with divine armor fused to his skin — a gift of the sun god — yet abandoned by his mother at birth and raised by a charioteer. He was mocked again and again for his birth, though he was the equal of any warrior there. He kept showing up anyway — loyal, generous, and whole — not because the world was fair, but because that was who he chose to be.",
         "महाभारतात कर्णाचा जन्म अंगाशी जडलेल्या दिव्य कवचासह झाला होता — सूर्यदेवाची देणगी. तरीही जन्मताच आईने त्यांचा त्याग केला, आणि एका सारथ्याने त्यांना वाढवले. तिथल्या कोणत्याही योद्ध्याच्या तोडीचे असूनही, त्यांच्या जन्मावरून त्यांची पुन्हा पुन्हा थट्टा झाली. तरीही ते प्रत्येक वेळी ठामपणे उभे राहिले — निष्ठावान, उदार आणि अभंग — जग न्यायी होते म्हणून नव्हे, तर असेच असायचे हे त्यांनी स्वतः निवडले होते म्हणून.",
@@ -12,10 +12,6 @@ export const MR: ReadonlyArray<readonly [string, string]> = [
     [
         "There is the story of Savitri in the ancient texts, who followed Death itself into the forest when it came for her husband. She did not beg for miracles — she simply refused to stop walking, and answered Death's questions so wisely that it eventually relented. Her love did not need permission to be powerful.",
         "प्राचीन ग्रंथांमध्ये सावित्रीची कथा आहे. मृत्यू जेव्हा तिच्या पतीला न्यायला आला, तेव्हा ती थेट मृत्यूच्याच मागोमाग वनात निघाली. तिने कोणत्याही चमत्काराची याचना केली नाही — तिने फक्त चालणे थांबवले नाही, आणि मृत्यूच्या प्रश्नांना इतकी शहाणपणाची उत्तरे दिली की शेवटी त्याला नमते घ्यावे लागले. तिच्या प्रेमाला सामर्थ्यवान होण्यासाठी कोणाच्याही परवानगीची गरज नव्हती.",
-    ],
-    [
-        "A Buddhist story tells of Kisagotami, who carried her dead child from door to door asking for medicine, until the Buddha asked her to bring a mustard seed from a house where no one had ever died. She went from house to house, and slowly she understood — grief is not punishment; it is the price of having loved.",
-        "एका बौद्ध कथेत किसा गोतमीची गोष्ट आहे. ती आपल्या मृत बाळाला घेऊन दारोदार औषध मागत फिरली, तेव्हा बुद्धांनी तिला सांगितले की ज्या घरात कधीच कोणी मेले नाही, अशा घरातून मोहरीचा एक दाणा घेऊन ये. ती घरोघरी गेली, आणि हळूहळू तिला उमगले — दुःख ही शिक्षा नाही; ती कोणावर तरी प्रेम केल्याची किंमत आहे.",
     ],
     [
         "In the Ramayana, Sita was exiled into the forest by the very person she had stood beside through every trial. She raised her sons alone, in silence, and when she was finally asked to prove herself again — she chose the earth instead. Her dignity was never contingent on being believed.",

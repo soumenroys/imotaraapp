@@ -61,7 +61,7 @@ export const RU: ReadonlyArray<readonly [string, string]> = [
         "In the Russian byliny, the hero Ilya Muromets could not walk and sat at home on the stove for thirty-three years before his strength came to him. The old songs did not count those years as wasted.",
         "В русских былинах богатырь Илья Муромец не мог ходить и тридцать три года сидел дома на печи, пока к нему не пришла сила. Старые песни не считали эти годы потерянными.",
     ],
-    // ── indian (47) ──
+    // ── indian (46) ──
     [
         "In the Mahabharata, Karna was born with divine armor fused to his skin — a gift of the sun god — yet abandoned by his mother at birth and raised by a charioteer. He was mocked again and again for his birth, though he was the equal of any warrior there. He kept showing up anyway — loyal, generous, and whole — not because the world was fair, but because that was who he chose to be.",
         "В Махабхарате Карна родился с божественным панцирем, сросшимся с его кожей, — даром бога солнца. Но мать оставила его сразу после рождения, и вырастил его возничий. Над его происхождением насмехались снова и снова, хотя в бою он не уступал ни одному из воинов. И всё же он продолжал приходить — верный, щедрый, цельный. Не потому, что мир был справедлив, а потому, что именно таким он сам решил быть.",
@@ -69,10 +69,6 @@ export const RU: ReadonlyArray<readonly [string, string]> = [
     [
         "There is the story of Savitri in the ancient texts, who followed Death itself into the forest when it came for her husband. She did not beg for miracles — she simply refused to stop walking, and answered Death's questions so wisely that it eventually relented. Her love did not need permission to be powerful.",
         "В древних текстах есть сказание о Савитри. Когда Смерть пришла за её мужем, она пошла за самой Смертью в лес. Она не молила о чуде — она просто не останавливалась и отвечала на вопросы Смерти так мудро, что в конце концов та уступила. Её любви не нужно было ничьё разрешение, чтобы быть сильной.",
-    ],
-    [
-        "A Buddhist story tells of Kisagotami, who carried her dead child from door to door asking for medicine, until the Buddha asked her to bring a mustard seed from a house where no one had ever died. She went from house to house, and slowly she understood — grief is not punishment; it is the price of having loved.",
-        "Буддийское сказание повествует о Кисаготами. Она носила своего умершего ребёнка от двери к двери и просила лекарство, пока Будда не попросил её принести горчичное зёрнышко из дома, где никто никогда не умирал. Она ходила из дома в дом и постепенно поняла: горе — это не наказание, это цена того, что мы любили.",
     ],
     [
         "In the Ramayana, Sita was exiled into the forest by the very person she had stood beside through every trial. She raised her sons alone, in silence, and when she was finally asked to prove herself again — she chose the earth instead. Her dignity was never contingent on being believed.",

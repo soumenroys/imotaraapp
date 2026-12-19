@@ -11,10 +11,6 @@ export const TA: ReadonlyArray<readonly [string, string]> = [
         "பழைய நூல்களில் சாவித்திரியின் கதை உண்டு. தன் கணவனின் உயிரை எடுக்க எமதர்மன் வந்தபோது, அவள் அவரையே பின்தொடர்ந்து காட்டுக்குள் நடந்தாள். அவள் அற்புதங்களுக்காக மன்றாடவில்லை — நடப்பதை நிறுத்த மறுத்தாள், அவ்வளவுதான். எமதர்மன் கேட்ட கேள்விகளுக்கு அவ்வளவு ஞானத்தோடு பதில் சொன்னாள்; இறுதியில் அவரே மனம் இளகினார். அவள் அன்பு வலிமை பெற யாருடைய அனுமதியும் தேவைப்படவில்லை.",
     ],
     [
-        "A Buddhist story tells of Kisagotami, who carried her dead child from door to door asking for medicine, until the Buddha asked her to bring a mustard seed from a house where no one had ever died. She went from house to house, and slowly she understood — grief is not punishment; it is the price of having loved.",
-        "ஒரு பௌத்தக் கதை கிசா கோதமியைப் பற்றிச் சொல்கிறது. இறந்துபோன தன் குழந்தையைத் தூக்கிக்கொண்டு, மருந்து கேட்டு அவள் வீடு வீடாக அலைந்தாள். அப்போது புத்தர், இதுவரை யாருமே இறக்காத ஒரு வீட்டிலிருந்து ஒரு கடுகு விதை கொண்டு வரச் சொன்னார். அவள் வீடு வீடாகப் போனாள்; மெல்ல மெல்லப் புரிந்துகொண்டாள் — துக்கம் ஒரு தண்டனை அல்ல; அன்பு செய்ததற்குக் கொடுக்கும் விலை அது.",
-    ],
-    [
         "In the Ramayana, Sita was exiled into the forest by the very person she had stood beside through every trial. She raised her sons alone, in silence, and when she was finally asked to prove herself again — she chose the earth instead. Her dignity was never contingent on being believed.",
         "இராமாயணத்தில், ஒவ்வொரு சோதனையிலும் சீதை யாருக்குத் துணையாக நின்றாளோ, அதே ஒருவர்தான் அவளைக் காட்டுக்கு அனுப்பினார். தன் மகன்களை அவள் தனியாக, மௌனமாக வளர்த்தாள். இறுதியில் மீண்டும் ஒருமுறை தன்னை நிரூபிக்கச் சொன்னபோது — அவள் பூமியைத் தேர்ந்தெடுத்தாள். பிறர் நம்புவதைச் சார்ந்து அவளுடைய கண்ணியம் ஒருபோதும் இருந்ததில்லை.",
     ],

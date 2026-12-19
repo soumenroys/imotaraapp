@@ -4,7 +4,7 @@
 // mix can offer (owner 18 Dec: each language mostly its own tradition, a share of the others).
 // ⛔ Generated from the checked pools — if an English story changes, its row must be rewritten (storyTexts.test.ts).
 export const BN: ReadonlyArray<readonly [string, string]> = [
-    // ── indian (47) ──
+    // ── indian (46) ──
     [
         "In the Mahabharata, Karna was born with divine armor fused to his skin — a gift of the sun god — yet abandoned by his mother at birth and raised by a charioteer. He was mocked again and again for his birth, though he was the equal of any warrior there. He kept showing up anyway — loyal, generous, and whole — not because the world was fair, but because that was who he chose to be.",
         "মহাভারতে কর্ণ জন্মেছিলেন গায়ের সঙ্গে জোড়া সহজাত কবচ-কুণ্ডল নিয়ে — সূর্যদেবের দান — তবু জন্মের পরেই মা তাঁকে ত্যাগ করেছিলেন, আর তিনি মানুষ হয়েছিলেন এক সারথির ঘরে। জন্ম নিয়ে তাঁকে বারবার বিদ্রূপ করা হত, যদিও সেখানকার যেকোনো যোদ্ধার সমান ছিলেন তিনি। তবু তিনি থেমে যাননি — বিশ্বস্ত, উদার, অটুট — জগৎ ন্যায্য ছিল বলে নয়, তিনি নিজে এমনই হতে চেয়েছিলেন বলে।",
@@ -12,10 +12,6 @@ export const BN: ReadonlyArray<readonly [string, string]> = [
     [
         "There is the story of Savitri in the ancient texts, who followed Death itself into the forest when it came for her husband. She did not beg for miracles — she simply refused to stop walking, and answered Death's questions so wisely that it eventually relented. Her love did not need permission to be powerful.",
         "প্রাচীন শাস্ত্রে সাবিত্রীর কাহিনি আছে — যম যখন তাঁর স্বামীকে নিতে এলেন, সাবিত্রী যমের পিছু পিছু বনের পথে হাঁটতে লাগলেন। তিনি কোনো অলৌকিক কিছু ভিক্ষা চাননি — শুধু হাঁটা থামাতে রাজি হননি, আর যমের প্রশ্নের এমন জ্ঞানী উত্তর দিয়েছিলেন যে শেষ পর্যন্ত যম মেনে নিলেন। তাঁর ভালোবাসার শক্তির জন্য কারও অনুমতি লাগেনি।",
-    ],
-    [
-        "A Buddhist story tells of Kisagotami, who carried her dead child from door to door asking for medicine, until the Buddha asked her to bring a mustard seed from a house where no one had ever died. She went from house to house, and slowly she understood — grief is not punishment; it is the price of having loved.",
-        "এক বৌদ্ধ কাহিনিতে আছে কিসা গোতমীর কথা — মৃত সন্তানকে নিয়ে তিনি দরজায় দরজায় ওষুধ চেয়ে বেড়াচ্ছিলেন, শেষে বুদ্ধ তাঁকে বললেন এমন এক বাড়ি থেকে একটা সর্ষে-দানা এনে দিতে, যেখানে কেউ কখনো মারা যায়নি। তিনি বাড়ি বাড়ি ঘুরলেন, আর ধীরে ধীরে বুঝলেন — শোক কোনো শাস্তি নয়; ভালোবাসার দাম।",
     ],
     [
         "In the Ramayana, Sita was exiled into the forest by the very person she had stood beside through every trial. She raised her sons alone, in silence, and when she was finally asked to prove herself again — she chose the earth instead. Her dignity was never contingent on being believed.",

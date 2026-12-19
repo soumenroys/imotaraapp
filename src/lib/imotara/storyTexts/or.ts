@@ -11,10 +11,6 @@ export const OR: ReadonlyArray<readonly [string, string]> = [
         "ପ୍ରାଚୀନ ଗ୍ରନ୍ଥରେ ସାବିତ୍ରୀଙ୍କ କାହାଣୀ ଅଛି। ମୃତ୍ୟୁ ଯେତେବେଳେ ତାଙ୍କ ସ୍ୱାମୀଙ୍କୁ ନେବାକୁ ଆସିଲା, ସେ ସ୍ୱୟଂ ମୃତ୍ୟୁର ପଛେ ପଛେ ଜଙ୍ଗଲକୁ ଚାଲିଗଲେ। ସେ କୌଣସି ଚମତ୍କାର ପାଇଁ ନେହୁରା ହୋଇନଥିଲେ — କେବଳ ଚାଲିବା ବନ୍ଦ କରିବାକୁ ମନା କରିଦେଲେ, ଆଉ ମୃତ୍ୟୁର ପ୍ରଶ୍ନର ଏତେ ବିଜ୍ଞ ଉତ୍ତର ଦେଲେ ଯେ ଶେଷରେ ମୃତ୍ୟୁ ନରମିଗଲା। ତାଙ୍କ ପ୍ରେମକୁ ଶକ୍ତିଶାଳୀ ହେବା ପାଇଁ କାହାରି ଅନୁମତିର ଦରକାର ନଥିଲା।",
     ],
     [
-        "A Buddhist story tells of Kisagotami, who carried her dead child from door to door asking for medicine, until the Buddha asked her to bring a mustard seed from a house where no one had ever died. She went from house to house, and slowly she understood — grief is not punishment; it is the price of having loved.",
-        "ଏକ ବୌଦ୍ଧ କାହାଣୀ କିସା ଗୋତମୀଙ୍କ କଥା କହେ। ସେ ନିଜ ମୃତ ପିଲାକୁ ଧରି ଘରୁ ଘର ଔଷଧ ମାଗି ବୁଲୁଥିଲେ, ଶେଷରେ ବୁଦ୍ଧ ତାଙ୍କୁ ଏମିତି ଏକ ଘରୁ ଗୋଟିଏ ସୋରିଷ ଦାନା ଆଣିବାକୁ କହିଲେ, ଯେଉଁଠି କେବେ କେହି ମରିନାହାନ୍ତି। ସେ ଘରୁ ଘର ଗଲେ, ଆଉ ଧୀରେ ଧୀରେ ବୁଝିଲେ — ଶୋକ କୌଣସି ଦଣ୍ଡ ନୁହେଁ; ଏହା ଭଲ ପାଇବାର ମୂଲ୍ୟ।",
-    ],
-    [
         "In the Ramayana, Sita was exiled into the forest by the very person she had stood beside through every trial. She raised her sons alone, in silence, and when she was finally asked to prove herself again — she chose the earth instead. Her dignity was never contingent on being believed.",
         "ରାମାୟଣରେ ସୀତାଙ୍କୁ ସେହି ବ୍ୟକ୍ତି ହିଁ ବନବାସ ଦେଇଥିଲେ, ଯାହାଙ୍କ ପାଖରେ ସେ ପ୍ରତିଟି ପରୀକ୍ଷାରେ ଠିଆ ହୋଇଥିଲେ। ସେ ନିଜ ପୁଅମାନଙ୍କୁ ଏକୁଟିଆ, ନୀରବରେ ବଡ଼ କଲେ, ଆଉ ଶେଷରେ ଯେତେବେଳେ ତାଙ୍କୁ ପୁଣି ଥରେ ନିଜକୁ ପ୍ରମାଣ କରିବାକୁ କୁହାଗଲା — ସେ ତା ବଦଳରେ ଧରଣୀକୁ ବାଛିନେଲେ। ତାଙ୍କ ମର୍ଯ୍ୟାଦା କେବେ ବି ଅନ୍ୟମାନେ ବିଶ୍ୱାସ କରିବା ଉପରେ ନିର୍ଭର କରୁନଥିଲା।",
     ],

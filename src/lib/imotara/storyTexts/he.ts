@@ -65,7 +65,7 @@ export const HE: ReadonlyArray<readonly [string, string]> = [
         "Shabbat, the day of rest, is among the Ten Commandments themselves. In Jewish tradition, rest is not a reward for finishing everything — it is part of how a life is made whole.",
         "השבת, יום המנוחה, נמנית עם עשרת הדיברות עצמם. במסורת היהודית המנוחה אינה פרס על כך שהכול הושלם — היא חלק ממה שעושה את החיים לשלמים.",
     ],
-    // ── indian (47) ──
+    // ── indian (46) ──
     [
         "In the Mahabharata, Karna was born with divine armor fused to his skin — a gift of the sun god — yet abandoned by his mother at birth and raised by a charioteer. He was mocked again and again for his birth, though he was the equal of any warrior there. He kept showing up anyway — loyal, generous, and whole — not because the world was fair, but because that was who he chose to be.",
         "במהבהארטה, קרנה נולד עם שריון אלוהי שהיה מחובר לעורו — מתנה מאל השמש — ובכל זאת אמו נטשה אותו עם היוולדו, והוא גדל אצל נהג מרכבה. שוב ושוב לעגו לו בגלל מוצאו, אף שלא נפל מאף לוחם שעמד שם. והוא המשיך להתייצב בכל זאת — נאמן, נדיב ושלם — לא משום שהעולם היה הוגן, אלא משום שזה מי שבחר להיות.",
@@ -73,10 +73,6 @@ export const HE: ReadonlyArray<readonly [string, string]> = [
     [
         "There is the story of Savitri in the ancient texts, who followed Death itself into the forest when it came for her husband. She did not beg for miracles — she simply refused to stop walking, and answered Death's questions so wisely that it eventually relented. Her love did not need permission to be powerful.",
         "בכתבים העתיקים מסופר על סאוויטרי, שהלכה אחרי המוות עצמו אל תוך היער כשבא לקחת את בעלה. היא לא התחננה לנסים — היא פשוט סירבה להפסיק ללכת, וענתה על שאלותיו של המוות בחוכמה רבה כל כך, שלבסוף הוא התרצה. אהבתה לא נזקקה לרשות כדי להיות חזקה.",
-    ],
-    [
-        "A Buddhist story tells of Kisagotami, who carried her dead child from door to door asking for medicine, until the Buddha asked her to bring a mustard seed from a house where no one had ever died. She went from house to house, and slowly she understood — grief is not punishment; it is the price of having loved.",
-        "סיפור בודהיסטי מספר על קיסה גוטמי, שנשאה את ילדה המת מדלת לדלת וביקשה תרופה, עד שהבודהה ביקש ממנה להביא גרגר חרדל מבית שאיש בו מעולם לא מת. היא הלכה מבית לבית, ולאט לאט הבינה: האבל אינו עונש; הוא המחיר של מי שאהב.",
     ],
     [
         "In the Ramayana, Sita was exiled into the forest by the very person she had stood beside through every trial. She raised her sons alone, in silence, and when she was finally asked to prove herself again — she chose the earth instead. Her dignity was never contingent on being believed.",

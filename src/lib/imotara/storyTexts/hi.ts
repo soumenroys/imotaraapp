@@ -4,7 +4,7 @@
 // mix can offer (owner 18 Dec: each language mostly its own tradition, a share of the others).
 // ⛔ Generated from the checked pools — if an English story changes, its row must be rewritten (storyTexts.test.ts).
 export const HI: ReadonlyArray<readonly [string, string]> = [
-    // ── indian (47) ──
+    // ── indian (46) ──
     [
         "In the Mahabharata, Karna was born with divine armor fused to his skin — a gift of the sun god — yet abandoned by his mother at birth and raised by a charioteer. He was mocked again and again for his birth, though he was the equal of any warrior there. He kept showing up anyway — loyal, generous, and whole — not because the world was fair, but because that was who he chose to be.",
         "महाभारत में कर्ण जन्म से ही अपनी त्वचा से जुड़ा दिव्य कवच लेकर आए थे — सूर्यदेव का वरदान। फिर भी जन्म के तुरंत बाद माँ ने उन्हें त्याग दिया, और एक सारथी ने उन्हें पाला। वहाँ मौजूद किसी भी योद्धा के बराबर होते हुए भी, उनके जन्म को लेकर बार-बार उनका मज़ाक उड़ाया गया। फिर भी वे हर बार डटे रहे — वफ़ादार, उदार और अटूट — इसलिए नहीं कि दुनिया न्यायी थी, बल्कि इसलिए कि उन्होंने खुद ऐसा ही बनना चुना था।",
@@ -12,10 +12,6 @@ export const HI: ReadonlyArray<readonly [string, string]> = [
     [
         "There is the story of Savitri in the ancient texts, who followed Death itself into the forest when it came for her husband. She did not beg for miracles — she simply refused to stop walking, and answered Death's questions so wisely that it eventually relented. Her love did not need permission to be powerful.",
         "प्राचीन ग्रंथों में सावित्री की कथा है। जब मृत्यु उनके पति को लेने आई, तो वे खुद मृत्यु के पीछे-पीछे वन में चल पड़ीं। उन्होंने किसी चमत्कार की भीख नहीं माँगी — बस चलते रहना नहीं छोड़ा, और मृत्यु के प्रश्नों के ऐसे समझदारी भरे उत्तर दिए कि आख़िरकार उसे झुकना पड़ा। उनके प्रेम को शक्तिशाली होने के लिए किसी की अनुमति नहीं चाहिए थी।",
-    ],
-    [
-        "A Buddhist story tells of Kisagotami, who carried her dead child from door to door asking for medicine, until the Buddha asked her to bring a mustard seed from a house where no one had ever died. She went from house to house, and slowly she understood — grief is not punishment; it is the price of having loved.",
-        "एक बौद्ध कथा किसा गोतमी की है। वे अपने मृत बच्चे को लेकर द्वार-द्वार दवा माँगती फिरीं, तब बुद्ध ने उनसे कहा कि ऐसे घर से सरसों का एक दाना ले आओ जहाँ कभी किसी की मृत्यु न हुई हो। वे घर-घर गईं, और धीरे-धीरे उन्हें समझ आया — दुख कोई सज़ा नहीं है; यह किसी से प्रेम करने की कीमत है।",
     ],
     [
         "In the Ramayana, Sita was exiled into the forest by the very person she had stood beside through every trial. She raised her sons alone, in silence, and when she was finally asked to prove herself again — she chose the earth instead. Her dignity was never contingent on being believed.",

@@ -4,7 +4,7 @@
 // mix can offer (owner 18 Dec: each language mostly its own tradition, a share of the others).
 // ⛔ Generated from the checked pools — if an English story changes, its row must be rewritten (storyTexts.test.ts).
 export const TE: ReadonlyArray<readonly [string, string]> = [
-    // ── indian (47) ──
+    // ── indian (46) ──
     [
         "In the Mahabharata, Karna was born with divine armor fused to his skin — a gift of the sun god — yet abandoned by his mother at birth and raised by a charioteer. He was mocked again and again for his birth, though he was the equal of any warrior there. He kept showing up anyway — loyal, generous, and whole — not because the world was fair, but because that was who he chose to be.",
         "మహాభారతంలో కర్ణుడు సూర్యదేవుడు ఇచ్చిన దివ్య కవచం శరీరానికి అతుక్కుని ఉండగానే పుట్టాడు. అయినా పుట్టగానే తల్లి అతన్ని వదిలేసింది, అతను ఒక సారథి ఇంట్లో పెరిగాడు. అక్కడ ఉన్న ఏ యోధుడికీ తీసిపోనివాడైనా, పుట్టుక పేరుతో అతన్ని మళ్ళీ మళ్ళీ ఎగతాళి చేశారు. అయినా అతను ప్రతిసారీ మళ్ళీ నిలబడ్డాడు — నమ్మకంగా, ఉదారంగా, చెక్కుచెదరకుండా. లోకం న్యాయంగా ఉందని కాదు; తాను అలా ఉండాలని అతనే ఎంచుకున్నాడు కాబట్టి.",
@@ -12,10 +12,6 @@ export const TE: ReadonlyArray<readonly [string, string]> = [
     [
         "There is the story of Savitri in the ancient texts, who followed Death itself into the forest when it came for her husband. She did not beg for miracles — she simply refused to stop walking, and answered Death's questions so wisely that it eventually relented. Her love did not need permission to be powerful.",
         "పురాతన గ్రంథాల్లో సావిత్రి కథ ఉంది. తన భర్త ప్రాణం కోసం యముడే వచ్చినప్పుడు, ఆమె ఆయన వెంటే అడవిలోకి నడిచింది. ఆమె అద్భుతాల కోసం వేడుకోలేదు — నడవడం ఆపనంతే; యముడు అడిగిన ప్రశ్నలకు ఎంత తెలివిగా జవాబిచ్చిందంటే, చివరికి ఆయనే మెత్తబడ్డారు. ఆమె ప్రేమ శక్తివంతం కావడానికి ఎవరి అనుమతీ అక్కర్లేకపోయింది.",
-    ],
-    [
-        "A Buddhist story tells of Kisagotami, who carried her dead child from door to door asking for medicine, until the Buddha asked her to bring a mustard seed from a house where no one had ever died. She went from house to house, and slowly she understood — grief is not punishment; it is the price of having loved.",
-        "ఒక బౌద్ధ కథలో, కిసా గౌతమి చనిపోయిన తన బిడ్డను ఎత్తుకుని, మందు కోసం ఇంటింటికీ తిరిగింది. చివరికి బుద్ధుడు, ఎవ్వరూ ఎప్పుడూ చనిపోని ఇంటి నుంచి ఒక ఆవగింజ తెమ్మని ఆమెకు చెప్పారు. ఆమె ఇంటింటికీ వెళ్ళింది, మెల్లమెల్లగా ఆమెకు అర్థమైంది — దుఃఖం శిక్ష కాదు; ప్రేమించినందుకు చెల్లించే మూల్యం అది.",
     ],
     [
         "In the Ramayana, Sita was exiled into the forest by the very person she had stood beside through every trial. She raised her sons alone, in silence, and when she was finally asked to prove herself again — she chose the earth instead. Her dignity was never contingent on being believed.",

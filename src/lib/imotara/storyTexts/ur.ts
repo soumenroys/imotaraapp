@@ -65,7 +65,7 @@ export const UR: ReadonlyArray<readonly [string, string]> = [
         "Sabr, patience, is one of the great virtues in Islamic teaching — not passive waiting, but steadily continuing without bitterness while a hard time lasts.",
         "صبر اسلامی تعلیمات کی عظیم خوبیوں میں سے ایک ہے — یہ ہاتھ پر ہاتھ رکھ کر انتظار کرنا نہیں، بلکہ جب تک کٹھن وقت رہے، دل میں کڑواہٹ لائے بغیر ثابت قدمی سے چلتے رہنا ہے۔",
     ],
-    // ── indian (47) ──
+    // ── indian (46) ──
     [
         "In the Mahabharata, Karna was born with divine armor fused to his skin — a gift of the sun god — yet abandoned by his mother at birth and raised by a charioteer. He was mocked again and again for his birth, though he was the equal of any warrior there. He kept showing up anyway — loyal, generous, and whole — not because the world was fair, but because that was who he chose to be.",
         "مہابھارت میں کرن پیدا ہوا تو ایک الٰہی کوچ اس کی جلد سے جڑا ہوا تھا — یہ سورج دیوتا کا تحفہ تھا۔ پھر بھی پیدا ہوتے ہی ماں نے اسے چھوڑ دیا اور ایک رتھ بان نے اسے پالا۔ اس کی پیدائش پر اس کا بار بار مذاق اڑایا گیا، حالانکہ وہ وہاں کے کسی بھی سورما سے کم نہیں تھا۔ پھر بھی وہ ہر بار سامنے آتا رہا — وفادار، فیاض اور پورا کا پورا۔ اس لیے نہیں کہ دنیا انصاف کرتی تھی، بلکہ اس لیے کہ اس نے خود یہی بننا چنا تھا۔",
@@ -73,10 +73,6 @@ export const UR: ReadonlyArray<readonly [string, string]> = [
     [
         "There is the story of Savitri in the ancient texts, who followed Death itself into the forest when it came for her husband. She did not beg for miracles — she simply refused to stop walking, and answered Death's questions so wisely that it eventually relented. Her love did not need permission to be powerful.",
         "قدیم کتابوں میں ساوتری کی کہانی ہے۔ جب موت اس کے شوہر کو لینے آئی تو وہ موت کے پیچھے پیچھے جنگل تک چلی گئی۔ اس نے کسی معجزے کی بھیک نہیں مانگی — بس چلنا بند کرنے سے انکار کر دیا، اور موت کے سوالوں کے ایسے دانائی بھرے جواب دیے کہ آخرکار موت کو جھکنا پڑا۔ اس کی محبت کو طاقتور ہونے کے لیے کسی کی اجازت کی ضرورت نہیں تھی۔",
-    ],
-    [
-        "A Buddhist story tells of Kisagotami, who carried her dead child from door to door asking for medicine, until the Buddha asked her to bring a mustard seed from a house where no one had ever died. She went from house to house, and slowly she understood — grief is not punishment; it is the price of having loved.",
-        "ایک بدھ کہانی میں کِسا گوتمی کا ذکر ہے، جو اپنے مرے ہوئے بچے کو اٹھائے دروازے دروازے دوا مانگتی پھری۔ آخر مہاتما بدھ نے اس سے کہا کہ کسی ایسے گھر سے سرسوں کا ایک دانہ لے آؤ جہاں کبھی کوئی نہ مرا ہو۔ وہ گھر گھر گئی، اور دھیرے دھیرے اسے سمجھ آ گیا — غم کوئی سزا نہیں؛ یہ محبت کرنے کی قیمت ہے۔",
     ],
     [
         "In the Ramayana, Sita was exiled into the forest by the very person she had stood beside through every trial. She raised her sons alone, in silence, and when she was finally asked to prove herself again — she chose the earth instead. Her dignity was never contingent on being believed.",

@@ -30,6 +30,21 @@ export function textForSpeech(text: string): string {
             return midSentence ? ", " : /\s$/.test(run) ? " " : "";
         })
         .replace(/[\uFE0F\u20E3]/g, "") // a keycap emoji keeps its digit
+        // #252 🔴 safety (13 Dec 2026): Tamil and Malayalam voices read the hyphen in "14416-ஐ" and
+        // "ടെലി-മാനസ്" as "minus" — a crisis number spoken as "14416 minus…". A hyphen that joins a
+        // number or word to a word in a NON-Latin script goes: after a number the suffix is joined
+        // ("14416ஐ"), between words it becomes a space. Latin-script words ("Tele-MANAS", "24-hour") and
+        // number-to-number hyphens (1800-891-4416) are read correctly and stay exactly as they are.
+        // …and the Punjabi voice read a PHONE NUMBER's dashes as "ਘਟਾਓ" (minus): "1800-891-4416" ⇒
+        // "1800 891 4416". A phone number = 3+ digit groups or a group of 5+ digits ("+91-9152987821");
+        // ranges and years ("7-8", "2020-2021") stay as they are.
+        .replace(/(?<![\p{Nd}-])\p{Nd}+(?:-\p{Nd}+)+(?![\p{Nd}])/gu, (num) => {
+            const groups = num.split("-");
+            return groups.length >= 3 || groups.some((g) => g.length >= 5) ? groups.join(" ") : num;
+        })
+        .replace(/(\p{Nd})-(?=(?!\p{Script=Latin})\p{L})/gu, "$1")
+        .replace(/((?!\p{Script=Latin})\p{L}\p{M}*)-(?=\p{L})/gu, "$1 ")
+        .replace(/(\p{L}\p{M}*)-(?=(?!\p{Script=Latin})\p{L})/gu, "$1 ")
         .replace(/[ \t]{2,}/g, " ")
         .replace(/ +([,.!?।۔؟])/g, "$1")
         .trim();

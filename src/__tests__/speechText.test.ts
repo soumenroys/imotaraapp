@@ -48,7 +48,7 @@ describe("textForSpeech — emoji are never read aloud", () => {
             "শুনে মনে হচ্ছে আজকের দিনটা তোমার ওপর দিয়ে অনেক ঝড় গেছে।",
             "क्या तुमने अभी थोड़ा पानी पिया?",
             "இன்று இரவு ஒரு முறை முயற்சி செய்வீர்களா?",
-            "Tele-MANAS: 14416, 1-800-891-4416.",
+            "Tele-MANAS: 14416, 1 800 891 4416.",
             "今日はどうでしたか？",
             "کیا آپ ٹھیک ہیں؟",
         ]) expect(textForSpeech(t)).toBe(t);
@@ -132,5 +132,35 @@ describe("wired in — server for every client, and the website before chunking"
         expect(page).toMatch(/let {3}clean {2}= textForSpeech\(stripMarkdown\(text\)\);/);
         expect(page).toMatch(/const chunk = textForSpeech\(stripMarkdown\(text\.slice\(spokenEnd, upTo\)\)\);/);
         expect(page).toMatch(/const first = textForSpeech\(stripMarkdown\(text\.slice\(spokenEnd, cut\)\)\);/);
+    });
+});
+
+// #252 🔴 safety (13 + 19 Dec 2026, measured: our real voices, read back by Azure speech-to-text, 22
+// languages + English): Tamil, Telugu and Malayalam said "minus" for the hyphen in "14416-ஐ" /
+// "ടെലി-മാനസ്", Punjabi said "ਘਟਾਓ" (minus) for each dash of "1800-891-4416". After this: none.
+describe("textForSpeech — no hyphen is read as 'minus' (#252)", () => {
+    it("a number joined to a suffix in a non-Latin script loses the hyphen", () => {
+        expect(textForSpeech("டெலி-மானஸ் 14416-ஐ அழையுங்கள்.")).toBe("டெலி மானஸ் 14416ஐ அழையுங்கள்.");
+        expect(textForSpeech("ടെലി-മാനസ് 14416-ൽ വിളിക്കൂ.")).toBe("ടെലി മാനസ് 14416ൽ വിളിക്കൂ.");
+        expect(textForSpeech("టెలి-మానస్ 14416-కు కాల్ చేయండి.")).toBe("టెలి మానస్ 14416కు కాల్ చేయండి.");
+        expect(textForSpeech("টেলি-মানস-এ ফোন করো")).toBe("টেলি মানস এ ফোন করো");
+    });
+    it("a phone number's dashes become spaces (7+ digits), ranges and years stay", () => {
+        expect(textForSpeech("ਟੈਲੀ-ਮਾਨਸ 1800-891-4416 'ਤੇ ਫ਼ੋਨ ਕਰੋ।")).toBe("ਟੈਲੀ ਮਾਨਸ 1800 891 4416 'ਤੇ ਫ਼ੋਨ ਕਰੋ।");
+        expect(textForSpeech("Call 1800-891-4416 or 14416.")).toBe("Call 1800 891 4416 or 14416.");
+        expect(textForSpeech("Sleep 7-8 hours, since 2020-2021.")).toBe("Sleep 7-8 hours, since 2020-2021.");
+    });
+    it("Latin-script hyphens are untouched (they read correctly)", () => {
+        expect(textForSpeech("Please call Tele-MANAS, a 24-hour line.")).toBe("Please call Tele-MANAS, a 24-hour line.");
+        expect(textForSpeech("Ruf Tele-MANAS an, rund-um-die-Uhr.")).toBe("Ruf Tele-MANAS an, rund-um-die-Uhr.");
+    });
+    it("Bengali, Hindi and other in-word joiners are never touched", () => {
+        expect(textForSpeech("ক্‌ষ আর ক্ষ")).toBe("ক্‌ষ আর ক্ষ");
+    });
+});
+
+describe("textForSpeech — international numbers (#252)", () => {
+    it("+91-9152987821 is read as digits, not 'minus'", () => {
+        expect(textForSpeech("ਕਾਲ ਕਰੋ +91-9152987821")).toBe("ਕਾਲ ਕਰੋ +91 9152987821");
     });
 });

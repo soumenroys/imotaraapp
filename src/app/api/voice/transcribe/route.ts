@@ -18,6 +18,7 @@ import { supabaseUserServer } from "@/lib/supabase/userServer";
 import { getClientIp, checkPersistentIpRateLimit } from "@/lib/imotara/ipRateLimit";
 import { resolvePlatform } from "@/lib/imotara/clientPlatform";
 import { isSarvamSttOn, sarvamLanguageFor, sarvamTranscribe, needsCrossCheck, SARVAM_AUTO, SARVAM_AUTO_WAIT_MS, sarvamAutoAccept } from "@/lib/voice/sarvamStt";
+import { fastUserFromToken, fastUserFromCookieClient } from "@/lib/auth/verifiedUser";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -529,17 +530,24 @@ export async function POST(req: NextRequest) {
     const authHeader = req.headers.get("Authorization");
     if (authHeader?.startsWith("Bearer ")) {
         const token = authHeader.slice(7);
-        const anon = createClient(
-            process.env.NEXT_PUBLIC_SUPABASE_URL!,
-            process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-            { auth: { persistSession: false, autoRefreshToken: false } },
-        );
-        const { data: { user: bearerUser } } = await anon.auth.getUser(token);
-        user = bearerUser;
+        // ⚡ #231 (19 Dec 2026): a new-key token is checked locally (no trip) — src/lib/auth/verifiedUser.ts.
+        const fast = await fastUserFromToken(token);
+        if (fast) {
+            user = fast as never;
+        } else {
+            const anon = createClient(
+                process.env.NEXT_PUBLIC_SUPABASE_URL!,
+                process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+                { auth: { persistSession: false, autoRefreshToken: false } },
+            );
+            const { data: { user: bearerUser } } = await anon.auth.getUser(token);
+            user = bearerUser;
+        }
     }
     if (!user) {
         const supabase = await supabaseUserServer();
-        const { data: { user: cookieUser } } = await supabase.auth.getUser();
+        const fastCookie = await fastUserFromCookieClient(supabase as never);
+        const { data: { user: cookieUser } } = fastCookie ? { data: { user: fastCookie as never } } : await supabase.auth.getUser();
         user = cookieUser;
     }
     // 🔑 WEB GUEST (13 Dec 2026): the website's voice conversation now sends speech here too
@@ -551,12 +559,12 @@ export async function POST(req: NextRequest) {
     if (!user) {
         const guestToken = (req.headers.get("x-imotara-guest-token") ?? "").trim();
         if (guestToken) {
-            const anon = createClient(
+            const fastGuest = await fastUserFromToken(guestToken);
+            const guestUser = fastGuest ? (fastGuest as never as { id: string; is_anonymous?: boolean }) : (await createClient(
                 process.env.NEXT_PUBLIC_SUPABASE_URL!,
                 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
                 { auth: { persistSession: false, autoRefreshToken: false } },
-            );
-            const { data: { user: guestUser } } = await anon.auth.getUser(guestToken);
+            ).auth.getUser(guestToken)).data.user;
             if (guestUser?.is_anonymous) user = guestUser;
         }
     }

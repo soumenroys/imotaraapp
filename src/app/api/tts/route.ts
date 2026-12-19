@@ -21,6 +21,7 @@ import { supabaseUserServer } from "@/lib/supabase/userServer";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getClientIp, checkPersistentIpRateLimit } from "@/lib/imotara/ipRateLimit";
 import { resolvePlatform } from "@/lib/imotara/clientPlatform";
+import { fastUserFromToken, fastUserFromCookieClient } from "@/lib/auth/verifiedUser";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -165,6 +166,9 @@ export async function POST(req: NextRequest) {
 
     const lookupBearer = async (): Promise<User | null> => {
         if (!bearerToken) return null;
+        // ⚡ #231 (19 Dec 2026): a new-key token is checked locally (no trip) — src/lib/auth/verifiedUser.ts.
+        const fast = await fastUserFromToken(bearerToken);
+        if (fast) return fast as unknown as User;
         const anon = createClient(
             process.env.NEXT_PUBLIC_SUPABASE_URL!,
             process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -201,7 +205,8 @@ export async function POST(req: NextRequest) {
 
     if (!user) {
         const supabase = await supabaseUserServer();
-        const { data: { user: cookieUser } } = await supabase.auth.getUser();
+        const fastCookie = await fastUserFromCookieClient(supabase as never);
+        const { data: { user: cookieUser } } = fastCookie ? { data: { user: fastCookie as unknown as User } } : await supabase.auth.getUser();
         user = cookieUser;
         console.log(`[tts] cookie auth done at +${Date.now() - tStart}ms user=${!!user}`);
     }
@@ -218,12 +223,12 @@ export async function POST(req: NextRequest) {
     if (!user) {
         const guestToken = (req.headers.get("x-imotara-guest-token") ?? "").trim();
         if (guestToken) {
-            const anon = createClient(
+            const fastGuest = await fastUserFromToken(guestToken);
+            const guestUser = fastGuest ? (fastGuest as unknown as User) : (await createClient(
                 process.env.NEXT_PUBLIC_SUPABASE_URL!,
                 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
                 { auth: { persistSession: false, autoRefreshToken: false } },
-            );
-            const { data: { user: guestUser } } = await anon.auth.getUser(guestToken);
+            ).auth.getUser(guestToken)).data.user;
             if (guestUser?.is_anonymous) user = guestUser;
             console.log(`[tts] guest auth done at +${Date.now() - tStart}ms user=${!!user}`);
         }

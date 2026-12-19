@@ -35,6 +35,7 @@ import { countWords } from "@/lib/imotara/wordCount";
 import { isBereaved } from "@/lib/imotara/bereavement";
 import { addressLevelLine } from "@/lib/imotara/addressLevel";
 import { formatReplyTimingLine, timedCheck, type CheckTimings } from "@/lib/imotara/replyTiming";
+import { verifiedUserFromToken, verifiedUserFromCookieClient } from "@/lib/auth/verifiedUser";
 import { deriveAnalyticsEmotion } from "@/lib/emotion/analyticsEmotion";
 
 // This route had no rate limiting of any kind before — see
@@ -573,6 +574,21 @@ export async function POST(req: Request) {
       // for users who belong to an org. This is the hot reply path, so that
       // parity matters — it is why the fix resolves the tier rather than adding
       // a second call alongside the old one.
+      // ⚡ #231 (19 Dec 2026): today's reply count is asked AT THE SAME TIME as the tier — it does not
+      // depend on it — instead of after it (one database trip less for every free user and guest:
+      // measured live 18–19 Dec, the two trips one after the other took up to 1.45 s). For a paid or
+      // trial user the count is simply not used. Same filters, same fail-open as before.
+      const todayStart = new Date();
+      todayStart.setUTCHours(0, 0, 0, 0);
+      // countP resolves null only when the query THREW (the old await would have thrown too).
+      const countP = Promise.resolve(
+        quotaAdmin
+          .from("usage_events")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", userId)
+          .eq("event_type", "chat_reply")
+          .gte("created_at", todayStart.toISOString()),
+      ).catch(() => null);
       const resolved = await resolveUserTier(userId);
 
       // 🔑 FAIL OPEN, exactly as before. The old select's failure propagated to
@@ -596,12 +612,9 @@ export async function POST(req: Request) {
         : false;
       if (!isFree || trialActive) return { licRow, usageCount: 0 };
 
-      const todayStart = new Date();
-      todayStart.setUTCHours(0, 0, 0, 0);
-      const { count } = await quotaAdmin
-        .from("usage_events")
-        .select("id", { count: "exact", head: true })
-        .eq("user_id", userId)
+      const counted = await countP;
+      // (Old shape kept for the record: .from("usage_events").select(id, count exact, head).eq(user_id)
+      //  .eq(event_type, "chat_reply").gte(created_at, today UTC 00:00) — now built in countP above.)
         // 🔴 WITHOUT THIS FILTER THE PROMISE WAS BROKEN. usage_events is
         // written by four routes — chat_reply, tts, voice_transcribe and
         // settings_search — and this counter took ALL of them. So the
@@ -616,9 +629,10 @@ export async function POST(req: Request) {
         // (:101), voice/transcribe (:318) and settings-search (:121) each
         // already filter to their own event_type. This counter was the only
         // one that did not.
-        .eq("event_type", "chat_reply")
-        .gte("created_at", todayStart.toISOString());
-
+      // Exactly as before: a query that ANSWERS with an error counts 0 (fail open); one that THROWS
+      // (network) makes the whole quota read fail, and the caller then applies no cap.
+      if (counted === null) throw new Error("usage count failed");
+      const { count } = counted as { count: number | null };
       return { licRow, usageCount: count ?? 0 };
     }
 
@@ -662,14 +676,16 @@ export async function POST(req: Request) {
       timedCheck((async () => {
         const authHeader = req.headers.get("Authorization") ?? "";
         const bearerToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+        // ⚡ #231 (19 Dec 2026): verifiedUserFromToken checks the signature locally once Supabase signs
+        // with its new keys (old tokens: the same network check as getUser) — see src/lib/auth/verifiedUser.ts.
         if (bearerToken) {
-          const { data } = await getSupabaseAdmin().auth.getUser(bearerToken);
-          if (data?.user?.id) return data.user.id;
+          const u = await verifiedUserFromToken(bearerToken);
+          if (u?.id) return u.id;
         }
         try {
           const supabaseUser = await getSupabaseUserServerClient();
-          const { data } = await supabaseUser.auth.getUser();
-          if (data?.user?.id) return data.user.id;
+          const u = await verifiedUserFromCookieClient(supabaseUser as never);
+          if (u?.id) return u.id;
         } catch {
           // fall through to the guest identity
         }
@@ -680,8 +696,8 @@ export async function POST(req: Request) {
         //    makes the guest's reply recorded and counted (20/day, as on the phone).
         const guestToken = (req.headers.get("x-imotara-guest-token") ?? "").trim();
         if (guestToken) {
-          const { data } = await getSupabaseAdmin().auth.getUser(guestToken);
-          if (data?.user?.id && data.user.is_anonymous) return data.user.id;
+          const u = await verifiedUserFromToken(guestToken);
+          if (u?.id && u.isAnonymous) return u.id;
         }
         return "";
       })(), (ms) => { checkMs.authMs = ms; }),

@@ -37,7 +37,8 @@ describe("the server trusts it only as a last resort, and only if anonymous", ()
     const auth = c.slice(c.indexOf("// ── auth verification"), c.indexOf("// ── memory fetch"));
     expect(auth.indexOf("Authorization")).toBeLessThan(auth.indexOf("getSupabaseUserServerClient"));
     expect(auth.indexOf("getSupabaseUserServerClient")).toBeLessThan(auth.indexOf("x-imotara-guest-token"));
-    expect(auth).toMatch(/data\.user\.is_anonymous\) return data\.user\.id/);
+    // #231 (19 Dec): same rule through verifiedUserFromToken — a guest token counts ONLY if anonymous.
+    expect(auth).toMatch(/const u = await verifiedUserFromToken\(guestToken\);\s*if \(u\?\.id && u\.isAnonymous\) return u\.id;/);
   });
   it("respond: the guest identity reaches the QUOTA only, never memories", () => {
     const r = src("src/app/api/respond/route.ts");

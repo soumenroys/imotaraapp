@@ -64,6 +64,7 @@ const EXCLUDED: Record<string, string> = {
     "/auth/accept": "auth flow", "/auth/callback": "auth flow",
     "/auth/callback-mobile": "auth flow", "/auth/forgot-password": "auth flow",
     "/login": "auth flow",
+    "/tv": "auth flow (TV sign-in from the phone, noindex)",
     "/chat": "signed-in app", "/history": "signed-in app",
     "/profile": "signed-in app", "/settings": "signed-in app",
     "/feel": "signed-in app", "/grow": "signed-in app",

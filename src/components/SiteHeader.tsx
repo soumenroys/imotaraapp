@@ -22,29 +22,53 @@ const PRIMARY_LINKS = [
   { href: "/connect", label: "Connect", accent: false },
 ];
 
-// Overflow nav — behind "···" on desktop / included in mobile drawer
-type MoreItem =
-  | { kind?: "link";  href: string; label: string; children?: never }
-  | { kind:  "group"; href?: never; label: string; children: { href: string; label: string }[] };
+// Overflow nav — behind "···" on desktop / included in mobile drawer.
+// Owner 21 Dec 2026 (option A): small groups — you first (sign in · organisation · settings), then
+// Help, Share & join, About Imotara, then legal; Admin last and faint. Same order in the phone drawer.
+type MoreLink = { href: string; label: string; faint?: boolean } | { share: true; label: string };
+type MoreSection = { heading?: string; items: MoreLink[] };
 
-const MORE_LINKS: MoreItem[] = [
-  {
-    kind: "group",
-    label: "🌿 Join Imotara Movement",
-    children: [
-      { href: "/connect/register", label: "🤝 As Wellness Companion" },
-    ],
-  },
-  { href: "/settings",  label: "Settings"  },
-  { href: "/tutorial",  label: "Tutorial"  },
-  { href: "/help",      label: "Help"      },
-  { href: "/blog",      label: "Blog"      },
-  { href: "/about",     label: "About"     },
-  { href: "/careers",   label: "Careers"   },
-  { href: "/privacy",   label: "Privacy"   },
-  { href: "/terms",     label: "Terms"     },
-  { href: "/admin",     label: "🔒 Admin"  },
-];
+export function buildMoreSections(opts: { signedOut: boolean; orgHref: string | null; shareLabel: string }): MoreSection[] {
+  return [
+    {
+      items: [
+        ...(opts.signedOut ? [{ href: "/settings", label: "🔑 Sign in" }] : []),
+        ...(opts.orgHref ? [{ href: opts.orgHref, label: "🏢 Organisation" }] : []),
+        { href: "/settings", label: "⚙️ Settings" },
+      ],
+    },
+    {
+      heading: "Help",
+      items: [
+        { href: "/tutorial", label: "📘 Tutorial" },
+        { href: "/help", label: "❓ Help" },
+      ],
+    },
+    {
+      heading: "Share & join",
+      items: [
+        // #196 (owner, 1 Dec 2026): always here — share without being asked
+        { share: true, label: `💌 ${opts.shareLabel}` },
+        { href: "/connect/register", label: "🤝 Join as Wellness Companion" },
+      ],
+    },
+    {
+      heading: "About Imotara",
+      items: [
+        { href: "/about", label: "About" },
+        { href: "/blog", label: "Blog" },
+        { href: "/careers", label: "Careers" },
+      ],
+    },
+    {
+      items: [
+        { href: "/privacy", label: "Privacy" },
+        { href: "/terms", label: "Terms" },
+        { href: "/admin", label: "🔒 Admin", faint: true },
+      ],
+    },
+  ];
+}
 
 const NAV_CLASS =
   "hidden sm:flex flex-1 mx-3 items-center gap-1 text-xs sm:gap-2 sm:text-sm text-zinc-600 dark:text-zinc-300";
@@ -197,17 +221,63 @@ export default function SiteHeader() {
     if (r === "copied") { setShareToast(shareCopy(lang).copied); setTimeout(() => setShareToast(null), 3000); }
   }
 
-  const moreLinks: MoreItem[] = [
-    ...(orgHref ? [{ href: orgHref, label: "🏢 Organisation" }] : []),
-    ...(mounted && !user ? [{ href: "/settings", label: "🔑 Sign in" }] : []),
-    ...MORE_LINKS,
-  ];
+  const moreSections = buildMoreSections({
+    signedOut: mounted && !user,
+    orgHref,
+    shareLabel: shareCopy("en").menu,
+  });
 
-  const isMoreActive = moreLinks.some((item) =>
-    item.kind === "group"
-      ? item.children.some((c) => pathname.startsWith(c.href))
-      : item.href ? pathname.startsWith(item.href) : false
+  const isMoreActive = moreSections.some((s) =>
+    s.items.some((item) => "href" in item && pathname.startsWith(item.href))
   );
+
+  // One renderer for both the desktop ··· dropdown and the phone drawer (same order, owner 21 Dec).
+  function renderMoreSections(mobile: boolean) {
+    const close = () => (mobile ? setMobileOpen(false) : setMoreOpen(false));
+    const rowClass = (active: boolean, faint?: boolean) =>
+      mobile
+        ? `block rounded-xl px-3 py-2 text-start text-sm transition-colors ${
+            active ? "bg-zinc-900/10 font-semibold text-zinc-900 dark:bg-white/10 dark:text-zinc-50"
+                   : faint ? "text-xs text-zinc-400 hover:bg-zinc-100 dark:text-zinc-500 dark:hover:bg-white/5"
+                   : "text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-white/5"
+          }`
+        : `block w-full whitespace-nowrap px-4 py-1.5 text-start text-xs transition-colors ${
+            active ? "font-semibold text-zinc-900 dark:text-zinc-50"
+                   : faint ? "text-[11px] text-zinc-400 hover:text-zinc-700 dark:text-zinc-500 dark:hover:text-zinc-300"
+                   : "text-zinc-700 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-50"
+          }`;
+    return moreSections.map((section, sIdx) => (
+      <div key={sIdx}>
+        {sIdx > 0 && (
+          <div className={mobile ? "my-1 border-t border-white/10 dark:border-zinc-700/40"
+                                 : "my-1 mx-3 border-t border-zinc-100 dark:border-zinc-700/40"} />
+        )}
+        {section.heading && (
+          <p className={`${mobile ? "px-3" : "px-4"} pb-0.5 pt-1.5 text-[10px] font-semibold uppercase tracking-widest text-zinc-400 dark:text-zinc-500`}>
+            {section.heading}
+          </p>
+        )}
+        {section.items.map((item, iIdx) => {
+          if ("share" in item) {
+            return (
+              <button key={`share-${iIdx}`} type="button"
+                onClick={() => { close(); void shareFromMenu(); }}
+                className={rowClass(false)}>
+                {item.label}
+              </button>
+            );
+          }
+          const active = pathname.startsWith(item.href);
+          return (
+            <Link key={`${sIdx}-${iIdx}-${item.href}`} href={item.href} onClick={close}
+              className={rowClass(active, item.faint)}>
+              {item.label}
+            </Link>
+          );
+        })}
+      </div>
+    ));
+  }
 
   return (
     <>
@@ -287,46 +357,8 @@ export default function SiteHeader() {
               </button>
 
               {moreOpen && (
-                <div className="absolute end-0 top-full mt-1.5 min-w-[160px] rounded-2xl border border-zinc-200 bg-white py-1.5 shadow-lg dark:border-zinc-700/60 dark:bg-zinc-900/90">
-                  {/* #196 (owner, 1 Dec 2026): always here — share without being asked */}
-                  <button type="button" onClick={() => { setMoreOpen(false); void shareFromMenu(); }}
-                    className="block w-full px-4 py-2 text-start text-xs text-zinc-700 transition-colors hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-50">
-                    💌 {shareCopy("en").menu}
-                  </button>
-                  {moreLinks.map((item, idx) => {
-                    if (item.kind === "group") {
-                      return (
-                        <div key={idx}>
-                          <p className="px-4 pb-0.5 pt-2 text-[10px] font-semibold uppercase tracking-widest text-zinc-400 dark:text-zinc-500">
-                            {item.label}
-                          </p>
-                          {item.children.map((child) => {
-                            const active = pathname.startsWith(child.href);
-                            return (
-                              <Link key={child.href} href={child.href}
-                                className={`block ps-7 pe-4 py-1.5 text-xs transition-colors ${
-                                  active ? "font-semibold text-zinc-900 dark:text-zinc-50"
-                                         : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-50"
-                                }`}>
-                                {child.label}
-                              </Link>
-                            );
-                          })}
-                          <div className="my-1 mx-3 border-t border-zinc-100 dark:border-zinc-700/40" />
-                        </div>
-                      );
-                    }
-                    const active = pathname.startsWith(item.href);
-                    return (
-                      <Link key={`${idx}-${item.href}`} href={item.href}
-                        className={`block px-4 py-2 text-xs transition-colors ${
-                          active ? "font-semibold text-zinc-900 dark:text-zinc-50"
-                                 : "text-zinc-700 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-50"
-                        }`}>
-                        {item.label}
-                      </Link>
-                    );
-                  })}
+                <div className="absolute end-0 top-full mt-1.5 min-w-[210px] rounded-2xl border border-zinc-200 bg-white py-1.5 shadow-lg dark:border-zinc-700/60 dark:bg-zinc-900/90">
+                  {renderMoreSections(false)}
                 </div>
               )}
             </div>}
@@ -484,45 +516,7 @@ export default function SiteHeader() {
                 );
               })}
               <div className="my-1 border-t border-white/10 dark:border-zinc-700/40" />
-              {/* #196: Share Imotara — mobile drawer */}
-              <button type="button" onClick={() => { setMobileOpen(false); void shareFromMenu(); }}
-                className="rounded-xl px-3 py-2 text-start text-sm text-zinc-700 transition-colors hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-white/5">
-                💌 {shareCopy("en").menu}
-              </button>
-              {/* Overflow links + groups */}
-              {moreLinks.map((item, idx) => {
-                if (item.kind === "group") {
-                  return (
-                    <div key={idx}>
-                      <p className="px-3 pb-0.5 pt-1.5 text-[10px] font-semibold uppercase tracking-widest text-zinc-400 dark:text-zinc-500">
-                        {item.label}
-                      </p>
-                      {item.children.map((child) => {
-                        const active = pathname.startsWith(child.href);
-                        return (
-                          <Link key={child.href} href={child.href} onClick={() => setMobileOpen(false)}
-                            className={`rounded-xl py-2 ps-7 pe-3 text-sm transition-colors ${
-                              active ? "bg-zinc-900/10 font-semibold text-zinc-900 dark:bg-white/10 dark:text-zinc-50"
-                                     : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-white/5"
-                            }`}>
-                            {child.label}
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  );
-                }
-                const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
-                return (
-                  <Link key={`${idx}-${item.href}`} href={item.href} onClick={() => setMobileOpen(false)}
-                    className={`rounded-xl px-3 py-2 text-sm transition-colors ${
-                      active ? "bg-zinc-900/10 font-semibold text-zinc-900 dark:bg-white/10 dark:text-zinc-50"
-                             : "text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-white/5"
-                    }`}>
-                    {item.label}
-                  </Link>
-                );
-              })}
+              {renderMoreSections(true)}
               {/* Sign in / Sign out — mobile drawer. Mirrors the desktop slot:
                   the drawer previously offered nothing to a signed-out visitor. */}
               {mounted && (

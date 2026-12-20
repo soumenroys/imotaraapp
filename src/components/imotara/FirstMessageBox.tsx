@@ -95,7 +95,7 @@ export default function FirstMessageBox({ from, openers = true, moods = false, m
           {c.label}
         </label>
         {startHere && !ready && (
-          <span data-testid="start-here" className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/40 bg-emerald-400/15 px-3 py-1 text-xs font-semibold text-emerald-100">
+          <span data-testid="start-here" className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/40 bg-emerald-400/15 px-3 py-1 text-xs font-semibold text-emerald-800 dark:border-emerald-300/40 dark:text-emerald-100">
             <span aria-hidden="true" className="motion-safe:animate-bounce">👇</span>
             {c.start ?? EN_COPY.start}
           </span>
@@ -122,13 +122,16 @@ export default function FirstMessageBox({ from, openers = true, moods = false, m
         >
           {c.send}
         </button>
+        {/* Light theme (owner 20 Dec 2026): sky-100 / emerald-100 are not remapped for light, so the
+            Speak label and the Start-here chip were near-white on white. Dark shades for light, the
+            original colours kept for dark via dark:. */}
         {canSpeak && (
           <button
             type="button"
             onClick={speak}
             aria-label={c.speak ?? "Speak"}
             data-testid="landing-speak"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-sky-400/50 bg-sky-500/15 px-4 py-2 text-sm font-medium text-sky-100 transition hover:bg-sky-500/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-sky-600/50 bg-sky-500/15 px-4 py-2 text-sm font-medium text-sky-800 transition hover:bg-sky-500/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 dark:border-sky-400/50 dark:text-sky-100"
           >
             <Mic className="h-4 w-4" aria-hidden="true" />
             {c.speak ?? "Speak"}

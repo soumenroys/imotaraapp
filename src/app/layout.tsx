@@ -62,6 +62,8 @@ const SHARE_DESCRIPTION =
 // hero, the store listings and the social posts). The FAQ keeps "immortal friend" only as
 // the story of the NAME. One constant so the four places cannot drift apart.
 const BRAND_TITLE = "Imotara — A Private Place for How You Really Feel";
+const SITE_DESCRIPTION =
+  "Imotara is a free, private emotional wellness companion. Say how you feel — type or speak in 22 languages — and get gentle replies and mood insights. No ads.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -70,8 +72,10 @@ export const metadata: Metadata = {
     default: BRAND_TITLE,
     template: "%s · Imotara",
   },
-  description:
-    "A quiet, charitable exploration at the edge of feeling, memory and meaning. A companion that notices — without surveillance or ads.",
+  // Owner 20 Dec 2026 (search check): the old poetic line (about "the edge of
+  // feeling…") never said what Imotara does. This is the snippet under the title in search results and
+  // what answer engines quote — plain, true, worldwide, no "AI". ⇒ __tests__/siteDescription.test.ts
+  description: SITE_DESCRIPTION,
   keywords: [
     "Imotara",
     "emotional wellness app",

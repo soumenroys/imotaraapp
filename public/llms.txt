@@ -28,7 +28,7 @@ It is designed for people worldwide, in 22 languages — including many that wel
 - Listens, asks one good question rather than three, and remembers what mattered last time
 - Keeps a mood timeline, so a week can be seen as it was rather than as it is remembered
 - Breathing and grounding exercises
-- Voice input on mobile; it can also read replies aloud
+- Voice input in the app and on the website (in browsers that support it); it can also read replies aloud
 - Without a connection the app can still give simpler replies on the phone; full replies need the internet
 - Conversation search, bookmarks, and weekly emotion trends
 

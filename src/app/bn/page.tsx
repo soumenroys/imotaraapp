@@ -1,6 +1,7 @@
 // src/app/bn/page.tsx — Bengali multilingual landing page (server component, SSR)
 import type { Metadata } from "next";
 import Link from "next/link";
+import { WhyDifferentBlock } from "@/components/imotara/WhyDifferent";
 import { brandTitle } from "@/lib/seo/brandTitle";
 
 const SITE_URL = "https://www.imotara.com";
@@ -163,26 +164,8 @@ export default function BengaliPage() {
             </div>
           </div>
 
-          {/* Why different */}
-          <div className="imotara-glass-soft px-6 py-6">
-            <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400">
-              Imotara কেন আলাদা
-            </h2>
-            <ul className="mt-4 space-y-3 text-sm text-zinc-300">
-              <li className="flex items-start gap-2">
-                <span className="mt-0.5 text-sky-300">◆</span>
-                <span>সোশ্যাল মিডিয়া নয় — কোনো ফিড, লাইক, ফলোয়ার বা সর্বজনীন প্রদর্শন নেই।</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="mt-0.5 text-emerald-300">◆</span>
-                <span>সাধারণ চ্যাটবট নয় — ইতিহাস ও টাইমলাইনের সাথে সময়ের সাথে তোমার প্যাটার্ন প্রতিফলিত করে।</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="mt-0.5 text-indigo-300">◆</span>
-                <span>২২টি ভাষায় পাওয়া যায় — বাংলা, হিন্দি, তামিল এবং আরো অনেক।</span>
-              </li>
-            </ul>
-          </div>
+          {/* Why different — #214b (owner 21 Dec 2026): the approved #214 wording, short block */}
+          <WhyDifferentBlock lang="bn" />
 
           {/* App download */}
           <div className="imotara-glass-soft px-5 py-6 sm:px-8">

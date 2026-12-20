@@ -1,6 +1,7 @@
 // src/app/hi/page.tsx — Hindi multilingual landing page (server component, SSR)
 import type { Metadata } from "next";
 import Link from "next/link";
+import { WhyDifferentBlock } from "@/components/imotara/WhyDifferent";
 import { brandTitle } from "@/lib/seo/brandTitle";
 
 const SITE_URL = "https://www.imotara.com";
@@ -163,26 +164,8 @@ export default function HindiPage() {
             </div>
           </div>
 
-          {/* Why different */}
-          <div className="imotara-glass-soft px-6 py-6">
-            <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400">
-              Imotara अलग क्यों है
-            </h2>
-            <ul className="mt-4 space-y-3 text-sm text-zinc-300">
-              <li className="flex items-start gap-2">
-                <span className="mt-0.5 text-sky-300">◆</span>
-                <span>सोशल मीडिया नहीं — कोई फीड, लाइक्स, फॉलोअर्स या सार्वजनिक प्रदर्शन नहीं।</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="mt-0.5 text-emerald-300">◆</span>
-                <span>सामान्य चैटबॉट नहीं — यह इतिहास और टाइमलाइन के साथ तुम्हारे पैटर्न को समय के साथ दर्शाता है।</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="mt-0.5 text-indigo-300">◆</span>
-                <span>22 भाषाओं में उपलब्ध — हिंदी, बंगाली, तमिल, और अधिक।</span>
-              </li>
-            </ul>
-          </div>
+          {/* Why different — #214b (owner 21 Dec 2026): the approved #214 wording, short block */}
+          <WhyDifferentBlock lang="hi" />
 
           {/* App download */}
           <div className="imotara-glass-soft px-5 py-6 sm:px-8">

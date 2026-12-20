@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useState, useRef, useEffect, useCallback } from "react";
 import ConflictReviewButton from "@/components/imotara/ConflictReviewButton";
 import GlobalSearch from "@/components/imotara/GlobalSearch";
+import { WhyDifferentInfo } from "@/components/imotara/WhyDifferent";
 import { APP_ROUTES } from "@/lib/appRoutes";
 import useLicense from "@/hooks/useLicense";
 import { prettyTier } from "@/types/license";
@@ -322,6 +323,8 @@ export default function SiteHeader() {
             />
             <span className="hidden sm:inline">Imotara</span>
           </Link>
+          {/* #214b ③ (owner 21 Dec 2026): ⓘ beside the name → "Why Imotara is different" (all 6 points) */}
+          <span className="ms-1.5 me-auto sm:me-0"><WhyDifferentInfo fixedLang={/^\/(bn|hi|ta)(\/|$)/.exec(pathname ?? "")?.[1]} /></span>
 
           {/* CENTER: Primary navigation (desktop only) */}
           <nav className={NAV_CLASS} aria-label="Main navigation">

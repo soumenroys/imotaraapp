@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { isWithinLaunchOffer, getLaunchOfferEndsAt } from "@/lib/imotara/license";
+import { WhyDifferentBlock } from "@/components/imotara/WhyDifferent";
 import { HOME_FAQ_SCHEMA } from "@/lib/seo/homeFaqSchema";
 import FirstMessageBox from "@/components/imotara/FirstMessageBox";
 import { useRouter } from "next/navigation";
@@ -217,6 +218,9 @@ export default function Home() {
             </Link>
           </div>
         )}
+
+        {/* #214b (owner 21 Dec 2026): "Why Imotara is different" — the approved #214 wording, short block */}
+        <WhyDifferentBlock lang="en" />
 
         {/* Secondary feature strip */}
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">

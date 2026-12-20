@@ -1,6 +1,7 @@
 // src/app/ta/page.tsx — Tamil multilingual landing page (server component, SSR)
 import type { Metadata } from "next";
 import Link from "next/link";
+import { WhyDifferentBlock } from "@/components/imotara/WhyDifferent";
 import { brandTitle } from "@/lib/seo/brandTitle";
 
 const SITE_URL = "https://www.imotara.com";
@@ -164,26 +165,8 @@ export default function TamilPage() {
             </div>
           </div>
 
-          {/* Why different */}
-          <div className="imotara-glass-soft px-6 py-6">
-            <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400">
-              Imotara ஏன் வித்தியாசமானது
-            </h2>
-            <ul className="mt-4 space-y-3 text-sm text-zinc-300">
-              <li className="flex items-start gap-2">
-                <span className="mt-0.5 text-sky-300">◆</span>
-                <span>சமூக ஊடகம் அல்ல — ஃபீட், லைக்குகள், பின்தொடர்பவர்கள் அல்லது பொது செயல்திறன் இல்லை.</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="mt-0.5 text-emerald-300">◆</span>
-                <span>பொதுவான சாட்போட் அல்ல — வரலாறு மற்றும் காலவரிசையுடன் காலப்போக்கில் உங்கள் முறைகளை பிரதிபலிக்கிறது.</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="mt-0.5 text-indigo-300">◆</span>
-                <span>22 மொழிகளில் கிடைக்கிறது — தமிழ், இந்தி, வங்காளம் மற்றும் பலவற்றில்.</span>
-              </li>
-            </ul>
-          </div>
+          {/* Why different — #214b (owner 21 Dec 2026): the approved #214 wording, short block */}
+          <WhyDifferentBlock lang="ta" />
 
           {/* App download */}
           <div className="imotara-glass-soft px-5 py-6 sm:px-8">

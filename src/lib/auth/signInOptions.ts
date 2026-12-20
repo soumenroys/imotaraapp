@@ -57,6 +57,19 @@ export function safeTarget(path: string | null | undefined): string {
   return p.startsWith("/") && !p.startsWith("//") && !p.startsWith("/auth/") ? p : "/chat";
 }
 
+/**
+ * Owner 20 Dec 2026: after signing in from Settings or the home page, go to the CHAT — staying on
+ * Settings (or the landing page) left people unsure what to do next. Every other page keeps its own
+ * place on purpose (upgrade: the purchase resumes · org/connect: the join or booking continues ·
+ * chat: already there). Same rule in the phone app (SettingsScreen) and on the TV.
+ */
+const GO_TO_CHAT_AFTER_SIGN_IN = /^\/(?:(?:bn|hi)\/?)?$|^\/settings(?:[/?#]|$)/;
+export function afterSignInTarget(pathname: string | null | undefined): string {
+  const p = (pathname ?? "").trim();
+  if (!p.startsWith("/") || GO_TO_CHAT_AFTER_SIGN_IN.test(p)) return "/chat";
+  return p;
+}
+
 /** Where an OAuth provider (and the email-confirmation link) returns to. */
 export function callbackUrl(origin: string, target: string): string {
   return `${origin}/auth/callback?redirectTo=${encodeURIComponent(safeTarget(target))}`;

@@ -65,9 +65,8 @@ describe("🔴 the header offers Sign in when signed out", () => {
         expect(OPTS).toMatch(/id: "google"[^}]*queryParams: \{ prompt: "select_account" \}/);
     });
 
-    it("🔑 Sign in returns you to the page you were on", () => {
-        expect(CODE).toMatch(/pathname \?\? "\/chat"/);
-        expect(CODE).toMatch(/openSignIn\(\(pathname \?\? "\/chat"\)/);
+    it("🔑 Sign in returns you to the page you were on — except home + Settings ⇒ chat (owner 20 Dec)", () => {
+        expect(CODE).toContain("openSignIn(afterSignInTarget(pathname))");
     });
 
     it("⚠️ both states stay behind `mounted` — no SSR flicker", () => {

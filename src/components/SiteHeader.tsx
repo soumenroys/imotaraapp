@@ -1,6 +1,6 @@
 "use client";
 
-import { openSignIn } from "@/lib/auth/signInOptions";
+import { afterSignInTarget, openSignIn } from "@/lib/auth/signInOptions";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useRef, useEffect, useCallback } from "react";
@@ -144,7 +144,7 @@ export default function SiteHeader() {
     setSigningIn(true);
     try {
       // #134: one panel for every way in ⇒ components/auth/SignInPanel.tsx
-      openSignIn((pathname ?? "/chat").startsWith("/") ? (pathname ?? "/chat") : "/chat");
+      openSignIn(afterSignInTarget(pathname)); // home + Settings ⇒ chat (owner 20 Dec)
     } finally { setSigningIn(false); }
   }, [signingIn, pathname]);
 

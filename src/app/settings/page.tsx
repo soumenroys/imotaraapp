@@ -1432,7 +1432,7 @@ export default function SettingsPage() {
         })();
 
         const rawRedirect = new URLSearchParams(window.location.search).get("redirect") ?? "";
-        const target = rawRedirect.startsWith("/") && !rawRedirect.startsWith("//") ? rawRedirect : "/settings";
+        const target = rawRedirect.startsWith("/") && !rawRedirect.startsWith("//") ? rawRedirect : "/chat"; // owner 20 Dec: signed in from Settings ⇒ chat
         setEmailPasswordHref(`/login?redirect=${encodeURIComponent(target)}`);
 
         return () => { cancelled = true; sub?.unsubscribe(); };
@@ -1444,7 +1444,7 @@ export default function SettingsPage() {
         try {
             const { createBrowserClient } = await import("@supabase/ssr");
             const rawRedirect = new URLSearchParams(window.location.search).get("redirect") ?? "";
-            const target = rawRedirect.startsWith("/") && !rawRedirect.startsWith("//") ? rawRedirect : "/settings";
+            const target = rawRedirect.startsWith("/") && !rawRedirect.startsWith("//") ? rawRedirect : "/chat"; // owner 20 Dec: signed in from Settings ⇒ chat
             // #134: one panel for every way in (Google keeps its account chooser there).
             openSignIn(target);
         } finally { setSigningIn(false); }

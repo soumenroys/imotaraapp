@@ -127,7 +127,7 @@ describe("no stories in the five weakest languages (owner decision A, 18 Dec)", 
         const j = ROUTE.indexOf('"Now write " + effectiveCompanionName');
         expect(i).toBeGreaterThan(0);
         expect(j - i).toBeGreaterThan(0);
-        expect(j - i).toBeLessThan(80);
+        expect(j - i).toBeLessThan(160); // room for the reply-finish final check (20 Dec), which also sits just before "Now write"
     });
 });
 

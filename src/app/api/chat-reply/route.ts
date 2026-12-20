@@ -26,6 +26,7 @@ import { verifiedStoriesFor } from "@/lib/ai/orchestrator/mythologyEngine";
 import { varietyStoryKeys, varietyPromptNote, checkedStoryIdentity, storyAlreadyToldThisChat, chooseReplyEnding, replyEndingNote, type VarietyRecord } from "@/lib/imotara/replyVariety";
 import { isReplyVarietyOn, loadVarietyRecord, saveReplyUsage, type VarietyDb } from "@/lib/imotara/replyVarietyStore";
 import { isSpokenOpeningOn, spokenStage, spokenLengthInstruction, spokenOpeningNote, type SpokenStage } from "@/lib/imotara/spokenOpening";
+import { isReplyFinishOn, replyFinishFinalCheck } from "@/lib/imotara/replyFinish";
 import { isReplyRhythmOn, shortTurnDue, SHORT_TURN_LENGTH, SHORT_TURN_NOTE } from "@/lib/imotara/replyRhythm";
 import { isNaturalBengaliOn, NATURAL_BN_INSTRUCTION, applyNaturalBengali } from "@/lib/imotara/naturalBengali";
 import { isNaturalSpeechOn, naturalSpeechInstruction, naturalSpeechFinalCheck, NATURAL_GREETING_LINE, storiesOffFor, noStoryLine } from "@/lib/imotara/naturalSpeech";
@@ -1044,7 +1045,9 @@ export async function POST(req: Request) {
           { mix: isNaturalSpeechOn(), bereaved: storyBereaved });
     // #229 (owner A, 5 Dec): early in a SPOKEN conversation — short replies, no story yet.
     // OFF unless IMOTARA_SPOKEN_OPENING=on; never on a crisis turn or a goodbye.
-    const spokenOpening = isSpokenOpeningOn() ? spokenStage(body, { isCrisisAdjacent, isClosureIntent }) : null;
+    // Owner 20 Dec 2026 (TV): IMOTARA_REPLY_FINISH — fuller spoken opening + a finished, natural ending.
+    const replyFinish = isReplyFinishOn() && !isCrisisAdjacent && !isClosureIntent;
+    const spokenOpening = isSpokenOpeningOn() ? spokenStage(body, { isCrisisAdjacent, isClosureIntent }, replyFinish) : null;
     // #254 (owner, 13/18 Dec): now and then a short reply, at random (likelier the longer the run of long ones) — no story. OFF unless
     // IMOTARA_REPLY_RHYTHM=on; never on a crisis turn, a goodbye, light chat or the spoken opening.
     const shortTurn = isReplyRhythmOn() && !spokenOpening && !isCrisisAdjacent && !isClosureIntent && !isLightCasual
@@ -1365,7 +1368,7 @@ export async function POST(req: Request) {
 
     // Arc-aware response depth instruction
     const lengthInstruction = spokenOpening
-      ? spokenLengthInstruction(spokenOpening)
+      ? spokenLengthInstruction(spokenOpening, replyFinish)
       : shortTurn
         ? SHORT_TURN_LENGTH
         : arc.depth === "deep"
@@ -3882,7 +3885,7 @@ export async function POST(req: Request) {
       // computed 3,300 lines earlier. The precedence now lives with the text.
       safetyEndReminders({ isCrisisAdjacent, isLonelyOrWantsCompany, connectOffered }, "full"),
       varietyOn ? [varietyPromptNote(varietyRecord, assistantTexts), replyEnding ? replyEndingNote(replyEnding) : ""].filter(Boolean).join("\n") : "",
-      spokenOpening ? spokenOpeningNote(spokenOpening, body!.spokenTurn as number) : "",
+      spokenOpening ? spokenOpeningNote(spokenOpening, body!.spokenTurn as number, replyFinish) : "",
       shortTurn ? SHORT_TURN_NOTE : "",
       // Owner 18 Dec 2026 (naturalSpeech.ts): the rule above sits mid-prompt, before thousands of English lines —
       // measured: greetings came out natural, longer replies still translated ("দিনটা তোমার জন্য একটু বেশি ভারী ছিল").
@@ -3893,6 +3896,7 @@ export async function POST(req: Request) {
       // Owner 18 Dec 2026 (Preview 21): তুমি in one reply, তুই in the next — the "you" is now decided in code.
       isNaturalSpeechOn() ? addressLevelLine(resolvedLang || "en", allMessages) : "",
       storiesOff ? noStoryLine(resolvedLang) : "",
+      replyFinish ? replyFinishFinalCheck(resolvedLang || "en") : "",
       "Now write " + effectiveCompanionName + "'s next reply — warm, specific to what the user said, and feels like a natural continuation. CRITICAL: Always finish your last sentence completely — never end mid-sentence or mid-word.",
     ]
       .filter(Boolean)

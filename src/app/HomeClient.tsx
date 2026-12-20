@@ -7,6 +7,7 @@ import { HOME_FAQ_SCHEMA } from "@/lib/seo/homeFaqSchema";
 import FirstMessageBox from "@/components/imotara/FirstMessageBox";
 import { useRouter } from "next/navigation";
 import { HOME_JUMP_TARGET, markHomeJumped, readHomeJump } from "@/lib/imotara/homeJump";
+import { HeroScene, ArtChat, ArtHistory, ArtPrivacy, ArtGrow, PhoneMock, HOME_GREETINGS } from "@/components/imotara/HomeArt";
 
 function IconChat(props: React.SVGProps<SVGSVGElement>) {
   return (
@@ -141,13 +142,16 @@ export default function Home() {
         // eslint-disable-next-line react/no-danger
         dangerouslySetInnerHTML={{ __html: JSON.stringify(HOME_FAQ_SCHEMA) }}
       />
-      <div className="w-full space-y-10">
+      <div className="w-full space-y-14 sm:space-y-20">
         {/* Hero glass card */}
         <div className="imotara-glass-card px-6 py-8 sm:px-8 sm:py-10">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.25em] text-zinc-400">
             <span>Imotara · Emotional Companion</span>
           </div>
 
+          {/* Owner 20 Dec 2026: a picture beside the headline (md+ only — on phones the message box stays high). */}
+          <div className="md:grid md:grid-cols-[1fr_17rem] md:items-center md:gap-6 lg:grid-cols-[1fr_20rem]">
+          <div>
           <h1 className="mt-4 text-left text-4xl font-semibold tracking-tight text-zinc-50 sm:text-5xl">
             A Private Place
             <br />
@@ -161,6 +165,9 @@ export default function Home() {
             emotional patterns back to you — without judgment, and with deep
             respect for your privacy.
           </p>
+          </div>
+          <HeroScene className="hidden h-auto w-full md:block" />
+          </div>
 
           {/* #130 D (11 Nov 2026) + owner option A (12 Nov): ONE way in — the box, with the moods
               under it. The three openers and the big "Start talking" button are gone (three ways
@@ -212,8 +219,9 @@ export default function Home() {
         )}
 
         {/* Secondary feature strip */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="imotara-glass-soft p-4">
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="imotara-glass-soft p-5 sm:p-6">
+            <ArtChat className="mb-4 h-24 w-full" />
             <h2 className="flex items-center gap-1 text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400">
               <span>Chat</span>
             </h2>
@@ -229,7 +237,8 @@ export default function Home() {
             </Link>
           </div>
 
-          <div className="imotara-glass-soft p-4">
+          <div className="imotara-glass-soft p-5 sm:p-6">
+            <ArtHistory className="mb-4 h-24 w-full" />
             <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400">
               Emotion History
             </h2>
@@ -245,7 +254,8 @@ export default function Home() {
             </Link>
           </div>
 
-          <div className="imotara-glass-soft p-4">
+          <div className="imotara-glass-soft p-5 sm:p-6">
+            <ArtPrivacy className="mb-4 h-24 w-full" />
             <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400">
               Consent First
             </h2>
@@ -261,7 +271,8 @@ export default function Home() {
             </p>
           </div>
 
-          <div className="imotara-glass-soft p-4">
+          <div className="imotara-glass-soft p-5 sm:p-6">
+            <ArtGrow className="mb-4 h-24 w-full" />
             <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400">
               Grow
             </h2>
@@ -276,6 +287,26 @@ export default function Home() {
               Open Grow →
             </Link>
           </div>
+        </div>
+
+        {/* Owner 20 Dec 2026: the 22 languages as a picture — "hello" in each, gently floating. */}
+        <div className="px-1 text-center">
+          <h2 className="text-xs font-semibold uppercase tracking-[0.22em] text-zinc-400">Talk in your own language</h2>
+          <p className="mx-auto mt-2 max-w-md text-sm text-zinc-300">22 languages — say it the way you would at home.</p>
+          <ul className="mx-auto mt-6 flex max-w-3xl flex-wrap justify-center gap-2.5" aria-label="Languages Imotara speaks">
+            {HOME_GREETINGS.map((g, i) => (
+              <li
+                key={g.lang}
+                lang={g.lang}
+                dir={g.dir}
+                className={`ha-float ha-d${i % 4} rounded-full border px-4 py-1.5 text-sm ${
+                  ["border-indigo-400/30 bg-indigo-500/10 text-indigo-200", "border-sky-400/30 bg-sky-500/10 text-sky-200", "border-emerald-400/30 bg-emerald-500/10 text-emerald-200", "border-violet-400/30 bg-violet-500/10 text-violet-200"][i % 4]
+                }`}
+              >
+                {g.text}
+              </li>
+            ))}
+          </ul>
         </div>
 
         {/* Basics wide tile */}
@@ -494,7 +525,8 @@ export default function Home() {
         </div>
 
         {/* Get the app */}
-        <div className="imotara-glass-soft px-5 py-6 sm:px-8">
+        <div className="imotara-glass-soft flex items-center gap-6 px-5 py-6 sm:px-8">
+          <div className="min-w-0 flex-1">
           <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-zinc-500">
             Get the app
           </p>
@@ -538,6 +570,8 @@ export default function Home() {
               </div>
             </a>
           </div>
+          </div>
+          <PhoneMock className="hidden h-44 w-auto shrink-0 sm:block" />
         </div>
 
         {/* FAQ — LLM-friendly Q&A for search and AI citation */}
@@ -622,6 +656,20 @@ export default function Home() {
               background-position: 0% 50%;
               opacity: 0.75;
             }
+          }
+
+          /* Home pictures (20 Dec 2026): slow, small, and off for reduced motion. */
+          @keyframes haFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+          @keyframes haBreathe { 0%, 100% { transform: scale(1); opacity: 0.9; } 50% { transform: scale(1.08); opacity: 1; } }
+          @keyframes haTwinkle { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+          @keyframes haSway { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
+          .ha-float { animation: haFloat 6s ease-in-out infinite; }
+          .ha-breathe { animation: haBreathe 5.5s ease-in-out infinite; transform-box: view-box; }
+          .ha-twinkle { animation: haTwinkle 3.8s ease-in-out infinite; }
+          .ha-sway { animation: haSway 7s ease-in-out infinite; transform-box: view-box; }
+          .ha-d1 { animation-delay: -1.5s; } .ha-d2 { animation-delay: -3s; } .ha-d3 { animation-delay: -4.5s; }
+          @media (prefers-reduced-motion: reduce) {
+            .ha-float, .ha-breathe, .ha-twinkle, .ha-sway { animation: none; }
           }
 
           .imotara-first-visit-pulse {

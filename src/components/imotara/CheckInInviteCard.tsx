@@ -11,6 +11,7 @@ import { enableDailyCheckIn } from "@/lib/imotara/enableDailyCheckIn";
 import { tallyFunnel } from "@/lib/analytics/visitTallyClient";
 import { getEmailInviteStrings, saveEmailConsent } from "@/lib/imotara/checkInEmailStrings";
 import { getImotaraProfile } from "@/lib/imotara/profile";
+import { inviteTopicLine } from "@/lib/imotara/inviteTopicLine";
 
 export default function CheckInInviteCard(props: {
     lang?: string;
@@ -18,6 +19,8 @@ export default function CheckInInviteCard(props: {
     email?: boolean;
     /** #184: false when this browser cannot show notifications ⇒ the card offers email only. */
     push?: boolean;
+    /** #299: the conversation's topic key (closed list) — shown as "About: …". None after a crisis. */
+    topic?: string | null;
     onDone: (toast: { message: string; type: "info" | "error" } | null) => void;
 }) {
     const s = getInviteStrings(props.lang);
@@ -25,6 +28,7 @@ export default function CheckInInviteCard(props: {
     const push = props.push !== false;
     const email = !!props.email;
     const rtl = isRtlLang(props.lang);
+    const topicLine = inviteTopicLine(props.lang, props.topic);
     const [busy, setBusy] = useState(false);
     // #129: anonymous funnel count — shown / accepted / declined (once per device per day).
     useEffect(() => { tallyFunnel("invite_shown"); }, []);
@@ -78,6 +82,7 @@ export default function CheckInInviteCard(props: {
                 site drew dark text on a dark box (seen live, 25 Oct). */}
             <div className="im-quota-card w-full max-w-[82%] rounded-2xl border border-violet-500/25 bg-zinc-100 dark:bg-[#1e1028] p-4 shadow-lg">
                 <p className="text-[14px] font-medium text-zinc-800 dark:text-zinc-200">🌙 {s.q}</p>
+                {topicLine && <p className="mt-1 text-[12px] font-medium text-violet-700 dark:text-violet-300">{topicLine}</p>}
                 <p className="mt-1.5 text-[12px] leading-relaxed text-zinc-500 dark:text-zinc-400">{push ? s.sub : e.sub}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                     {!push && (

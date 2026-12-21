@@ -1088,6 +1088,11 @@ export default function ChatPage() {
   const [inviteLang, setInviteLang] = useState<string | null>(null);
   // #184: how the invite can reach them — push (this browser can notify) and/or email (signed in).
   const [inviteWays, setInviteWays] = useState<{ push: boolean; email: boolean }>({ push: true, email: false });
+  // #299 (owner 21 Dec 2026): "About: <topic>" under the invite question — the conversation's topic
+  // from the closed list. It often arrives after the card (the topic is asked after the 2nd message),
+  // so the open card picks it up then. ⛔ Cleared for good on any crisis signal in that conversation.
+  const [inviteTopic, setInviteTopic] = useState<SessionTopic | null>(null);
+  const inviteThreadRef = useRef<string | null>(null);
   // 🌿 #16 C: the "Welcome back" card for this visit (decided once, on arrival).
   const [welcomeBack, setWelcomeBack] = useState<LastSession | null>(null);
   const isPhone = usePhoneWidth(); // below 640 px: no left panel — owner 18 Dec 2026 phone rules (CapsuleHub.tsx)
@@ -1152,6 +1157,7 @@ export default function ChatPage() {
       const keepTopic = prev && prev.threadId === threadId && !crisis ? prev.topic : null;
       const saved: LastSession = { threadId, topic: keepTopic, at: Date.now(), userMessages: userTexts.length, crisis };
       writeLastSession(saved);
+      if (inviteThreadRef.current === threadId) setInviteTopic(crisis ? null : keepTopic);
       const n = userTexts.length;
       if (crisis || n < 2 || !(n === 2 || n % 4 === 2)) return;
       void fetch("/api/session-topic", {
@@ -1162,12 +1168,13 @@ export default function ChatPage() {
         const now = readLastSession();
         if (now && now.threadId === threadId && !now.crisis) {
           writeLastSession({ ...now, topic: isSessionTopic(j?.topic) ? (j.topic as SessionTopic) : now.topic });
+          if (inviteThreadRef.current === threadId && isSessionTopic(j?.topic)) setInviteTopic(j.topic as SessionTopic);
         }
       }).catch(() => { /* never let this touch the conversation */ });
     } catch { /* storage unavailable — no card, nothing else changes */ }
   }
 
-  async function maybeOfferInvite(msgs: Message[], quotaHit: boolean) {
+  async function maybeOfferInvite(msgs: Message[], quotaHit: boolean, threadId?: string) {
     if (quotaHit || inviteOfferedRef.current) return;
     // Owner 18 Dec 2026 (C): no cards on a phone on the first day — it waits (only marked "seen" when shown).
     if (isPhoneNow() && !isPastFirstDay(firstVisitDay(), localDay(Date.now()))) return;
@@ -1201,6 +1208,11 @@ export default function ChatPage() {
         emailOk = await emailPossible();
       }
       inviteOfferedRef.current = true;
+      // #299: the topic already known for THIS conversation (none after a crisis — the
+      // invite itself is never offered then).
+      inviteThreadRef.current = threadId ?? null;
+      const last = threadId ? readLastSession() : null;
+      setInviteTopic(last && last.threadId === threadId && !last.crisis ? last.topic : null);
       setInviteWays({ push: Boolean(offer), email: emailOk });
       if (emailOk) tallyFunnel("invite_email_offered");
       const pref = getImotaraProfile()?.user?.preferredLang;
@@ -3372,7 +3384,7 @@ export default function ChatPage() {
               : t,
           ),
         );
-        void maybeOfferInvite(msgsForAnalysis, false);
+        void maybeOfferInvite(msgsForAnalysis, false, threadId);
         noteSessionForWelcomeBack(threadId, msgsForAnalysis);
 
         void pushChatMessageToRemote({
@@ -3547,7 +3559,7 @@ export default function ChatPage() {
           isQuotaNotice: true,
         });
       }
-      void maybeOfferInvite(msgsForAnalysis, cloudQuotaHit);
+      void maybeOfferInvite(msgsForAnalysis, cloudQuotaHit, threadId);
       noteSessionForWelcomeBack(threadId, msgsForAnalysis);
       setThreads((prev) =>
         prev.map((t) =>
@@ -5621,7 +5633,8 @@ export default function ChatPage() {
                     lang={inviteLang}
                     push={inviteWays.push}
                     email={inviteWays.email}
-                    onDone={(toast) => { setInviteLang(null); if (toast) setChatToast(toast); }}
+                    topic={inviteTopic}
+                    onDone={(toast) => { setInviteLang(null); inviteThreadRef.current = null; setInviteTopic(null); if (toast) setChatToast(toast); }}
                   />
                 )}</SideSlot>
 

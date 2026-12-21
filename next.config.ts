@@ -48,6 +48,23 @@ const CSP = [
   .join("; ")
   .trim();
 
+// #281 Connect calls: the calling service's signalling hosts, allowed ONLY on
+// the session page (headers() below). Found in the 22 Dec 2026 end-to-end
+// test: without them the call never got past "Connecting…". Measured list:
+// token exchange (*.skype.com), conversation + push (*.communication.microsoft.com,
+// *.teams.microsoft.com), our resource (*.communication.azure.com).
+// ⛔ *.events.data.microsoft.com is deliberately NOT here: that is the
+// service's usage telemetry, the call works without it, and the same
+// reasoning keeps lumberjack.razorpay.com out (see above).
+// Sound and picture travel over WebRTC, which this list does not govern.
+const CALL_HOSTS = [
+  "https://*.communication.azure.com", "wss://*.communication.azure.com",
+  "https://*.skype.com", "wss://*.skype.com",
+  "https://*.communication.microsoft.com", "wss://*.communication.microsoft.com",
+  "https://*.teams.microsoft.com", "wss://*.teams.microsoft.com",
+].join(" ");
+const CALL_PAGE_CSP = CSP.replace("connect-src 'self'", `connect-src 'self' ${CALL_HOSTS}`);
+
 const securityHeaders = [
   {
     key: "Content-Security-Policy",
@@ -155,6 +172,16 @@ const nextConfig: NextConfig = {
       {
         source: "/(.*)",
         headers: securityHeaders,
+      },
+      // #281: the Connect session page alone may use the camera and reach
+      // the calling service. Listed AFTER the site-wide entry: for the same
+      // header key, the later match wins (Next.js headers() rule).
+      {
+        source: "/connect/session/:id",
+        headers: [
+          { key: "Content-Security-Policy", value: CALL_PAGE_CSP },
+          { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=()" },
+        ],
       },
     ];
   },

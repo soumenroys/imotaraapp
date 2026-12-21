@@ -1,0 +1,47 @@
+/**
+ * #281, found in the 22 Dec 2026 end-to-end test: the site-wide headers
+ * blocked every call (camera=() and no calling hosts in connect-src), so both
+ * sides stayed on "Connecting…". Locks: the session page alone gets the
+ * camera and the calling hosts; every other page keeps the strict headers;
+ * the calling service's telemetry host stays blocked everywhere.
+ */
+import { describe, it, expect } from "vitest";
+import nextConfig from "../../../next.config";
+
+type H = { source: string; headers: { key: string; value: string }[] };
+const pick = (list: H[], path: string, key: string) => {
+  // later matching entries win, as in Next.js
+  let v: string | undefined;
+  for (const e of list) {
+    const re = new RegExp("^" + e.source.replace("/(.*)", "/.*").replace(/:id\b/, "[^/]+") + "$");
+    if (re.test(path)) for (const h of e.headers) if (h.key === key) v = h.value;
+  }
+  return v ?? "";
+};
+
+describe("call page headers", async () => {
+  const list = (await (nextConfig as { headers: () => Promise<H[]> }).headers()) as H[];
+  const session = "/connect/session/0b2e8ac3-35d6-46ec-8842-f66f7ca41e30";
+
+  it("the session page may use camera and microphone", () => {
+    expect(pick(list, session, "Permissions-Policy")).toContain("camera=(self)");
+    expect(pick(list, session, "Permissions-Policy")).toContain("microphone=(self)");
+  });
+
+  it("the session page may reach the calling service", () => {
+    const csp = pick(list, session, "Content-Security-Policy");
+    for (const h of ["https://*.skype.com", "wss://*.communication.microsoft.com", "https://*.communication.azure.com", "https://*.teams.microsoft.com"]) {
+      expect(csp).toContain(h);
+    }
+    expect(csp).toContain("frame-ancestors 'none'"); // the rest of the policy is unchanged
+  });
+
+  it.each(["/", "/chat", "/connect", "/settings", "/connect/register"])("%s keeps the strict headers", (p) => {
+    expect(pick(list, p, "Permissions-Policy")).toContain("camera=()");
+    expect(pick(list, p, "Content-Security-Policy")).not.toContain("skype.com");
+  });
+
+  it("the calling service's telemetry stays blocked everywhere", () => {
+    for (const p of [session, "/"]) expect(pick(list, p, "Content-Security-Policy")).not.toContain("events.data.microsoft.com");
+  });
+});

@@ -5,7 +5,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
-import { splitSessionEarnings, getConsultantFeeRate } from "@/lib/connect/money";
+import { splitForSession, getSessionPriceTerms, type SessionPriceTerms } from "@/lib/connect/money";
 
 export async function GET(req: NextRequest) {
   const user = await getConnectUser(req);
@@ -49,15 +49,12 @@ export async function GET(req: NextRequest) {
   // fee itself is never sent to the counsellor.
   const rows = sessions ?? [];
   const pendingIds = rows.filter((s) => s.consultant_credited == null).map((s) => s.id);
-  const feeBySession: Record<string, number> = {};
-  if (pendingIds.length > 0) {
-    const { data: terms } = await supabase
-      .from("connect_session_terms")
-      .select("session_id, platform_fee_rate")
-      .in("session_id", pendingIds);
-    for (const t of terms ?? []) feeBySession[t.session_id] = Number(t.platform_fee_rate);
-  }
-  const currentFee = pendingIds.length > 0 ? await getConsultantFeeRate(supabase, consultant.id) : 0;
+  // #281: chat/audio/video — each unsettled session's own price terms (rare:
+  // credits normally settle at completion).
+  const termsBySession: Record<string, SessionPriceTerms> = {};
+  await Promise.all(pendingIds.map(async (sid) => {
+    termsBySession[sid] = await getSessionPriceTerms(supabase, sid, consultant.id);
+  }));
 
   const sessionsWithEarnings = rows.map((s) => {
     const { consultant_credited, translated_minutes, credit_minutes_used, ...rest } = s;
@@ -66,8 +63,8 @@ export async function GET(req: NextRequest) {
       earnings = Number(consultant_credited);
     } else {
       const lockedRate = s.rate_per_min != null ? Number(s.rate_per_min) : Number(consultant.rate_per_min);
-      earnings = splitSessionEarnings(
-        Number(s.minutes_used ?? 0), lockedRate, feeBySession[s.id] ?? currentFee,
+      earnings = splitForSession(
+        termsBySession[s.id], Number(s.minutes_used ?? 0), lockedRate,
         Number(translated_minutes ?? 0),
         credit_minutes_used != null ? Number(credit_minutes_used) : undefined,
       ).consultantCredited;

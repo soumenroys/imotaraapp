@@ -8,6 +8,8 @@ export const maxDuration = 30;
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
+import { getTodaysCallCharges } from "@/lib/connect/callPricingServer";
+import { normalizeSessionMode, pricePerMin } from "@/lib/connect/callPricing";
 
 const RAZORPAY_KEY_ID     = process.env.RAZORPAY_KEY_ID     ?? "";
 const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET ?? "";
@@ -41,6 +43,10 @@ export async function POST(req: NextRequest) {
   if (!body) return NextResponse.json({ ok: false, error: "Invalid body" }, { status: 400 });
 
   const { consultant_id, minutes } = body;
+  // #281: the user may buy minutes OF A MODE (audio/video). They land in the
+  // same one balance with this counsellor (owner 21 Dec), stored in chat-minute
+  // units: minutes_credited = amount ÷ chat price.
+  const buyMode = normalizeSessionMode(body.mode);
 
   if (!consultant_id) {
     return NextResponse.json({ ok: false, error: "consultant_id required" }, { status: 400 });
@@ -54,7 +60,7 @@ export async function POST(req: NextRequest) {
 
   const { data: consultant } = await supabase
     .from("connect_consultants")
-    .select("id, rate_per_min, currency_code, display_name")
+    .select("id, rate_per_min, rate_per_min_audio, rate_per_min_video, session_types, currency_code, display_name")
     .eq("id", consultant_id)
     .eq("status", "approved")
     .single();
@@ -67,6 +73,12 @@ export async function POST(req: NextRequest) {
   // Razorpay entirely rather than trying to create a ₹0 order (which
   // Razorpay itself would reject, same as any sub-₹1 order below). Insert
   // the recharge as already-completed; there is nothing to verify.
+  // #281: paid audio/video needs a chat price to count the balance in — a
+  // free companion cannot sell call minutes in phase 1 (design note §2).
+  if (buyMode !== "chat" && !(Number(consultant.rate_per_min) > 0)) {
+    return NextResponse.json({ ok: false, error: "This companion does not offer this kind of session." }, { status: 400 });
+  }
+
   if (Number(consultant.rate_per_min) === 0) {
     const { data: freeRecharge, error: freeInsertError } = await supabase
       .from("connect_recharges")
@@ -108,8 +120,31 @@ export async function POST(req: NextRequest) {
   const ratePerMin   = Number(consultant.rate_per_min);
   const currency     = consultant.currency_code;
 
+  // #281: a mode purchase needs the counsellor to offer that mode with a price,
+  // and today's call charge (no guessed price).
+  let modeMinutePrice: number | null = null;
+  if (buyMode !== "chat") {
+    const offers = Array.isArray(consultant.session_types) && consultant.session_types.includes(buyMode);
+    const modeRate = Number(buyMode === "video" ? consultant.rate_per_min_video : consultant.rate_per_min_audio);
+    if (!offers || !Number.isFinite(modeRate) || modeRate < 0 || !(ratePerMin > 0)) {
+      return NextResponse.json({ ok: false, error: "This companion does not offer this kind of session." }, { status: 400 });
+    }
+    const todays = await getTodaysCallCharges(supabase);
+    const fx = rates[currency] ?? FALLBACK_RATES[currency];
+    if (!todays || !fx || fx <= 0) {
+      return NextResponse.json({ ok: false, error: "Call prices are temporarily unavailable. Please try again later." }, { status: 503 });
+    }
+    modeMinutePrice = pricePerMin(buyMode, modeRate, todays[buyMode] / fx);
+  }
+
   // Total amount user pays (consultant currency)
-  const totalAmount  = ratePerMin * Number(minutes);
+  const totalAmount  = modeMinutePrice !== null
+    ? +(modeMinutePrice * Number(minutes)).toFixed(2)
+    : ratePerMin * Number(minutes);
+  // Chat-minute units credited (one balance per counsellor).
+  const creditUnits  = modeMinutePrice !== null
+    ? +(totalAmount / ratePerMin).toFixed(2)
+    : Number(minutes);
   // #261: the Imotara/counsellor split is made PER SESSION with that
   // counsellor's own platform fee (connect_sessions.platform_fee /
   // consultant_credited) — a purchase has no split yet. These columns are
@@ -126,6 +161,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "Exchange rate temporarily unavailable. Please try again." }, { status: 503 });
   }
   const amountINR    = totalAmount * rateToINR;
+
+  // #281 (owner 21 Dec): the audio/video call charge is fixed at PURCHASE —
+  // stored on this recharge in the counsellor's currency. A missing dollar
+  // rate never blocks a chat purchase; the columns simply stay empty and the
+  // session falls back to that day's charge.
+  const todaysCalls  = await getTodaysCallCharges(supabase);
+  const callAudio    = todaysCalls ? +(todaysCalls.audio / rateToINR).toFixed(4) : null;
+  const callVideo    = todaysCalls ? +(todaysCalls.video / rateToINR).toFixed(4) : null;
   const amountPaise  = Math.round(amountINR * 100); // Razorpay uses paise
 
   if (!RAZORPAY_KEY_ID || !RAZORPAY_KEY_SECRET) {
@@ -176,9 +219,11 @@ export async function POST(req: NextRequest) {
     amount:              totalAmount,
     currency_code:       currency,
     amount_inr:          +amountINR.toFixed(4), // INR equivalent at order-creation time — used by verify for invoice
-    minutes_credited:    Number(minutes),
+    minutes_credited:    creditUnits,
     platform_fee:        platformFee,
     consultant_credit:   consultantCredit,
+    call_charge_audio_per_min: callAudio,
+    call_charge_video_per_min: callVideo,
     status:              "pending",
   });
   if (insertError) {
@@ -204,7 +249,8 @@ export async function POST(req: NextRequest) {
     minutes:             Number(minutes),
     breakdown: {
       consultant_name:  consultant.display_name,
-      rate_per_min:     ratePerMin,
+      rate_per_min:     modeMinutePrice ?? ratePerMin,
+      mode:             buyMode,
       currency,
       minutes:          Number(minutes),
       total:            totalAmount,

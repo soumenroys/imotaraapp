@@ -9,7 +9,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
 import { creditConsultantDurably } from "@/lib/connect/creditConsultant";
-import { splitSessionEarnings, getSessionFeeRate } from "@/lib/connect/money";
+import { splitForSession, getSessionPriceTerms } from "@/lib/connect/money";
 
 export async function GET(req: NextRequest) {
   const user = await getConnectUser(req);
@@ -95,11 +95,11 @@ export async function GET(req: NextRequest) {
             );
           }
 
-          const feeRate = await getSessionFeeRate(supabase, stale.id, stale.consultant_id);
+          const terms = await getSessionPriceTerms(supabase, stale.id, stale.consultant_id); // #281
           const lockedTranslated = Number(wonRows[0].translated_minutes ?? 0);
           const lockedCreditRaw  = wonRows[0].credit_minutes_used;
-          const split = splitSessionEarnings(
-            billableMin, lockedRate, feeRate,
+          const split = splitForSession(
+            terms, billableMin, lockedRate,
             Math.min(lockedTranslated, billableMin),
             lockedCreditRaw != null ? Number(lockedCreditRaw) : undefined,
           );

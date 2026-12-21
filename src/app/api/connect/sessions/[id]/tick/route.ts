@@ -15,7 +15,7 @@ import {
   sendPlatformRevenueEmail,
 } from "@/lib/connect/mailer";
 import { creditConsultantDurably } from "@/lib/connect/creditConsultant";
-import { splitSessionEarnings, creditStep, getSessionFeeRate, type MoneySplit } from "@/lib/connect/money";
+import { splitForSession, creditStepFor, getSessionPriceTerms, type MoneySplit } from "@/lib/connect/money";
 
 export async function POST(
   req: NextRequest,
@@ -78,7 +78,8 @@ export async function POST(
 
   // #261: this session's platform fee (admin-only snapshot) and bought-minute
   // bookkeeping — a translated minute consumes 1.1 bought minutes.
-  const feeRate          = await getSessionFeeRate(supabase, sessionId, session.consultant_id);
+  // #281: chat, audio or video — one set of price terms for this session.
+  const terms            = await getSessionPriceTerms(supabase, sessionId, session.consultant_id);
   const curMinutes       = Number(session.minutes_used ?? 0);
   const curTranslated    = Number(session.translated_minutes ?? 0);
   const curCredit        = session.credit_minutes_used != null ? Number(session.credit_minutes_used) : curMinutes;
@@ -113,7 +114,7 @@ export async function POST(
         `(wall-clock elapsed ${wallClockMin}min) session:`, sessionId,
       );
     }
-    const split = splitSessionEarnings(billableMin, ratePerMin, feeRate, Math.min(curTranslated, billableMin), curCredit);
+    const split = splitForSession(terms, billableMin, ratePerMin, Math.min(curTranslated, billableMin), curCredit);
     const { data: completedRows, error: pathCErr } = await supabase
       .from("connect_sessions")
       .update({
@@ -159,7 +160,7 @@ export async function POST(
   const newTranslated    = curTranslated + (translatingNow ? 1 : 0);
   // Never consume more bought minutes than are left: the last, partly-covered
   // minute shrinks the translation part first (money.ts), never goes negative.
-  const stepCredit       = Math.min(creditStep(translatingNow), balanceBefore);
+  const stepCredit       = Math.min(creditStepFor(terms, ratePerMin, translatingNow), balanceBefore);
   const newCredit        = +(curCredit + stepCredit).toFixed(2);
   const remaining        = +(balanceBefore - stepCredit).toFixed(2);
 
@@ -180,7 +181,7 @@ export async function POST(
         `(wall-clock elapsed ${wallClockMin}min) session:`, sessionId,
       );
     }
-    const split = splitSessionEarnings(billableMin, ratePerMin, feeRate, Math.min(newTranslated, billableMin), newCredit);
+    const split = splitForSession(terms, billableMin, ratePerMin, Math.min(newTranslated, billableMin), newCredit);
     const { data: completedRows, error: pathBErr } = await supabase
       .from("connect_sessions")
       .update({
@@ -222,7 +223,7 @@ export async function POST(
   // the client still needs minutes_used to track its own remaining balance display.
   // platform_fee/consultant_credited aren't written here — only at completion —
   // so only amountCharged from the split is needed on this path.
-  const { amountCharged: newAmountCharged } = splitSessionEarnings(newMinutesUsed, ratePerMin, feeRate, newTranslated, newCredit);
+  const { amountCharged: newAmountCharged } = splitForSession(terms, newMinutesUsed, ratePerMin, newTranslated, newCredit);
 
   // Optimistic lock: only write if minutes_used hasn't changed since we read it.
   // Also require status="active" so a concurrent PATCH complete cannot be overwritten.

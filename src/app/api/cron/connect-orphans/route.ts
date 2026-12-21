@@ -25,7 +25,7 @@ export const maxDuration = 60;
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { creditConsultantDurably } from "@/lib/connect/creditConsultant";
-import { splitSessionEarnings, getSessionFeeRate } from "@/lib/connect/money";
+import { splitForSession, getSessionPriceTerms } from "@/lib/connect/money";
 import { markCronFired } from "@/lib/cron/heartbeat";
 
 const CRON_SECRET = process.env.CRON_SECRET ?? "";
@@ -146,11 +146,11 @@ export async function GET(req: NextRequest) {
               `(wall-clock elapsed ${wallClockMin}min) session:`, session.id,
             );
           }
-          const feeRate = await getSessionFeeRate(supabase, session.id, consultant.id);
+          const terms = await getSessionPriceTerms(supabase, session.id, consultant.id); // #281
           const lockedTranslated = Number(wonRows[0].translated_minutes ?? 0);
           const lockedCreditRaw  = wonRows[0].credit_minutes_used;
-          const split = splitSessionEarnings(
-            billableMin, rate, feeRate,
+          const split = splitForSession(
+            terms, billableMin, rate,
             Math.min(lockedTranslated, billableMin),
             lockedCreditRaw != null ? Number(lockedCreditRaw) : undefined,
           );

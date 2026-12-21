@@ -9,7 +9,7 @@ export const maxDuration = 30;
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
-import { splitSessionEarnings, getSessionFeeRate } from "@/lib/connect/money";
+import { splitForSession, getSessionPriceTerms } from "@/lib/connect/money";
 import { creditConsultantDurably } from "@/lib/connect/creditConsultant";
 import {
   sendSessionSummaryEmail,
@@ -389,11 +389,11 @@ export async function PATCH(
     // #261: the session's own price (what the user paid) — 0 is a real "free"
     // price, so only a MISSING rate falls back to the counsellor's current one.
     const lockedRate = session.rate_per_min != null ? Number(session.rate_per_min) : Number(consultant.rate_per_min);
-    const feeRate    = await getSessionFeeRate(supabase, id, consultant.id);
+    const terms      = await getSessionPriceTerms(supabase, id, consultant.id); // #281 chat/audio/video
     const freshTranslated = Number(updatedRows?.[0]?.translated_minutes ?? 0);
     const freshCreditRaw  = updatedRows?.[0]?.credit_minutes_used;
     const freshCredit     = freshCreditRaw != null ? Number(freshCreditRaw) : undefined;
-    const split = splitSessionEarnings(freshMinutes, lockedRate, feeRate, freshTranslated, freshCredit);
+    const split = splitForSession(terms, freshMinutes, lockedRate, freshTranslated, freshCredit);
 
     // The user owes this regardless of whether the consultant-credit step
     // below succeeds — write it unconditionally, first. This is the manual

@@ -6,6 +6,8 @@ export const maxDuration = 30;
 
 import { NextRequest, NextResponse, after } from "next/server";
 import { getConsultantFeeRate, lockedRateFromPurchases } from "@/lib/connect/money";
+import { normalizeSessionMode, normalizeCallFeeRate, pricePerMin, creditPerMinute } from "@/lib/connect/callPricing";
+import { getTodaysCallCharges, lockedCallCharge } from "@/lib/connect/callPricingServer";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
 import { getConnectScope, applyConsultantVisibility } from "@/lib/connect/scope";
@@ -60,6 +62,9 @@ export async function POST(req: NextRequest) {
   if (!body) return NextResponse.json({ ok: false, error: "Invalid body" }, { status: 400 });
 
   const { consultant_id, type, scheduled_note, scheduled_at, scheduled_duration_min } = body;
+  // #281: chat (default) · audio · video — one mode for the whole session
+  // (owner 19 Dec Q2: a weak network never changes the price).
+  const mode = normalizeSessionMode(body.mode);
 
   if (!consultant_id) {
     return NextResponse.json({ ok: false, error: "Companion not found. Please try again." }, { status: 400 });
@@ -155,7 +160,7 @@ export async function POST(req: NextRequest) {
   // straight around both the list filter and the by-id filter.
   let consultantQuery = supabase
     .from("connect_consultants")
-    .select("id, status, is_busy, is_online, currency_code, preferred_lang, rate_per_min")
+    .select("id, status, is_busy, is_online, currency_code, preferred_lang, rate_per_min, rate_per_min_audio, rate_per_min_video, session_types")
     .eq("id", consultant_id)
     .eq("status", "approved");
   consultantQuery = applyConsultantVisibility(consultantQuery, scope);
@@ -248,6 +253,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "You cannot book a session with your own companion profile." }, { status: 403 });
   }
 
+  // #281: the companion must offer this mode, with a price.
+  let modeRate: number | null = null;
+  if (mode !== "chat") {
+    const offers = Array.isArray(consultant.session_types) && consultant.session_types.includes(mode);
+    const r = Number(mode === "video" ? consultant.rate_per_min_video : consultant.rate_per_min_audio);
+    if (!offers || !Number.isFinite(r) || r < 0) {
+      return NextResponse.json({ ok: false, error: "This companion does not offer this kind of session." }, { status: 400 });
+    }
+    modeRate = r;
+  }
+
   // Both instant and scheduled sessions require at least 1 minute of pre-paid balance.
   // Uses the atomic get_session_balance RPC (single SQL expression) to avoid the
   // two-query TOCTOU window where a concurrent recharge or session could land between reads.
@@ -278,7 +294,8 @@ export async function POST(req: NextRequest) {
   const SUPPORTED_LANGS = ["en","hi","bn","mr","ta","te","gu","pa","kn","ml","or","ur","ar","he","ru","zh","ja","es","fr","de","pt","id"];
   const userLang       = typeof body.user_lang === "string" && SUPPORTED_LANGS.includes(body.user_lang) ? body.user_lang : "en";
   const consultantLang = typeof consultant.preferred_lang === "string" ? consultant.preferred_lang : "en";
-  const translationEnabled = body.translation_requested === true && userLang !== consultantLang;
+  // Translation is chat-only (#281: not offered on audio/video calls).
+  const translationEnabled = mode === "chat" && body.translation_requested === true && userLang !== consultantLang;
   // rate_per_min = 0 is a deliberate, valid "this companion is free" value — only
   // reject a negative/missing rate, not a legitimate free one.
   const baseRate = Number(consultant.rate_per_min ?? -1);
@@ -291,6 +308,33 @@ export async function POST(req: NextRequest) {
   // instead (see src/lib/connect/money.ts).
   const lockedRate = await lockedRateFromPurchases(supabase, user.id, consultant_id, baseRate);
   const feeRate    = await getConsultantFeeRate(supabase, consultant_id);
+
+  // #281: lock the call prices for the whole session — counsellor's mode rate
+  // now, call charge as fixed at the user's latest purchase (owner 21 Dec).
+  let callCharge: number | null = null;
+  let callFeeRate: number | null = null;
+  if (mode !== "chat" && modeRate !== null) {
+    const todays = await getTodaysCallCharges(supabase);
+    const todaysInCurrency = todays && consultant.currency_code !== "INR" ? null : todays;
+    callCharge = await lockedCallCharge(supabase, user.id, consultant_id, mode, todaysInCurrency);
+    if (callCharge === null) {
+      return NextResponse.json({ ok: false, error: "Call prices are temporarily unavailable. Please try again later." }, { status: 503 });
+    }
+    const perMinute = creditPerMinute(mode, pricePerMin(mode, modeRate, callCharge), lockedRate);
+    if (perMinute === null) {
+      return NextResponse.json({ ok: false, error: "This companion does not offer this kind of session." }, { status: 400 });
+    }
+    const { data: bal } = await supabase.rpc("get_session_balance", { p_user_id: user.id, p_consultant_id: consultant_id });
+    if (Number(bal ?? 0) < perMinute) {
+      return NextResponse.json(
+        { ok: false, error: "Insufficient balance. Please recharge session minutes first.", needs_recharge: true },
+        { status: 402 }
+      );
+    }
+    const { data: terms } = await supabase
+      .from("connect_consultant_terms").select("call_fee_rate").eq("consultant_id", consultant_id).maybeSingle();
+    callFeeRate = normalizeCallFeeRate((terms as { call_fee_rate?: unknown } | null)?.call_fee_rate);
+  }
 
   const { data: session, error } = await supabase
     .from("connect_sessions")
@@ -315,6 +359,9 @@ export async function POST(req: NextRequest) {
       user_lang:       translationEnabled ? userLang : null,
       consultant_lang: translationEnabled ? consultantLang : null,
       user_timezone,
+      // Chat sessions keep the old row shape exactly (columns from v46 are
+      // only written for calls), so chat keeps working even before v46 runs.
+      ...(mode !== "chat" ? { mode, mode_rate_per_min: modeRate, call_charge_per_min: callCharge } : {}),
     })
     .select(
       "id, status, created_at, user_id, consultant_id, type, " +
@@ -351,7 +398,11 @@ export async function POST(req: NextRequest) {
   {
     const { error: termsErr } = await supabase
       .from("connect_session_terms")
-      .insert({ session_id: createdSession.id, platform_fee_rate: feeRate });
+      .insert({
+        session_id: createdSession.id,
+        platform_fee_rate: feeRate,
+        ...(callFeeRate !== null ? { call_fee_rate: callFeeRate } : {}),
+      });
     if (termsErr) console.error("[sessions/POST] fee snapshot failed:", termsErr.message, "session:", createdSession.id);
   }
 

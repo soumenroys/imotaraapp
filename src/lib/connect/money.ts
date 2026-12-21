@@ -19,6 +19,15 @@
 // platformFee + consultantCredited === amountCharged by construction.
 
 import type { getSupabaseAdmin } from "@/lib/supabaseServer";
+import {
+  DEFAULT_CALL_FEE_RATE,
+  creditPerMinute,
+  normalizeCallFeeRate,
+  normalizeSessionMode,
+  pricePerMin,
+  splitCallSessionEarnings,
+  type SessionMode,
+} from "@/lib/connect/callPricing";
 
 type SupabaseAdmin = ReturnType<typeof getSupabaseAdmin>;
 
@@ -191,4 +200,81 @@ export function feePercentToRate(percent: unknown): number | null {
   const n = Number(percent);
   if (!Number.isFinite(n) || n < 0 || n > MAX_PLATFORM_FEE_RATE * 100) return null;
   return +(n / 100).toFixed(4);
+}
+
+// ── #281 audio/video: one entry point for every completion path ────────────
+// Every route that bills or completes a session calls getSessionPriceTerms()
+// once and then splitForSession() / creditStepFor() — never its own maths.
+// Reading the call columns is a SEPARATE query that degrades to chat on any
+// error, so chat billing keeps working even if the v46 SQL has not run.
+
+export interface SessionPriceTerms {
+  mode: SessionMode;
+  /** Counsellor's per-minute rate for the mode (calls only). */
+  modeRate: number;
+  /** Locked call charge per minute (calls only). */
+  callCharge: number;
+  /** Chat platform fee (0–30 %). */
+  feeRate: number;
+  /** Audio/video platform fee (0–35 %). */
+  callFeeRate: number;
+}
+
+export async function getSessionPriceTerms(
+  supabase: SupabaseAdmin,
+  sessionId: string,
+  consultantId: string,
+): Promise<SessionPriceTerms> {
+  const feeRate = await getSessionFeeRate(supabase, sessionId, consultantId);
+  const chat: SessionPriceTerms = { mode: "chat", modeRate: 0, callCharge: 0, feeRate, callFeeRate: DEFAULT_CALL_FEE_RATE };
+  const { data, error } = await supabase
+    .from("connect_sessions")
+    .select("mode, mode_rate_per_min, call_charge_per_min")
+    .eq("id", sessionId)
+    .maybeSingle();
+  if (error || !data) return chat;
+  const row = data as { mode?: unknown; mode_rate_per_min?: unknown; call_charge_per_min?: unknown };
+  const mode = normalizeSessionMode(row.mode);
+  if (mode === "chat") return chat;
+  const { data: t } = await supabase
+    .from("connect_session_terms")
+    .select("call_fee_rate")
+    .eq("session_id", sessionId)
+    .maybeSingle();
+  return {
+    mode,
+    modeRate: Math.max(0, Number(row.mode_rate_per_min) || 0),
+    callCharge: Math.max(0, Number(row.call_charge_per_min) || 0),
+    feeRate,
+    callFeeRate: normalizeCallFeeRate((t as { call_fee_rate?: unknown } | null)?.call_fee_rate),
+  };
+}
+
+/** The split for any session — chat keeps the #261 maths byte-for-byte. */
+export function splitForSession(
+  terms: SessionPriceTerms,
+  minutes: number,
+  chatRatePaid: number,
+  translatedMinutes = 0,
+  creditCap?: number,
+): MoneySplit {
+  if (terms.mode === "chat") {
+    return splitSessionEarnings(minutes, chatRatePaid, terms.feeRate, translatedMinutes, creditCap);
+  }
+  const s = splitCallSessionEarnings(minutes, terms.modeRate, terms.callCharge, terms.callFeeRate, chatRatePaid, creditCap);
+  return {
+    amountCharged: s.amountCharged,
+    platformFee: s.platformFee,
+    consultantCredited: s.consultantCredited,
+    creditMinutes: s.creditMinutes,
+  };
+}
+
+/** Credit (chat-minute) units one billed minute consumes. */
+export function creditStepFor(terms: SessionPriceTerms, chatRatePaid: number, translating: boolean): number {
+  if (terms.mode === "chat") return creditStep(translating);
+  const step = creditPerMinute(terms.mode, pricePerMin(terms.mode, terms.modeRate, terms.callCharge), chatRatePaid);
+  // null (no chat price) cannot happen for a booked call — booking refuses it;
+  // stop billing defensively rather than bill nothing.
+  return step ?? Number.POSITIVE_INFINITY;
 }

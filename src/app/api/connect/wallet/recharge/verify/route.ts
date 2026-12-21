@@ -13,6 +13,14 @@ import { sendRechargeInvoiceEmail } from "@/lib/connect/mailer";
 
 const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET ?? "";
 
+/** "5 min video call" / "10 min chat" — what the person bought; null when not recorded. */
+function boughtLabel(r: { bought_mode?: unknown; bought_minutes?: unknown } | null): string | null {
+  const n = Number(r?.bought_minutes);
+  if (!r || !Number.isInteger(n) || n < 1) return null;
+  const what = r.bought_mode === "video" ? "video call" : r.bought_mode === "audio" ? "audio call" : "chat";
+  return `${n} min ${what}`;
+}
+
 function verifyRazorpaySignature(orderId: string, paymentId: string, signature: string): boolean {
   if (!RAZORPAY_KEY_SECRET) return false;
   const payload = `${orderId}|${paymentId}`;
@@ -116,11 +124,21 @@ export async function POST(req: NextRequest) {
   }
   const amountINR      = Number(recharge.amount_inr ?? recharge.amount ?? 0);
 
+  // What was bought (SQL v48) — read separately so a missing column never
+  // breaks verification. The invoice used to show the internal balance unit
+  // ("8.08 min" for 5 video-call minutes, 22 Dec E2E).
+  const { data: boughtRow } = await supabase
+    .from("connect_recharges")
+    .select("bought_mode, bought_minutes")
+    .eq("id", recharge.id)
+    .maybeSingle();
+  const bought = boughtLabel(boughtRow as { bought_mode?: unknown; bought_minutes?: unknown } | null);
+
   // Create invoice record
   const invoice = await createInvoice(supabase, {
     userId:         user.id,
     productId:      "connect_session_minutes",
-    description:    `Imotara Connect · Session with ${consultantName} · ${minutes} min`,
+    description:    `Imotara Connect · Session with ${consultantName} · ${bought ?? `${minutes} min`}`,
     paymentGateway: "razorpay",
     gatewayRef:     razorpay_payment_id,
     amountPaise:    Math.round(amountINR * 100),
@@ -133,6 +151,7 @@ export async function POST(req: NextRequest) {
       userEmail:       user.email,
       consultantName,
       minutesCredited: minutes,
+      boughtLabel:     bought ?? undefined,
       amount,
       currency,
       paymentId:       razorpay_payment_id,

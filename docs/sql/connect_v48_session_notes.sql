@@ -134,6 +134,20 @@ $$;
 revoke execute on function public.get_session_balance(uuid, uuid) from public, anon, authenticated;
 grant  execute on function public.get_session_balance(uuid, uuid) to service_role;
 
+-- ── 5b. what the person actually bought (22 Dec E2E: the tax invoice said
+--        "8.08 min" — the internal unit — for 5 video-call minutes) ──────────
+alter table public.connect_recharges
+  add column if not exists bought_mode    text,
+  add column if not exists bought_minutes integer;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'connect_recharges_bought_valid') then
+    alter table public.connect_recharges
+      add constraint connect_recharges_bought_valid
+      check ((bought_mode is null or bought_mode in ('chat', 'audio', 'video'))
+         and (bought_minutes is null or bought_minutes between 1 and 1000));
+  end if;
+end $$;
+
 -- ── 6. admin-editable notes pricing (read by the server only) ───────────────
 -- speech-to-text USD per minute of speech · summary model USD per 1M tokens
 insert into public.app_settings (key, value, updated_at)
@@ -151,3 +165,5 @@ commit;
 -- select tgname from pg_trigger where tgname = 'trg_connect_sessions_lock_notes_columns';  -- 1 row
 -- select position('notes_credit_used' in prosrc) > 0 from pg_proc where proname = 'get_session_balance'; -- true
 -- select value from public.app_settings where key = 'connect_notes_pricing';
+-- select count(*) from information_schema.columns
+--  where table_name = 'connect_recharges' and column_name in ('bought_mode','bought_minutes');  -- 2

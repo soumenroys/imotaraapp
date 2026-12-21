@@ -150,7 +150,8 @@ export function renderInvoiceHtml(invoice: {
     : null;
 
   const gatewayLabel = {
-    razorpay:    "Razorpay",
+    // Owner 21 Dec 2026: no provider names where users read — category only.
+    razorpay:    "Online payment (UPI / card)",
     apple:       "Apple App Store",
     google_play: "Google Play Store",
     stripe:      "Stripe",

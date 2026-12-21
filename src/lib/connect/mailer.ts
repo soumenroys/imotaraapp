@@ -73,12 +73,15 @@ export async function sendRechargeInvoiceEmail(data: {
   userName?:       string | null;
   consultantName:  string;
   minutesCredited: number;
+  /** What was bought, e.g. "5 min video call" — shown instead of the internal balance unit when known. */
+  boughtLabel?:    string;
   amount:          number;
   currency:        string;
   paymentId:       string;
   invoiceNumber?:  string;
 }) {
   const greet  = data.userName ? `Hi ${data.userName},` : "Hi,";
+  const boughtStr = data.boughtLabel ?? `${data.minutesCredited} min`;
   const amtStr = fmt(data.amount, data.currency);
   const subject = `Imotara Connect — Payment Receipt (${amtStr})`;
   const text = [
@@ -87,7 +90,7 @@ export async function sendRechargeInvoiceEmail(data: {
     `Your payment has been received. Here are your receipt details:`,
     ``,
     `  Companion:        ${data.consultantName}`,
-    `  Minutes credited: ${data.minutesCredited} min`,
+    `  Minutes bought:   ${boughtStr}`,
     `  Amount paid:      ${amtStr}`,
     `  Payment ref:      ${data.paymentId}`,
     data.invoiceNumber ? `  Invoice number:   ${data.invoiceNumber}` : "",
@@ -115,7 +118,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#1
   <div class="hdr"><div class="hdr-title">Payment Receipt</div><div class="hdr-sub">Imotara Connect</div></div>
   <div class="body">
     <div class="row"><span class="lbl">Companion</span><span class="val">${htmlEscape(data.consultantName)}</span></div>
-    <div class="row"><span class="lbl">Minutes credited</span><span class="val">${data.minutesCredited} min</span></div>
+    <div class="row"><span class="lbl">Minutes bought</span><span class="val">${htmlEscape(boughtStr)}</span></div>
     <div class="row"><span class="lbl">Payment reference</span><span class="val" style="font-family:monospace;font-size:12px">${htmlEscape(data.paymentId)}</span></div>
     ${data.invoiceNumber ? `<div class="row"><span class="lbl">Invoice number</span><span class="val">${htmlEscape(data.invoiceNumber)}</span></div>` : ""}
     <div class="amt"><span class="amt-lbl">Total paid</span><span class="amt-val">${amtStr}</span></div>

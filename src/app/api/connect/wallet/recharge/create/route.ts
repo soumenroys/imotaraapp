@@ -218,7 +218,7 @@ export async function POST(req: NextRequest) {
   const order = await orderRes.json();
 
   // Persist pending recharge — must succeed before returning order to client
-  const { error: insertError } = await supabase.from("connect_recharges").insert({
+  const pendingRow = {
     user_id:             user.id,
     consultant_id,
     razorpay_order_id:   order.id,
@@ -230,7 +230,17 @@ export async function POST(req: NextRequest) {
     consultant_credit:   consultantCredit,
     ...(todaysCalls ? { call_charge_audio_per_min: callAudio, call_charge_video_per_min: callVideo } : {}),
     status:              "pending",
-  });
+  };
+  // What the person bought, for the receipt + tax invoice (SQL v48). If those
+  // columns do not exist yet, save without them — never block a purchase.
+  // ⚠️ The API reports a missing column as PGRST204 ("not in the schema
+  // cache"), not Postgres 42703 — checking only 42703 broke every purchase
+  // in the 22 Dec local test.
+  let { error: insertError } = await supabase.from("connect_recharges")
+    .insert({ ...pendingRow, bought_mode: buyMode, bought_minutes: minutesNum });
+  if (insertError && (insertError.code === "PGRST204" || insertError.code === "42703")) {
+    ({ error: insertError } = await supabase.from("connect_recharges").insert(pendingRow));
+  }
   if (insertError) {
     // 23505: partial unique index uq_connect_recharges_user_consultant_pending prevented this insert.
     // Another recharge is already pending for this user+consultant pair — prevent double-payment.

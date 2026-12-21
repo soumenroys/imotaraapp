@@ -84,6 +84,7 @@
     "docs:sales": "node scripts/generate-audience-sales-pdfs.js"
   },
   "dependencies": {
+    "@100mslive/hms-video-store": "0.15.4",
     "@ffmpeg-installer/ffmpeg": "^1.1.0",
     "@radix-ui/react-icons": "^1.3.2",
     "@sentry/nextjs": "^10.76.2",

@@ -11,6 +11,8 @@ import {
   Star, X, CheckCircle2, Globe,
 } from "lucide-react";
 import EmergencyModal from "@/components/connect/EmergencyModal";
+import CallPanel from "@/components/connect/CallPanel";
+import { isCallMode, pricePerMin, creditPerMinute } from "@/lib/connect/callPricing";
 import RechargeModal from "@/components/connect/RechargeModal";
 import TranslationToggleModal from "@/components/connect/TranslationToggleModal";
 import Modal from "@/components/ui/Modal";
@@ -49,6 +51,10 @@ interface SessionData {
   translation_enabled: boolean;
   user_lang: string | null;
   consultant_lang: string | null;
+  /** #281: "chat" | "audio" | "video" (+ locked call prices). */
+  mode?: string | null;
+  mode_rate_per_min?: number | null;
+  call_charge_per_min?: number | null;
   connect_consultants: {
     display_name: string;
     photo_url: string | null;
@@ -262,6 +268,14 @@ export default function SessionChatPage() {
       .single();
     const s = raw as unknown as SessionData | null;
     if (s) {
+      // #281: call fields read separately — a missing v46 column must never
+      // break the chat page (then it is simply a chat session).
+      const { data: callRow, error: callErr } = await supabase
+        .from("connect_sessions")
+        .select("mode, mode_rate_per_min, call_charge_per_min")
+        .eq("id", sessionId)
+        .maybeSingle();
+      if (!callErr && callRow) Object.assign(s, callRow);
       setSession(s);
       if (s.review_submitted_at) setReviewDone(true);
       // If the session is already active when the page loads (e.g., consultant accepted before
@@ -427,9 +441,18 @@ export default function SessionChatPage() {
   }, [messages]);
 
   // ── Per-second visual countdown synced to API tick ────────────────────────
+  // #281: `remaining` is in bought chat-minute units; a call minute uses
+  // (counsellor rate + call charge) ÷ chat price of them.
+  const callStep = session && isCallMode(session.mode)
+    ? (creditPerMinute(
+        session.mode,
+        pricePerMin(session.mode, Number(session.mode_rate_per_min ?? 0), Number(session.call_charge_per_min ?? 0)),
+        Number(session.rate_per_min ?? 0),
+      ) ?? 1)
+    : 1;
   useEffect(() => {
     if (remaining === null) { setDisplaySeconds(null); return; }
-    const secs = Math.round(remaining * 60);
+    const secs = Math.round((remaining / (callStep > 0 ? callStep : 1)) * 60);
     setDisplaySeconds(secs);
     if (countdownRef.current) clearInterval(countdownRef.current);
     countdownRef.current = setInterval(() => {
@@ -438,7 +461,7 @@ export default function SessionChatPage() {
     return () => {
       if (countdownRef.current) { clearInterval(countdownRef.current); countdownRef.current = null; }
     };
-  }, [remaining]);
+  }, [remaining, callStep]);
 
   // ── 60-second billing tick ─────────────────────────────────────────────────
   function startTick() {
@@ -866,6 +889,14 @@ export default function SessionChatPage() {
         <div className="shrink-0 border-b border-amber-500/20 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-300 text-center">
           Waiting for the companion to accept your session request…
         </div>
+      )}
+      {/* #281: the audio/video call (no recording; End Session ends it) */}
+      {isActive && isCallMode(session.mode) && (
+        <CallPanel
+          sessionId={sessionId}
+          mode={session.mode}
+          otherLabel={isMine ? (consultant?.display_name ?? "your companion") : "your client"}
+        />
       )}
       {tickPaused && isActive && (
         <div className="shrink-0 border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 text-center text-xs text-amber-300">

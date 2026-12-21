@@ -64,7 +64,16 @@ export async function GET(
     return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
   }
 
-  return NextResponse.json({ ok: true, session });
+  // #281: call fields read separately so this read never fails if the v46
+  // SQL has not run (then every session is simply a chat session).
+  const { data: callRow, error: callErr } = await supabase
+    .from("connect_sessions")
+    .select("mode, mode_rate_per_min, call_charge_per_min")
+    .eq("id", id)
+    .maybeSingle();
+  const call = !callErr && callRow ? callRow : { mode: "chat", mode_rate_per_min: null, call_charge_per_min: null };
+
+  return NextResponse.json({ ok: true, session: { ...session, ...call } });
 }
 
 const VALID_ACTIONS = ["accept", "decline", "complete", "cancel", "userEnd"] as const;

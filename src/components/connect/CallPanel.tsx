@@ -1,8 +1,12 @@
 "use client";
 // src/components/connect/CallPanel.tsx
 // #281: the audio/video call inside a Connect session (web, phone browsers too).
-// • joins with a short-lived token from our server (only while billing runs)
+// • joins this session's private room with a token from our server (only
+//   while billing runs); the token is refreshed through the same endpoint, so
+//   a paused or ended session gets no new one
 // • camera on/off (video sessions), mute, leave the call
+// • if the call drops without the person leaving (e.g. billing paused), it
+//   quietly tries again every 10 s — the server decides when that is allowed
 // • NO recording anywhere; the session's own End button ends the session
 // • the calling library is loaded only when a call screen opens
 
@@ -20,129 +24,222 @@ interface Props {
   otherLabel: string;
 }
 
-// Minimal shapes we use from @100mslive/hms-video-store (typed loosely so the
-// library stays a lazy import).
-interface PeerLite { id: string; isLocal: boolean; videoTrack?: string; audioTrack?: string }
+// Minimal shapes we use from @azure/communication-calling (typed loosely so
+// the library stays a lazy import).
+type Listener = (...args: unknown[]) => void;
+interface Emitter { on(e: string, l: Listener): void; off(e: string, l: Listener): void }
+interface VideoStreamLite extends Emitter { isAvailable: boolean; mediaStreamType: string }
+interface ParticipantLite extends Emitter { videoStreams: ReadonlyArray<VideoStreamLite> }
+interface CallLite extends Emitter {
+  state: string;
+  isMuted: boolean;
+  remoteParticipants: ReadonlyArray<ParticipantLite>;
+  mute(): Promise<void>;
+  unmute(): Promise<void>;
+  startVideo(s: unknown): Promise<void>;
+  stopVideo(s: unknown): Promise<void>;
+  hangUp(): Promise<void>;
+}
+interface RendererLite { createView(o?: { isMirrored?: boolean; scalingMode?: string }): Promise<{ target: HTMLElement }>; dispose(): void }
+
+interface TokenReply { ok?: boolean; token?: string; expiresOn?: string; roomId?: string; error?: string; reconnecting?: boolean }
 
 export default function CallPanel({ sessionId, mode, otherLabel }: Props) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState<string | null>(null);
   const [micOn, setMicOn] = useState(true);
   const [camOn, setCamOn] = useState(mode === "video");
-  const [remote, setRemote] = useState<PeerLite | null>(null);
-  const [local, setLocal] = useState<PeerLite | null>(null);
+  const [hasRemote, setHasRemote] = useState(false);
+  const [remoteVideo, setRemoteVideo] = useState<VideoStreamLite | null>(null);
 
-  const actionsRef = useRef<{
-    join: (c: { userName: string; authToken: string; settings?: { isAudioMuted?: boolean; isVideoMuted?: boolean } }) => Promise<void>;
-    leave: () => Promise<void>;
-    setLocalAudioEnabled: (on: boolean) => Promise<void>;
-    setLocalVideoEnabled: (on: boolean) => Promise<void>;
-    attachVideo: (trackId: string, el: HTMLVideoElement) => Promise<void>;
-    detachVideo: (trackId: string, el: HTMLVideoElement) => Promise<void>;
-  } | null>(null);
+  const callRef = useRef<CallLite | null>(null);
+  const agentRef = useRef<{ dispose(): Promise<void> } | null>(null);
+  const localStreamRef = useRef<{ dispose?: () => void } | null>(null);
+  const libRef = useRef<{ VideoStreamRenderer: new (s: unknown) => RendererLite } | null>(null);
   const unsubRef = useRef<Array<() => void>>([]);
-  const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
-  const localVideoRef = useRef<HTMLVideoElement | null>(null);
+  const remoteBoxRef = useRef<HTMLDivElement | null>(null);
+  const localBoxRef = useRef<HTMLDivElement | null>(null);
   const retryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const leavingRef = useRef(false);
   // The retry timer calls the latest start() through this ref (a callback
   // cannot name itself before it is declared).
   const startRef = useRef<(() => Promise<void>) | null>(null);
 
+  const listen = (target: Emitter, event: string, l: Listener) => {
+    target.on(event, l);
+    unsubRef.current.push(() => target.off(event, l));
+  };
+
   const cleanup = useCallback(async () => {
     if (retryRef.current) { clearTimeout(retryRef.current); retryRef.current = null; }
     unsubRef.current.forEach((u) => { try { u(); } catch { /* ignore */ } });
     unsubRef.current = [];
-    const a = actionsRef.current;
-    actionsRef.current = null;
-    if (a) { try { await a.leave(); } catch { /* already left */ } }
+    const call = callRef.current;
+    callRef.current = null;
+    if (call && call.state !== "Disconnected") { try { await call.hangUp(); } catch { /* already gone */ } }
+    const agent = agentRef.current;
+    agentRef.current = null;
+    if (agent) { try { await agent.dispose(); } catch { /* ignore */ } }
+    try { localStreamRef.current?.dispose?.(); } catch { /* ignore */ }
+    localStreamRef.current = null;
+    setHasRemote(false);
+    setRemoteVideo(null);
+  }, []);
+
+  const fetchToken = useCallback(async (): Promise<{ status: number; d: TokenReply }> => {
+    const res = await fetch(`/api/connect/sessions/${sessionId}/call-token`, { method: "POST", credentials: "include" });
+    const d = (await res.json().catch(() => ({}))) as TokenReply;
+    return { status: res.ok && d.ok ? 200 : res.status || 500, d };
+  }, [sessionId]);
+
+  const retrySoon = useCallback(() => {
+    setPhase("waiting-billing");
+    retryRef.current = setTimeout(() => { void startRef.current?.(); }, 10_000);
   }, []);
 
   const start = useCallback(async () => {
     leavingRef.current = false;
+    if (retryRef.current) { clearTimeout(retryRef.current); retryRef.current = null; }
     setError(null);
     setPhase("connecting");
     try {
-      const res = await fetch(`/api/connect/sessions/${sessionId}/call-token`, {
-        method: "POST",
-        credentials: "include",
-      });
-      const d = await res.json().catch(() => ({}));
-      if (!res.ok || !d.ok) {
-        if (d.reconnecting) {
-          // Billing has not ticked yet (first tick ~60 s) — try again shortly.
-          setPhase("waiting-billing");
-          retryRef.current = setTimeout(() => { void startRef.current?.(); }, 10_000);
-          return;
-        }
+      const { status, d } = await fetchToken();
+      if (status !== 200 || !d.token || !d.roomId) {
+        // Billing has not ticked yet (first tick ~60 s) — try again shortly.
+        if (d.reconnecting) { retrySoon(); return; }
         setError(typeof d.error === "string" ? d.error : "The call could not be started. Please try again.");
         setPhase("error");
         return;
       }
 
-      const lib = await import("@100mslive/hms-video-store");
-      const hms = new lib.HMSReactiveStore();
-      hms.triggerOnSubscribe();
-      const store = hms.getStore();
-      const actions = hms.getActions() as unknown as NonNullable<typeof actionsRef.current>;
-      actionsRef.current = actions;
+      const [calling, common] = await Promise.all([
+        import("@azure/communication-calling"),
+        import("@azure/communication-common"),
+      ]);
+      libRef.current = calling as unknown as NonNullable<typeof libRef.current>;
+      await cleanup(); // never two calls at once
 
-      unsubRef.current.push(
-        store.subscribe((connected: boolean | undefined) => {
-          if (connected) setPhase("in-call");
-          else if (!leavingRef.current) setPhase((p) => (p === "in-call" ? "left" : p));
-        }, lib.selectIsConnectedToRoom),
-        store.subscribe((peers) => {
-          const list = (peers ?? []) as PeerLite[];
-          setRemote(list.find((p) => !p.isLocal) ?? null);
-          setLocal(list.find((p) => p.isLocal) ?? null);
-        }, lib.selectPeers),
-        store.subscribe((on: boolean) => setMicOn(on), lib.selectIsLocalAudioEnabled),
-        store.subscribe((on: boolean) => setCamOn(on), lib.selectIsLocalVideoEnabled),
-      );
-
-      await actions.join({
-        userName: "Imotara",
-        authToken: String(d.token),
-        settings: { isAudioMuted: false, isVideoMuted: mode !== "video" },
+      const credential = new common.AzureCommunicationTokenCredential({
+        token: d.token,
+        refreshProactively: true,
+        tokenRefresher: async () => {
+          const r = await fetchToken();
+          if (r.status !== 200 || !r.d.token) throw new Error("token refused");
+          return r.d.token;
+        },
       });
+      const client = new calling.CallClient();
+      const deviceManager = await client.getDeviceManager();
+      await deviceManager.askDevicePermission({ audio: true, video: mode === "video" });
+
+      let localStream: InstanceType<typeof calling.LocalVideoStream> | null = null;
+      if (mode === "video") {
+        const cams = await deviceManager.getCameras();
+        if (cams[0]) localStream = new calling.LocalVideoStream(cams[0]);
+      }
+      localStreamRef.current = localStream as unknown as { dispose?: () => void } | null;
+
+      const agent = await client.createCallAgent(credential, { displayName: "Imotara" });
+      agentRef.current = agent;
+      const call = agent.join(
+        { roomId: d.roomId },
+        { audioOptions: { muted: false }, videoOptions: localStream ? { localVideoStreams: [localStream] } : undefined },
+      ) as unknown as CallLite;
+      callRef.current = call;
+      setMicOn(!call.isMuted);
+      setCamOn(!!localStream);
+
+      const watchParticipant = (p: ParticipantLite) => {
+        const pick = () => {
+          const v = p.videoStreams.find((s) => s.mediaStreamType === "Video" && s.isAvailable) ?? null;
+          setRemoteVideo(v);
+        };
+        const watchStream = (s: VideoStreamLite) => listen(s, "isAvailableChanged", pick);
+        p.videoStreams.forEach(watchStream);
+        listen(p, "videoStreamsUpdated", (...a: unknown[]) => {
+          const e = a[0] as { added: VideoStreamLite[] };
+          e.added.forEach(watchStream);
+          pick();
+        });
+        pick();
+      };
+      const syncRemotes = () => {
+        const list = call.remoteParticipants;
+        setHasRemote(list.length > 0);
+        if (list.length === 0) setRemoteVideo(null);
+      };
+
+      listen(call, "stateChanged", () => {
+        if (call.state === "Connected") setPhase("in-call");
+        if (call.state === "Disconnected" && callRef.current === call && !leavingRef.current) {
+          // Dropped without the person leaving (billing paused, network): try again.
+          void cleanup().then(retrySoon);
+        }
+      });
+      listen(call, "isMutedChanged", () => setMicOn(!call.isMuted));
+      listen(call, "remoteParticipantsUpdated", (...a: unknown[]) => {
+        const e = a[0] as { added: ParticipantLite[] };
+        e.added.forEach(watchParticipant);
+        syncRemotes();
+      });
+      call.remoteParticipants.forEach(watchParticipant);
+      syncRemotes();
     } catch (e) {
       console.error("[CallPanel] join failed:", e instanceof Error ? e.message : e);
       await cleanup();
       setError("Camera or microphone could not be used. Please allow them in your browser and try again.");
       setPhase("error");
     }
-  }, [sessionId, mode, cleanup]);
+  }, [mode, cleanup, fetchToken, retrySoon]);
   useEffect(() => { startRef.current = start; }, [start]);
 
-  // Attach / detach video elements as tracks come and go.
+  // Draw the other person's video while it is on.
   useEffect(() => {
-    const a = actionsRef.current;
-    const el = remoteVideoRef.current;
-    const track = remote?.videoTrack;
-    if (!a || !el || !track || mode !== "video") return;
-    void a.attachVideo(track, el);
-    return () => { void a.detachVideo(track, el).catch(() => {}); };
-  }, [remote?.videoTrack, mode]);
+    const lib = libRef.current;
+    const box = remoteBoxRef.current;
+    if (!lib || !box || !remoteVideo || mode !== "video") return;
+    const r = new lib.VideoStreamRenderer(remoteVideo);
+    let gone = false;
+    void r.createView({ scalingMode: "Crop" }).then((v) => { if (!gone) box.replaceChildren(v.target); }).catch(() => {});
+    return () => { gone = true; try { r.dispose(); } catch { /* ignore */ } box.replaceChildren(); };
+  }, [remoteVideo, mode]);
 
+  // Draw my own small preview while the camera is on.
   useEffect(() => {
-    const a = actionsRef.current;
-    const el = localVideoRef.current;
-    const track = local?.videoTrack;
-    if (!a || !el || !track || mode !== "video" || !camOn) return;
-    void a.attachVideo(track, el);
-    return () => { void a.detachVideo(track, el).catch(() => {}); };
-  }, [local?.videoTrack, mode, camOn]);
+    const lib = libRef.current;
+    const box = localBoxRef.current;
+    const s = localStreamRef.current;
+    if (!lib || !box || !s || mode !== "video" || !camOn || phase !== "in-call") return;
+    const r = new lib.VideoStreamRenderer(s);
+    let gone = false;
+    void r.createView({ scalingMode: "Crop", isMirrored: true }).then((v) => { if (!gone) box.replaceChildren(v.target); }).catch(() => {});
+    return () => { gone = true; try { r.dispose(); } catch { /* ignore */ } box.replaceChildren(); };
+  }, [mode, camOn, phase]);
 
-  // Leave the call when the page goes away.
+  // Leave the call when the page goes away (also when the session ends and
+  // this panel is removed).
   useEffect(() => () => { leavingRef.current = true; void cleanup(); }, [cleanup]);
 
   async function leave() {
     leavingRef.current = true;
     await cleanup();
-    setRemote(null);
-    setLocal(null);
     setPhase("left");
+  }
+
+  async function toggleMic() {
+    const c = callRef.current;
+    if (!c) return;
+    try { if (c.isMuted) await c.unmute(); else await c.mute(); } catch { /* keep the current state */ }
+  }
+
+  async function toggleCam() {
+    const c = callRef.current;
+    const s = localStreamRef.current;
+    if (!c || !s) return;
+    try {
+      if (camOn) { await c.stopVideo(s); setCamOn(false); }
+      else { await c.startVideo(s); setCamOn(true); }
+    } catch { /* keep the current state */ }
   }
 
   const label = mode === "video" ? "Video call" : "Audio call";
@@ -166,33 +263,29 @@ export default function CallPanel({ sessionId, mode, otherLabel }: Props) {
   return (
     <div className="shrink-0 border-b border-white/8 bg-black/60 px-3 py-3">
       <div className="relative mx-auto aspect-video w-full max-w-xl overflow-hidden rounded-2xl bg-zinc-900">
-        {mode === "video" && remote?.videoTrack ? (
-          <video ref={remoteVideoRef} autoPlay playsInline className="h-full w-full object-cover" />
+        {mode === "video" && remoteVideo ? (
+          <div ref={remoteBoxRef} className="h-full w-full [&_video]:h-full [&_video]:w-full [&_video]:object-cover" />
         ) : (
           <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-zinc-300">
             <div className="flex h-16 w-16 items-center justify-center rounded-full bg-violet-500/20 text-2xl">🎧</div>
             <p className="text-sm">
               {phase === "connecting" && "Connecting…"}
               {phase === "waiting-billing" && "Getting the call ready…"}
-              {phase === "in-call" && (remote ? otherLabel : `Waiting for ${otherLabel} to join…`)}
+              {phase === "in-call" && (hasRemote ? otherLabel : `Waiting for ${otherLabel} to join…`)}
             </p>
           </div>
         )}
-        {mode === "video" && local?.videoTrack && camOn && (
-          <video
-            ref={localVideoRef}
-            autoPlay
-            playsInline
-            muted
-            className="absolute bottom-2 right-2 h-24 w-32 rounded-xl border border-white/20 object-cover"
-            style={{ transform: "scaleX(-1)" }}
+        {mode === "video" && camOn && phase === "in-call" && (
+          <div
+            ref={localBoxRef}
+            className="absolute bottom-2 right-2 h-24 w-32 overflow-hidden rounded-xl border border-white/20 [&_video]:h-full [&_video]:w-full [&_video]:object-cover"
           />
         )}
       </div>
 
       <div className="mt-3 flex items-center justify-center gap-3">
         <button
-          onClick={() => void actionsRef.current?.setLocalAudioEnabled(!micOn)}
+          onClick={() => void toggleMic()}
           disabled={phase !== "in-call"}
           aria-label={micOn ? "Mute" : "Unmute"}
           className={`rounded-full p-3 transition ${micOn ? "bg-white/10 text-white" : "bg-rose-600 text-white"} disabled:opacity-40`}
@@ -201,7 +294,7 @@ export default function CallPanel({ sessionId, mode, otherLabel }: Props) {
         </button>
         {mode === "video" && (
           <button
-            onClick={() => void actionsRef.current?.setLocalVideoEnabled(!camOn)}
+            onClick={() => void toggleCam()}
             disabled={phase !== "in-call"}
             aria-label={camOn ? "Turn camera off" : "Turn camera on"}
             className={`rounded-full p-3 transition ${camOn ? "bg-white/10 text-white" : "bg-rose-600 text-white"} disabled:opacity-40`}

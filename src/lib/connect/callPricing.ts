@@ -37,10 +37,10 @@ export interface CallPricingSettings {
   participants: number;
 }
 
-/** Values from 100ms pricing (checked 21 Dec 2026): $0.004/min, audio-only 75 % off. */
+/** Calling service list price (checked 21 Dec 2026): $0.004 per participant-minute, audio and video alike. */
 export const DEFAULT_CALL_PRICING: CallPricingSettings = {
   videoUsdPerParticipantMin: 0.004,
-  audioUsdPerParticipantMin: 0.001,
+  audioUsdPerParticipantMin: 0.004,
   fxMarkup: 1.0413,
   multiplier: 1.5,
   participants: 2,

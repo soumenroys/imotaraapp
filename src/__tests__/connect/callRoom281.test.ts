@@ -1,69 +1,155 @@
 /**
- * #281 calling service (100ms) — server side. Locks: tokens signed HS256
- * with the right claims and NO personal data; rooms in the INDIA region with
- * recording OFF; ending a room that has no live call is fine; join tokens
- * only while billing is alive.
+ * #281 calling service — server side (src/lib/connect/acs.ts + callRoom.ts).
+ * Locks: rooms are time-boxed with phone dial-out OFF; identities are
+ * anonymous (nothing about the person is sent); tokens are voice/video only,
+ * 60 minutes; a room or identity that is already gone counts as done; a
+ * racing second room is closed; ending a session takes both people out,
+ * closes the room and revokes tokens, while a billing pause only takes them
+ * out; join tokens only while billing is alive.
  */
-import { describe, it, expect, vi } from "vitest";
-import { createHmac } from "node:crypto";
-import { signHs256, appToken, managementToken, createRoom, endRoom, type HmsEnv } from "@/lib/connect/hms";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+const roomsApi = {
+  createRoom: vi.fn(),
+  deleteRoom: vi.fn(),
+  addOrUpdateParticipants: vi.fn(),
+  removeParticipants: vi.fn(),
+};
+const identityApi = {
+  createUser: vi.fn(),
+  getToken: vi.fn(),
+  revokeTokens: vi.fn(),
+};
+vi.mock("@azure/communication-rooms", () => ({
+  RoomsClient: vi.fn(function () { return roomsApi; }),
+}));
+vi.mock("@azure/communication-identity", () => ({
+  CommunicationIdentityClient: vi.fn(function () { return identityApi; }),
+}));
+
+import {
+  acsEnv, createRoom, deleteRoom, createIdentity, addToRoom, removeFromRoom, tokenFor, ROOM_LIFETIME_MS,
+} from "@/lib/connect/acs";
+import { getOrCreateRoom, endCallRoomForSession, prepareCallFor } from "@/lib/connect/callRoom";
 import { isCallBillingFresh } from "@/lib/connect/billingFresh";
 
-const env: HmsEnv = { accessKey: "ak_test", appSecret: "secret_test", templateId: "tpl_test" };
+const env = { connectionString: "test-connection-string" };
 const SID = "12345678-aaaa-bbbb-cccc-1234567890ab";
+const notFound = Object.assign(new Error("gone"), { statusCode: 404 });
 
-function decode(jwt: string) {
-  const [h, b, sig] = jwt.split(".");
-  const expected = createHmac("sha256", env.appSecret).update(`${h}.${b}`).digest("base64")
-    .replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
-  return {
-    header: JSON.parse(Buffer.from(h, "base64url").toString()),
-    body: JSON.parse(Buffer.from(b, "base64url").toString()),
-    validSig: sig === expected,
+/** A tiny stand-in for the one connect_sessions row these helpers touch. */
+function fakeDb(row: Record<string, unknown>) {
+  const updates: Array<Record<string, unknown>> = [];
+  const supabase = {
+    from: () => ({
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { ...row }, error: null }) }) }),
+      update: (patch: Record<string, unknown>) => ({
+        eq: () => ({
+          is: async (col: string) => {
+            updates.push(patch);
+            if (row[col] == null) Object.assign(row, patch);
+            return { error: null };
+          },
+        }),
+      }),
+    }),
   };
+  return { supabase: supabase as never, row, updates };
 }
 
-describe("tokens", () => {
-  it("signHs256 makes a verifiable JWT", () => {
-    const t = decode(signHs256({ a: 1 }, env.appSecret));
-    expect(t.header).toEqual({ alg: "HS256", typ: "JWT" });
-    expect(t.validSig).toBe(true);
+beforeEach(() => {
+  vi.clearAllMocks();
+  delete process.env.ACS_CONNECTION_STRING;
+});
+
+describe("service calls", () => {
+  it("no key ⇒ no calls", () => {
+    expect(acsEnv()).toBeNull();
+    process.env.ACS_CONNECTION_STRING = "  ";
+    expect(acsEnv()).toBeNull();
   });
-  it("join token: app type, version 2, role, room, 15 min, neutral id", () => {
-    const t = decode(appToken(env, { roomId: "room1", role: "guest", sessionId: SID }, 1000));
-    expect(t.validSig).toBe(true);
-    expect(t.body).toMatchObject({ access_key: "ak_test", room_id: "room1", role: "guest", type: "app", version: 2, iat: 1000, nbf: 1000, exp: 1000 + 900 });
-    expect(t.body.user_id).toBe("client-12345678");
-    expect(typeof t.body.jti).toBe("string");
-    const host = decode(appToken(env, { roomId: "room1", role: "host", sessionId: SID }));
-    expect(host.body.user_id).toBe("companion-12345678");
+  it("room: time-boxed to 8 h, phone dial-out off", async () => {
+    roomsApi.createRoom.mockResolvedValue({ id: "room_1" });
+    const now = Date.parse("2026-12-22T10:00:00Z");
+    expect(await createRoom(env, now)).toBe("room_1");
+    const opts = roomsApi.createRoom.mock.calls[0][0];
+    expect(opts.pstnDialOutEnabled).toBe(false);
+    expect(opts.validUntil.getTime()).toBe(now + ROOM_LIFETIME_MS);
+    expect(opts.participants).toBeUndefined();
   });
-  it("management token: management type, short-lived", () => {
-    const t = decode(managementToken(env, 50));
-    expect(t.body).toMatchObject({ type: "management", version: 2, exp: 650 });
+  it("a failed create returns null (no guessing)", async () => {
+    roomsApi.createRoom.mockRejectedValue(new Error("500"));
+    expect(await createRoom(env)).toBeNull();
+  });
+  it("identity is created with NOTHING about the person", async () => {
+    identityApi.createUser.mockResolvedValue({ communicationUserId: "8:acs:abc" });
+    expect(await createIdentity(env)).toBe("8:acs:abc");
+    expect(identityApi.createUser.mock.calls[0]).toEqual([]);
+  });
+  it("token: voice/video scope only, 60 minutes", async () => {
+    identityApi.getToken.mockResolvedValue({ token: "t", expiresOn: new Date("2026-12-22T11:00:00Z") });
+    expect(await tokenFor(env, "8:acs:abc")).toEqual({ token: "t", expiresOn: "2026-12-22T11:00:00.000Z" });
+    expect(identityApi.getToken).toHaveBeenCalledWith({ communicationUserId: "8:acs:abc" }, ["voip"], { tokenExpiresInMinutes: 60 });
+  });
+  it("both sides join as Presenter (speak + video)", async () => {
+    roomsApi.addOrUpdateParticipants.mockResolvedValue(undefined);
+    expect(await addToRoom(env, "room_1", "8:acs:abc")).toBe(true);
+    expect(roomsApi.addOrUpdateParticipants).toHaveBeenCalledWith("room_1", [{ id: { communicationUserId: "8:acs:abc" }, role: "Presenter" }]);
+  });
+  it("already-gone room (404) counts as closed / removed", async () => {
+    roomsApi.deleteRoom.mockRejectedValue(notFound);
+    roomsApi.removeParticipants.mockRejectedValue(notFound);
+    expect(await deleteRoom(env, "room_1")).toBe(true);
+    expect(await removeFromRoom(env, "room_1", ["8:acs:abc"])).toBe(true);
+    roomsApi.deleteRoom.mockRejectedValue(new Error("500"));
+    expect(await deleteRoom(env, "room_1")).toBe(false);
   });
 });
 
-describe("rooms", () => {
-  it("created in India, recording off, named by session", async () => {
-    const f = vi.fn(async () => new Response(JSON.stringify({ id: "r_1" }), { status: 200 }));
-    const id = await createRoom(env, SID, f as unknown as typeof fetch);
-    expect(id).toBe("r_1");
-    const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("https://api.100ms.live/v2/rooms");
-    const body = JSON.parse(String(init.body));
-    expect(body).toMatchObject({ name: `imotara-${SID}`, template_id: "tpl_test", region: "in", recording_info: { enabled: false } });
+describe("session ↔ room", () => {
+  it("a racing second room is closed; both callers get the first", async () => {
+    const db = fakeDb({ call_room_id: null });
+    roomsApi.createRoom.mockImplementation(async () => {
+      // another request stored its room while ours was being made
+      db.row.call_room_id = "room_first";
+      return { id: "room_spare" };
+    });
+    expect(await getOrCreateRoom(db.supabase, env, SID)).toBe("room_first");
+    expect(roomsApi.deleteRoom).toHaveBeenCalledWith("room_spare");
   });
-  it("a failed create returns null (no guessing)", async () => {
-    const f = vi.fn(async () => new Response("no", { status: 500 }));
-    expect(await createRoom(env, SID, f as unknown as typeof fetch)).toBeNull();
+  it("each side keeps ONE identity across rejoins, re-added to the room each time", async () => {
+    const db = fakeDb({ call_room_id: "room_1", call_identity_companion: null, call_identity_client: null });
+    identityApi.createUser.mockResolvedValueOnce({ communicationUserId: "8:acs:c1" });
+    roomsApi.addOrUpdateParticipants.mockResolvedValue(undefined);
+    expect(await prepareCallFor(db.supabase, env, SID, "client")).toEqual({ roomId: "room_1", userId: "8:acs:c1" });
+    expect(await prepareCallFor(db.supabase, env, SID, "client")).toEqual({ roomId: "room_1", userId: "8:acs:c1" });
+    expect(identityApi.createUser).toHaveBeenCalledTimes(1);
+    expect(roomsApi.addOrUpdateParticipants).toHaveBeenCalledTimes(2);
+    expect(db.row.call_identity_companion).toBeNull();
   });
-  it("ending a room with no live call (404) is fine; lock is passed", async () => {
-    const f = vi.fn(async () => new Response("{}", { status: 404 }));
-    expect(await endRoom(env, "r_1", true, f as unknown as typeof fetch)).toBe(true);
-    const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("https://api.100ms.live/v2/active-rooms/r_1/end-room");
-    expect(JSON.parse(String(init.body)).lock).toBe(true);
+  it("session over (lock): both out, room closed, tokens revoked", async () => {
+    process.env.ACS_CONNECTION_STRING = env.connectionString;
+    const db = fakeDb({ call_room_id: "room_1", call_identity_companion: "8:acs:p", call_identity_client: "8:acs:c" });
+    await endCallRoomForSession(db.supabase, SID, true);
+    expect(roomsApi.removeParticipants).toHaveBeenCalledWith("room_1", [{ communicationUserId: "8:acs:p" }, { communicationUserId: "8:acs:c" }]);
+    expect(roomsApi.deleteRoom).toHaveBeenCalledWith("room_1");
+    expect(identityApi.revokeTokens).toHaveBeenCalledTimes(2);
+  });
+  it("billing pause: both out, room kept, tokens kept", async () => {
+    process.env.ACS_CONNECTION_STRING = env.connectionString;
+    const db = fakeDb({ call_room_id: "room_1", call_identity_companion: "8:acs:p", call_identity_client: null });
+    await endCallRoomForSession(db.supabase, SID, false);
+    expect(roomsApi.removeParticipants).toHaveBeenCalledWith("room_1", [{ communicationUserId: "8:acs:p" }]);
+    expect(roomsApi.deleteRoom).not.toHaveBeenCalled();
+    expect(identityApi.revokeTokens).not.toHaveBeenCalled();
+  });
+  it("never throws, and does nothing without the key or a room", async () => {
+    const db = fakeDb({ call_room_id: "room_1" });
+    await expect(endCallRoomForSession(db.supabase, SID, true)).resolves.toBeUndefined();
+    expect(roomsApi.removeParticipants).not.toHaveBeenCalled();
+    process.env.ACS_CONNECTION_STRING = env.connectionString;
+    roomsApi.removeParticipants.mockRejectedValue(new Error("boom"));
+    await expect(endCallRoomForSession(db.supabase, SID, true)).resolves.toBeUndefined();
   });
 });
 

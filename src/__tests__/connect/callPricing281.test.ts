@@ -20,12 +20,12 @@ import {
 } from "@/lib/connect/callPricing";
 
 describe("call charge", () => {
-  it("video ≈ ₹1.1/min and audio ≈ ₹0.28/min at ₹90/$ (board figures)", () => {
+  it("video and audio both ≈ ₹1.12/min at ₹90/$ (same list price)", () => {
     const v = callChargePerMin("video", 90)!;
     const a = callChargePerMin("audio", 90)!;
     // 0.004 × 2 × 90 × 1.0413 × 1.5
     expect(v).toBeCloseTo(1.1246, 4);
-    expect(a).toBeCloseTo(0.2812, 4);
+    expect(a).toBeCloseTo(1.1246, 4);
   });
   it("refuses an unusable dollar rate instead of guessing", () => {
     expect(callChargePerMin("video", NaN)).toBeNull();

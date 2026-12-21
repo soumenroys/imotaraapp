@@ -51,7 +51,9 @@ alter table public.connect_sessions
   add column if not exists mode                text not null default 'chat',
   add column if not exists mode_rate_per_min   numeric(10,4),
   add column if not exists call_charge_per_min numeric(10,4),
-  add column if not exists hms_room_id         text;
+  add column if not exists call_room_id            text,
+  add column if not exists call_identity_companion text,
+  add column if not exists call_identity_client    text;
 
 do $$ begin
   if not exists (select 1 from pg_constraint where conname = 'connect_sessions_mode_valid') then
@@ -74,7 +76,7 @@ alter table public.connect_recharges
 -- ── 5. admin-editable call pricing (read by the server only) ────────────────
 insert into public.app_settings (key, value, updated_at)
 values ('connect_call_pricing',
-        '{"videoUsdPerParticipantMin":0.004,"audioUsdPerParticipantMin":0.001,"fxMarkup":1.0413,"multiplier":1.5,"participants":2}'::jsonb,
+        '{"videoUsdPerParticipantMin":0.004,"audioUsdPerParticipantMin":0.004,"fxMarkup":1.0413,"multiplier":1.5,"participants":2}'::jsonb,
         now())
 on conflict (key) do nothing;
 
@@ -84,6 +86,7 @@ commit;
 -- select column_name from information_schema.columns
 --  where table_name in ('connect_consultants','connect_sessions','connect_recharges','connect_consultant_terms','connect_session_terms')
 --    and column_name in ('rate_per_min_audio','rate_per_min_video','call_fee_rate','mode','mode_rate_per_min',
---                        'call_charge_per_min','hms_room_id','call_charge_audio_per_min','call_charge_video_per_min');
--- expected: 11 rows
+--                        'call_charge_per_min','call_room_id','call_identity_companion','call_identity_client',
+--                        'call_charge_audio_per_min','call_charge_video_per_min');
+-- expected: 13 rows
 -- select value from public.app_settings where key = 'connect_call_pricing';

@@ -271,9 +271,9 @@ export async function GET(req: NextRequest) {
   );
   // ── 3. #281: a live call whose billing stopped ───────────────────────────
   // The user's screen bills every 60 s. If it stops (closed tab, or a client
-  // that never ticks) the call itself must not run on unbilled. Ending the
-  // room (not locked) drops both people; the user's screen can rejoin once it
-  // ticks again — call-token refuses until then. Job 1 still completes the
+  // that never ticks) the call itself must not run on unbilled. Both people
+  // are taken out of the room (it stays open); the user's screen can rejoin
+  // once it ticks again — call-token refuses until then. Job 1 still completes the
   // session after 15 min. Reads degrade to nothing if v46 has not run.
   let callsEnded = 0;
   {
@@ -283,7 +283,7 @@ export async function GET(req: NextRequest) {
       .select("id, last_tick_at, started_at")
       .eq("status", "active")
       .in("mode", ["audio", "video"])
-      .not("hms_room_id", "is", null)
+      .not("call_room_id", "is", null)
       .limit(200);
     if (!callsErr) {
       for (const c of calls ?? []) {

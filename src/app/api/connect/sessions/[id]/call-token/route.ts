@@ -1,17 +1,19 @@
 // POST /api/connect/sessions/[id]/call-token
-// #281: a short-lived join token for this session's audio/video call.
-// Only the session's user or its counsellor; only while the session is
+// #281: a 60-minute calling token for this session's audio/video call.
+// Only the session's user or its companion; only while the session is
 // active and its per-minute billing is alive (the user's screen ticks). The
-// room is created on first need, in the India region, recording off.
-// Returns { ok, token, role, mode }.
+// room and this side's anonymous identity are created on first need and the
+// identity is (re-)added to the room. The browser also calls this to refresh
+// its token — the same checks apply, so a paused or ended session gets none.
+// Returns { ok, token, expiresOn, roomId, userId, side, mode }.
 
 export const maxDuration = 30;
 
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
-import { hmsEnv, appToken } from "@/lib/connect/hms";
-import { getOrCreateRoom } from "@/lib/connect/callRoom";
+import { acsEnv, tokenFor } from "@/lib/connect/acs";
+import { prepareCallFor } from "@/lib/connect/callRoom";
 import { isCallBillingFresh, BILLING_PAUSED_MESSAGE } from "@/lib/connect/billingFresh";
 import { isCallMode } from "@/lib/connect/callPricing";
 import { callsEnabled } from "@/lib/connect/callsEnabled";
@@ -29,7 +31,7 @@ export async function POST(
     return NextResponse.json({ ok: false, error: "Session not found" }, { status: 404 });
   }
 
-  const env = hmsEnv();
+  const env = acsEnv();
   if (!env || !callsEnabled()) {
     return NextResponse.json({ ok: false, error: "Calls are not available yet." }, { status: 503 });
   }
@@ -65,16 +67,20 @@ export async function POST(
     return NextResponse.json({ ok: false, error: BILLING_PAUSED_MESSAGE, reconnecting: true }, { status: 409 });
   }
 
-  const roomId = await getOrCreateRoom(supabase, env, sessionId);
-  if (!roomId) {
+  const side = isConsultant ? "companion" : "client";
+  const call = await prepareCallFor(supabase, env, sessionId, side);
+  const tok = call ? await tokenFor(env, call.userId) : null;
+  if (!call || !tok) {
     return NextResponse.json({ ok: false, error: "The call could not be started. Please try again." }, { status: 502 });
   }
 
-  const role = isConsultant ? "host" : "guest";
   return NextResponse.json({
     ok: true,
-    token: appToken(env, { roomId, role, sessionId }),
-    role,
+    token: tok.token,
+    expiresOn: tok.expiresOn,
+    roomId: call.roomId,
+    userId: call.userId,
+    side,
     mode: session.mode,
   });
 }

@@ -263,9 +263,16 @@ export default function CallPanel({ sessionId, mode, otherLabel }: Props) {
   return (
     <div className="shrink-0 border-b border-white/8 bg-black/60 px-3 py-3">
       <div className="relative mx-auto aspect-video w-full max-w-xl overflow-hidden rounded-2xl bg-zinc-900">
-        {mode === "video" && remoteVideo ? (
-          <div ref={remoteBoxRef} className="h-full w-full [&_video]:h-full [&_video]:w-full [&_video]:object-cover" />
-        ) : (
+        {/* 🔴 The calling library draws its video INSIDE the two boxes below, so
+            React must never add or remove them while the call shows — only
+            hide them. Rendering them conditionally crashed the whole page
+            ("removeChild … not a child") when the other person turned their
+            camera off (22 Dec 2026 end-to-end test). */}
+        <div
+          ref={remoteBoxRef}
+          className={`h-full w-full [&_video]:h-full [&_video]:w-full [&_video]:object-cover ${mode === "video" && remoteVideo ? "" : "hidden"}`}
+        />
+        {!(mode === "video" && remoteVideo) && (
           <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-zinc-300">
             <div className="flex h-16 w-16 items-center justify-center rounded-full bg-violet-500/20 text-2xl">🎧</div>
             <p className="text-sm">
@@ -275,12 +282,10 @@ export default function CallPanel({ sessionId, mode, otherLabel }: Props) {
             </p>
           </div>
         )}
-        {mode === "video" && camOn && phase === "in-call" && (
-          <div
-            ref={localBoxRef}
-            className="absolute bottom-2 right-2 h-24 w-32 overflow-hidden rounded-xl border border-white/20 [&_video]:h-full [&_video]:w-full [&_video]:object-cover"
-          />
-        )}
+        <div
+          ref={localBoxRef}
+          className={`absolute bottom-2 right-2 h-24 w-32 overflow-hidden rounded-xl border border-white/20 [&_video]:h-full [&_video]:w-full [&_video]:object-cover ${mode === "video" && camOn && phase === "in-call" ? "" : "hidden"}`}
+        />
       </div>
 
       <div className="mt-3 flex items-center justify-center gap-3">

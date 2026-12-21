@@ -55,3 +55,16 @@ describe("arriving by moving inside the site", () => {
     expect(src).toMatch(/if \(!isCallMode\(callMode\)\) return;/); // chat sessions never reload
   });
 });
+
+describe("the call's video boxes", () => {
+  it("are never added or removed by React while the call shows — only hidden", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync("src/components/connect/CallPanel.tsx", "utf8");
+    // the boxes the calling library draws into are rendered unconditionally…
+    expect(src).not.toMatch(/&&\s*\(\s*<div\s+ref=\{(remote|local)BoxRef\}/);
+    expect(src).not.toMatch(/\?\s*\(\s*<div\s+ref=\{(remote|local)BoxRef\}/);
+    // …and switched with a class instead
+    expect(src).toMatch(/ref=\{remoteBoxRef\}\s*className=\{`[^`]*\$\{mode === "video" && remoteVideo \? "" : "hidden"\}`\}/);
+    expect(src).toMatch(/ref=\{localBoxRef\}\s*className=\{`[^`]*"hidden"\}`\}/);
+  });
+});

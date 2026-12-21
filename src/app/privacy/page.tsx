@@ -474,6 +474,9 @@ export default function PrivacyPage() {
                 <strong>Translation in Connect</strong>: if you turn on automatic translation, the message being translated is sent to the same service providers that generate replies (above), only to be translated.
               </li>
               <li>
+                <strong>Calls in Connect</strong>: if you choose an audio or video call with a companion, the sound and picture of the call pass through a calling service provider so the two of you can hear and see each other. Calls are never recorded, and the provider receives no name, email address or account details.
+              </li>
+              <li>
                 <strong>Payments</strong>: a payment provider based in India handles card and UPI payments for licences and donations, and receives the billing details you enter. We never see or store your full card number.
               </li>
               <li>
@@ -536,7 +539,7 @@ export default function PrivacyPage() {
               here and, when appropriate, notify you in-app or via email.
             </p>
             <p className="mt-2 text-xs text-zinc-400">
-              Effective date: Nov 1, 2025 • Last updated: Dec 19, 2026
+              Effective date: Nov 1, 2025 • Last updated: Dec 22, 2026
             </p>
           </section>
 

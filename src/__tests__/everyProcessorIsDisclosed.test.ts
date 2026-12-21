@@ -126,8 +126,8 @@ const PROCESSORS_NOT_YET_DISCLOSED: Record<string, string> = {
     // scan cannot see it — the duty stays all the same). The call's sound and
     // picture pass through the calling service (data location India; never
     // recorded; no name/email/account id sent). 🔴 OWNER 21 Dec 2026: named by
-    // CATEGORY only. Wording in Reports/Connect_Video_Calls_281_Design_21Dec2026.md
-    // §5 — MUST be in the policy before NEXT_PUBLIC_CONNECT_CALLS is turned on.
+    // CATEGORY only. ✅ DISCLOSED 22 Dec 2026 (owner approved): /privacy
+    // "Calls in Connect" — keep that line whenever calls are on.
 };
 
 /**

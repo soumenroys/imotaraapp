@@ -91,8 +91,8 @@ const PROCESSOR_HOSTS: Record<string, string> = {
     // 🔴 OWNER 21 Dec 2026: EVERY outside company by category, unless a law or a
     //    store rule requires the name (Apple / Google Play below are the stores).
     "tts.speech.microsoft.com": "A speech service provider turns replies into audio",
-    "translation.googleapis.com": "a translation service provider",
-    "api.mymemory.translated.net": "a backup translation provider",
+    // Connect translation: Google + MyMemory REMOVED 21 Dec 2026 (owner) — the reply
+    // service translates now, already disclosed above.
     "api.razorpay.com": "a payment provider based in India",
     "checkout.razorpay.com": "a payment provider based in India",
     "exp.host": "a push notification service",

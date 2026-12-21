@@ -3,14 +3,6 @@
 
 import { detectLangFromRomanHints } from "@/lib/imotara/respondRemote";
 
-// Read fresh on every call rather than captured once at module load — keeps
-// this testable (tests can toggle process.env.GOOGLE_TRANSLATE_API_KEY
-// between cases without needing vi.resetModules()) and correctly picks up
-// the env var if it's ever set without a full process restart.
-function googleApiKey(): string {
-  return process.env.GOOGLE_TRANSLATE_API_KEY ?? "";
-}
-
 // Marathi shares Devanagari with Hindi (no character is Marathi-exclusive —
 // only common function words distinguish it); Urdu shares the Arabic block
 // with Arabic but adds extension letters Arabic doesn't use. Same hint
@@ -93,29 +85,21 @@ function hasNativeScript(text: string, lang: string): boolean {
 // Translate text to targetLang. Returns translated string or null on failure.
 // sourceLang defaults to auto-detection via detectScript.
 //
-// Engine priority, and why (2026-08-16 finding): a user reported Connect
-// auto-translation showing completely unrelated text — "bhalo" (Bengali for
-// "good") displayed as "kothay tumi" ("where are you"). Root-caused to
-// MyMemory's crowd-sourced "translation memory": querying its own public API
-// directly with these exact inputs reproduced the bug exactly — MyMemory has
-// a corrupted community-submitted memory entry mapping "Bhalo" -> "kothay
-// tumi" with a self-reported match confidence of 0.96/quality 100, which its
-// algorithm prefers over the correct machine-translation alternative in the
-// same response. This is a known characteristic of MyMemory (already
-// documented in this file: "occasionally returns confidently wrong output"),
-// not a one-off glitch — and every Connect translation surface (auto-
-// translate-at-send, auto-translate-on-view, the manual picker, on both web
-// and mobile) funnels through this one function, so the fix here fixes all
-// of them at once. GOOGLE_TRANSLATE_API_KEY being unset in the deployment
-// environment is what puts MyMemory in the hot path at all (see the
-// `if (googleApiKey())` gate below) — flagged separately to the user to
-// verify in the Vercel dashboard, since that's not something fixable in
-// code. Regardless of whether that's the case, MyMemory should never again
-// be the practical fallback for real conversation content: it's now pushed
-// to an absolute last resort, behind a general-purpose LLM translation pass
-// (llmGeneralTranslate) that reuses the same reliable-in-evaluation engine
-// already proven for the romanized-Indic case below, generalized to any
-// language pair.
+// 🔑 OWNER 21 Dec 2026 — ONE engine: our reply service (the model that writes
+// chat replies). Google Cloud Translation and MyMemory are gone.
+// Why, measured the same day (217 sentences, 22 languages, both directions,
+// romanized + code-mixed + crisis lines; Reports/Connect_Translation_Bakeoff_21Dec2026.md):
+//   • Google left 20/22 romanized Indian sentences UNtranslated (echoed back),
+//     flipped meaning ("boss insulted everyone" for "insulted me", "rally" for
+//     a meeting), turned "I'm done with it" into "I've finished it" in ~18
+//     languages, and flattened তুই/तू into আপনি/आप.
+//   • Ours kept meaning and the speaker's respect level; 3 minor slips.
+//   • Crisis lines: both correct in all 22.
+//   • Speed: ours p50 1.2 s, p95 2.0 s, max 3.2 s (inside the 4 s send window).
+// Also: Google's terms require a visible "translated by Google" badge, and the
+// owner wants no outside company's name on screen.
+// MyMemory was already known to be confidently wrong ("bhalo" ⇒ "kothay tumi",
+// 2026-08-16) — never bring it back.
 export async function translateText(
   text: string,
   targetLang: string,
@@ -124,47 +108,25 @@ export async function translateText(
   const src = sourceLang && sourceLang !== "auto" ? sourceLang : detectScript(text);
   if (src === targetLang) return text;
 
-  // Romanized non-Hindi Indic input: try the LLM path first (see
-  // ROMANIZED_LLM_LANGS above for the evaluation this is based on). Falls
-  // through to the general path below on any failure — error, timeout,
-  // empty output, or a suspicious exact echo of the input (the specific
-  // failure signature observed from Google on this exact input class) — so
-  // this can only ever match or improve on today's behavior, never make it
-  // worse.
+  // Romanized non-Hindi Indic input has its own, tighter prompt (see
+  // ROMANIZED_LLM_LANGS above). Falls through to the general prompt on any
+  // failure — error, timeout, empty output, or an echo of the input.
   if (ROMANIZED_LLM_LANGS.has(src) && !hasNativeScript(text, src)) {
     const llmResult = await llmRomanizedTranslate(text, src, targetLang);
     if (llmResult) return llmResult;
   }
 
-  if (googleApiKey()) {
+  // General prompt, any pair. One retry: a single blip (rate limit, timeout)
+  // should not leave a person reading a language they do not understand.
+  for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const result = await googleTranslate(text, targetLang, src);
-      if (result) return result;
+      const llmResult = await llmGeneralTranslate(text, src, targetLang);
+      if (llmResult) return llmResult;
     } catch {
-      // fall through to the LLM fallback below rather than failing outright
+      // try once more, then give up (callers deliver the original text)
     }
   }
-
-  // General LLM fallback — reached whenever Google isn't configured, or
-  // failed. Far more reliable than MyMemory for arbitrary conversation
-  // content; see the function-level doc comment above for why this now
-  // sits ahead of MyMemory in the priority order.
-  try {
-    const llmResult = await llmGeneralTranslate(text, src, targetLang);
-    if (llmResult) return llmResult;
-  } catch {
-    // fall through to the absolute last resort below
-  }
-
-  // Absolute last resort — only reached if both Google (unset or failing)
-  // and OpenAI are unavailable. Known unreliable (see above); kept only so
-  // translation degrades to "sometimes wrong" rather than "never available"
-  // in this now-rare double-failure case, not as a routine fallback.
-  try {
-    return await myMemoryTranslate(text, targetLang, src);
-  } catch {
-    return null;
-  }
+  return null;
 }
 
 const LANG_NAME: Record<string, string> = {
@@ -246,7 +208,7 @@ function looksTranslated(translated: string, text: string, targetLang: string): 
  * engine this function's evaluation never tested, so silently substituting
  * it here would reintroduce the exact "unvalidated engine" risk this whole
  * feature exists to fix. On any OpenAI failure, this returns null and the
- * caller falls back to the already-proven Google/MyMemory path instead.
+ * caller falls back to the general prompt (llmGeneralTranslate) instead.
  */
 async function llmRomanizedTranslate(text: string, sourceLang: string, targetLang: string): Promise<string | null> {
   const apiKey = process.env.OPENAI_API_KEY;
@@ -295,7 +257,7 @@ Rules:
     // Same failure signature observed from Google on this exact input class
     // during evaluation (echoing the romanized text back unchanged instead
     // of translating it) — treat it as a non-translation here too, whatever
-    // the source, and fall back to the Google/MyMemory path.
+    // the source, and fall back to the general prompt.
     if (!looksTranslated(translated, text, targetLang)) return null;
     return translated;
   } catch {
@@ -360,38 +322,4 @@ Rules:
   } finally {
     clearTimeout(timer);
   }
-}
-
-async function myMemoryTranslate(text: string, targetLang: string, sourceLang: string): Promise<string | null> {
-  const langpair = `${sourceLang}|${targetLang}`;
-  const email    = process.env.MYMEMORY_EMAIL ?? "";
-  const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${encodeURIComponent(langpair)}${email ? `&de=${encodeURIComponent(email)}` : ""}`;
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 10_000);
-  const res  = await fetch(url, { headers: { "User-Agent": "Imotara/1.0" }, signal: ctrl.signal }).finally(() => clearTimeout(timer));
-  const data = await res.json();
-  // MyMemory returns HTTP 200 even when the free-tier daily quota is exhausted — the
-  // warning text lands in translatedText instead of an error status. quotaFinished is
-  // the reliable machine-readable signal; the string checks below are a redundant
-  // backstop in case that field is ever absent from a response.
-  if (data?.quotaFinished) return null;
-  const translated: string = data?.responseData?.translatedText ?? "";
-  if (
-    !translated ||
-    translated.toUpperCase().includes("INVALID") ||
-    translated.toUpperCase().includes("QUERY LENGTH") ||
-    translated.toUpperCase().includes("MYMEMORY WARNING")
-  ) {
-    return null;
-  }
-  return translated;
-}
-
-async function googleTranslate(text: string, targetLang: string, sourceLang: string): Promise<string | null> {
-  const params = new URLSearchParams({ q: text, target: targetLang, key: googleApiKey(), format: "text", source: sourceLang });
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 10_000);
-  const res  = await fetch(`https://translation.googleapis.com/language/translate/v2?${params}`, { signal: ctrl.signal }).finally(() => clearTimeout(timer));
-  const data = await res.json();
-  return data?.data?.translations?.[0]?.translatedText ?? null;
 }

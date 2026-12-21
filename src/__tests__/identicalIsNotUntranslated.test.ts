@@ -122,9 +122,9 @@ describe("the source does this, not just the mirror", () => {
     expect(s).toMatch(/if \(translated\.toLowerCase\(\) !== text\.trim\(\)\.toLowerCase\(\)\) return true;/);
   });
 
-  it("⚠️ MyMemory is still downstream — this keeps traffic AWAY from it", () => {
-    // The whole point: fewer false failures means fewer calls to the engine
-    // the file itself describes as confidently wrong.
-    expect(s).toMatch(/myMemoryTranslate/);
+  it("🔑 MyMemory is GONE (owner 21 Dec 2026) — it must never come back", () => {
+    // It was the engine this file called confidently wrong ("bhalo" ⇒ "kothay tumi").
+    expect(s).not.toMatch(/function myMemoryTranslate|api\.mymemory\.translated\.net/);
+    expect(s).not.toMatch(/translation\.googleapis\.com/);
   });
 });

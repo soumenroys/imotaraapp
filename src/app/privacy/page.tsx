@@ -471,7 +471,7 @@ export default function PrivacyPage() {
                 <strong>Voice</strong>: a speech-to-text service provider based in India transcribes recordings in the 11 Indian languages, and one based in the USA transcribes other languages (or steps in when the first cannot answer), for recordings you choose to make in the app or in a voice conversation on the website. A speech service provider turns replies into audio when you ask Imotara to read them aloud. Recordings are not kept once the text comes back.
               </li>
               <li>
-                <strong>Translation in Connect</strong>: if you turn on automatic translation, the message being translated is sent to a translation service provider, or to a backup translation provider when that service does not return a usable result.
+                <strong>Translation in Connect</strong>: if you turn on automatic translation, the message being translated is sent to the same service providers that generate replies (above), only to be translated.
               </li>
               <li>
                 <strong>Payments</strong>: a payment provider based in India handles card and UPI payments for licences and donations, and receives the billing details you enter. We never see or store your full card number.

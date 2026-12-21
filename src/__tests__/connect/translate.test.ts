@@ -52,18 +52,17 @@ describe("translateText — engine priority", () => {
     else process.env.OPENAI_API_KEY = originalOpenAIKey;
   });
 
-  it("uses Google when configured and it succeeds — never calls OpenAI or MyMemory", async () => {
+  it("🔑 owner 21 Dec 2026: Google is NEVER called, even with its old key still set — our reply service translates", async () => {
     process.env.GOOGLE_TRANSLATE_API_KEY = "test-google-key";
     const fetchMock = vi.fn(async (url: string | URL) => {
       const u = url.toString();
-      if (u.includes("translation.googleapis.com")) return googleResponse("হ্যালো");
+      if (u.includes("translation.googleapis.com")) throw new Error("Google must not be called");
+      if (u.includes("mymemory.translated.net")) throw new Error("MyMemory must not be called");
+      if (u.includes("api.openai.com")) return openAIResponse("হ্যালো");
       throw new Error(`unexpected fetch to ${u}`);
     });
     vi.stubGlobal("fetch", fetchMock);
 
-    // sourceLang "en" deliberately — NOT in ROMANIZED_LLM_LANGS, so this
-    // isolates the Google path rather than hitting the romanized-LLM
-    // branch first (that's covered by its own test below).
     const result = await translateText("hi", "bn", "en");
     expect(result).toBe("হ্যালো");
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -102,19 +101,21 @@ describe("translateText — engine priority", () => {
     expect(result).toBe("হ্যালো");
   });
 
-  it("Google AND the LLM fallback both fail — MyMemory is the absolute last resort", async () => {
+  it("our reply service fails twice — returns null (caller delivers the original); retried once; no other company called", async () => {
     process.env.GOOGLE_TRANSLATE_API_KEY = "test-google-key";
+    const calls: string[] = [];
     const fetchMock = vi.fn(async (url: string | URL) => {
       const u = url.toString();
-      if (u.includes("translation.googleapis.com")) throw new Error("Google is down");
-      if (u.includes("api.openai.com")) throw new Error("OpenAI is down");
-      if (u.includes("mymemory.translated.net")) return myMemoryResponse("হ্যালো");
-      throw new Error(`unexpected fetch to ${u}`);
+      calls.push(u);
+      if (u.includes("api.openai.com")) throw new Error("down");
+      throw new Error(`must not call ${u}`);
     });
     vi.stubGlobal("fetch", fetchMock);
 
     const result = await translateText("hi", "bn", "en");
-    expect(result).toBe("হ্যালো");
+    expect(result).toBeNull();
+    expect(calls).toHaveLength(2);
+    expect(calls.every((u) => u.includes("api.openai.com"))).toBe(true);
   });
 
   it("romanized Indic input always tries the romanized-LLM path first, regardless of Google key state", async () => {

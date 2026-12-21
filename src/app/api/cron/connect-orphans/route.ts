@@ -22,13 +22,14 @@
 
 export const maxDuration = 60;
 
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { endCallRoomForSession } from "@/lib/connect/callRoom";
 import { BILLING_FRESH_MS } from "@/lib/connect/billingFresh";
 import { creditConsultantDurably } from "@/lib/connect/creditConsultant";
 import { splitForSession, getSessionPriceTerms } from "@/lib/connect/money";
 import { markCronFired } from "@/lib/cron/heartbeat";
+import { sendCompletionEmails } from "@/lib/connect/completionEmails";
 
 const CRON_SECRET = process.env.CRON_SECRET ?? "";
 
@@ -49,7 +50,7 @@ export async function GET(req: NextRequest) {
 
   const { data: orphans, error } = await supabase
     .from("connect_sessions")
-    .select("id, user_id, consultant_id, minutes_used, rate_per_min, started_at, last_tick_at, type")
+    .select("id, user_id, consultant_id, minutes_used, rate_per_min, started_at, last_tick_at, type, currency_code")
     .eq("status", "active")
     .or(`last_tick_at.is.null,last_tick_at.lt.${cutoff}`);
 
@@ -187,6 +188,13 @@ export async function GET(req: NextRequest) {
             earnings: split.consultantCredited,
             logTag: "[connect-orphans]",
           });
+          // The same three emails a normal end sends (user statement, companion
+          // earnings, Imotara revenue) — an abandoned session sent none (22 Dec E2E).
+          const sid = session.id, uid = session.user_id as string, cid = consultant.id;
+          after(() => sendCompletionEmails(supabase, {
+            sessionId: sid, userId: uid, consultantId: cid,
+            minutesUsed: billableMin, split, currency: (session.currency_code as string | null) ?? "INR",
+          }));
         }
 
         await supabase

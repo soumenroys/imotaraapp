@@ -9,14 +9,10 @@ export const maxDuration = 60;
 import { NextRequest, NextResponse, after } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
-import {
-  sendSessionSummaryEmail,
-  sendConsultantEarningsEmail,
-  sendPlatformRevenueEmail,
-} from "@/lib/connect/mailer";
 import { creditConsultantDurably } from "@/lib/connect/creditConsultant";
 import { endCallRoomForSession } from "@/lib/connect/callRoom";
-import { splitForSession, creditStepFor, getSessionPriceTerms, type MoneySplit } from "@/lib/connect/money";
+import { sendCompletionEmails } from "@/lib/connect/completionEmails";
+import { splitForSession, creditStepFor, getSessionPriceTerms } from "@/lib/connect/money";
 
 export async function POST(
   req: NextRequest,
@@ -260,99 +256,6 @@ export async function POST(
   }
 
   return NextResponse.json({ ok: true, status: "active", remaining_minutes: remaining });
-}
-
-// Fire-and-forget: send session summary to user, earnings credit to consultant,
-// and platform revenue notification to Imotara. Non-blocking — caller does not await this.
-async function sendCompletionEmails(
-  supabase: ReturnType<typeof getSupabaseAdmin>,
-  data: {
-    sessionId:    string;
-    userId:       string;
-    consultantId: string;
-    minutesUsed:  number;
-    split:        MoneySplit;
-    currency:     string;
-  }
-) {
-  try {
-    const totalCharged   = data.split.amountCharged;
-    const earnedAmount   = data.split.consultantCredited;
-    const platformFee    = data.split.platformFee;
-
-    // Fetch user email + most recent recharge invoice for reference
-    const [{ data: authUser }, { data: invoiceRow }] = await Promise.all([
-      supabase.auth.admin.getUserById(data.userId),
-      supabase
-        .from("payment_invoices")
-        .select("invoice_number")
-        .eq("user_id", data.userId)
-        .eq("product_id", "connect_session_minutes")
-        .order("issued_at", { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-    ]);
-
-    const userEmail     = authUser?.user?.email;
-    const invoiceNumber = invoiceRow?.invoice_number ?? undefined;
-
-    // Fetch consultant name and user_id
-    const { data: consultant } = await supabase
-      .from("connect_consultants")
-      .select("display_name, user_id")
-      .eq("id", data.consultantId)
-      .limit(1)
-      .maybeSingle();
-
-    const consultantName = consultant?.display_name ?? "Companion";
-
-    // 1. User: session statement
-    if (userEmail) {
-      await sendSessionSummaryEmail({
-        userEmail,
-        consultantName,
-        minutesUsed:   data.minutesUsed,
-        amountCharged: totalCharged,
-        currency:      data.currency,
-        sessionId:     data.sessionId,
-        invoiceNumber,
-      });
-    }
-
-    // 2. Consultant: earnings credit (shows 3-way split)
-    if (consultant?.user_id) {
-      const { data: cAuthUser } = await supabase.auth.admin.getUserById(consultant.user_id);
-      const consultantEmail = cAuthUser?.user?.email;
-      if (consultantEmail) {
-        await sendConsultantEarningsEmail({
-          consultantEmail,
-          consultantName,
-          minutesUsed:   data.minutesUsed,
-          earnedAmount,
-          platformFee,
-          totalCharged,
-          currency:      data.currency,
-          sessionId:     data.sessionId,
-          userEmail:     userEmail ?? undefined,
-        });
-      }
-    }
-
-    // 3. Imotara: platform revenue notification
-    await sendPlatformRevenueEmail({
-      sessionId:        data.sessionId,
-      userEmail:        userEmail ?? data.userId,
-      consultantName,
-      minutesUsed:      data.minutesUsed,
-      totalCharged,
-      platformFee,
-      consultantEarned: earnedAmount,
-      currency:         data.currency,
-      invoiceNumber,
-    });
-  } catch (err) {
-    console.error("[tick/sendCompletionEmails] error:", err);
-  }
 }
 
 async function fetchConsultantRate(

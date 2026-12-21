@@ -13,6 +13,7 @@ import {
 import EmergencyModal from "@/components/connect/EmergencyModal";
 import CallPanel from "@/components/connect/CallPanel";
 import { isCallMode, pricePerMin, creditPerMinute } from "@/lib/connect/callPricing";
+import { TRANSLATION_MINUTE_FACTOR } from "@/lib/connect/money";
 import RechargeModal from "@/components/connect/RechargeModal";
 import TranslationToggleModal from "@/components/connect/TranslationToggleModal";
 import Modal from "@/components/ui/Modal";
@@ -369,7 +370,7 @@ export default function SessionChatPage() {
           // #261: translated minutes use 1.1 bought minutes — subtract the
           // bought-minute count when the server sends it.
           if (updated.credit_minutes_used !== undefined && updated.credit_minutes_used !== null && creditBaseRef.current !== null) {
-            setRemaining(Math.max(0, +(creditBaseRef.current - Number(updated.credit_minutes_used)).toFixed(1)));
+            setRemaining(Math.max(0, +(creditBaseRef.current - Number(updated.credit_minutes_used)).toFixed(2))); // 2 places: 1 place showed ₹82.00 for ₹81.84 (22 Dec E2E)
           } else if (updated.minutes_used !== undefined) {
             setTotalCreditedMin((tc) => {
               if (tc !== null) setRemaining(Math.max(0, tc - Number(updated.minutes_used)));
@@ -458,7 +459,9 @@ export default function SessionChatPage() {
         pricePerMin(session.mode, Number(session.mode_rate_per_min ?? 0), Number(session.call_charge_per_min ?? 0)),
         Number(session.rate_per_min ?? 0),
       ) ?? 1)
-    : 1;
+    // A translated chat minute uses 1.1 bought minutes — without this the
+    // countdown showed ~10 % more time than the balance buys (22 Dec E2E).
+    : session?.translation_enabled ? TRANSLATION_MINUTE_FACTOR : 1;
   useEffect(() => {
     if (remaining === null) { setDisplaySeconds(null); return; }
     const secs = Math.round((remaining / (callStep > 0 ? callStep : 1)) * 60);

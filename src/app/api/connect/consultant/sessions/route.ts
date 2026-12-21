@@ -5,12 +5,13 @@
 // history → completed+declined+cancelled (last 50)
 // Auto-expires pending sessions older than 5 minutes on every call.
 
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { endCallRoomForSession } from "@/lib/connect/callRoom";
 import { getConnectUser } from "@/lib/connect/auth";
 import { creditConsultantDurably } from "@/lib/connect/creditConsultant";
 import { splitForSession, getSessionPriceTerms } from "@/lib/connect/money";
+import { sendCompletionEmails } from "@/lib/connect/completionEmails";
 
 export async function GET(req: NextRequest) {
   const user = await getConnectUser(req);
@@ -128,6 +129,10 @@ export async function GET(req: NextRequest) {
             earnings: split.consultantCredited,
             logTag: "[stale-complete]",
           });
+          // Same three emails as a normal end (22 Dec E2E: a stale close sent none).
+          const sid = stale.id, uid = stale.user_id as string, cid = stale.consultant_id as string;
+          const cur = (stale.currency_code as string | null) ?? "INR";
+          after(() => sendCompletionEmails(supabase, { sessionId: sid, userId: uid, consultantId: cid, minutesUsed: billableMin, split, currency: cur }));
         }
       }
       // Only clear is_busy when no active sessions remain — guards against incorrectly

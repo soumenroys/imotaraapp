@@ -319,8 +319,10 @@ export async function PATCH(
       const { error: busyErr } = await supabase.from("connect_consultants").update({ is_busy: true }).eq("id", consultant.id);
       if (busyErr) console.error("[sessions/accept] WARN: is_busy=true write failed — consultant may appear available to other users:", busyErr.message, "consultant:", consultant.id);
 
-      // Notify the session user that their request was accepted (email + push, non-blocking)
-      void supabase.auth.admin.getUserById(session.user_id).then(({ data: uAuth }) => {
+      // Notify the session user that their request was accepted (email + push).
+      // after(): Vercel may stop a function once the reply is sent, so an
+      // un-awaited send can be lost (found in the 22 Dec #281 review).
+      after(() => supabase.auth.admin.getUserById(session.user_id).then(({ data: uAuth }) => {
         const userEmail    = uAuth?.user?.email;
         const consultantName = consultant.display_name ?? "Your companion";
         const userPushToken  = uAuth?.user?.user_metadata?.expo_connect_push_token as string | undefined;
@@ -348,7 +350,7 @@ export async function PATCH(
         }
 
         return Promise.all(jobs);
-      }).catch((e) => console.error("[sessions/accept] notify error:", e));
+      }).catch((e) => console.error("[sessions/accept] notify error:", e)));
 
     } else if (action === "complete" || action === "userEnd") {
       // Only clear is_busy when an active session ends. "decline" and "cancel" operate on
@@ -359,7 +361,7 @@ export async function PATCH(
     } else if (action === "decline") {
       // Notify the session user their request was declined (best-effort push, non-blocking).
       // NOTE: decline acts on a pending session — is_busy was never set, so no clear needed.
-      void supabase.auth.admin.getUserById(session.user_id).then(({ data: uAuth }) => {
+      after(() => supabase.auth.admin.getUserById(session.user_id).then(({ data: uAuth }) => {
         const pushToken = uAuth?.user?.user_metadata?.expo_connect_push_token as string | undefined;
         if (!pushToken) return;
         return fetch("https://exp.host/--/api/v2/push/send", {
@@ -373,12 +375,12 @@ export async function PATCH(
             data:  { session_id: id, type: "session_declined" },
           }),
         });
-      }).catch((e) => console.error("[sessions/decline] push error:", e));
+      }).catch((e) => console.error("[sessions/decline] push error:", e)));
 
     } else if (action === "cancel") {
       // Notify the consultant that the user cancelled so they don't wait on a dead request.
       // cancel acts on a pending session — is_busy was never set, so no clear needed.
-      void supabase.auth.admin.getUserById(consultant.user_id).then(({ data: cAuth }) => {
+      after(() => supabase.auth.admin.getUserById(consultant.user_id).then(({ data: cAuth }) => {
         const pushToken = cAuth?.user?.user_metadata?.expo_push_token as string | undefined;
         if (!pushToken) return;
         return fetch("https://exp.host/--/api/v2/push/send", {
@@ -392,7 +394,7 @@ export async function PATCH(
             data:  { session_id: id, type: "session_cancelled" },
           }),
         });
-      }).catch((e) => console.error("[sessions/cancel] push error:", e));
+      }).catch((e) => console.error("[sessions/cancel] push error:", e)));
     }
   }
 
@@ -448,8 +450,9 @@ export async function PATCH(
     const platformFee     = split.platformFee;
     const sessionEarnings = split.consultantCredited;
 
-    // Fire-and-forget: session statement (user), earnings (consultant), revenue (Imotara)
-    Promise.all([
+    // Session statement (user), earnings (companion), revenue (Imotara) — in
+    // after() so the sends finish after the reply (as the tick route does).
+    after(() => Promise.all([
       // 1. Look up invoice and user email in parallel
       Promise.all([
         supabase.auth.admin.getUserById(session.user_id),
@@ -512,7 +515,7 @@ export async function PATCH(
           });
         }
       }),
-    ]).catch((err) => console.error("[sessions/complete] email error:", err));
+    ]).catch((err) => console.error("[sessions/complete] email error:", err)));
   }
 
   return NextResponse.json({ ok: true, status: transition.to });

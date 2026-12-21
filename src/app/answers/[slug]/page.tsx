@@ -24,6 +24,8 @@ import { publisherNode, NOT_THERAPY_SCHEMA_NOTE } from "@/lib/seo/publisher";
 import { ANSWER_PAGES, answerPageFor, type AnswerSlug } from "@/data/answerPages";
 import { OG_IMAGE } from "@/lib/seo/ogImage";
 import { brandTitle } from "@/lib/seo/brandTitle";
+import { answerHreflang } from "@/components/answers/LangAnswerPageView";
+import { translationsOf } from "@/data/answerPagesLang";
 
 const SITE_URL = "https://www.imotara.com";
 
@@ -47,7 +49,8 @@ export async function generateMetadata({
         title: brandTitle(page.metaTitle),
         description: page.metaDescription,
         keywords: page.keywords,
-        alternates: { canonical: url },
+        // #302: point to the Bengali / Hindi versions when they exist.
+        alternates: translationsOf(page.slug).length ? { canonical: url, languages: answerHreflang(page.slug) } : { canonical: url },
         openGraph: {
             ...OG_IMAGE,
             type: "article",

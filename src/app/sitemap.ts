@@ -4,6 +4,7 @@ import { AUDIENCE_PAGES } from "@/data/audiencePages";
 import { LANG_FAQ_CODES } from "@/data/faqLang";
 import { COMPARE_SLUGS } from "@/data/comparePages";
 import { ANSWER_SLUGS } from "@/data/answerPages";
+import { LANG_ANSWER_PAGES } from "@/data/answerPagesLang";
 
 const base = (() => {
   const explicit = (process.env.NEXT_PUBLIC_SITE_URL || "").trim();
@@ -51,6 +52,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
   // ⚠️ Derived, like the rest, so a ninth answer page indexes itself.
   const answerEntries: MetadataRoute.Sitemap = ANSWER_SLUGS.map((slug) => ({
     url: `${base}/answers/${slug}`,
+    changeFrequency: "monthly",
+    priority: 0.9,
+  }));
+
+  // #302: the same answers in Bengali and Hindi (/bn/answers/…, /hi/answers/…).
+  const langAnswerEntries: MetadataRoute.Sitemap = LANG_ANSWER_PAGES.map((p) => ({
+    url: `${base}/${p.lang}/answers/${p.slug}`,
     changeFrequency: "monthly",
     priority: 0.9,
   }));
@@ -122,6 +130,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     // reader's situation. These are that shape.
     { url: `${base}/answers`, changeFrequency: "monthly", priority: 0.9 },
     ...answerEntries,
+    ...langAnswerEntries,
 
     // ── The decision pages ──────────────────────────────────────────────────
     // ⚠️ Same priority as /faq and the language FAQs, and for the same measured

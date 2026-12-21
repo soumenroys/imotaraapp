@@ -39,6 +39,16 @@ const ALLOWED: { file: string; contains: string; why: string }[] = [
     contains: '"emotional support chatbot"',
     why: "meta keywords entry — not rendered on the page; it matches what people search for",
   },
+  {
+    file: "src/data/faq.ts",
+    contains: 'q: "How is Imotara different from a general chatbot?"',
+    why: "#302 / #214 (owner-approved 29 Nov + 21 Dec 2026): the contrast 'not a general chatbot' — the question people ask",
+  },
+  {
+    file: "src/data/faq.ts",
+    contains: 'a: "Imotara is not a general chatbot:',
+    why: "#302 / #214 owner-approved welcome line: Imotara is NOT a chatbot — the word names what it is not",
+  },
 ];
 
 const PAGE_FILES = [

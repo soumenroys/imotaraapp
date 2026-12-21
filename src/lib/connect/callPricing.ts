@@ -3,20 +3,20 @@
 // Pure functions only — every route calls these, never its own maths.
 //
 // Per minute of an audio/video session:
-//   counsellor part = the counsellor's rate for that mode (locked at session start)
+//   companion part = the companion's rate for that mode (locked at session start)
 //   call part       = the call charge (locked from the user's latest purchase
-//                     with that counsellor; today's charge when there is none)
-//   the user pays both. The platform fee applies to the counsellor part only
+//                     with that companion; today's charge when there is none)
+//   the user pays both. The platform fee applies to the companion part only
 //   (audio/video default 25 %, admin 0–35 %, hidden like the chat fee); the
 //   call part is wholly Imotara's (it pays the calling service).
 //
 // Call charge = provider price per participant-minute × 2 people
 //               × USD→INR × bank markup (1.0413) × owner multiplier (1.5).
 //
-// Balance: one balance per counsellor (owner 21 Dec), kept internally in the
+// Balance: one balance per companion (owner 21 Dec), kept internally in the
 // chat-minute units the user bought (credit minutes) so every existing reader
 // (wallet, balance RPC, orphan cron, phone app) stays correct. One minute of
-// mode m consumes (counsellor part + call part) ÷ chat price paid credit
+// mode m consumes (companion part + call part) ÷ chat price paid credit
 // minutes — the same mechanism as translation (1 minute = 1.1 credit minutes).
 
 export type CallMode = "audio" | "video";
@@ -103,7 +103,7 @@ export function callChargePerMin(
   return r4(usd * pricing.participants * usdToInr * pricing.fxMarkup * pricing.multiplier);
 }
 
-/** What one minute of this mode costs the user (counsellor part + call part). */
+/** What one minute of this mode costs the user (companion part + call part). */
 export function pricePerMin(mode: SessionMode, modeRate: number, callCharge: number): number {
   const rate = Math.max(0, Number(modeRate) || 0);
   if (mode === "chat") return r4(rate);
@@ -134,7 +134,7 @@ export interface CallMoneySplit {
  * Split for `minutes` real minutes of an audio/video session.
  * creditCap (optional): credit minutes actually available — when the last
  * minute is only partly covered, the call part shrinks first, never the
- * counsellor's earned part.
+ * companion's earned part.
  */
 export function splitCallSessionEarnings(
   minutes: number,
@@ -149,23 +149,23 @@ export function splitCallSessionEarnings(
   const rate = Math.max(0, Number(modeRate) || 0);
   const call = Math.max(0, Number(callCharge) || 0);
 
-  let counsellorPart = r4(m * rate);
+  let companionPart = r4(m * rate);
   let callPart = r4(m * call);
-  let amount = r4(counsellorPart + callPart);
+  let amount = r4(companionPart + callPart);
 
   if (creditCap !== undefined && Number.isFinite(creditCap) && chatRatePaid > 0) {
     const affordable = r4(Math.max(0, creditCap) * chatRatePaid);
     if (affordable < amount) {
-      // Shrink the call part first, then the counsellor part.
+      // Shrink the call part first, then the companion part.
       const shortBy = r4(amount - affordable);
       const callCut = Math.min(callPart, shortBy);
       callPart = r4(callPart - callCut);
-      counsellorPart = r4(Math.max(0, counsellorPart - (shortBy - callCut)));
-      amount = r4(counsellorPart + callPart);
+      companionPart = r4(Math.max(0, companionPart - (shortBy - callCut)));
+      amount = r4(companionPart + callPart);
     }
   }
 
-  const platformFee = r4(counsellorPart * fee + callPart);
+  const platformFee = r4(companionPart * fee + callPart);
   const consultantCredited = r4(amount - platformFee);
   const creditMinutes = chatRatePaid > 0 ? r2(amount / chatRatePaid) : 0;
   return { amountCharged: amount, platformFee, consultantCredited, creditMinutes, callPart };
@@ -183,7 +183,7 @@ export function minutesAffordable(rupees: number, minutePrice: number): number {
   return Math.floor(rupees / minutePrice + 1e-9);
 }
 
-/** A counsellor's audio/video price: a whole number 1–10000 (no free calls — the call itself costs). */
+/** A companion's audio/video price: a whole number 1–10000 (no free calls — the call itself costs). */
 export function parseCallRate(v: unknown): number | null {
   if (v === null || v === undefined || v === "") return null;
   const n = Number(v);

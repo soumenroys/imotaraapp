@@ -4,15 +4,15 @@
 // stale-session cleanup) calls splitSessionEarnings() — never its own maths.
 //
 // #261 (owner, 15 Dec 2026):
-//  • The platform fee is PER COUNSELLOR (default 20 %, admin sets 0–30 %),
+//  • The platform fee is PER COMPANION (default 20 %, admin sets 0–30 %),
 //    snapshotted per session in connect_session_terms. ⛔ Never shown to
-//    counsellors or users.
+//    companions or users.
 //  • Translation is paid by the user who turns it on: each translated minute
 //    uses TRANSLATION_MINUTE_FACTOR (1.1) of the minutes they bought. That
 //    extra 0.1 minute is Imotara's (translation is Imotara's service), so it
-//    goes wholly to the platform; the counsellor earns on real minutes only.
+//    goes wholly to the platform; the companion earns on real minutes only.
 //  • ratePerMin is the price the user actually PAID per bought minute (locked
-//    at session creation from their purchases), not the counsellor's current
+//    at session creation from their purchases), not the companion's current
 //    price — a later price change only affects new purchases.
 //
 // consultantCredited is the REMAINDER (amountCharged − platformFee), so
@@ -38,9 +38,9 @@ export const TRANSLATION_MINUTE_FACTOR = 1.1;
 export interface MoneySplit {
   /** What the user is charged (bought minutes consumed × price paid). */
   amountCharged: number;
-  /** Imotara's share: fee on the counsellor part + the whole translation part. */
+  /** Imotara's share: fee on the companion part + the whole translation part. */
   platformFee: number;
-  /** The counsellor's earnings. */
+  /** The companion's earnings. */
   consultantCredited: number;
   /** Bought minutes consumed (real minutes + 0.1 per translated minute). */
   creditMinutes: number;
@@ -75,7 +75,7 @@ export function creditMinutesFor(minutes: number, translatedMinutes: number): nu
  * @param translatedMinutes  how many of `minutes` had translation on
  * @param creditCap          optional: bought minutes actually available/consumed —
  *                           when the last minute could not be fully covered,
- *                           the translation part shrinks first, never the counsellor's.
+ *                           the translation part shrinks first, never the companion's.
  */
 export function splitSessionEarnings(
   minutes: number,
@@ -90,18 +90,18 @@ export function splitSessionEarnings(
   if (creditCap !== undefined && Number.isFinite(creditCap)) {
     creditMinutes = r2(Math.max(0, Math.min(creditMinutes, creditCap)));
   }
-  const counsellorMinutes = Math.min(realMin, creditMinutes);
-  const translationMinutes = Math.max(0, creditMinutes - counsellorMinutes);
+  const companionMinutes = Math.min(realMin, creditMinutes);
+  const translationMinutes = Math.max(0, creditMinutes - companionMinutes);
 
-  const counsellorPart = r4(counsellorMinutes * ratePerMin);
+  const companionPart = r4(companionMinutes * ratePerMin);
   const translationPart = r4(translationMinutes * ratePerMin);
-  const amountCharged = r4(counsellorPart + translationPart);
-  const platformFee = r4(counsellorPart * fee + translationPart);
+  const amountCharged = r4(companionPart + translationPart);
+  const platformFee = r4(companionPart * fee + translationPart);
   const consultantCredited = r4(amountCharged - platformFee);
   return { amountCharged, platformFee, consultantCredited, creditMinutes };
 }
 
-/** The counsellor's current fee rate (admin-only table; default 20 % when unset). */
+/** The companion's current fee rate (admin-only table; default 20 % when unset). */
 export async function getConsultantFeeRate(supabase: SupabaseAdmin, consultantId: string): Promise<number> {
   const { data, error } = await supabase
     .from("connect_consultant_terms")
@@ -115,7 +115,7 @@ export async function getConsultantFeeRate(supabase: SupabaseAdmin, consultantId
   return normalizeFeeRate(data?.platform_fee_rate);
 }
 
-/** The fee rate snapshotted for a session; falls back to the counsellor's current rate. */
+/** The fee rate snapshotted for a session; falls back to the companion's current rate. */
 export async function getSessionFeeRate(
   supabase: SupabaseAdmin,
   sessionId: string,
@@ -135,7 +135,7 @@ export async function getSessionFeeRate(
 
 /**
  * The price the user actually paid per bought minute that is still unused,
- * for this counsellor: (money paid − money already charged) ÷ minutes left.
+ * for this companion: (money paid − money already charged) ÷ minutes left.
  * Falls back to `fallbackRate` when there is nothing to average.
  */
 export async function lockedRateFromPurchases(
@@ -177,7 +177,7 @@ export async function lockedRateFromPurchases(
   return r4(moneyLeft / minutesLeft);
 }
 
-/** Admin only: fee rates for many counsellors at once (default 20 % when unset). */
+/** Admin only: fee rates for many companions at once (default 20 % when unset). */
 export async function getFeeRatesFor(supabase: SupabaseAdmin, consultantIds: string[]): Promise<Record<string, number>> {
   const out: Record<string, number> = {};
   for (const id of consultantIds) out[id] = DEFAULT_PLATFORM_FEE_RATE;
@@ -210,7 +210,7 @@ export function feePercentToRate(percent: unknown): number | null {
 
 export interface SessionPriceTerms {
   mode: SessionMode;
-  /** Counsellor's per-minute rate for the mode (calls only). */
+  /** Companion's per-minute rate for the mode (calls only). */
   modeRate: number;
   /** Locked call charge per minute (calls only). */
   callCharge: number;
@@ -224,14 +224,30 @@ export async function getSessionPriceTerms(
   supabase: SupabaseAdmin,
   sessionId: string,
   consultantId: string,
+  opts: { strict?: boolean } = {},
 ): Promise<SessionPriceTerms> {
   const feeRate = await getSessionFeeRate(supabase, sessionId, consultantId);
   const chat: SessionPriceTerms = { mode: "chat", modeRate: 0, callCharge: 0, feeRate, callFeeRate: DEFAULT_CALL_FEE_RATE };
-  const { data, error } = await supabase
-    .from("connect_sessions")
-    .select("mode, mode_rate_per_min, call_charge_per_min")
-    .eq("id", sessionId)
-    .maybeSingle();
+  // A passing read error must not bill a call as chat: try up to 3 times.
+  // Only a missing column (v46 not run, code 42703) means "chat" for sure.
+  let data: unknown = null;
+  let error: { code?: string; message: string } | null = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const r = await supabase
+      .from("connect_sessions")
+      .select("mode, mode_rate_per_min, call_charge_per_min")
+      .eq("id", sessionId)
+      .maybeSingle();
+    data = r.data;
+    error = r.error;
+    if (!error || error.code === "42703") break;
+    await new Promise((res) => setTimeout(res, 200 * (attempt + 1)));
+  }
+  if (error && error.code !== "42703") {
+    console.error("[money] session price read failed after retries:", error.message, "session:", sessionId);
+    // strict (the per-minute tick): refuse, the next tick tries again.
+    if (opts.strict) throw new Error("session price terms unavailable");
+  }
   if (error || !data) return chat;
   const row = data as { mode?: unknown; mode_rate_per_min?: unknown; call_charge_per_min?: unknown };
   const mode = normalizeSessionMode(row.mode);

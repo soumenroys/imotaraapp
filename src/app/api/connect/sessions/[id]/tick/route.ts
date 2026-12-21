@@ -80,7 +80,13 @@ export async function POST(
   // #261: this session's platform fee (admin-only snapshot) and bought-minute
   // bookkeeping — a translated minute consumes 1.1 bought minutes.
   // #281: chat, audio or video — one set of price terms for this session.
-  const terms            = await getSessionPriceTerms(supabase, sessionId, session.consultant_id);
+  let terms: Awaited<ReturnType<typeof getSessionPriceTerms>>;
+  try {
+    terms = await getSessionPriceTerms(supabase, sessionId, session.consultant_id, { strict: true });
+  } catch {
+    // Price unknown for now — bill nothing this time; the next tick retries.
+    return NextResponse.json({ ok: false, error: "Please wait a moment." }, { status: 503 });
+  }
   const curMinutes       = Number(session.minutes_used ?? 0);
   const curTranslated    = Number(session.translated_minutes ?? 0);
   const curCredit        = session.credit_minutes_used != null ? Number(session.credit_minutes_used) : curMinutes;

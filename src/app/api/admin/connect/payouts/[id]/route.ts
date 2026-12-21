@@ -48,7 +48,7 @@ export async function PATCH(
   // #261 F5: 'failed' is final too. Its hold was already released
   // (decrement_pending_payout); moving it on to 'completed' would debit the
   // wallet for money never sent, and 'failed' twice released the hold twice.
-  // The counsellor simply requests a new payout.
+  // The companion simply requests a new payout.
   if (payout.status === "failed") {
     return NextResponse.json({ ok: false, error: "Payout already failed — ask the companion to request a new payout" }, { status: 409 });
   }

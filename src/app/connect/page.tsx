@@ -1801,7 +1801,7 @@ function DashboardTab() {
                           {new Date(s.created_at).toLocaleDateString()} · {s.type} · {Math.round(s.minutes_used)} min
                           {(() => {
                             // #261: what was actually credited — never a fixed % (the
-                            // platform fee is per counsellor and not shown to them).
+                            // platform fee is per companion and not shown to them).
                             const earned = s.consultant_credited != null ? Number(s.consultant_credited) : null;
                             return earned ? (
                               <span className="ms-1.5 font-medium text-emerald-400">

@@ -1,9 +1,9 @@
 // PATCH /api/admin/connect/[id]/fee
-// Owner/admin only (not connect_reviewer). Changes a counsellor's platform fee.
+// Owner/admin only (not connect_reviewer). Changes a companion's platform fee.
 // Body: { platform_fee_percent: number }  — 0 to 30.
 // #261 (owner, 15 Dec 2026): set at approval, editable later; a change applies
 // to NEW sessions only (each session snapshots its fee in connect_session_terms).
-// ⛔ Never shown to the counsellor or users.
+// ⛔ Never shown to the companion or users.
 
 import { NextRequest, NextResponse } from "next/server";
 import { requireSuperAdmin } from "@/app/api/admin/_auth";

@@ -44,6 +44,8 @@ interface Consultant {
   expertise_tags: string[];
   languages: string[];
   session_types: string[];
+  /** #281: audio/video this companion offers WITH a price (empty while calls are off). */
+  call_modes?: string[];
   role_category: string;
   rate_per_min: number;
   currency_code: string;
@@ -220,7 +222,7 @@ export default function ConsultantCard({
           ) : null}
           {/* #281: start an audio/video call now (only while calls are on and offered) */}
           {consultant.is_online && !consultant.is_busy && callsEnabled() &&
-            (["audio", "video"] as const).filter((m) => (consultant.session_types ?? []).includes(m)).map((m) => (
+            (["audio", "video"] as const).filter((m) => (consultant.call_modes ?? []).includes(m)).map((m) => (
               <button
                 key={m}
                 onClick={() => onTalkNow(consultant.id, m)}

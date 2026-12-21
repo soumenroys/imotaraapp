@@ -129,7 +129,7 @@ export async function GET(req: NextRequest) {
         // pass the amount_charged.eq.0 guard and overwrite any valid non-zero value
         // previously set by a tick. Skip credit entirely when rate is 0.
         // #261: the session's own price is what the user paid — 0 means free,
-        // so only a MISSING rate falls back to the counsellor's current one.
+        // so only a MISSING rate falls back to the companion's current one.
         const rate = session.rate_per_min != null
           ? Number(session.rate_per_min)
           : Number(consultant.rate_per_min);

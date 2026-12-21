@@ -35,8 +35,8 @@ export async function PATCH(
     return NextResponse.json({ ok: false, error: "reason required when rejecting" }, { status: 400 });
   }
 
-  // #261: the counsellor's platform fee, set by the admin at approval
-  // (default 20 %). ⛔ Never shown to the counsellor or users.
+  // #261: the companion's platform fee, set by the admin at approval
+  // (default 20 %). ⛔ Never shown to the companion or users.
   let feeRate: number | null = null;
   if (action === "approve") {
     const raw = body.platform_fee_percent;
@@ -74,7 +74,7 @@ export async function PATCH(
     return NextResponse.json({ ok: true, status: newStatus });
   }
 
-  // Fee first: an approved counsellor must never be live without their terms
+  // Fee first: an approved companion must never be live without their terms
   // row written as the admin chose (a missing row would silently mean 20 %).
   if (action === "approve" && feeRate !== null) {
     const { error: feeErr } = await supabase

@@ -57,7 +57,7 @@ export async function GET(
   const remainingMin   = Math.max(0, +Number(balanceData ?? 0).toFixed(2));
   const minutesUsed    = Number(session.minutes_used ?? 0);
   const creditUsed     = session.credit_minutes_used != null ? Number(session.credit_minutes_used) : minutesUsed;
-  // Counsellor screens show "minutes left" as (this figure − this session's
+  // Companion screens show "minutes left" as (this figure − this session's
   // minutes). Older apps subtract minutes_used; newer ones subtract
   // credit_minutes_used from credit_base_minutes (exact with translation on).
   const totalCredited  = +(remainingMin + minutesUsed).toFixed(2);

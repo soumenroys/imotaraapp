@@ -1144,6 +1144,15 @@ export default function SessionChatPage() {
             currency_code: session.currency_code,
           }}
           razorpayKeyId={RAZORPAY_KEY_ID}
+          // #281: during a call, top up in CALL minutes at this session's prices
+          call={isCallMode(session.mode) && session.mode_rate_per_min != null && session.call_charge_per_min != null
+            ? {
+                mode: session.mode,
+                rate: Number(session.mode_rate_per_min),
+                call_charge: Number(session.call_charge_per_min),
+                per_min: pricePerMin(session.mode, Number(session.mode_rate_per_min), Number(session.call_charge_per_min)),
+              }
+            : undefined}
           onSuccess={handleRechargeSuccess}
           onClose={() => setShowRecharge(false)}
         />

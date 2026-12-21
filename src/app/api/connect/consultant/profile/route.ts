@@ -81,7 +81,7 @@ export async function PATCH(req: NextRequest) {
   if ("currency_code" in updates && !SUPPORTED_CURRENCIES.includes(updates.currency_code as string)) {
     return NextResponse.json({ ok: false, error: "Unsupported currency" }, { status: 400 });
   }
-  // #261 F3: earnings are stored as a plain amount in the counsellor's
+  // #261 F3: earnings are stored as a plain amount in the companion's
   // currency. Once any client has paid for minutes or anything has been
   // earned, switching currency would re-label that money (₹5,000 earned →
   // "$5,000" payable). Locked from then on; the Imotara team can change it.

@@ -3255,6 +3255,10 @@ interface ConnectConsultant {
   platform_fee_percent?: number | null;
   /** #281: audio/video fee % (only while calls are switched on). */
   call_fee_percent?: number | null;
+  /** #281: what the companion chose at registration, and their prices. */
+  session_types?: string[] | null;
+  rate_per_min_audio?: number | null;
+  rate_per_min_video?: number | null;
   created_at: string; email?: string | null;
 }
 
@@ -3668,7 +3672,9 @@ function ConnectSection({ token }: { token: string }) {
                   </div>
                   {c.email && <p className="text-[11px] text-zinc-500">{c.email}</p>}
                   <p className="text-[11px] text-zinc-500">
-                    {c.rate_per_min} {c.currency_code}/min
+                    Chat {c.rate_per_min} {c.currency_code}/min
+                    {(c.session_types ?? []).includes("audio") && ` · Audio ${c.rate_per_min_audio ?? "— no price"}${c.rate_per_min_audio != null ? ` ${c.currency_code}/min` : ""}`}
+                    {(c.session_types ?? []).includes("video") && ` · Video ${c.rate_per_min_video ?? "— no price"}${c.rate_per_min_video != null ? ` ${c.currency_code}/min` : ""}`}
                     {c.sessions_completed > 0 && ` · ${c.sessions_completed} sessions`}
                     {c.rating_avg > 0 && ` · ★ ${c.rating_avg}`}
                   </p>

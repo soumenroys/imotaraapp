@@ -2,7 +2,7 @@
 // PATCH /api/connect/sessions/[id]
 // Auth required. Session participants read or update session status.
 // PATCH body: { action: "accept" | "decline" | "complete" | "cancel" }
-// On "complete": credits the consultant their share of minutes_used (per-counsellor platform fee, money.ts).
+// On "complete": credits the consultant their share of minutes_used (per-companion platform fee, money.ts).
 
 export const maxDuration = 30;
 
@@ -402,7 +402,7 @@ export async function PATCH(
   const freshMinutes = Number(updatedRows?.[0]?.minutes_used ?? session.minutes_used);
   if ((action === "complete" || action === "userEnd") && consultant && freshMinutes > 0) {
     // #261: the session's own price (what the user paid) — 0 is a real "free"
-    // price, so only a MISSING rate falls back to the counsellor's current one.
+    // price, so only a MISSING rate falls back to the companion's current one.
     const lockedRate = session.rate_per_min != null ? Number(session.rate_per_min) : Number(consultant.rate_per_min);
     const terms      = await getSessionPriceTerms(supabase, id, consultant.id); // #281 chat/audio/video
     const freshTranslated = Number(updatedRows?.[0]?.translated_minutes ?? 0);

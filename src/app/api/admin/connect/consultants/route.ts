@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
     .from("connect_consultants")
     .select(
       "id, user_id, display_name, gender, photo_url, status, bio, expertise_tags, " +
-      "languages, rate_per_min, currency_code, is_online, rating_avg, " +
+      "languages, rate_per_min, currency_code, is_online, rating_avg,session_types, rate_per_min_audio, rate_per_min_video, " +
       "sessions_completed, availability_note, availability_windows, " +
       "contact_email, contact_phone, website_url, social_links, " +
       "payout_info, digital_signature, rejection_reason, approval_note, created_at"
@@ -52,7 +52,7 @@ export async function GET(req: NextRequest) {
 
   type ConsultantRow = Record<string, unknown> & { payout_info?: Record<string, string> | null };
   const rowsTyped = (data ?? []) as unknown as ConsultantRow[];
-  // #261: the counsellor's platform fee — admin only.
+  // #261: the companion's platform fee — admin only.
   const feeRates = await getFeeRatesFor(supabase, rowsTyped.map((c) => String(c.id)));
   const callFees = callsEnabled() ? await getCallFeeRatesFor(supabase, rowsTyped.map((c) => String(c.id))) : null;
   const consultants = rowsTyped.map((c) => ({

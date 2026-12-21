@@ -177,6 +177,13 @@ function NewSessionInner() {
       setError("No companion selected. Please go back and try again.");
       return;
     }
+    // #281: a call mode from the link counts only if this companion has a
+    // price for it right now — otherwise stay on this page in chat mode.
+    if (isCall && !callPrices?.[mode as "audio" | "video"]) {
+      setMode("chat");
+      setError("This companion does not offer this kind of call right now. You can start a chat instead.");
+      return;
+    }
     if (type === "instant" && consultantId && !started) {
       if (prefillRecharge) {
         setShowRecharge(true);

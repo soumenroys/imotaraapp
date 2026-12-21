@@ -6,7 +6,7 @@ export const maxDuration = 30;
 
 import { NextRequest, NextResponse, after } from "next/server";
 import { getConsultantFeeRate, lockedRateFromPurchases } from "@/lib/connect/money";
-import { normalizeSessionMode, normalizeCallFeeRate, pricePerMin, creditPerMinute } from "@/lib/connect/callPricing";
+import { normalizeSessionMode, normalizeCallFeeRate, pricePerMin, creditPerMinute, parseCallRate } from "@/lib/connect/callPricing";
 import { getTodaysCallCharges, lockedCallCharge } from "@/lib/connect/callPricingServer";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
@@ -261,8 +261,9 @@ export async function POST(req: NextRequest) {
   let modeRate: number | null = null;
   if (mode !== "chat") {
     const offers = Array.isArray(consultant.session_types) && consultant.session_types.includes(mode);
-    const r = Number(mode === "video" ? consultant.rate_per_min_video : consultant.rate_per_min_audio);
-    if (!offers || !Number.isFinite(r) || r < 0) {
+    // A missing price must never become ₹0 (the companion would earn nothing).
+    const r = parseCallRate(mode === "video" ? consultant.rate_per_min_video : consultant.rate_per_min_audio);
+    if (!offers || r === null) {
       return NextResponse.json({ ok: false, error: "This companion does not offer this kind of session." }, { status: 400 });
     }
     modeRate = r;
@@ -278,7 +279,9 @@ export async function POST(req: NextRequest) {
       console.error("[sessions/POST] get_session_balance failed:", balErr.message);
       return NextResponse.json({ ok: false, error: "Service temporarily unavailable. Please try again." }, { status: 503 });
     }
-    if (Number(balance ?? 0) < 1) {
+    // Chat needs 1 bought minute; a call checks its own per-minute cost below
+    // (a call cheaper than chat needs less than 1).
+    if (Number(balance ?? 0) < (mode === "chat" ? 1 : 0.0001)) {
       return NextResponse.json(
         { ok: false, error: "Insufficient balance. Please recharge session minutes first.", needs_recharge: true },
         { status: 402 }
@@ -307,19 +310,28 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "Consultant rate unavailable. Please try again." }, { status: 409 });
   }
   // #261: bill at the price the user PAID for their minutes (a later price
-  // change by the counsellor only affects new purchases), and translation no
+  // change by the companion only affects new purchases), and translation no
   // longer raises the price — each translated minute uses 1.1 bought minutes
   // instead (see src/lib/connect/money.ts).
   const lockedRate = await lockedRateFromPurchases(supabase, user.id, consultant_id, baseRate);
   const feeRate    = await getConsultantFeeRate(supabase, consultant_id);
 
-  // #281: lock the call prices for the whole session — counsellor's mode rate
+  // #281: lock the call prices for the whole session — companion's mode rate
   // now, call charge as fixed at the user's latest purchase (owner 21 Dec).
   let callCharge: number | null = null;
   let callFeeRate: number | null = null;
   if (mode !== "chat" && modeRate !== null) {
     const todays = await getTodaysCallCharges(supabase);
-    const todaysInCurrency = todays && consultant.currency_code !== "INR" ? null : todays;
+    // Today's charge is in ₹; a companion pricing in another currency gets it
+    // converted with the same daily rate the purchase screen uses.
+    let todaysInCurrency = todays;
+    if (todays && consultant.currency_code !== "INR") {
+      const { data: fxRow } = await supabase.from("app_settings").select("value").eq("key", "exchange_rates").maybeSingle();
+      const fx = Number((fxRow?.value as Record<string, unknown> | undefined)?.[consultant.currency_code]);
+      todaysInCurrency = fx > 0
+        ? { ...todays, audio: +(todays.audio / fx).toFixed(4), video: +(todays.video / fx).toFixed(4) }
+        : null;
+    }
     callCharge = await lockedCallCharge(supabase, user.id, consultant_id, mode, todaysInCurrency);
     if (callCharge === null) {
       return NextResponse.json({ ok: false, error: "Call prices are temporarily unavailable. Please try again later." }, { status: 503 });
@@ -396,9 +408,9 @@ export async function POST(req: NextRequest) {
   // the known shape here — the runtime value is always correct after the insert succeeds.
   const createdSession = session as unknown as { id: string; [key: string]: unknown };
 
-  // #261: snapshot this counsellor's platform fee for the session (admin-only
+  // #261: snapshot this companion's platform fee for the session (admin-only
   // table). A failure is logged, not fatal: completion falls back to the
-  // counsellor's current rate.
+  // companion's current rate.
   {
     const { error: termsErr } = await supabase
       .from("connect_session_terms")

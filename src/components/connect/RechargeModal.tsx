@@ -68,7 +68,7 @@ export default function RechargeModal({ consultant, call, razorpayKeyId, onSucce
   const creditedUnits = call && consultant.rate_per_min > 0
     ? +(consultantFee / consultant.rate_per_min).toFixed(2)
     : selectedMinutes;
-  // #261: the platform fee is internal (per counsellor) and never shown to users.
+  // #261: the platform fee is internal (per companion) and never shown to users.
   const total         = consultantFee;
 
   async function handlePay() {

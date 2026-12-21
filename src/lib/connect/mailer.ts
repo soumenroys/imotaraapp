@@ -200,15 +200,15 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#1
 
 /**
  * Earnings statement to consultant when a session completes.
- * #261 (owner, 15 Dec 2026): EARNINGS ONLY — the platform fee is per counsellor
+ * #261 (owner, 15 Dec 2026): EARNINGS ONLY — the platform fee is per companion
  * and never shown to them (no %, no fee amount, no total). The client's email
- * is not shown either (counsellor screens never show it).
+ * is not shown either (companion screens never show it).
  */
 export async function sendConsultantEarningsEmail(data: {
   consultantEmail:  string;
   consultantName:   string;
   minutesUsed:      number;
-  earnedAmount:     number;   // the counsellor's share (what is credited)
+  earnedAmount:     number;   // the companion's share (what is credited)
   platformFee?:     number;   // ⛔ not shown — kept so callers need not change
   totalCharged?:    number;   // ⛔ not shown
   currency:         string;
@@ -279,7 +279,7 @@ export async function sendPlatformRevenueEmail(data: {
   consultantName: string;
   minutesUsed:    number;
   totalCharged:   number;   // what the user's balance was debited
-  platformFee:    number;   // Imotara's share (counsellor's own fee + any translation)
+  platformFee:    number;   // Imotara's share (companion's own fee + any translation)
   consultantEarned: number; // consultant's share
   currency:       string;
   invoiceNumber?: string;
@@ -287,7 +287,7 @@ export async function sendPlatformRevenueEmail(data: {
   const totalStr   = fmt(data.totalCharged, data.currency);
   const feeStr     = fmt(data.platformFee, data.currency);
   const earnedStr  = fmt(data.consultantEarned, data.currency);
-  // #261: the fee is per counsellor — show the real shares, never a fixed 20/80.
+  // #261: the fee is per companion — show the real shares, never a fixed 20/80.
   const pct = (n: number) => data.totalCharged > 0 ? `${((n / data.totalCharged) * 100).toFixed(1)}%` : "—";
   const feePct     = pct(data.platformFee);
   const earnedPct  = pct(data.consultantEarned);

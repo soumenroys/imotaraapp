@@ -51,7 +51,7 @@ export async function getTodaysCallCharges(supabase: SupabaseAdmin): Promise<Tod
 
 /**
  * The call charge the user locked by buying: the latest completed purchase
- * with this counsellor that recorded one. Falls back to today's charge.
+ * with this companion that recorded one. Falls back to today's charge.
  */
 export async function lockedCallCharge(
   supabase: SupabaseAdmin,

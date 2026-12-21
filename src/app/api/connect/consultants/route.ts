@@ -6,6 +6,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectScope, applyConsultantVisibility } from "@/lib/connect/scope";
+import { callsEnabled } from "@/lib/connect/callsEnabled";
+import { parseCallRate } from "@/lib/connect/callPricing";
 
 const MAX_PAGE_LIMIT = 50;
 const DEFAULT_LIMIT  = 20;
@@ -82,6 +84,27 @@ export async function GET(req: NextRequest) {
 
   type ConsultantRow = { id: string; [key: string]: unknown };
   const consultants = (data ?? []) as unknown as ConsultantRow[];
+
+  // #281: call_modes = the audio/video the companion offers WITH a price, and
+  // only while calls are switched on. The card shows call buttons from this
+  // alone. Read separately so a missing price column can never break the list.
+  for (const c of consultants) c.call_modes = [];
+  if (callsEnabled() && consultants.length > 0) {
+    const { data: rateRows, error: rateErr } = await supabase
+      .from("connect_consultants")
+      .select("id, rate_per_min_audio, rate_per_min_video")
+      .in("id", consultants.map((c) => c.id));
+    if (!rateErr) {
+      const byId = new Map((rateRows ?? []).map((r) => [r.id as string, r as Record<string, unknown>]));
+      for (const c of consultants) {
+        const r = byId.get(c.id);
+        const offered = Array.isArray(c.session_types) ? (c.session_types as string[]) : [];
+        c.call_modes = (["audio", "video"] as const).filter(
+          (m) => offered.includes(m) && r && parseCallRate(m === "audio" ? r.rate_per_min_audio : r.rate_per_min_video) !== null,
+        );
+      }
+    }
+  }
 
   // If the caller is authenticated, attach their pre-purchased balance per consultant.
   // balance_minutes > 0 means they already have paid minutes to use with that consultant.

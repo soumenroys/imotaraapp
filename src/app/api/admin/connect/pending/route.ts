@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
     .from("connect_consultants")
     .select(
       "id, user_id, display_name, gender, photo_url, status, bio, expertise_tags, " +
-      "languages, rate_per_min, currency_code, availability_note, availability_windows, " +
+      "languages, rate_per_min, currency_code, availability_note, availability_windows,session_types, rate_per_min_audio, rate_per_min_video, " +
       "contact_email, contact_phone, website_url, social_links, " +
       "payout_info, digital_signature, verification_docs, created_at"
     )
@@ -101,7 +101,7 @@ export async function GET(req: NextRequest) {
     return result;
   }
 
-  // #261: the counsellor's platform fee — admin only, never sent to counsellors/users.
+  // #261: the companion's platform fee — admin only, never sent to companions/users.
   const feeRates = await getFeeRatesFor(supabase, rows.map((c) => c.id as string));
   const callFees = callsEnabled() ? await getCallFeeRatesFor(supabase, rows.map((c) => c.id as string)) : null;
   const consultants = await Promise.all(rows.map(async (c) => ({

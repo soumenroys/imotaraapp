@@ -9,7 +9,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
 import { getTodaysCallCharges } from "@/lib/connect/callPricingServer";
-import { normalizeSessionMode, pricePerMin } from "@/lib/connect/callPricing";
+import { normalizeSessionMode, pricePerMin, parseCallRate } from "@/lib/connect/callPricing";
 import { callsEnabled } from "@/lib/connect/callsEnabled";
 
 const RAZORPAY_KEY_ID     = process.env.RAZORPAY_KEY_ID     ?? "";
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
 
   const { consultant_id, minutes } = body;
   // #281: the user may buy minutes OF A MODE (audio/video). They land in the
-  // same one balance with this counsellor (owner 21 Dec), stored in chat-minute
+  // same one balance with this companion (owner 21 Dec), stored in chat-minute
   // units: minutes_credited = amount ÷ chat price.
   const buyMode = normalizeSessionMode(body.mode);
   if (buyMode !== "chat" && !callsEnabled()) {
@@ -124,13 +124,14 @@ export async function POST(req: NextRequest) {
   const ratePerMin   = Number(consultant.rate_per_min);
   const currency     = consultant.currency_code;
 
-  // #281: a mode purchase needs the counsellor to offer that mode with a price,
+  // #281: a mode purchase needs the companion to offer that mode with a price,
   // and today's call charge (no guessed price).
   let modeMinutePrice: number | null = null;
   if (buyMode !== "chat") {
     const offers = Array.isArray(consultant.session_types) && consultant.session_types.includes(buyMode);
-    const modeRate = Number(buyMode === "video" ? consultant.rate_per_min_video : consultant.rate_per_min_audio);
-    if (!offers || !Number.isFinite(modeRate) || modeRate < 0 || !(ratePerMin > 0)) {
+    // A missing price must never become ₹0 (the companion would earn nothing).
+    const modeRate = parseCallRate(buyMode === "video" ? consultant.rate_per_min_video : consultant.rate_per_min_audio);
+    if (!offers || modeRate === null || !(ratePerMin > 0)) {
       return NextResponse.json({ ok: false, error: "This companion does not offer this kind of session." }, { status: 400 });
     }
     const todays = await getTodaysCallCharges(supabase);
@@ -145,12 +146,12 @@ export async function POST(req: NextRequest) {
   const totalAmount  = modeMinutePrice !== null
     ? +(modeMinutePrice * Number(minutes)).toFixed(2)
     : ratePerMin * Number(minutes);
-  // Chat-minute units credited (one balance per counsellor).
+  // Chat-minute units credited (one balance per companion).
   const creditUnits  = modeMinutePrice !== null
     ? +(totalAmount / ratePerMin).toFixed(2)
     : Number(minutes);
-  // #261: the Imotara/counsellor split is made PER SESSION with that
-  // counsellor's own platform fee (connect_sessions.platform_fee /
+  // #261: the Imotara/companion split is made PER SESSION with that
+  // companion's own platform fee (connect_sessions.platform_fee /
   // consultant_credited) — a purchase has no split yet. These columns are
   // kept at 0 so no fee figure sits on a row the paying user can read.
   const platformFee       = 0;
@@ -167,7 +168,7 @@ export async function POST(req: NextRequest) {
   const amountINR    = totalAmount * rateToINR;
 
   // #281 (owner 21 Dec): the audio/video call charge is fixed at PURCHASE —
-  // stored on this recharge in the counsellor's currency. A missing dollar
+  // stored on this recharge in the companion's currency. A missing dollar
   // rate never blocks a chat purchase; the columns simply stay empty and the
   // session falls back to that day's charge.
   // Only once calls are switched on (the v46 columns exist from then on).

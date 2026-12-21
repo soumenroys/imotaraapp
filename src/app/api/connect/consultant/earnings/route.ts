@@ -46,7 +46,7 @@ export async function GET(req: NextRequest) {
 
   // #261: earnings = what was actually credited. Before the credit settles
   // (or for old rows) it is worked out with that session's own fee — the
-  // fee itself is never sent to the counsellor.
+  // fee itself is never sent to the companion.
   const rows = sessions ?? [];
   const pendingIds = rows.filter((s) => s.consultant_credited == null).map((s) => s.id);
   // #281: chat/audio/video — each unsettled session's own price terms (rare:

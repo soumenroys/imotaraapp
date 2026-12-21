@@ -57,3 +57,20 @@ export function noteInternalDevice(): boolean {
 export function isInternalDevice(): boolean {
     try { return localStorage.getItem(KEY) === "1"; } catch { return false; }
 }
+
+/**
+ * #297 (owner 21 Dec 2026): the owner named the internal ACCOUNTS (team + family). Each carries
+ * app_metadata.imotara_internal = true — set only by our server (service role); a user cannot set
+ * app_metadata. ⛔ The list itself is never in this public code.
+ * When one of them is signed in on a device, that device is marked internal (as ?internal=1 would).
+ * Pure — tested.
+ */
+export const INTERNAL_ACCOUNT_FLAG = "imotara_internal";
+export function isInternalAccount(user: { app_metadata?: Record<string, unknown> | null } | null | undefined): boolean {
+    return user?.app_metadata?.[INTERNAL_ACCOUNT_FLAG] === true;
+}
+
+/** Mark this device as ours (signing out later does not unmark it: the device is still ours). */
+export function markInternalDevice(): void {
+    try { localStorage.setItem(KEY, "1"); } catch { /* private mode */ }
+}

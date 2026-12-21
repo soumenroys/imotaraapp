@@ -1,5 +1,6 @@
 "use client";
 
+import { isInternalAccount, markInternalDevice } from "@/lib/analytics/internalVisitor";
 import { afterSignInTarget, openSignIn } from "@/lib/auth/signInOptions";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -142,6 +143,12 @@ export default function SiteHeader() {
     })();
     return () => { sub?.unsubscribe(); };
   }, []);
+
+  // #297 (owner 21 Dec 2026): a signed-in internal account (team / family) marks this device as ours,
+  // so Analytics and our visit tally stop counting it ⇒ lib/analytics/internalVisitor.ts
+  useEffect(() => {
+    if (isInternalAccount(user)) markInternalDevice();
+  }, [user]);
 
   // Org-dashboard nav entry — only shown to signed-in org members/admins.
   useEffect(() => {

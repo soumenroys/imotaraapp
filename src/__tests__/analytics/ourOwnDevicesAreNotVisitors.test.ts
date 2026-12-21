@@ -44,3 +44,22 @@ describe("both counters listen to the mark", () => {
     expect(comp.indexOf("noteInternalDevice();")).toBeLessThan(comp.indexOf("if (untracked) return;"));
   });
 });
+
+describe("an internal ACCOUNT marks its device (#297, owner named the accounts 21 Dec)", () => {
+  it("only the server-set app_metadata flag counts", async () => {
+    const { isInternalAccount } = await import("@/lib/analytics/internalVisitor");
+    expect(isInternalAccount({ app_metadata: { imotara_internal: true } })).toBe(true);
+    expect(isInternalAccount({ app_metadata: { imotara_internal: "true" } })).toBe(false);
+    expect(isInternalAccount({ app_metadata: { provider: "google" } })).toBe(false);
+    expect(isInternalAccount({ app_metadata: null })).toBe(false);
+    expect(isInternalAccount(null)).toBe(false);
+  });
+  it("the header marks the device when such an account is signed in", () => {
+    const h = readFileSync("src/components/SiteHeader.tsx", "utf8");
+    expect(h).toMatch(/if \(isInternalAccount\(user\)\) markInternalDevice\(\);/);
+  });
+  it("⛔ no account email is ever written in the (public) code", () => {
+    const f = readFileSync("src/lib/analytics/internalVisitor.ts", "utf8");
+    expect(f).not.toMatch(/@[a-z0-9.-]+\.(com|in|org)/i);
+  });
+});

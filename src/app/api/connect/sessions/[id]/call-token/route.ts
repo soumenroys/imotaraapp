@@ -14,6 +14,7 @@ import { hmsEnv, appToken } from "@/lib/connect/hms";
 import { getOrCreateRoom } from "@/lib/connect/callRoom";
 import { isCallBillingFresh, BILLING_PAUSED_MESSAGE } from "@/lib/connect/billingFresh";
 import { isCallMode } from "@/lib/connect/callPricing";
+import { callsEnabled } from "@/lib/connect/callsEnabled";
 
 export async function POST(
   req: NextRequest,
@@ -29,7 +30,7 @@ export async function POST(
   }
 
   const env = hmsEnv();
-  if (!env) {
+  if (!env || !callsEnabled()) {
     return NextResponse.json({ ok: false, error: "Calls are not available yet." }, { status: 503 });
   }
 

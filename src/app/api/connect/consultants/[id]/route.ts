@@ -12,6 +12,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectScope, applyConsultantVisibility } from "@/lib/connect/scope";
+import { callsEnabled } from "@/lib/connect/callsEnabled";
+import { getTodaysCallCharges } from "@/lib/connect/callPricingServer";
+import { pricePerMin } from "@/lib/connect/callPricing";
 
 export async function GET(
   req: NextRequest,
@@ -44,5 +47,29 @@ export async function GET(
     return NextResponse.json({ ok: false, error: "Consultant not found" }, { status: 404 });
   }
 
-  return NextResponse.json({ ok: true, consultant: data });
+  // #281: audio/video prices, only while calls are switched on. Read
+  // separately (never breaks the profile if the v46 SQL has not run). Each
+  // price is ONE combined figure (owner 19 Dec Q1) with its breakdown.
+  let call_prices: Record<string, { rate: number; call_charge: number; per_min: number }> | undefined;
+  if (callsEnabled()) {
+    const offered = (data as { session_types?: unknown }).session_types;
+    const currency = String((data as { currency_code?: unknown }).currency_code ?? "INR");
+    const [{ data: rates }, todays, { data: fxRow }] = await Promise.all([
+      supabase.from("connect_consultants").select("rate_per_min_audio, rate_per_min_video").eq("id", id).maybeSingle(),
+      getTodaysCallCharges(supabase),
+      supabase.from("app_settings").select("value").eq("key", "exchange_rates").maybeSingle(),
+    ]);
+    const fx = currency === "INR" ? 1 : Number((fxRow?.value as Record<string, unknown> | undefined)?.[currency]);
+    if (rates && todays && fx > 0 && Array.isArray(offered)) {
+      call_prices = {};
+      for (const m of ["audio", "video"] as const) {
+        const rate = Number(m === "audio" ? rates.rate_per_min_audio : rates.rate_per_min_video);
+        if (!offered.includes(m) || !(rate > 0)) continue;
+        const call_charge = +(todays[m] / fx).toFixed(4);
+        call_prices[m] = { rate, call_charge, per_min: pricePerMin(m, rate, call_charge) };
+      }
+    }
+  }
+
+  return NextResponse.json({ ok: true, consultant: call_prices ? { ...(data as unknown as Record<string, unknown>), call_prices } : data });
 }

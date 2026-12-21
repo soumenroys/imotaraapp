@@ -182,3 +182,10 @@ export function minutesAffordable(rupees: number, minutePrice: number): number {
   if (!(rupees > 0) || !(minutePrice > 0)) return 0;
   return Math.floor(rupees / minutePrice + 1e-9);
 }
+
+/** A counsellor's audio/video price: a whole number 1–10000 (no free calls — the call itself costs). */
+export function parseCallRate(v: unknown): number | null {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 1 && n <= 10000 ? n : null;
+}

@@ -8,6 +8,8 @@ import { NextRequest, NextResponse, after } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
 import nodemailer from "nodemailer";
+import { bookableSessionTypes } from "@/lib/connect/callsEnabled";
+import { parseCallRate } from "@/lib/connect/callPricing";
 
 const SUPPORTED_CURRENCIES = ["INR", "USD", "EUR", "GBP", "AED", "SGD", "AUD"];
 const VALID_ROLE_CATEGORIES = [
@@ -27,7 +29,7 @@ export async function POST(req: NextRequest) {
   const {
     display_name, gender, role_category, contact_email, contact_phone, website_url, social_links,
     photo_url, bio, expertise_tags, languages, session_types,
-    rate_per_min, currency_code, availability_note, availability_windows,
+    rate_per_min, rate_per_min_audio, rate_per_min_video, currency_code, availability_note, availability_windows,
     verification_docs, payout_info, coc_agreed, digital_signature, preferred_lang,
   } = body;
 
@@ -106,8 +108,9 @@ export async function POST(req: NextRequest) {
   // that state despite the UI: validation here was laxer than the client's.
   // When phase 3 ships, move these into VALID_SESSION_TYPES and the UIs unlock
   // themselves from the same `phase` field.
-  const VALID_SESSION_TYPES = ["chat"];
-  const NOT_YET_BOOKABLE_SESSION_TYPES = ["audio", "video"];
+  // #281: audio/video unlock only with the calls switch (callsEnabled.ts).
+  const VALID_SESSION_TYPES = bookableSessionTypes();
+  const NOT_YET_BOOKABLE_SESSION_TYPES = ["audio", "video"].filter((t) => !VALID_SESSION_TYPES.includes(t));
   // Reject rather than silently drop: a companion who believed they were
   // signing up to offer video should be told it is not available yet, not have
   // it quietly removed from their profile.
@@ -126,6 +129,20 @@ export async function POST(req: NextRequest) {
     : ["chat"];
   if (normalizedSessionTypes.length === 0) {
     return NextResponse.json({ ok: false, error: "Select at least one session type (chat, audio, or video)" }, { status: 400 });
+  }
+  // #281: each call mode offered needs its own price (owner 19 Dec Q3), and a
+  // paid chat price — the one balance is counted in chat minutes.
+  const callRates: { rate_per_min_audio?: number; rate_per_min_video?: number } = {};
+  for (const m of ["audio", "video"] as const) {
+    if (!normalizedSessionTypes.includes(m)) continue;
+    const r = parseCallRate(m === "audio" ? rate_per_min_audio : rate_per_min_video);
+    if (r === null) {
+      return NextResponse.json({ ok: false, error: `Please set your ${m} price per minute (a whole number from 1 to 10000).` }, { status: 400 });
+    }
+    callRates[m === "audio" ? "rate_per_min_audio" : "rate_per_min_video"] = r;
+  }
+  if (Object.keys(callRates).length > 0 && !(Number(rate_per_min) > 0)) {
+    return NextResponse.json({ ok: false, error: "Audio and video calls need a chat price of 1 or more." }, { status: 400 });
   }
   if (contact_email !== undefined && contact_email !== null && String(contact_email).trim() !== "") {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(contact_email).trim())) {
@@ -280,6 +297,7 @@ export async function POST(req: NextRequest) {
       verification_docs:    verification_docs ?? null,
       payout_info:          payout_info ?? null,
       session_types:        normalizedSessionTypes,
+      ...callRates,
       coc_agreed:           true,
       digital_signature:    digital_signature?.trim() ?? null,
       preferred_lang:       (typeof preferred_lang === "string" && ["en","hi","bn","mr","ta","te","gu","pa","kn","ml","or","ur","ar","he","ru","zh","ja","es","fr","de","pt","id"].includes(preferred_lang.trim())) ? preferred_lang.trim() : "en",

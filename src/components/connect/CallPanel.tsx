@@ -16,7 +16,7 @@ type Phase = "idle" | "connecting" | "waiting-billing" | "in-call" | "left" | "e
 interface Props {
   sessionId: string;
   mode: Mode;
-  /** The other person's label ("Dr. Sen" for the user, "Your client" for the counsellor). */
+  /** The other person's label (the companion's name for the user, "your client" for the companion). */
   otherLabel: string;
 }
 

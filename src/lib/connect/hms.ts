@@ -6,7 +6,7 @@
 // Keys (Vercel env, owner creates the account from info@imotara.com):
 //   HMS_ACCESS_KEY · HMS_APP_SECRET · HMS_TEMPLATE_ID
 // ⛔ Nothing here sends a name, email or Imotara user id to the service: peers
-// join as "counsellor" / "client" with neutral ids.
+// join as "companion" / "client" with neutral ids.
 
 import { createHmac, randomUUID } from "node:crypto";
 
@@ -52,7 +52,7 @@ export function appToken(
   args: { roomId: string; role: HmsRole; sessionId: string },
   nowSec = Math.floor(Date.now() / 1000),
 ): string {
-  const neutralId = `${args.role === "host" ? "counsellor" : "client"}-${args.sessionId.slice(0, 8)}`;
+  const neutralId = `${args.role === "host" ? "companion" : "client"}-${args.sessionId.slice(0, 8)}`;
   return signHs256(
     {
       access_key: env.accessKey,

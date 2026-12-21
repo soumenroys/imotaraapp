@@ -36,7 +36,7 @@ describe("tokens", () => {
     expect(t.body.user_id).toBe("client-12345678");
     expect(typeof t.body.jti).toBe("string");
     const host = decode(appToken(env, { roomId: "room1", role: "host", sessionId: SID }));
-    expect(host.body.user_id).toBe("counsellor-12345678");
+    expect(host.body.user_id).toBe("companion-12345678");
   });
   it("management token: management type, short-lived", () => {
     const t = decode(managementToken(env, 50));

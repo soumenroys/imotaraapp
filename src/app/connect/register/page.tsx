@@ -10,6 +10,10 @@ import {
   CheckCircle2, Loader2, ChevronRight, ChevronLeft,
   Upload, Link2, X, Plus, Clock, FileText, AlertTriangle,
 } from "lucide-react";
+import { callsEnabled } from "@/lib/connect/callsEnabled";
+import { parseCallRate } from "@/lib/connect/callPricing";
+
+const callsOn = callsEnabled();
 
 // ─── Static data ────────────────────────────────────────────────────────────
 
@@ -207,6 +211,9 @@ export default function RegisterConsultantPage() {
   // Step 2 — Profile, rate, availability
   const [bio, setBio]               = useState("");
   const [ratePerMin, setRatePerMin] = useState("");
+  // #281: separate audio / video prices (owner 19 Dec Q3), only while calls are on.
+  const [rateAudio, setRateAudio] = useState("");
+  const [rateVideo, setRateVideo] = useState("");
   const [currency, setCurrency]     = useState("INR");
   const [timezone, setTimezone]     = useState("Asia/Kolkata");
   const [availWindows, setAvailWindows] = useState<AvailWindow[]>([]);
@@ -374,6 +381,12 @@ export default function RegisterConsultantPage() {
         if (ratePerMin === "" || isNaN(rateNum) || rateNum < 0 || (rateNum !== 0 && !Number.isInteger(rateNum)))
           return "Enter a rate per minute — 0 for free, or a whole number of 1 or more (no decimals).";
       }
+      for (const m of ["audio", "video"] as const) {
+        if (!sessionTypes.includes(m)) continue;
+        const v = m === "audio" ? rateAudio : rateVideo;
+        if (parseCallRate(v) === null) return `Enter your ${m} price per minute — a whole number of 1 or more.`;
+        if (!(Number(ratePerMin) > 0)) return "Audio and video calls need a chat price of 1 or more.";
+      }
     }
     if (s === 3) {
       const required = ["selfie","photo_id","address_proof","age_proof","eligibility"] as const;
@@ -446,6 +459,8 @@ export default function RegisterConsultantPage() {
           languages,
           session_types:       sessionTypes,
           rate_per_min:        Number(ratePerMin),
+          ...(sessionTypes.includes("audio") ? { rate_per_min_audio: Number(rateAudio) } : {}),
+          ...(sessionTypes.includes("video") ? { rate_per_min_video: Number(rateVideo) } : {}),
           currency_code:       currency,
           availability_windows: availWindows.length > 0 ? availWindows : null,
           availability_note:   availWindows.length > 0 ? availWindows.map(windowLabel).join("; ") : null,
@@ -788,7 +803,8 @@ export default function RegisterConsultantPage() {
               </label>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 {SESSION_TYPE_OPTIONS.map(opt => {
-                  const locked = (opt as any).phase > 1;
+                  // #281: audio/video unlock together with the calls switch.
+                  const locked = (opt as any).phase > 1 && !(callsOn && (opt.key === "audio" || opt.key === "video"));
                   const active = !locked && sessionTypes.includes(opt.key);
                   return (
                     <button key={opt.key} type="button"
@@ -857,6 +873,27 @@ export default function RegisterConsultantPage() {
                 Users pay {CURRENCIES.find(c => c.code === currency)?.label.split(" ")[0]}{Number(ratePerMin).toFixed(2)}/min.
                 Imotara keeps a platform fee from each session; the rest is credited to your wallet.
               </p>
+            )}
+
+            {/* #281 audio / video prices */}
+            {(sessionTypes.includes("audio") || sessionTypes.includes("video")) && (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {(["audio", "video"] as const).filter((m) => sessionTypes.includes(m)).map((m) => (
+                  <div key={m}>
+                    <label className="mb-1.5 block text-xs font-medium uppercase tracking-widest text-zinc-500">
+                      {m === "audio" ? "Audio call" : "Video call"} price per minute *
+                    </label>
+                    <input type="number" min={1} step={1}
+                      value={m === "audio" ? rateAudio : rateVideo}
+                      onChange={e => (m === "audio" ? setRateAudio : setRateVideo)(e.target.value)}
+                      placeholder="e.g. 10"
+                      className="w-full rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 outline-none focus:border-violet-500" />
+                  </div>
+                ))}
+                <p className="text-xs text-zinc-500 sm:col-span-2">
+                  Your price is what you earn on, as for chat. Users also pay a small call charge for the calling service, shown to them before they buy. Calls are never recorded.
+                </p>
+              </div>
             )}
 
             {/* Availability Schedule */}
@@ -1243,6 +1280,12 @@ export default function RegisterConsultantPage() {
               <p className="text-[11px] font-semibold uppercase tracking-widest text-zinc-500">Profile & Rate</p>
               <p className="text-xs text-zinc-300 leading-relaxed">{bio}</p>
               <ReviewRow label="Rate" value={`${CURRENCIES.find(c => c.code === currency)?.label.split(" ")[0]}${Number(ratePerMin).toFixed(2)} / min (${currency})`} />
+              {sessionTypes.includes("audio") && (
+                <ReviewRow label="Audio call" value={`${CURRENCIES.find(c => c.code === currency)?.label.split(" ")[0]}${Number(rateAudio).toFixed(2)} / min (${currency})`} />
+              )}
+              {sessionTypes.includes("video") && (
+                <ReviewRow label="Video call" value={`${CURRENCIES.find(c => c.code === currency)?.label.split(" ")[0]}${Number(rateVideo).toFixed(2)} / min (${currency})`} />
+              )}
               {availWindows.length > 0 && (
                 <div>
                   <p className="mb-1 text-[11px] text-zinc-500">Availability</p>

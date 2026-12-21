@@ -6,6 +6,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
+import { callsEnabled } from "@/lib/connect/callsEnabled";
+import { parseCallRate } from "@/lib/connect/callPricing";
 
 const SUPPORTED_CURRENCIES = ["INR", "USD", "EUR", "GBP", "AED", "SGD", "AUD"];
 // The full 22 languages Imotara advertises (see src/content/help/languages-and-voice.md) —
@@ -48,6 +50,8 @@ export async function PATCH(req: NextRequest) {
     "expo_push_token", // push token registered by mobile app for session-request notifications
     "preferred_lang",  // primary language for Connect sessions
     "is_online",       // consultant online/offline toggle from the dashboard
+    // #281: audio/video prices — only while calls are switched on
+    ...(callsEnabled() ? ["rate_per_min_audio", "rate_per_min_video"] : []),
   ];
   const updates: Record<string, unknown> = {};
   for (const key of allowed) {
@@ -124,6 +128,15 @@ export async function PATCH(req: NextRequest) {
     const rateNum = Number(updates.rate_per_min);
     if (isNaN(rateNum) || rateNum < 0 || rateNum > 10000 || (rateNum !== 0 && !Number.isInteger(rateNum))) {
       return NextResponse.json({ ok: false, error: "rate_per_min must be 0 (free) or a whole number from 1 to 10000" }, { status: 400 });
+    }
+  }
+  for (const k of ["rate_per_min_audio", "rate_per_min_video"]) {
+    if (k in updates) {
+      const r = parseCallRate(updates[k]);
+      if (r === null) {
+        return NextResponse.json({ ok: false, error: "Call prices must be a whole number from 1 to 10000" }, { status: 400 });
+      }
+      updates[k] = r;
     }
   }
   if ("preferred_lang" in updates && !SUPPORTED_LANGS.includes(updates.preferred_lang as string)) {

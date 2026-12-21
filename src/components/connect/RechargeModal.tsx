@@ -12,8 +12,20 @@ interface Consultant {
   currency_code: string;
 }
 
+/** #281: buying minutes of an audio/video call (one combined price, owner 19 Dec Q1). */
+export interface CallPurchase {
+  mode: "audio" | "video";
+  /** The companion's price for the mode. */
+  rate: number;
+  /** Call charge per minute (calling service). */
+  call_charge: number;
+  /** rate + call_charge. */
+  per_min: number;
+}
+
 interface Props {
   consultant: Consultant;
+  call?: CallPurchase;
   razorpayKeyId: string;
   onSuccess: (minutes: number) => void;
   onClose: () => void;
@@ -38,7 +50,8 @@ function loadRazorpay(): Promise<boolean> {
   });
 }
 
-export default function RechargeModal({ consultant, razorpayKeyId, onSuccess, onClose }: Props) {
+export default function RechargeModal({ consultant, call, razorpayKeyId, onSuccess, onClose }: Props) {
+  const [showBreakdown, setShowBreakdown] = useState(false);
   const [minutes, setMinutes] = useState(30);
   const [customMinutes, setCustomMinutes] = useState("");
   const [isCustom, setIsCustom] = useState(false);
@@ -47,8 +60,14 @@ export default function RechargeModal({ consultant, razorpayKeyId, onSuccess, on
 
   const selectedMinutes = isCustom ? Math.max(1, parseInt(customMinutes) || 1) : minutes;
   const sym = CURRENCY_SYMBOLS[consultant.currency_code] ?? consultant.currency_code;
-  const isFree = Number(consultant.rate_per_min) === 0;
-  const consultantFee = consultant.rate_per_min * selectedMinutes;
+  const isFree = !call && Number(consultant.rate_per_min) === 0;
+  const unitPrice = call ? call.per_min : consultant.rate_per_min;
+  const consultantFee = +(unitPrice * selectedMinutes).toFixed(2);
+  // The one balance is kept in chat minutes; a call purchase credits its
+  // rupee value at the chat price (server does the same: recharge/create).
+  const creditedUnits = call && consultant.rate_per_min > 0
+    ? +(consultantFee / consultant.rate_per_min).toFixed(2)
+    : selectedMinutes;
   // #261: the platform fee is internal (per counsellor) and never shown to users.
   const total         = consultantFee;
 
@@ -60,7 +79,7 @@ export default function RechargeModal({ consultant, razorpayKeyId, onSuccess, on
       const res = await fetch("/api/connect/wallet/recharge/create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ consultant_id: consultant.id, minutes: selectedMinutes }),
+        body: JSON.stringify({ consultant_id: consultant.id, minutes: selectedMinutes, ...(call ? { mode: call.mode } : {}) }),
         credentials: "include",
       });
 
@@ -70,7 +89,7 @@ export default function RechargeModal({ consultant, razorpayKeyId, onSuccess, on
       // Free companion (rate_per_min = 0) — recharge/create already completed
       // the recharge directly, no payment to collect.
       if (data.free) {
-        onSuccess(selectedMinutes);
+        onSuccess(creditedUnits);
         return;
       }
 
@@ -118,7 +137,7 @@ export default function RechargeModal({ consultant, razorpayKeyId, onSuccess, on
         rz.open();
       });
 
-      onSuccess(selectedMinutes);
+      onSuccess(creditedUnits);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Payment failed");
     } finally {
@@ -203,16 +222,34 @@ export default function RechargeModal({ consultant, razorpayKeyId, onSuccess, on
           ) : (
             <>
               <div className="flex justify-between text-zinc-300">
-                <span>{selectedMinutes} min × {sym}{consultant.rate_per_min}/min</span>
+                <span>
+                  {selectedMinutes} min × {sym}{unitPrice.toFixed(2)}/min
+                  {call && <span className="block text-[11px] text-zinc-500">{call.mode === "video" ? "video" : "call"} included</span>}
+                </span>
                 <span className="font-medium">{sym}{consultantFee.toFixed(2)}</span>
               </div>
+              {call && (
+                <button type="button" onClick={() => setShowBreakdown((v) => !v)} className="text-[11px] text-violet-300 underline">
+                  {showBreakdown ? "Hide breakdown" : "See breakdown"}
+                </button>
+              )}
+              {call && showBreakdown && (
+                <div className="space-y-1 text-[11px] text-zinc-400">
+                  <div className="flex justify-between"><span>{consultant.display_name}</span><span>{sym}{call.rate.toFixed(2)}/min</span></div>
+                  <div className="flex justify-between"><span>Calling service</span><span>{sym}{call.call_charge.toFixed(2)}/min</span></div>
+                </div>
+              )}
               <div className="flex justify-between border-t border-white/10 pt-2 font-semibold text-zinc-50">
                 <span>Total</span>
                 <span>{sym}{total.toFixed(2)}</span>
               </div>
             </>
           )}
-          <p className="text-xs text-zinc-500 text-center">You get {selectedMinutes} minutes with {consultant.display_name}</p>
+          <p className="text-xs text-zinc-500 text-center">
+            {call
+              ? `You get ${selectedMinutes} minutes of ${call.mode === "video" ? "video" : "audio"} call with ${consultant.display_name}. Calls are never recorded.`
+              : `You get ${selectedMinutes} minutes with ${consultant.display_name}`}
+          </p>
         </div>
 
         {error && (

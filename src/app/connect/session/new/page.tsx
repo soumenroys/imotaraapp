@@ -9,9 +9,10 @@ import {
 } from "lucide-react";
 import RechargeModal from "@/components/connect/RechargeModal";
 import { getImotaraProfile } from "@/lib/imotara/profile";
+import type { CallPurchase } from "@/components/connect/RechargeModal";
+import { callsEnabled } from "@/lib/connect/callsEnabled";
 
 const RAZORPAY_KEY_ID = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ?? "";
-const PLATFORM_FEE_PCT = 20;
 
 function formatMinutes(mins: number): string {
   const h = Math.floor(mins / 60);
@@ -73,7 +74,18 @@ function NewSessionInner() {
   const sym            = CURRENCY_SYMBOLS[currency] ?? currency;
 
   // ── form state ─────────────────────────────────────────────────────────────
-  const [mode, setMode]         = useState<"chat" | "audio" | "video">("chat");
+  // #281: the mode may come from the companion card (?mode=video); it is only
+  // honoured when calls are switched on and this companion has a price for it.
+  const [mode, setMode]         = useState<"chat" | "audio" | "video">(() => {
+    const m = searchParams.get("mode");
+    return callsEnabled() && (m === "audio" || m === "video") ? m : "chat";
+  });
+  const [callPrices, setCallPrices] = useState<Partial<Record<"audio" | "video", Omit<CallPurchase, "mode">>> | null>(null);
+  const [callPricesLoaded, setCallPricesLoaded] = useState(!callsEnabled());
+  const isCall = mode !== "chat";
+  const callPrice = isCall ? callPrices?.[mode] ?? null : null;
+  const modeAvailable = (key: string) =>
+    key === "chat" || (callsEnabled() && !!callPrices?.[key as "audio" | "video"]);
   // Derive both date and time from the same future Date so they always agree,
   // even when the current time is close to midnight (defaultTime() can roll over to the next day).
   const [date, setDate]         = useState(() => new Date(Date.now() + 60 * 60 * 1000).toLocaleDateString("en-CA"));
@@ -96,8 +108,9 @@ function NewSessionInner() {
   const [translationEnabled, setTranslationEnabled] = useState(false);
   const [showTranslationModal, setShowTranslationModal] = useState(false);
   const langsMatch = userLang === consultantLang;
-  const translationSurcharge = translationEnabled ? ratePerMin * 0.10 : 0;
-  const effectiveRate = ratePerMin + translationSurcharge;
+  const translationSurcharge = !isCall && translationEnabled ? ratePerMin * 0.10 : 0;
+  // #281: a call has one combined price per minute (companion + call charge).
+  const effectiveRate = callPrice ? callPrice.per_min : ratePerMin + translationSurcharge;
 
   // Pre-fill user language from Imotara profile — must complete before instant auto-start
   useEffect(() => {
@@ -123,9 +136,9 @@ function NewSessionInner() {
 
   // ── cost calc ──────────────────────────────────────────────────────────────
   const sessionFee  = effectiveRate * duration;
-  const platformFee = sessionFee * (PLATFORM_FEE_PCT / 100); // internal split shown for info only
   const totalCost   = sessionFee; // user pays sessionFee — platform fee is a portion of that, not additive
-  const balanceAmt  = balanceMin !== null ? balanceMin * effectiveRate : null;
+  // The one balance is in chat minutes; for a call its rupee value is minutes × chat price.
+  const balanceAmt  = balanceMin !== null ? balanceMin * (isCall ? ratePerMin : effectiveRate) : null;
   const shortfall   = balanceAmt !== null ? Math.max(0, totalCost - balanceAmt) : null;
   const hasEnough   = shortfall !== null && shortfall === 0;
 
@@ -146,10 +159,20 @@ function NewSessionInner() {
       .finally(() => setWalletLoading(false));
   }, [consultantId, rechargedMinutes]); // re-check after a recharge succeeds
 
+  // #281: this companion's audio/video prices (only while calls are on).
+  useEffect(() => {
+    if (!callsEnabled() || !consultantId) return;
+    fetch(`/api/connect/consultants/${consultantId}`, { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => setCallPrices(d?.consultant?.call_prices ?? {}))
+      .catch(() => setCallPrices({}))
+      .finally(() => setCallPricesLoaded(true));
+  }, [consultantId]);
+
   // ── instant session: auto-submit — gated on profileLoaded to avoid race ────
   // profileLoaded ensures userLang is set from profile before langsMatch is evaluated
   useEffect(() => {
-    if (!profileLoaded) return;
+    if (!profileLoaded || !callPricesLoaded) return;
     if (type === "instant" && !consultantId) {
       setError("No companion selected. Please go back and try again.");
       return;
@@ -157,7 +180,7 @@ function NewSessionInner() {
     if (type === "instant" && consultantId && !started) {
       if (prefillRecharge) {
         setShowRecharge(true);
-      } else if (!langsMatch) {
+      } else if (!langsMatch && !isCall) {
         setShowTranslationModal(true);
       } else {
         setStarted(true);
@@ -165,7 +188,7 @@ function NewSessionInner() {
       }
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profileLoaded]);
+  }, [profileLoaded, callPricesLoaded]);
 
   async function createSession(scheduledNote: string, translationRequested = translationEnabled) {
     if (creatingRef.current) return;
@@ -189,7 +212,8 @@ function NewSessionInner() {
           scheduled_duration_min: type === "scheduled" ? duration : null,
           user_timezone:          Intl.DateTimeFormat().resolvedOptions().timeZone,
           user_lang:              userLang,
-          translation_requested:  translationRequested,
+          translation_requested:  !isCall && translationRequested,
+          ...(isCall ? { mode } : {}),
         }),
         credentials: "include",
       });
@@ -231,7 +255,7 @@ function NewSessionInner() {
     setStarted(false); // allow createSession to be called again
     // If this was a prefillRecharge path (recharge shown before translation choice),
     // show translation modal now instead of skipping it.
-    if (type === "instant" && !langsMatch && !translationEnabled) {
+    if (type === "instant" && !langsMatch && !translationEnabled && !isCall) {
       setShowTranslationModal(true);
     } else {
       createSession(lastNoteRef.current, translationEnabled); // retry with original note
@@ -272,7 +296,8 @@ function NewSessionInner() {
   // ── Recharge modal (shared between instant + scheduled) ────────────────────
   const rechargeModal = showRecharge && consultantId ? (
     <RechargeModal
-      consultant={{ id: consultantId, display_name: companionName, rate_per_min: effectiveRate, currency_code: currency }}
+      consultant={{ id: consultantId, display_name: companionName, rate_per_min: isCall ? ratePerMin : effectiveRate, currency_code: currency }}
+      call={callPrice ? { mode: mode as "audio" | "video", ...callPrice } : undefined}
       razorpayKeyId={RAZORPAY_KEY_ID}
       onSuccess={handleRechargeSuccess}
       onClose={() => {
@@ -356,7 +381,7 @@ function NewSessionInner() {
         <div className="imotara-glass-card rounded-2xl p-5">
           <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-zinc-500">Session Mode</p>
           <div className="grid grid-cols-3 gap-2">
-            {SESSION_MODES.map(({ key, label, Icon, available }) => (
+            {SESSION_MODES.map(({ key, label, Icon }) => { const available = modeAvailable(key); return (
               <button
                 key={key}
                 type="button"
@@ -375,8 +400,11 @@ function NewSessionInner() {
                 {!available && (
                   <span className="absolute -top-1.5 right-1.5 rounded-full bg-zinc-800 px-1.5 py-0.5 text-[9px] text-zinc-500 border border-white/10">Soon</span>
                 )}
+                {available && key !== "chat" && callPrices?.[key as "audio" | "video"] && (
+                  <span className="text-[10px] text-zinc-500">{sym}{callPrices[key as "audio" | "video"]!.per_min.toFixed(2)}/min</span>
+                )}
               </button>
-            ))}
+            ); })}
           </div>
         </div>
 
@@ -554,10 +582,11 @@ function NewSessionInner() {
                   <span>+{sym}{(translationSurcharge * duration).toFixed(2)}</span>
                 </div>
               )}
-              <div className="flex justify-between text-zinc-500 text-xs">
-                <span>Incl. {PLATFORM_FEE_PCT}% platform fee ({sym}{platformFee.toFixed(2)})</span>
-                <span className="text-zinc-600">internal split</span>
-              </div>
+              {callPrice && (
+                <div className="flex justify-between text-zinc-500 text-xs">
+                  <span>{mode === "video" ? "Video" : "Call"} included ({companionName} {sym}{callPrice.rate.toFixed(2)} + calling service {sym}{callPrice.call_charge.toFixed(2)} per min)</span>
+                </div>
+              )}
               <div className="mt-2 flex justify-between border-t border-white/10 pt-2 font-semibold text-zinc-100">
                 <span>Estimated total</span>
                 <span className="text-violet-300">{sym}{totalCost.toFixed(2)}</span>

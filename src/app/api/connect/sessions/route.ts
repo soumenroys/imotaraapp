@@ -12,6 +12,7 @@ import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
 import { getConnectScope, applyConsultantVisibility } from "@/lib/connect/scope";
 import { sendSessionRequestEmail } from "@/lib/connect/mailer";
+import { callsEnabled } from "@/lib/connect/callsEnabled";
 
 export async function GET(req: NextRequest) {
   const user = await getConnectUser(req);
@@ -65,6 +66,9 @@ export async function POST(req: NextRequest) {
   // #281: chat (default) · audio · video — one mode for the whole session
   // (owner 19 Dec Q2: a weak network never changes the price).
   const mode = normalizeSessionMode(body.mode);
+  if (mode !== "chat" && !callsEnabled()) {
+    return NextResponse.json({ ok: false, error: "Audio and video sessions are not available yet." }, { status: 400 });
+  }
 
   if (!consultant_id) {
     return NextResponse.json({ ok: false, error: "Companion not found. Please try again." }, { status: 400 });

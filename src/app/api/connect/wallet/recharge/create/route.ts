@@ -10,6 +10,7 @@ import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
 import { getTodaysCallCharges } from "@/lib/connect/callPricingServer";
 import { normalizeSessionMode, pricePerMin } from "@/lib/connect/callPricing";
+import { callsEnabled } from "@/lib/connect/callsEnabled";
 
 const RAZORPAY_KEY_ID     = process.env.RAZORPAY_KEY_ID     ?? "";
 const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET ?? "";
@@ -47,6 +48,9 @@ export async function POST(req: NextRequest) {
   // same one balance with this counsellor (owner 21 Dec), stored in chat-minute
   // units: minutes_credited = amount ÷ chat price.
   const buyMode = normalizeSessionMode(body.mode);
+  if (buyMode !== "chat" && !callsEnabled()) {
+    return NextResponse.json({ ok: false, error: "Audio and video sessions are not available yet." }, { status: 400 });
+  }
 
   if (!consultant_id) {
     return NextResponse.json({ ok: false, error: "consultant_id required" }, { status: 400 });
@@ -166,7 +170,8 @@ export async function POST(req: NextRequest) {
   // stored on this recharge in the counsellor's currency. A missing dollar
   // rate never blocks a chat purchase; the columns simply stay empty and the
   // session falls back to that day's charge.
-  const todaysCalls  = await getTodaysCallCharges(supabase);
+  // Only once calls are switched on (the v46 columns exist from then on).
+  const todaysCalls  = callsEnabled() ? await getTodaysCallCharges(supabase) : null;
   const callAudio    = todaysCalls ? +(todaysCalls.audio / rateToINR).toFixed(4) : null;
   const callVideo    = todaysCalls ? +(todaysCalls.video / rateToINR).toFixed(4) : null;
   const amountPaise  = Math.round(amountINR * 100); // Razorpay uses paise
@@ -222,8 +227,7 @@ export async function POST(req: NextRequest) {
     minutes_credited:    creditUnits,
     platform_fee:        platformFee,
     consultant_credit:   consultantCredit,
-    call_charge_audio_per_min: callAudio,
-    call_charge_video_per_min: callVideo,
+    ...(todaysCalls ? { call_charge_audio_per_min: callAudio, call_charge_video_per_min: callVideo } : {}),
     status:              "pending",
   });
   if (insertError) {

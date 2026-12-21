@@ -442,7 +442,7 @@ export default function SessionChatPage() {
 
   // ── Per-second visual countdown synced to API tick ────────────────────────
   // #281: `remaining` is in bought chat-minute units; a call minute uses
-  // (counsellor rate + call charge) ÷ chat price of them.
+  // (companion rate + call charge) ÷ chat price of them.
   const callStep = session && isCallMode(session.mode)
     ? (creditPerMinute(
         session.mode,

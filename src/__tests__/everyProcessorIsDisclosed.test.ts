@@ -88,22 +88,24 @@ const PROCESSOR_HOSTS: Record<string, string> = {
     // #175 (owner APPROVED the wording 19 Dec 2026): speech-to-text for the 11 Indian languages ⇒ lib/voice/sarvamStt.ts.
     // Zero data retention confirmed in writing; audio processed in India. Named by category only.
     "api.sarvam.ai": "a speech-to-text service provider based in India",
-    "tts.speech.microsoft.com": "Microsoft Azure Speech",
-    "translation.googleapis.com": "Google Cloud Translation",
-    "api.mymemory.translated.net": "MyMemory",
-    "api.razorpay.com": "Razorpay",
-    "checkout.razorpay.com": "Razorpay",
-    "exp.host": "Expo",
+    // 🔴 OWNER 21 Dec 2026: EVERY outside company by category, unless a law or a
+    //    store rule requires the name (Apple / Google Play below are the stores).
+    "tts.speech.microsoft.com": "A speech service provider turns replies into audio",
+    "translation.googleapis.com": "a translation service provider",
+    "api.mymemory.translated.net": "a backup translation provider",
+    "api.razorpay.com": "a payment provider based in India",
+    "checkout.razorpay.com": "a payment provider based in India",
+    "exp.host": "a push notification service",
     "androidpublisher.googleapis.com": "Google Play",
     "api.storekit.apple.com": "Apple",
     "api.storekit-sandbox.apple.com": "Apple",
     // Email delivery — already named. Called directly (not through the SDK) since 30 Oct 2026
     // to fetch delivery reports the webhook lost ⇒ lib/broadcast/deliveryReports.
-    "api.resend.com": "Resend",
+    "api.resend.com": "an email delivery provider",
     // Supabase's Management API (12 Nov 2026, company SSO) — registers an organisation's SAML
     // provider: the org's IdP metadata link/XML and its email domains. Same company as our
     // database, already named. ⇒ lib/auth/companySso.ts, api/admin/organizations/[orgId]/sso
-    "api.supabase.com": "Supabase",
+    "api.supabase.com": "a cloud database provider",
 };
 
 /**
@@ -376,7 +378,7 @@ describe("voice is disclosed", () => {
     });
 
     it("names who turns replies into speech", () => {
-        expect(collectSection()).toContain("Microsoft Azure Speech");
+        expect(collectSection()).toContain("a speech service provider");
     });
 
     it("does not list user content as text only", () => {

@@ -289,7 +289,7 @@ function speakPreview(gender: string, lang: string, name?: string, onResult?: (i
         if (lang !== "en") {
             const genderFile = previewGenderFile(gender);
             const src = `/tts-preview/${lang}-${genderFile}.mp3`;
-            onResult?.(`Azure Neural (${lang}-${genderFile})`, false);
+            onResult?.(`HD voice (${lang}-${genderFile})`, false);
             const audio = new Audio(src);
             audio.playbackRate = 0.95;
             _previewAudio = audio;
@@ -5564,7 +5564,7 @@ function PaymentHistoryPanel() {
         }
     }
 
-    const GATEWAY: Record<string, string> = { razorpay:"Razorpay", apple:"Apple", google_play:"Google Play", stripe:"Stripe" };
+    const GATEWAY: Record<string, string> = { razorpay:"Card / UPI", apple:"Apple", google_play:"Google Play", stripe:"Card" };
 
     return (
         <section className="imotara-glass-soft rounded-2xl px-4 py-4 sm:px-5 sm:py-5">

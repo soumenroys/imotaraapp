@@ -58,7 +58,7 @@ Companions are **not** therapists, counsellors, psychologists or doctors, and ev
 ## Privacy
 
 - No account required
-- Conversation history is kept on the person's device; cloud backup (Supabase, Seoul, South Korea) is the person's choice — on the website it is off unless switched on — and lets a signed-in person pick up their history on other devices
+- Conversation history is kept on the person's device; cloud backup (stored in Seoul, South Korea) is the person's choice — on the website it is off unless switched on — and lets a signed-in person pick up their history on other devices
 - To reply, messages are sent to our service providers
 - Conversations are not used for model training
 - No ads, no engagement algorithm, no social feed, nothing sold
@@ -67,7 +67,7 @@ Companions are **not** therapists, counsellors, psychologists or doctors, and ev
 
 ## Who processes data
 
-Named in full at https://www.imotara.com/privacy: Supabase (account data, in Seoul, South Korea), Vercel (hosting), service providers in the USA (replies and voice transcription), Microsoft Azure Speech (spoken replies), Google Cloud Translation and MyMemory (Connect translation), Razorpay (payments), Apple and Google Play (purchase checks), Resend (email), Expo (notifications).
+Listed in full at https://www.imotara.com/privacy, by role: a cloud database (account data, in Seoul, South Korea), cloud hosting, service providers in the USA and India (replies and voice transcription), a speech service (spoken replies), translation providers (Connect translation), a payment provider in India, Apple and Google Play (purchase checks), email providers, a push notification service.
 
 ## Safety
 
@@ -75,10 +75,10 @@ Imotara is not therapy, not a doctor, and not a crisis service, and it says so i
 
 ## Technical
 
-- iOS and Android: React Native (Expo). Web: Next.js on Vercel. Database: Supabase.
+- Apps for iOS, Android and Android TV, and a website.
 - Replies: written by our service providers, with a live backup; simpler on-phone replies when there is no connection or the daily limit is reached.
 - Current version: 1.8.0 on web; the Android and iOS apps update to 1.8.0 as each store releases it.
-- Speech: Azure Neural TTS, routed to the nearest region.
+- Speech: HD voices in all 22 languages, routed to the nearest region.
 
 ## Where to read more
 

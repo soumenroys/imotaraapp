@@ -79,6 +79,10 @@ export const FUNNEL_STEPS = {
     invite_email_accepted: 46,
     // 21 Dec 2026 (owner: fix the block list): the content guard refused a message — once per device per day. Never the words.
     content_guard_refused: 47,
+    // #299 (owner 21 Dec 2026): why web invites are never accepted — a time was tapped but the browser
+    // said no / cannot notify (still also counted as declined) · our own save failed. Never anything else.
+    invite_push_refused: 48,
+    invite_save_failed: 49,
 } as const;
 export type FunnelStep = keyof typeof FUNNEL_STEPS;
 export type TallyKind = (typeof TALLY_KINDS)[number];

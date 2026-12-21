@@ -39,12 +39,14 @@ export default function CheckInInviteCard(props: {
             decide("accepted");
             props.onDone({ message: s.done(formatHour(hour, props.lang)), type: "info" });
         } else if (r.reason === "failed") {
+            tallyFunnel("invite_save_failed"); // #299: count our failures, they were invisible
             // 🔴 OUR failure, not theirs (25 Oct: the server refused every subscription).
             //    Say so, and leave the card offerable next time instead of retiring it.
             props.onDone({ message: "Couldn't save the reminder just now — please try again later.", type: "error" });
         } else {
             // ⛔ Declined or unavailable: retire the card rather than ask again.
             decide("declined");
+            tallyFunnel("invite_push_refused"); // #299: a time WAS tapped — the browser said no
             props.onDone({ message: s.blocked, type: "error" });
         }
     }
@@ -63,6 +65,7 @@ export default function CheckInInviteCard(props: {
             decide("declined");
             props.onDone(null);
         } else {
+            tallyFunnel("invite_save_failed"); // #299
             props.onDone({ message: "Couldn't save the reminder just now — please try again later.", type: "error" });
         }
     }

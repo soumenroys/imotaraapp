@@ -38,6 +38,7 @@ export async function GET(
       "started_at, ended_at, minutes_used, amount_charged, currency_code, rate_per_min, base_rate_per_min, " +
       "translation_enabled, user_lang, consultant_lang, " +
       "rating, review_text, review_submitted_at, created_at, last_tick_at, " +
+      "user_timezone, consultant_timezone, " +
       "connect_consultants(display_name, photo_url, gender, rate_per_min, preferred_lang)"
     )
     .eq("id", id)

@@ -252,30 +252,22 @@ export default function SessionChatPage() {
   }, []);
 
   // ── Load session + messages ────────────────────────────────────────────────
-  // Direct Supabase query so both the user AND the consultant can load the page
-  // (RLS allows SELECT when auth.uid() = user_id OR user_id = consultant.user_id)
+  // Read through the server route, which lets in only this session's user and
+  // its companion. 🔴 Never read connect_sessions with the companion table
+  // embedded, from the browser: since the 16 Oct 2026
+  // disclosure fix the browser has no access to that table, the whole query
+  // fails, and both sides saw "Session not found" (found in the #281 test,
+  // 22 Dec 2026).
   const loadSession = useCallback(async () => {
-    const { data: raw } = await supabase
-      .from("connect_sessions")
-      .select(
-        "id, user_id, consultant_id, status, minutes_used, rating, review_submitted_at, " +
-        "started_at, amount_charged, currency_code, rate_per_min, base_rate_per_min, " +
-        "user_timezone, consultant_timezone, " +
-        "translation_enabled, user_lang, consultant_lang, " +
-        "connect_consultants(display_name, photo_url, gender, rate_per_min)"
-      )
-      .eq("id", sessionId)
-      .single();
-    const s = raw as unknown as SessionData | null;
+    let raw: unknown = null;
+    try {
+      const res = await fetch(`/api/connect/sessions/${sessionId}`, { credentials: "include", cache: "no-store" });
+      const j = await res.json().catch(() => null);
+      if (res.ok && j?.ok) raw = j.session;
+    } catch { /* network error: keep the current state */ }
+    const s = raw as SessionData | null;
     if (s) {
-      // #281: call fields read separately — a missing v46 column must never
-      // break the chat page (then it is simply a chat session).
-      const { data: callRow, error: callErr } = await supabase
-        .from("connect_sessions")
-        .select("mode, mode_rate_per_min, call_charge_per_min")
-        .eq("id", sessionId)
-        .maybeSingle();
-      if (!callErr && callRow) Object.assign(s, callRow);
+      // The route already adds the #281 call fields (mode is "chat" when absent).
       setSession(s);
       if (s.review_submitted_at) setReviewDone(true);
       // If the session is already active when the page loads (e.g., consultant accepted before

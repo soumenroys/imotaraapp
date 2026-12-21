@@ -6,6 +6,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireSuperAdmin } from "@/app/api/admin/_auth";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { DEFAULT_PLATFORM_FEE_RATE, feePercentToRate } from "@/lib/connect/money";
+import { DEFAULT_CALL_FEE_RATE, callFeePercentToRate } from "@/lib/connect/callPricing";
+import { callsEnabled } from "@/lib/connect/callsEnabled";
 import nodemailer from "nodemailer";
 
 export async function PATCH(
@@ -43,6 +45,15 @@ export async function PATCH(
       return NextResponse.json({ ok: false, error: "Platform fee must be a number from 0 to 30 (%)" }, { status: 400 });
     }
   }
+  // #281: audio/video fee (default 25 %, 0–35 %), only while calls are on.
+  let callFeeRate: number | null = null;
+  if (action === "approve" && callsEnabled()) {
+    const raw = body.call_fee_percent;
+    callFeeRate = raw === undefined || raw === null || raw === "" ? DEFAULT_CALL_FEE_RATE : callFeePercentToRate(raw);
+    if (callFeeRate === null) {
+      return NextResponse.json({ ok: false, error: "Audio/video fee must be a number from 0 to 35 (%)" }, { status: 400 });
+    }
+  }
 
   const supabase = getSupabaseAdmin();
 
@@ -71,6 +82,7 @@ export async function PATCH(
       .upsert({
         consultant_id:     id,
         platform_fee_rate: feeRate,
+        ...(callFeeRate !== null ? { call_fee_rate: callFeeRate } : {}),
         updated_at:        new Date().toISOString(),
         updated_by:        authResult.admin.email ?? authResult.admin.id,
       }, { onConflict: "consultant_id" });

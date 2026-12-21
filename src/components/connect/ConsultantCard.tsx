@@ -5,6 +5,7 @@ import { languageLabel } from "@/lib/connect/languages";
 import Modal from "@/components/ui/Modal";
 import { useState } from "react";
 import { Star, Globe, CircleDot, MessageCircle, Mic, Video, Heart, X, Loader2, Clock } from "lucide-react";
+import { callsEnabled } from "@/lib/connect/callsEnabled";
 
 const ROLE_CATEGORY_LABELS: Record<string, string> = {
   wellness_companion: "🧘 Wellness Companion",
@@ -61,7 +62,7 @@ interface Props {
   isFavorite?: boolean;
   favLoading?: boolean;
   onToggleFavorite?: (e: React.MouseEvent) => void;
-  onTalkNow: (consultantId: string) => void;
+  onTalkNow: (consultantId: string, mode?: "audio" | "video") => void;
   onRequestMeeting: (consultantId: string) => void;
 }
 
@@ -216,7 +217,21 @@ export default function ConsultantCard({
               <CircleDot size={14} />
               Talk Now
             </button>
-          ) : (
+          ) : null}
+          {/* #281: start an audio/video call now (only while calls are on and offered) */}
+          {consultant.is_online && !consultant.is_busy && callsEnabled() &&
+            (["audio", "video"] as const).filter((m) => (consultant.session_types ?? []).includes(m)).map((m) => (
+              <button
+                key={m}
+                onClick={() => onTalkNow(consultant.id, m)}
+                aria-label={m === "video" ? "Start a video call" : "Start an audio call"}
+                className="flex items-center justify-center gap-1 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20"
+              >
+                {m === "video" ? <Video size={13} /> : <Mic size={13} />}
+                {m === "video" ? "Video" : "Audio"}
+              </button>
+            ))}
+          {consultant.is_online && !consultant.is_busy ? null : (
             <button
               onClick={() => onRequestMeeting(consultant.id)}
               className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 py-2.5 text-sm font-medium text-zinc-300 transition hover:bg-white/10"

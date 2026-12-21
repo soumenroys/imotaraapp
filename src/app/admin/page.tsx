@@ -105,6 +105,7 @@ import { CronHealth } from "@/app/admin/_components/CronHealth";
 import { ADMIN_TUTORIALS } from "@/app/admin/_components/adminTutorials";
 import { MESSAGE_RANGES, formatIST, type GuestMode } from "@/lib/admin/userListFilters";
 import { formatMoney, type PaymentSummary } from "@/lib/admin/paymentsSummary";
+import { callsEnabled } from "@/lib/connect/callsEnabled";
 
 const SESSION_KEY = "imotara_admin_token";
 
@@ -3252,6 +3253,8 @@ interface ConnectConsultant {
   digital_signature: string | null;
   rejection_reason?: string | null; approval_note?: string | null;
   platform_fee_percent?: number | null;
+  /** #281: audio/video fee % (only while calls are switched on). */
+  call_fee_percent?: number | null;
   created_at: string; email?: string | null;
 }
 
@@ -3301,6 +3304,37 @@ function ConnectSection({ token }: { token: string }) {
     if (v.trim() === "") return false;
     const n = Number(v);
     return Number.isFinite(n) && n >= 0 && n <= 30;
+  }
+
+  // #281: audio/video fee (0–35 %, default 25 %), same rules as the chat fee.
+  const [callFeePct, setCallFeePct] = useState<Record<string, string>>({});
+  function callFeeValue(c: ConnectConsultant): string {
+    return callFeePct[c.id] ?? String(c.call_fee_percent ?? 25);
+  }
+  function callFeeValid(v: string): boolean {
+    if (v.trim() === "") return false;
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 && n <= 35;
+  }
+  async function saveCallFee(c: ConnectConsultant) {
+    const v = callFeeValue(c);
+    if (!callFeeValid(v)) { setError("Audio/video fee must be a number from 0 to 35."); return; }
+    setFeeSaving(c.id); setError("");
+    try {
+      const res = await fetch(`/api/admin/connect/${c.id}/fee`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ call_fee_percent: Number(v) }),
+      });
+      const d = await res.json().catch(() => null);
+      if (d?.ok) {
+        setConsultants((prev) => prev.map((x) => x.id === c.id ? { ...x, call_fee_percent: d.call_fee_percent } : x));
+        setCallFeePct((p) => { const n = { ...p }; delete n[c.id]; return n; });
+        setFeeSaved((p) => ({ ...p, [c.id]: true }));
+        setTimeout(() => setFeeSaved((p) => ({ ...p, [c.id]: false })), 2500);
+      } else { setError(d?.error ?? "Could not save the audio/video fee."); }
+    } catch { setError("Network error."); }
+    finally { setFeeSaving(null); }
   }
 
   async function saveFee(c: ConnectConsultant) {
@@ -3388,6 +3422,7 @@ function ConnectSection({ token }: { token: string }) {
             reason,
             approval_note: action === "approve" ? reason : null,
             ...(action === "approve" ? { platform_fee_percent: Number(feePct[id] ?? consultants.find((x) => x.id === id)?.platform_fee_percent ?? 20) } : {}),
+            ...(action === "approve" && callsEnabled() ? { call_fee_percent: Number(callFeePct[id] ?? consultants.find((x) => x.id === id)?.call_fee_percent ?? 25) } : {}),
           };
 
       const res = await fetch(url, {
@@ -3806,6 +3841,36 @@ function ConnectSection({ token }: { token: string }) {
                         ? "0–30 %, default 20 %. Saved when you approve. Only admins see this."
                         : "0–30 %. A change applies to new sessions only. Only admins see this."}
                     </span>
+                    {/* #281: audio/video fee — only while calls are switched on */}
+                    {callsEnabled() && (
+                      <>
+                        <label htmlFor={`callfee-${c.id}`} className="text-xs text-zinc-300">Audio/video fee</label>
+                        <input
+                          id={`callfee-${c.id}`}
+                          type="number"
+                          min={0}
+                          max={35}
+                          step={1}
+                          inputMode="numeric"
+                          value={callFeeValue(c)}
+                          onChange={(e) => setCallFeePct((p) => ({ ...p, [c.id]: e.target.value }))}
+                          className={`w-16 rounded-md border bg-black/30 px-2 py-1 text-xs text-zinc-100 outline-none focus:border-violet-500 ${callFeeValid(callFeeValue(c)) ? "border-white/10" : "border-rose-500/60"}`}
+                        />
+                        <span className="text-xs text-zinc-400">%</span>
+                        {c.status !== "pending" && (
+                          <button
+                            onClick={() => saveCallFee(c)}
+                            disabled={feeSaving === c.id || !callFeeValid(callFeeValue(c)) || callFeePct[c.id] === undefined}
+                            className="rounded-md border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 text-[11px] font-medium text-violet-200 transition hover:bg-violet-500/20 disabled:opacity-40"
+                          >
+                            {feeSaving === c.id ? "…" : "Save"}
+                          </button>
+                        )}
+                        <span className="w-full text-[10px] leading-snug text-zinc-500">
+                          Audio/video: 0–35 %, default 25 %, on the companion&apos;s call price only (the call charge is all Imotara&apos;s).
+                        </span>
+                      </>
+                    )}
                   </div>
                 )}
 

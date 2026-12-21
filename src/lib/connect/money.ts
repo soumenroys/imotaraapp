@@ -278,3 +278,19 @@ export function creditStepFor(terms: SessionPriceTerms, chatRatePaid: number, tr
   // stop billing defensively rather than bill nothing.
   return step ?? Number.POSITIVE_INFINITY;
 }
+
+/** #281 admin only: audio/video fee rates for many companions (25 % when unset or before v46). */
+export async function getCallFeeRatesFor(supabase: SupabaseAdmin, consultantIds: string[]): Promise<Record<string, number>> {
+  const out: Record<string, number> = {};
+  for (const id of consultantIds) out[id] = DEFAULT_CALL_FEE_RATE;
+  if (consultantIds.length === 0) return out;
+  const { data, error } = await supabase
+    .from("connect_consultant_terms")
+    .select("consultant_id, call_fee_rate")
+    .in("consultant_id", consultantIds);
+  if (error) return out;
+  for (const r of (data ?? []) as Array<{ consultant_id: string; call_fee_rate?: unknown }>) {
+    out[r.consultant_id] = normalizeCallFeeRate(r.call_fee_rate);
+  }
+  return out;
+}

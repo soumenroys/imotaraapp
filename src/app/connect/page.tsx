@@ -241,7 +241,7 @@ function BrowseTab() {
     finally { setFavLoading(null); }
   }
 
-  function handleTalkNow(consultantId: string) {
+  function handleTalkNow(consultantId: string, mode?: "audio" | "video") {
     if (!isLoggedIn) { setShowSignIn(true); return; }
     if (navigatingRef.current) return;
     navigatingRef.current = true;
@@ -254,6 +254,8 @@ function BrowseTab() {
       name:            c?.display_name ?? "",
       consultant_lang: c?.preferred_lang ?? "en",
     });
+    // #281: an audio/video call (the booking page re-checks the switch + price).
+    if (mode) params.set("mode", mode);
     // If we already know the user has no balance with this consultant, skip the
     // API round-trip and go straight to the recharge step.
     if (typeof c?.balance_minutes === "number" && c.balance_minutes === 0) {

@@ -9,6 +9,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireSuperAdmin } from "@/app/api/admin/_auth";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { feePercentToRate } from "@/lib/connect/money";
+import { callFeePercentToRate } from "@/lib/connect/callPricing";
+import { callsEnabled } from "@/lib/connect/callsEnabled";
 
 export async function PATCH(
   req: NextRequest,
@@ -24,9 +26,19 @@ export async function PATCH(
 
   const { id } = await params;
   const body = await req.json().catch(() => null);
-  const feeRate = feePercentToRate(body?.platform_fee_percent);
-  if (feeRate === null) {
+  // Either fee may be sent alone (#281 adds the audio/video fee, 0–35 %).
+  const hasChat = body?.platform_fee_percent !== undefined;
+  const hasCall = callsEnabled() && body?.call_fee_percent !== undefined;
+  const feeRate = hasChat ? feePercentToRate(body?.platform_fee_percent) : null;
+  const callFeeRate = hasCall ? callFeePercentToRate(body?.call_fee_percent) : null;
+  if (!hasChat && !hasCall) {
+    return NextResponse.json({ ok: false, error: "Nothing to change" }, { status: 400 });
+  }
+  if (hasChat && feeRate === null) {
     return NextResponse.json({ ok: false, error: "Platform fee must be a number from 0 to 30 (%)" }, { status: 400 });
+  }
+  if (hasCall && callFeeRate === null) {
+    return NextResponse.json({ ok: false, error: "Audio/video fee must be a number from 0 to 35 (%)" }, { status: 400 });
   }
 
   const supabase = getSupabaseAdmin();
@@ -43,7 +55,8 @@ export async function PATCH(
     .from("connect_consultant_terms")
     .upsert({
       consultant_id:     id,
-      platform_fee_rate: feeRate,
+      ...(feeRate !== null ? { platform_fee_rate: feeRate } : {}),
+      ...(callFeeRate !== null ? { call_fee_rate: callFeeRate } : {}),
       updated_at:        new Date().toISOString(),
       updated_by:        authResult.admin.email ?? authResult.admin.id,
     }, { onConflict: "consultant_id" });
@@ -52,5 +65,9 @@ export async function PATCH(
     return NextResponse.json({ ok: false, error: "Could not save the platform fee. Please try again." }, { status: 500 });
   }
 
-  return NextResponse.json({ ok: true, platform_fee_percent: Math.round(feeRate * 1000) / 10 });
+  return NextResponse.json({
+    ok: true,
+    ...(feeRate !== null ? { platform_fee_percent: Math.round(feeRate * 1000) / 10 } : {}),
+    ...(callFeeRate !== null ? { call_fee_percent: Math.round(callFeeRate * 1000) / 10 } : {}),
+  });
 }

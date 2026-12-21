@@ -119,6 +119,12 @@ const PROCESSORS_NOT_YET_DISCLOSED: Record<string, string> = {
     // partner Vobiz; the contact list and call outcomes live in a Google Sheet.
     "api.bolna.ai": "Bolna",
     "sheets.googleapis.com": "Google Sheets",
+    // #281 Connect audio/video calls ⇒ src/lib/connect/hms.ts. The call's
+    // sound and picture pass through 100ms (India region; never recorded; no
+    // name/email/account id sent). Wording drafted for the owner 21 Dec 2026
+    // (Reports/Connect_Video_Calls_281_Design_21Dec2026.md §5) — MUST be in
+    // the policy before NEXT_PUBLIC_CONNECT_CALLS is turned on.
+    "api.100ms.live": "100ms",
 };
 
 /**

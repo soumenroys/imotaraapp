@@ -83,6 +83,8 @@ export const FUNNEL_STEPS = {
     // said no / cannot notify (still also counted as declined) · our own save failed. Never anything else.
     invite_push_refused: 48,
     invite_save_failed: 49,
+    // #300 (owner 21 Dec 2026): the app asked the store's rating sheet (the store may still show nothing). Counted on the phone.
+    rating_asked: 50,
 } as const;
 export type FunnelStep = keyof typeof FUNNEL_STEPS;
 export type TallyKind = (typeof TALLY_KINDS)[number];

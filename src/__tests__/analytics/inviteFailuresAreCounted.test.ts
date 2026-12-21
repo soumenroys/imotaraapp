@@ -8,6 +8,7 @@ describe("#299 invite failures are counted", () => {
     it("has the two new steps, and the endpoint accepts them", () => {
         expect(FUNNEL_STEPS.invite_push_refused).toBe(48);
         expect(FUNNEL_STEPS.invite_save_failed).toBe(49);
+        expect(FUNNEL_STEPS.rating_asked).toBe(50); // #300, counted by the app
         expect(parseTallyEvents({ events: [{ kind: "funnel", bucket: 48, delta: 1 }, { kind: "funnel", bucket: 49, delta: 1 }] })).toHaveLength(2);
         expect(new Set(Object.values(FUNNEL_STEPS)).size).toBe(Object.keys(FUNNEL_STEPS).length);
     });

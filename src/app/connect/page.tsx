@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import ConsultantCard from "@/components/connect/ConsultantCard";
 import { getImotaraProfile } from "@/lib/imotara/profile";
+import { callsEnabled } from "@/lib/connect/callsEnabled";
 
 type Tab = "browse" | "sessions" | "wallet" | "dashboard";
 
@@ -991,6 +992,9 @@ function DashboardTab() {
     id: string; status: string; is_online: boolean; display_name: string;
     availability_windows: AvailabilityWindow[] | null;
     rate_per_min: number | null; currency_code: string | null;
+    // #281: audio/video prices (present once the v46 SQL has run)
+    session_types?: string[] | null;
+    rate_per_min_audio?: number | null; rate_per_min_video?: number | null;
   } | null>(null);
   const [earnings, setEarnings] = useState<{
     earned_amount: number; earned_currency: string;
@@ -1022,6 +1026,8 @@ function DashboardTab() {
   // Rate editing state
   const [editingRate, setEditingRate] = useState(false);
   const [newRate, setNewRate]         = useState("");
+  const [newRateAudio, setNewRateAudio] = useState("");
+  const [newRateVideo, setNewRateVideo] = useState("");
   const [rateSaving, setRateSaving]   = useState(false);
   const [rateMsg, setRateMsg]         = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -1255,10 +1261,27 @@ function DashboardTab() {
     finally { setAvailSaving(false); }
   }
 
+  // #281: which call modes this companion offers (only while calls are on).
+  const callModesOffered = (callsEnabled() ? (["audio", "video"] as const) : [])
+    .filter((m) => (profile?.session_types ?? []).includes(m));
+
   async function saveRate() {
     const rate = parseFloat(newRate);
     if (isNaN(rate) || rate < 0 || (rate !== 0 && !Number.isInteger(rate))) {
       setRateMsg({ ok: false, text: "Enter 0 for free, or a whole number of 1 or more — no decimals." });
+      return;
+    }
+    const callRates: Record<string, number> = {};
+    for (const m of callModesOffered) {
+      const v = Number(m === "audio" ? newRateAudio : newRateVideo);
+      if (!Number.isInteger(v) || v < 1 || v > 10000) {
+        setRateMsg({ ok: false, text: `Enter your ${m} price — a whole number of 1 or more.` });
+        return;
+      }
+      callRates[m === "audio" ? "rate_per_min_audio" : "rate_per_min_video"] = v;
+    }
+    if (callModesOffered.length > 0 && !(rate > 0)) {
+      setRateMsg({ ok: false, text: "Audio and video calls need a chat price of 1 or more." });
       return;
     }
     setRateSaving(true); setRateMsg(null);
@@ -1266,12 +1289,12 @@ function DashboardTab() {
       const res = await fetch("/api/connect/consultant/profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rate_per_min: rate }),
+        body: JSON.stringify({ rate_per_min: rate, ...callRates }),
         credentials: "include",
       });
       const d = await res.json();
       if (d.ok) {
-        setProfile((p) => p ? { ...p, rate_per_min: rate } : p);
+        setProfile((p) => p ? { ...p, rate_per_min: rate, ...callRates } : p);
         setRateMsg({ ok: true, text: "Rate updated." });
         setEditingRate(false);
       } else {
@@ -1446,7 +1469,13 @@ function DashboardTab() {
       {/* Rate Editing */}
       <div className="imotara-glass-card rounded-2xl overflow-hidden">
         <button
-          onClick={() => { setEditingRate((v) => !v); setNewRate(String(profile.rate_per_min ?? "")); setRateMsg(null); }}
+          onClick={() => {
+            setEditingRate((v) => !v);
+            setNewRate(String(profile.rate_per_min ?? ""));
+            setNewRateAudio(String(profile.rate_per_min_audio ?? ""));
+            setNewRateVideo(String(profile.rate_per_min_video ?? ""));
+            setRateMsg(null);
+          }}
           className="flex w-full items-center justify-between p-5 text-start hover:bg-white/3 transition"
         >
           <span className="flex items-center gap-2 text-sm font-semibold text-zinc-200">
@@ -1474,6 +1503,19 @@ function DashboardTab() {
               />
               <span className="text-xs text-zinc-500">/ min</span>
             </div>
+            {callModesOffered.map((m) => (
+              <div key={m} className="flex items-center gap-2">
+                <span className="w-24 text-xs text-zinc-400">{m === "video" ? "Video call" : "Audio call"}</span>
+                <input
+                  type="number" min="1" step="1"
+                  value={m === "video" ? newRateVideo : newRateAudio}
+                  onChange={(e) => (m === "video" ? setNewRateVideo : setNewRateAudio)(e.target.value)}
+                  placeholder="e.g. 10"
+                  className="flex-1 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+                />
+                <span className="text-xs text-zinc-500">/ min</span>
+              </div>
+            ))}
             {rateMsg && (
               <p className={`text-xs ${rateMsg.ok ? "text-emerald-400" : "text-red-400"}`}>{rateMsg.text}</p>
             )}

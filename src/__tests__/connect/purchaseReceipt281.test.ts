@@ -3,6 +3,7 @@
 // provider (owner 21 Dec: no provider names where users read).
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 const r = (p: string) => readFileSync(p, "utf8");
 
 describe("purchase receipt + tax invoice", () => {
@@ -37,5 +38,20 @@ describe("two people joining at once (22 Dec E2E: 'room has been modified')", ()
   it("the call screen keeps trying after a passing server error instead of giving up", () => {
     const panel = r("src/components/connect/CallPanel.tsx");
     expect(panel).toMatch(/status >= 500 && serverErrorsRef\.current < MAX_QUIET_SERVER_RETRIES/);
+  });
+});
+
+describe("#281 billing tick — a failed tick is retried soon, never faster than the server allows", () => {
+  const page = readFileSync(join(process.cwd(), "src/app/connect/session/[id]/page.tsx"), "utf8");
+  const tick = readFileSync(join(process.cwd(), "src/app/api/connect/sessions/[id]/tick/route.ts"), "utf8");
+  it("retries after 10 s on failure and waits 60 s after a success", () => {
+    expect(page).toMatch(/const TICK_EVERY_MS = 60_000;/);
+    expect(page).toMatch(/const TICK_RETRY_MS = 10_000;/);
+    expect(page).toMatch(/let nextMs = TICK_RETRY_MS;/);
+    expect(page).toMatch(/nextMs = TICK_EVERY_MS;/);
+  });
+  it("the server still refuses ticks under 55 s apart (so a retry can't bill extra)", () => {
+    expect(tick).toMatch(/msSince < 55_000/);
+    expect(tick).toMatch(/tick_too_soon/);
   });
 });

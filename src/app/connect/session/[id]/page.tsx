@@ -96,6 +96,8 @@ function formatDuration(secs: number): string {
 }
 
 const DISCLAIMER = "Peer wellness support only — not a substitute for professional mental health care.";
+const TICK_EVERY_MS = 60_000;
+const TICK_RETRY_MS = 10_000;
 
 // All 22 languages Imotara supports (see src/content/help/languages-and-voice.md) —
 // this list previously had only 16, silently missing Odia, Russian, Chinese,
@@ -171,7 +173,7 @@ export default function SessionChatPage() {
   const reviewAutoOpenedRef              = useRef(false);
 
   const bottomRef     = useRef<HTMLDivElement>(null);
-  const tickRef       = useRef<ReturnType<typeof setInterval> | null>(null);
+  const tickRef       = useRef<ReturnType<typeof setTimeout> | null>(null);
   const countdownRef  = useRef<ReturnType<typeof setInterval> | null>(null);
   const clockRef      = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -477,9 +479,16 @@ export default function SessionChatPage() {
   }, [remaining, callStep]);
 
   // ── 60-second billing tick ─────────────────────────────────────────────────
+  // A tick that fails (network blip) is retried after 10 s instead of waiting a
+  // whole minute: while ticks are missing the call is held ("Reconnecting…"), so
+  // a 60 s wait kept both people out of the call ~45 s longer (22 Dec E2E).
+  // Safe for billing: every tick is one minute and the server refuses ticks
+  // under 55 s apart (tick_too_soon).
   function startTick() {
     if (tickRef.current) return;
-    tickRef.current = setInterval(async () => {
+    const schedule = (ms: number) => { tickRef.current = setTimeout(() => { void sendTick(); }, ms); };
+    async function sendTick() {
+      let nextMs = TICK_RETRY_MS;
       try {
         const res = await fetch(`/api/connect/sessions/${sessionId}/tick`, {
           method: "POST",
@@ -493,16 +502,23 @@ export default function SessionChatPage() {
         }
         if (d.ok) {
           setRemaining(Math.max(0, d.remaining_minutes));
-          if (d.status === "completed") { stopTick(); setSession((p) => p ? { ...p, status: "completed" } : p); }
+          if (d.status === "completed") { stopTick(); setSession((p) => p ? { ...p, status: "completed" } : p); return; }
+          nextMs = TICK_EVERY_MS;
+        } else if (d?.ok === false && d?.status && d.status !== "active") {
+          // Session no longer active (ended elsewhere) — stop ticking.
+          stopTick();
+          return;
         }
       } catch {
-        // network hiccup — keep ticking
+        // network hiccup — try again soon
       }
-    }, 60_000);
+      if (tickRef.current !== null) schedule(nextMs);
+    }
+    schedule(TICK_EVERY_MS);
   }
 
   function stopTick() {
-    if (tickRef.current) { clearInterval(tickRef.current); tickRef.current = null; }
+    if (tickRef.current) { clearTimeout(tickRef.current); tickRef.current = null; }
   }
 
   // Called when the in-session RechargeModal completes successfully. The session

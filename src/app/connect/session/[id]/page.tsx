@@ -189,6 +189,23 @@ export default function SessionChatPage() {
       });
   }, []);
 
+  // #281: a call needs this page's OWN security headers (camera + the calling
+  // service; next.config.ts). 🔴 A browser keeps the headers of the page the
+  // visit STARTED on, so arriving here by moving inside the site (list →
+  // booking → session) left the camera and the calling service blocked —
+  // found in the 22 Dec 2026 end-to-end test. Reload once, on arrival, before
+  // anyone presses Join (the Join press must stay the person's own action).
+  // After the reload the page was loaded at this address, so it never repeats.
+  const callMode = session?.mode;
+  useEffect(() => {
+    if (!isCallMode(callMode)) return;
+    try {
+      const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+      const loadedAt = nav ? new URL(nav.name).pathname : null;
+      if (loadedAt && loadedAt !== window.location.pathname) window.location.reload();
+    } catch { /* no navigation timing: leave the page as it is */ }
+  }, [callMode]);
+
   // Redirect unauthenticated users to Connect
   useEffect(() => {
     if (authLoaded && !myUserId) router.replace("/connect");

@@ -45,3 +45,13 @@ describe("call page headers", async () => {
     for (const p of [session, "/"]) expect(pick(list, p, "Content-Security-Policy")).not.toContain("events.data.microsoft.com");
   });
 });
+
+describe("arriving by moving inside the site", () => {
+  it("a call session page reloads once to get its own headers, before Join", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync("src/app/connect/session/[id]/page.tsx", "utf8");
+    expect(src).toContain('performance.getEntriesByType("navigation")');
+    expect(src).toMatch(/loadedAt && loadedAt !== window\.location\.pathname\) window\.location\.reload\(\)/);
+    expect(src).toMatch(/if \(!isCallMode\(callMode\)\) return;/); // chat sessions never reload
+  });
+});

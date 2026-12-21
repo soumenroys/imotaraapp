@@ -53,12 +53,12 @@ describe("🔴 U7 — a lost translation race is no longer silent", () => {
     expect(s).toMatch(/setTimeout\(\(\) => res\(null\), 4000\)/);
   });
 
-  it("⚠️ the premise holds: translateText really can take ~40s", () => {
-    // Four providers, 10s each. If this stops being true the 4s number
-    // deserves revisiting — but it is the CHAIN that makes the race unfair.
+  it("⚠️ the premise changed 21 Dec 2026: one engine, ≤ 3 calls of 10 s — the 4 s race still guards it", () => {
+    // Was four providers (~40 s). Now: romanized prompt (optional) + general prompt
+    // with one retry. Measured p95 2.0 s, max 3.2 s — the 4 s window still matters.
     const lib = raw(LIB);
     const tenSecondTimers = [...lib.matchAll(/setTimeout\(\(\) => ctrl\.abort\(\), 10_000\)/g)];
-    expect(tenSecondTimers.length).toBeGreaterThanOrEqual(4);
+    expect(tenSecondTimers.length).toBe(2);
   });
 });
 

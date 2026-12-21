@@ -1038,7 +1038,7 @@ export default function UpgradePage() {
 
             {/* Footer note */}
             <p className="mt-10 text-center text-xs text-zinc-600">
-                UPI, cards, netbanking, and international cards accepted. Processed securely by Razorpay. All prices in INR (approximate USD shown for reference).
+                UPI, cards, netbanking, and international cards accepted. Processed securely. All prices in INR (approximate USD shown for reference).
             </p>
         </main>
     );

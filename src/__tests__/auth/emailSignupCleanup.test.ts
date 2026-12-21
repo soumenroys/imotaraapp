@@ -45,10 +45,11 @@ describe("the database checks", () => {
 });
 
 describe("the words people read", () => {
-  it("privacy: account mail comes from our own mailbox (Hostinger); Resend only sends opted-in updates", () => {
+  it("privacy: account mail comes from our own mailbox; the delivery provider only sends opted-in updates (no company names, owner 21 Dec)", () => {
     const p = readFileSync("src/app/privacy/page.tsx", "utf8");
-    expect(p).toMatch(/sent from our own imotara\.com mailbox, hosted by\{" "\}\s*<strong>Hostinger<\/strong>/);
-    expect(p).not.toMatch(/Resend[^.]*delivers the email we\s+send you — account messages/);
+    expect(p).toMatch(/sent from our own imotara\.com mailbox, hosted by our\s+email hosting provider/);
+    expect(p).toMatch(/only if you asked for them,\s+are delivered by an email delivery provider/);
+    expect(p).not.toMatch(/delivers the email we\s+send you — account messages/);
     expect(p).not.toMatch(/in the\s+future \(where available\), we may collect an email/);
   });
   it("help: no 'magic link' left — codes and passwords", () => {

@@ -1074,13 +1074,13 @@ export default function RegisterConsultantPage() {
               <p className="mb-3 text-xs text-zinc-500 leading-relaxed">
                 Imotara pays out earnings every Monday for the prior week&apos;s completed sessions.
                 Minimum threshold: ₹500 / $10. Imotara keeps a platform fee from each session.
-                Payouts are processed via <strong className="text-zinc-300">Razorpay Payouts</strong> (India) and
-                <strong className="text-zinc-300"> PayPal Business</strong> (international).
+                Payouts go by <strong className="text-zinc-300">UPI or bank transfer</strong> (India) and
+                <strong className="text-zinc-300"> PayPal</strong> or wire transfer (international).
               </p>
 
               <div className="mb-3 grid grid-cols-2 gap-1.5">
                 {([
-                  { key:"upi",     label:"🇮🇳 UPI / RazorpayX", sub:"For India" },
+                  { key:"upi",     label:"🇮🇳 UPI",            sub:"For India" },
                   { key:"paypal",  label:"🌐 PayPal",            sub:"International" },
                   { key:"bank_in", label:"🏦 Bank — NEFT/IMPS",  sub:"India" },
                   { key:"bank_int",label:"🏦 Wire / SWIFT",      sub:"International" },
@@ -1099,7 +1099,7 @@ export default function RegisterConsultantPage() {
                   <label className="mb-1.5 block text-xs font-medium uppercase tracking-widest text-zinc-500">UPI ID *</label>
                   <input value={upiId} onChange={e => setUpiId(e.target.value)} placeholder="yourname@upi or yourname@okaxis"
                     className="w-full rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 outline-none focus:border-violet-500" />
-                  <p className="mt-1.5 text-[11px] text-zinc-600">Payments via Razorpay Payouts. Ensure your UPI ID is active and linked to a valid bank account.</p>
+                  <p className="mt-1.5 text-[11px] text-zinc-600">Ensure your UPI ID is active and linked to a valid bank account.</p>
                 </div>
               )}
 

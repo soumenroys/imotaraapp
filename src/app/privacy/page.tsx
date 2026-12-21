@@ -186,7 +186,7 @@ export default function PrivacyPage() {
                   website&apos;s message box uses your browser&apos;s own built-in speech
                   recognition, which may send the audio to your browser vendor under their
                   privacy policy rather than ours. When Imotara reads a reply aloud, the
-                  text of that reply is sent to <strong>Microsoft Azure Speech</strong> to be
+                  text of that reply is sent to a speech service provider to be
                   turned into audio. The microphone is never opened unless you ask for it, and
                   you can use Imotara entirely by typing.
                 </p>
@@ -242,7 +242,7 @@ export default function PrivacyPage() {
             </h2>
             <p className="mt-3 text-sm leading-7 text-zinc-300">
               On both web and mobile, your chat history, emotion logs and preferences are saved
-              in your Imotara account on secure servers (Supabase, in Seoul, South Korea). This
+              in your Imotara account on secure servers (in Seoul, South Korea). This
               applies to every account, including the anonymous account created when you start
               without signing in. A copy is also kept on your device so it opens quickly.
             </p>
@@ -442,7 +442,11 @@ export default function PrivacyPage() {
             </p>
 
             {/* ⚠️ THIS LIST IS THE DISCLOSURE. Every third party that receives
-                personal data belongs here, by name.
+                personal data belongs here — by CATEGORY (🔴 OWNER 21 Dec 2026: no
+                outside company's name where a user reads it unless a law or store
+                rule requires it; privacy law asks for recipients OR categories).
+                Named on purpose: Google Analytics (its terms require it), Apple and
+                Google Play (the stores themselves), the sign-in buttons the person picks.
                 🔴 It was wrong once: it named OpenAI, Supabase and Resend and
                 stopped there, while the code was also sending message text to
                 Google, reply text to Microsoft, payment details to Razorpay and
@@ -455,22 +459,22 @@ export default function PrivacyPage() {
                 with this page. */}
             <ul className="mt-3 list-disc space-y-2 pl-6 text-sm text-zinc-300">
               <li>
-                <strong>Cloud database &amp; sync</strong>: <strong>Supabase</strong> stores your account data and conversation history (in Seoul, South Korea) with per-user access controls.
+                <strong>Cloud database &amp; sync</strong>: a cloud database provider stores your account data and conversation history (in Seoul, South Korea) with per-user access controls.
               </li>
               <li>
-                <strong>Hosting</strong>: <strong>Vercel</strong> runs this website and the APIs behind the apps.
+                <strong>Hosting</strong>: a cloud hosting provider runs this website and the services behind the apps.
               </li>
               <li>
                 <strong>Response generation</strong>: a service provider based in the USA (with a second provider as a backup) processes the text of your message to generate a reply. This is the default; replies made on your phone (chosen in Settings) do not use it. Only your message text is sent — no account info, name, or device data is attached.
               </li>
               <li>
-                <strong>Voice</strong>: a speech-to-text service provider based in India transcribes recordings in the 11 Indian languages, and one based in the USA transcribes other languages (or steps in when the first cannot answer), for recordings you choose to make in the app or in a voice conversation on the website. <strong>Microsoft Azure Speech</strong> turns replies into audio when you ask Imotara to read them aloud. Recordings are not kept once the text comes back.
+                <strong>Voice</strong>: a speech-to-text service provider based in India transcribes recordings in the 11 Indian languages, and one based in the USA transcribes other languages (or steps in when the first cannot answer), for recordings you choose to make in the app or in a voice conversation on the website. A speech service provider turns replies into audio when you ask Imotara to read them aloud. Recordings are not kept once the text comes back.
               </li>
               <li>
-                <strong>Translation in Connect</strong>: if you turn on automatic translation, the message being translated is sent to <strong>Google Cloud Translation</strong>, or to a backup translation provider or <strong>MyMemory (Translated srl)</strong> when that service does not return a usable result.
+                <strong>Translation in Connect</strong>: if you turn on automatic translation, the message being translated is sent to the same service providers that generate replies (above), only to be translated.
               </li>
               <li>
-                <strong>Payments</strong>: <strong>Razorpay</strong> handles card and UPI payments for licences and donations, and receives the billing details you enter. We never see or store your full card number.
+                <strong>Payments</strong>: a payment provider based in India handles card and UPI payments for licences and donations, and receives the billing details you enter. We never see or store your full card number.
               </li>
               <li>
                 <strong>Purchases in the apps</strong>: <strong>Apple</strong> and <strong>Google Play</strong> confirm to us that a purchase you made in their stores is genuine.
@@ -478,13 +482,13 @@ export default function PrivacyPage() {
               <li>
                 {/* #134 (12 Nov 2026): this said Resend sent account mail — it never did. */}
                 <strong>Email</strong>: messages about your account — sign-in codes, password resets,
-                invitations and receipts — are sent from our own imotara.com mailbox, hosted by{" "}
-                <strong>Hostinger</strong>. Occasional updates about Imotara, only if you asked for them,
-                are delivered by <strong>Resend (resend.com)</strong>. In both cases only your email
+                invitations and receipts — are sent from our own imotara.com mailbox, hosted by our
+                email hosting provider. Occasional updates about Imotara, only if you asked for them,
+                are delivered by an email delivery provider. In both cases only your email
                 address and the message itself are shared.
               </li>
               <li>
-                <strong>Notifications</strong>: <strong>Expo</strong> delivers push notifications to your phone if you use Connect and allow them.
+                <strong>Notifications</strong>: a push notification service delivers notifications to your phone if you use Connect and allow them.
               </li>
             </ul>
 
@@ -508,7 +512,7 @@ export default function PrivacyPage() {
               consistent with the law that covers you.
             </p>
             <p className="mt-3 text-sm leading-7 text-zinc-300">
-              Spoken replies are sent to whichever Azure Speech region is closest to you —
+              Spoken replies are sent to whichever of our speech provider&apos;s regions is closest to you —
               India, the European Union, the United States or the Asia-Pacific region — so
               that audio travels the shortest distance it can.
             </p>

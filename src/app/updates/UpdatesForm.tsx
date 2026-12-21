@@ -111,7 +111,7 @@ export default function UpdatesForm() {
         <span className="text-xs leading-relaxed text-zinc-400">
           Imotara may email me about the app, new features and occasional offers.
           I can unsubscribe at any time using the link in any email. My address is
-          stored by Imotara and processed by Resend, our email provider — it is
+          stored by Imotara and processed by our email delivery provider — it is
           never sold or shared with anyone else.
         </span>
       </label>

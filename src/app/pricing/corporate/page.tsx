@@ -237,7 +237,7 @@ export default function CorporatePricingPage() {
               : `Pay ${formatINR(totalINR)}/yr — Get started →`}
         </button>
         <p className="text-center text-xs text-zinc-600">
-          Secure payment via Razorpay · UPI, cards & netbanking accepted ·{" "}
+          Secure payment · UPI, cards & netbanking accepted ·{" "}
           <Link href="/org/new" className="underline hover:text-zinc-400">Or apply via the form</Link>
         </p>
       </div>

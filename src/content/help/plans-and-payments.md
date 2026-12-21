@@ -22,11 +22,11 @@ Imotara Plus adds unlimited cloud replies, unlimited history and the deeper insi
 
 EDU and Enterprise are **self-serve**: choose your organisation type and number of seats and pay by card or UPI, billed annually per seat. NGOs pay **₹799/seat/year** (60% off) and educational institutions **₹999/seat/year** (50% off). Family is set up as an organization account — see our Organizations article, or write to **info@imotara.com** and we'll help you get started.
 
-## Buying a plan on the web (Razorpay)
+## Buying a plan on the web
 
 1. Go to **imotara.com/upgrade** (or **Settings → Your plan → View plans & upgrade →**).
 2. Pick **Imotara Plus** and press **Subscribe**.
-3. Complete payment in the **Razorpay** checkout window (cards, UPI, and more).
+3. Complete payment in the secure checkout window (cards, UPI, and more).
 4. Your plan activates right after the payment verifies. It can take a few seconds — if it doesn't show immediately, press **Refresh** on the **Your plan** card.
 
 ## Buying a plan on Android
@@ -58,7 +58,7 @@ Token packs are a friendly one-time top-up for free users: **one credit = one ex
 | Value | ₹199 | 600 |
 | Best value | ₹499 | 1,800 |
 
-- **On web:** buy them on **imotara.com/upgrade** under top-ups (paid via Razorpay).
+- **On web:** buy them on **imotara.com/upgrade** under top-ups (paid in the secure checkout).
 - **On mobile:** the upgrade sheet has a **Top up with message credits** section (purchased through the app store).
 
 Credits are used automatically: once you pass 20 cloud replies in a day, one credit is spent per extra reply. When credits run out, Imotara switches to on-device replies as usual.
@@ -67,7 +67,7 @@ Credits are used automatically: once you pass 20 cloud replies in a day, one cre
 
 How you cancel depends on where you subscribed:
 
-- **Web (Razorpay):** **Settings → Your plan → Cancel subscription → Confirm cancel**. You keep full access until the end of the billing period you already paid for, then your account returns to Free.
+- **Web:** **Settings → Your plan → Cancel subscription → Confirm cancel**. You keep full access until the end of the billing period you already paid for, then your account returns to Free.
 - **iOS:** **Settings → Your plan → Manage subscription → Manage in App Store →**, then cancel in your Apple subscription settings. Apple subscriptions can **only** be cancelled through Apple — Imotara cannot cancel them for you.
 - **Android:** **Settings → Your plan → Manage subscription → Manage in Google Play →**, then cancel in your Play Store subscription settings. Same story — Google subscriptions can only be cancelled in Google Play.
 
@@ -77,7 +77,7 @@ In every case, you keep access until the end of the period you paid for. Nothing
 
 Imotara exists so emotional support isn't gated behind affordability. If you'd like to support that mission:
 
-1. **On web:** **Settings → Support Imotara (Donate)** — tap a preset amount and complete the Razorpay checkout. Your receipt appears under **Your Donations** (press **Refresh** to reload). The **imotara.com/donate** page offers the same presets. The amounts follow the country you are in (shown and charged in rupees), and the button always shows the amount the checkout will charge.
+1. **On web:** **Settings → Support Imotara (Donate)** — tap a preset amount and complete the checkout. Your receipt appears under **Your Donations** (press **Refresh** to reload). The **imotara.com/donate** page offers the same presets. The amounts follow the country you are in (shown and charged in rupees), and the button always shows the amount the checkout will charge.
 2. **On iOS:** tips go through Apple's tip jar — tap a tip amount ("Processed securely by Apple").
 
 Donations are separate from subscriptions — they don't change your plan, they just keep the lights warm. Thank you.
@@ -89,9 +89,9 @@ Don't worry — payments are verified independently on our side, so a hiccup in 
 1. **Wait a few seconds and refresh.** Activation usually lands within moments. On web, press **Refresh** on the **Your plan** card; on mobile, close and reopen the upgrade sheet.
 2. **On mobile, use Restore.** iOS: **Restore previous purchases**. Android: **Restore previous plan**. This re-checks your purchase and applies it.
 3. **UPI payments** can take an extra minute to confirm — give it a moment before retrying, so you don't pay twice.
-4. **Still nothing after a few minutes?** Email **info@imotara.com** with your payment reference (the payment ID from Razorpay, or your Apple/Google order number) and which plan or pack you bought. We'll verify it and set your account right — and if you were ever charged twice for the same thing, we'll make sure one is refunded on the same payment method you used.
+4. **Still nothing after a few minutes?** Email **info@imotara.com** with your payment reference (the payment ID on your payment receipt, or your Apple/Google order number) and which plan or pack you bought. We'll verify it and set your account right — and if you were ever charged twice for the same thing, we'll make sure one is refunded on the same payment method you used.
 
 ### Refunds, briefly
-- **Web (Razorpay):** contact us at **info@imotara.com** with your payment reference.
+- **Web:** contact us at **info@imotara.com** with your payment reference.
 - **iOS:** Apple handles its own refunds — use Apple's "Report a Problem" flow.
 - **Android:** request through Google Play, or write to us and we'll help.

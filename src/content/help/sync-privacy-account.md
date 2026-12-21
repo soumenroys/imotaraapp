@@ -113,7 +113,7 @@ If the link does not work — some email programs break long links across two li
 Unsubscribing from updates does **not** close your account or stop essential messages.
 
 ### What we store, and who sends it
-For updates we store your address, how we came to have it, and when. Where you signed up through the form, we also keep the time and the connection it came from — that is our evidence that you actually consented, and it exists to protect you as much as us. Our email provider, **Resend**, delivers the message on our behalf. Your address is never sold, rented or shared with anyone else.
+For updates we store your address, how we came to have it, and when. Where you signed up through the form, we also keep the time and the connection it came from — that is our evidence that you actually consented, and it exists to protect you as much as us. Our email delivery provider sends the message on our behalf. Your address is never sold, rented or shared with anyone else.
 
 If you gave us your name, an email may greet you by it. If we do not have your name, it simply says something neutral instead.
 

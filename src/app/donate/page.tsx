@@ -198,7 +198,7 @@ export default function DonatePage() {
                 )}
 
                 <p className="mt-6 text-[11px] text-zinc-500">
-                    Payment is processed securely via Razorpay. Final confirmation is recorded
+                    Payment is processed securely. Final confirmation is recorded
                     after payment via secure webhook.
                 </p>
             </div>

@@ -68,7 +68,7 @@ export default function RefundsPage() {
             <tbody className="text-zinc-300">
               <tr className="border-b border-white/5">
                 <td className="py-3 pr-4">imotara.com (web)</td>
-                <td className="py-3 pr-4">{BUSINESS.legalName}, via Razorpay</td>
+                <td className="py-3 pr-4">{BUSINESS.legalName}, through our payment provider</td>
                 <td className="py-3 font-medium text-emerald-200">We do &mdash; write to us</td>
               </tr>
               <tr className="border-b border-white/5">

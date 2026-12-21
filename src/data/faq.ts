@@ -65,6 +65,14 @@ export const FAQ: FaqItem[] = [
         a: "No. Imotara is not therapy, not a therapist, and not a crisis service, and it cannot replace a qualified person who knows you. It is somewhere to think out loud on an ordinary difficult day. If something is serious, please talk to a professional — and Imotara will say so rather than hold on to you.",
     },
     {
+        // #302 (owner 21 Dec 2026): the question people put to assistants. First sentence = the
+        // owner-approved #214 welcome line; honest that replies are still made by software.
+        id: "how-is-imotara-different",
+        section: "What Imotara is",
+        q: "How is Imotara different from a general chatbot?",
+        a: "Imotara is not a general chatbot: it is made for how you feel — it notices emotions, puts your safety first, and talks with you in your language. If you say you are in danger, it shows help numbers for your country before anything else. You can talk in any of 22 languages by typing or by voice, give your companion a name and a way of talking, and see how your mood changes over time through short check-ins. Its replies are still made by software, and it is not therapy.",
+    },
+    {
         id: "is-imotara-free",
         section: "What Imotara is",
         q: "Is Imotara free to use?",

@@ -50,6 +50,8 @@
 //     in that language's own digits
 //   · the crisis answer names a real service and says Imotara is not one
 
+import { DIFFERENT } from "@/lib/imotara/imotaraDifferentStrings";
+
 export type LangFaqItem = {
     /** ⛔ Shared across every language. A missing id fails the test. */
     id: LangFaqTopic;
@@ -61,6 +63,7 @@ export type LangFaqItem = {
 
 export type LangFaqTopic =
     | "is-therapy"
+    | "how-different"
     | "talk-in-my-language"
     | "can-anyone-read-it"
     | "is-it-free"
@@ -71,6 +74,7 @@ export type LangFaqTopic =
 
 export const LANG_FAQ_TOPICS: readonly LangFaqTopic[] = [
     "is-therapy",
+    "how-different",
     "talk-in-my-language",
     "can-anyone-read-it",
     "is-it-free",
@@ -958,6 +962,39 @@ export const LANG_FAQ: Record<string, LangFaq> = {
         ],
     },
 };
+
+// ── #302 (owner 21 Dec 2026): "How is Imotara different from an ordinary chatbot?" ──
+// The question people put to assistants. ⛔ The ANSWER is not written here: it is the owner-approved
+// #214 welcome-screen line (imotaraDifferentStrings.ts, same register as this page), so the two can
+// never drift. Never names another product, never the word "AI".
+const HOW_DIFFERENT_Q: Record<string, string> = {
+    hi: "इमोतारा किसी आम चैटबॉट से अलग कैसे है?",
+    bn: "ইমোতারা সাধারণ চ্যাটবট থেকে কীভাবে আলাদা?",
+    ta: "இமோதாரா ஒரு சாதாரண சாட்பாட்டிலிருந்து எப்படி வேறுபடுகிறது?",
+    mr: "इमोतारा सामान्य चॅटबॉटपेक्षा वेगळा कसा आहे?",
+    te: "ఇమోతారా సాధారణ చాట్‌బాట్ కంటే ఎలా భిన్నమైనది?",
+    gu: "ઇમોતારા સામાન્ય ચેટબોટથી કેવી રીતે અલગ છે?",
+    kn: "ಇಮೋತಾರಾ ಸಾಮಾನ್ಯ ಚಾಟ್‌ಬಾಟ್‌ಗಿಂತ ಹೇಗೆ ಭಿನ್ನ?",
+    ml: "ഇമോതാര ഒരു സാധാരണ ചാറ്റ്ബോട്ടിൽ നിന്ന് എങ്ങനെ വ്യത്യസ്തമാണ്?",
+    pa: "ਇਮੋਤਾਰਾ ਆਮ ਚੈਟਬੋਟ ਤੋਂ ਕਿਵੇਂ ਵੱਖਰਾ ਹੈ?",
+    or: "ଇମୋତାରା ସାଧାରଣ ଚାଟବଟ୍‌ଠାରୁ କିପରି ଅଲଗା?",
+    ur: "اموتارا عام چیٹ بوٹ سے کیسے مختلف ہے؟",
+    de: "Was unterscheidet Imotara von einem gewöhnlichen Chatbot?",
+    fr: "En quoi Imotara est-il différent d'un chatbot ordinaire ?",
+    es: "¿En qué se diferencia Imotara de un chatbot cualquiera?",
+    pt: "Em que o Imotara é diferente de um chatbot comum?",
+    id: "Apa yang membuat Imotara berbeda dari chatbot biasa?",
+    ru: "Чем Imotara отличается от обычного чат-бота?",
+    ja: "イモタラはふつうのチャットボットと何がちがいますか？",
+    zh: "Imotara 和普通聊天机器人有什么不同？",
+    ar: "بماذا تختلف إيموتارا عن روبوت الدردشة العادي؟",
+    he: "במה אימוטרה שונה מצ׳אטבוט כללי?",
+};
+for (const [code, faq] of Object.entries(LANG_FAQ)) {
+    const a = DIFFERENT[code]?.welcome;
+    const q = HOW_DIFFERENT_Q[code];
+    if (a && q) faq.items.splice(1, 0, { id: "how-different", q, a });
+}
 
 /** ⚠️ Derived, never hand-kept — the sitemap and the route both read this. */
 export const LANG_FAQ_CODES: readonly string[] = Object.keys(LANG_FAQ);

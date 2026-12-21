@@ -32,6 +32,10 @@ It is designed for people worldwide, in 22 languages — including many that wel
 - Without a connection the app can still give simpler replies on the phone; full replies need the internet
 - Conversation search, bookmarks, and weekly emotion trends
 
+## How is Imotara different from a general chatbot?
+
+A general chatbot answers questions; Imotara is made for how a person feels. It notices emotions, not just words. If someone says they are in danger, it shows help numbers for their country first. It talks in any of 22 languages, by typing or by voice. A person can give their companion a name and a way of talking, and every reply follows it. It asks gentle questions rather than giving lectures, and short mood check-ins show how someone's mood changes over time. Its replies are still made by software, and it is not therapy.
+
 ## Languages
 
 22 in total: English, Hindi, Bengali, Marathi, Tamil, Telugu, Gujarati, Punjabi, Kannada, Malayalam, Odia, Urdu, Arabic, Hebrew, Russian, Chinese, Japanese, Spanish, French, German, Portuguese and Indonesian.

@@ -74,14 +74,33 @@ export async function createIdentity(env: AcsEnv): Promise<string | null> {
 }
 
 /** Let this identity into the room (both sides may speak and show video). */
+/**
+ * 🔴 22 Dec 2026 E2E: when both people press Join at the same moment, the
+ * service refuses one of the two room updates ("The room has been modified
+ * since the last request", 409/412). That person's call failed — on a rejoin
+ * after a billing pause the user was never let back in while billing ran.
+ * A refused-because-concurrent update is simply tried again.
+ */
+export const ADD_TO_ROOM_TRIES = 5;
+export function isConcurrentRoomEdit(e: unknown): boolean {
+  const s = status(e);
+  return s === 409 || s === 412 || /modified since the last request/i.test(msg(e));
+}
 export async function addToRoom(env: AcsEnv, roomId: string, userId: string): Promise<boolean> {
-  try {
-    await rooms(env).addOrUpdateParticipants(roomId, [{ id: { communicationUserId: userId }, role: "Presenter" }]);
-    return true;
-  } catch (e) {
-    console.error("[acs] add participant failed:", msg(e));
-    return false;
+  for (let attempt = 1; attempt <= ADD_TO_ROOM_TRIES; attempt++) {
+    try {
+      await rooms(env).addOrUpdateParticipants(roomId, [{ id: { communicationUserId: userId }, role: "Presenter" }]);
+      return true;
+    } catch (e) {
+      if (attempt < ADD_TO_ROOM_TRIES && isConcurrentRoomEdit(e)) {
+        await new Promise((r) => setTimeout(r, 150 + Math.random() * 350 * attempt));
+        continue;
+      }
+      console.error("[acs] add participant failed:", msg(e), `(attempt ${attempt})`);
+      return false;
+    }
   }
+  return false;
 }
 
 /** Take identities out of the room — they can no longer join it. */

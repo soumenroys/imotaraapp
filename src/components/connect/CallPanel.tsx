@@ -33,6 +33,9 @@ interface Props {
   speechLang?: string | null;
 }
 
+/** Passing server errors retried quietly (10 s apart) before an error is shown. */
+const MAX_QUIET_SERVER_RETRIES = 3;
+
 /** Clips shorter than this are a click or a cough, not speech. */
 const MIN_TURN_MS = 400;
 
@@ -77,6 +80,10 @@ export default function CallPanel({ sessionId, mode, otherLabel, notesOn = false
   // The retry timer calls the latest start() through this ref (a callback
   // cannot name itself before it is declared).
   const startRef = useRef<(() => Promise<void>) | null>(null);
+  // A passing server error (5xx) is retried quietly a few times before the
+  // person sees an error — 22 Dec E2E: one refused rejoin left the user out
+  // of the call for good while billing ran.
+  const serverErrorsRef = useRef(0);
 
   const listen = (target: Emitter, event: string, l: Listener) => {
     target.on(event, l);
@@ -120,11 +127,17 @@ export default function CallPanel({ sessionId, mode, otherLabel, notesOn = false
       if (status !== 200 || !d.token || !d.roomId) {
         // Billing has not ticked yet (first tick ~60 s) — try again shortly.
         if (d.reconnecting) { retrySoon(); return; }
+        if (status >= 500 && serverErrorsRef.current < MAX_QUIET_SERVER_RETRIES) {
+          serverErrorsRef.current += 1;
+          retrySoon();
+          return;
+        }
         setError(typeof d.error === "string" ? d.error : "The call could not be started. Please try again.");
         setPhase("error");
         return;
       }
 
+      serverErrorsRef.current = 0;
       const [calling, common] = await Promise.all([
         import("@azure/communication-calling"),
         import("@azure/communication-common"),

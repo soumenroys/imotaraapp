@@ -25,3 +25,17 @@ describe("purchase receipt + tax invoice", () => {
     expect(r("src/lib/connect/mailer.ts")).toMatch(/Minutes bought: {3}\$\{boughtStr\}/);
   });
 });
+
+describe("two people joining at once (22 Dec E2E: 'room has been modified')", () => {
+  it("the room update is retried when the service refuses a concurrent edit", async () => {
+    const { isConcurrentRoomEdit, ADD_TO_ROOM_TRIES } = await import("@/lib/connect/acs");
+    expect(isConcurrentRoomEdit(Object.assign(new Error("The room has been modified since the last request."), { statusCode: 412 }))).toBe(true);
+    expect(isConcurrentRoomEdit(Object.assign(new Error("x"), { statusCode: 409 }))).toBe(true);
+    expect(isConcurrentRoomEdit(Object.assign(new Error("Forbidden"), { statusCode: 403 }))).toBe(false);
+    expect(ADD_TO_ROOM_TRIES).toBeGreaterThanOrEqual(3);
+  });
+  it("the call screen keeps trying after a passing server error instead of giving up", () => {
+    const panel = r("src/components/connect/CallPanel.tsx");
+    expect(panel).toMatch(/status >= 500 && serverErrorsRef\.current < MAX_QUIET_SERVER_RETRIES/);
+  });
+});

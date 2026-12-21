@@ -7,6 +7,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
+import { endCallRoomForSession } from "@/lib/connect/callRoom";
 import { getConnectUser } from "@/lib/connect/auth";
 import { creditConsultantDurably } from "@/lib/connect/creditConsultant";
 import { splitForSession, getSessionPriceTerms } from "@/lib/connect/money";
@@ -72,6 +73,7 @@ export async function GET(req: NextRequest) {
           .select("id, minutes_used, translated_minutes, credit_minutes_used");
 
         if (!wonRows || wonRows.length === 0) continue; // another process already handled it
+        await endCallRoomForSession(supabase, stale.id, true); // #281
 
         // Use the locked minutes_used from RETURNING, not the pre-read stale value.
         const freshMinutes = Number(wonRows[0].minutes_used ?? stale.minutes_used);

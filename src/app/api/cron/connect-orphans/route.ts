@@ -24,6 +24,8 @@ export const maxDuration = 60;
 
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
+import { endCallRoomForSession } from "@/lib/connect/callRoom";
+import { BILLING_FRESH_MS } from "@/lib/connect/billingFresh";
 import { creditConsultantDurably } from "@/lib/connect/creditConsultant";
 import { splitForSession, getSessionPriceTerms } from "@/lib/connect/money";
 import { markCronFired } from "@/lib/cron/heartbeat";
@@ -101,6 +103,7 @@ export async function GET(req: NextRequest) {
 
     // Skip if another process (tick, consultant/sessions cleanup) already completed this session
     if (updateError || !wonRows || wonRows.length === 0) continue;
+    await endCallRoomForSession(supabase, session.id, true); // #281
 
     // Use the locked minutes_used from RETURNING, not the pre-read stale value.
     const freshMinutes = Number(wonRows[0].minutes_used ?? session.minutes_used);
@@ -266,5 +269,32 @@ export async function GET(req: NextRequest) {
     `[connect-orphans] auto-completed ${completed} orphan session(s), ` +
       `cancelled ${cancelled} unanswered request(s)`,
   );
-  return NextResponse.json({ ok: true, completed, cancelled });
+  // ── 3. #281: a live call whose billing stopped ───────────────────────────
+  // The user's screen bills every 60 s. If it stops (closed tab, or a client
+  // that never ticks) the call itself must not run on unbilled. Ending the
+  // room (not locked) drops both people; the user's screen can rejoin once it
+  // ticks again — call-token refuses until then. Job 1 still completes the
+  // session after 15 min. Reads degrade to nothing if v46 has not run.
+  let callsEnded = 0;
+  {
+    const cutoff = new Date(Date.now() - BILLING_FRESH_MS).toISOString();
+    const { data: calls, error: callsErr } = await supabase
+      .from("connect_sessions")
+      .select("id, last_tick_at, started_at")
+      .eq("status", "active")
+      .in("mode", ["audio", "video"])
+      .not("hms_room_id", "is", null)
+      .limit(200);
+    if (!callsErr) {
+      for (const c of calls ?? []) {
+        const ref = (c.last_tick_at ?? c.started_at) as string | null;
+        if (ref && ref < cutoff) {
+          await endCallRoomForSession(supabase, c.id, false);
+          callsEnded++;
+        }
+      }
+    }
+  }
+
+  return NextResponse.json({ ok: true, completed, cancelled, callsEnded });
 }

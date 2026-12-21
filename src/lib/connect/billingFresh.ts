@@ -41,3 +41,15 @@ export async function sessionBillingFresh(
     .maybeSingle();
   return isBillingFresh({ nowMs: Date.now(), lastTickAt: null, clientFirstMessageAt: data?.created_at ?? null });
 }
+
+/**
+ * #281 calls: a join token is handed out only while billing is alive —
+ * a tick in the last 150 s, or no tick yet and the session started under
+ * 150 s ago (the first tick comes 60 s after the user's call screen opens).
+ */
+export function isCallBillingFresh(args: { nowMs: number; lastTickAt: string | null; startedAt: string | null }): boolean {
+  const { nowMs, lastTickAt, startedAt } = args;
+  if (lastTickAt) return nowMs - Date.parse(lastTickAt) <= BILLING_FRESH_MS;
+  if (!startedAt) return false;
+  return nowMs - Date.parse(startedAt) <= BILLING_FRESH_MS;
+}

@@ -15,6 +15,7 @@ import {
   sendPlatformRevenueEmail,
 } from "@/lib/connect/mailer";
 import { creditConsultantDurably } from "@/lib/connect/creditConsultant";
+import { endCallRoomForSession } from "@/lib/connect/callRoom";
 import { splitForSession, creditStepFor, getSessionPriceTerms, type MoneySplit } from "@/lib/connect/money";
 
 export async function POST(
@@ -136,6 +137,7 @@ export async function POST(
     }
 
     if (completedRows && completedRows.length > 0) {
+      after(() => endCallRoomForSession(supabase, sessionId, true)); // #281
       await creditConsultant(supabase, session.consultant_id, split.consultantCredited, sessionId);
       after(async () => { try { await sendCompletionEmails(supabase, {
         sessionId,
@@ -204,6 +206,7 @@ export async function POST(
     }
 
     if (completedRows && completedRows.length > 0) {
+      after(() => endCallRoomForSession(supabase, sessionId, true)); // #281
       await creditConsultant(supabase, session.consultant_id, split.consultantCredited, sessionId);
       after(async () => { try { await sendCompletionEmails(supabase, {
         sessionId,

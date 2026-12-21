@@ -6,7 +6,8 @@
 
 export const maxDuration = 30;
 
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
+import { endCallRoomForSession } from "@/lib/connect/callRoom";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
 import { splitForSession, getSessionPriceTerms } from "@/lib/connect/money";
@@ -295,6 +296,11 @@ export async function PATCH(
       { ok: false, error: `Session status has changed — cannot ${action}` },
       { status: 409 }
     );
+  }
+
+  // #281: a finished session's call ends for both people, and nobody can rejoin.
+  if (action === "complete" || action === "userEnd") {
+    after(() => endCallRoomForSession(supabase, id, true));
   }
 
   // Set consultant is_busy=true on accept, clear on complete/decline/cancel

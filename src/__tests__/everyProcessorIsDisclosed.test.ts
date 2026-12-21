@@ -299,6 +299,9 @@ const BENIGN_HOSTS = new Set([
     "www.googletagmanager.com", "www.google-analytics.com",
     // no personal data: public currency rates, webfont CSS
     "open.exchangerate-api.com", "fonts.googleapis.com",
+    // #297: our SAML TEST identity provider, named only so a visit that comes BACK from it is
+    // marked as ours (lib/analytics/internalVisitor.ts reads document.referrer). Nothing is sent.
+    "mocksaml.com", "www.mocksaml.com",
     // documentation placeholders and test fixtures
     "example.com", "yourwebsite.com", "yourorg.com", "test.supabase.co",
     "a.test", "b.test", "i.test", "x.test", "cdn.test", "example.test",

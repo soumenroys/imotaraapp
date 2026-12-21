@@ -11,12 +11,15 @@ import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { isUntrackedPath } from "@/lib/analytics/ga";
 import { noteVisit, reportVisit, tallyFunnel } from "@/lib/analytics/visitTallyClient";
+import { noteInternalDevice } from "@/lib/analytics/internalVisitor";
 
 export default function VisitTally() {
     const pathname = usePathname();
     const untracked = isUntrackedPath(pathname);
 
     useEffect(() => {
+        // #297: mark our own devices first (an /admin visit marks, so it runs before the untracked return).
+        noteInternalDevice();
         if (untracked) return;
         noteVisit();
         // #196: a visitor who came through a shared "Share Imotara" link (?from=share) — counted once a day, nothing else.

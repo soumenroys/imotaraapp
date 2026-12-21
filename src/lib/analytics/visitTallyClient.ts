@@ -12,6 +12,7 @@
 // so each visit is counted once at its final size.
 
 import { isAutomatedBrowser } from "@/lib/analytics/automatedVisitor";
+import { isInternalDevice } from "@/lib/analytics/internalVisitor";
 import {
     FUNNEL_STEPS,
     type FunnelStep,
@@ -53,6 +54,8 @@ function send(events: TallyEvent[]) {
     if (events.length === 0) return;
     // #76: robots are not visitors ⇒ lib/analytics/automatedVisitor.ts
     try { if (isAutomatedBrowser(typeof navigator === "undefined" ? null : navigator)) return; } catch { return; }
+    // #297: our own devices (admin, SAML tests, ?internal=1) are not visitors ⇒ lib/analytics/internalVisitor.ts
+    if (isInternalDevice()) return;
     const body = JSON.stringify({ events });
     try {
         if (navigator.sendBeacon?.(ENDPOINT, new Blob([body], { type: "application/json" }))) return;

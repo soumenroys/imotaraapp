@@ -15,6 +15,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { isAutomatedBrowser } from "@/lib/analytics/automatedVisitor";
 import { gaMeasurementId, isUntrackedPath } from "@/lib/analytics/ga";
+import { noteInternalDevice } from "@/lib/analytics/internalVisitor";
 
 declare global {
     interface Window {
@@ -84,7 +85,11 @@ export default function GoogleAnalytics() {
     // #76 (12 Nov 2026): robots never load gtag — 76 of 125 weekly "users" were Ashburn
     // robots. Decided after mount (navigator is browser-only); until then nothing loads.
     const [person, setPerson] = useState(false);
+    // #297 (21 Dec 2026): our own devices (admin, SAML tests, ?internal=1) are labelled
+    // traffic_type "internal" ⇒ GA's Internal Traffic data filter. Decided before gtag loads.
+    const [internal, setInternal] = useState(false);
     useEffect(() => {
+        try { setInternal(noteInternalDevice()); } catch { setInternal(false); }
         try { setPerson(!isAutomatedBrowser(navigator)); } catch { setPerson(false); }
     }, []);
     if (!measurementId) return null;
@@ -118,7 +123,7 @@ export default function GoogleAnalytics() {
                         anonymize_ip: true,
                         allow_google_signals: false,
                         allow_ad_personalization_signals: false,
-                        send_page_view: false
+                        send_page_view: false${internal ? ",\n                        traffic_type: 'internal'" : ""}
                     });
                 `}
             </Script>

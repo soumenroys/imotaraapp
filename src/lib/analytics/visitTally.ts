@@ -77,6 +77,8 @@ export const FUNNEL_STEPS = {
     // #184 (owner 5 Dec 2026): "Or remind me by email" — offered in the invite · said yes. Never the address.
     invite_email_offered: 45,
     invite_email_accepted: 46,
+    // 21 Dec 2026 (owner: fix the block list): the content guard refused a message — once per device per day. Never the words.
+    content_guard_refused: 47,
 } as const;
 export type FunnelStep = keyof typeof FUNNEL_STEPS;
 export type TallyKind = (typeof TALLY_KINDS)[number];

@@ -3135,6 +3135,7 @@ export default function ChatPage() {
     const lastUserText = msgsForAnalysis[msgsForAnalysis.length - 1]?.content ?? "";
     const contentGuardMode = typeof localStorage !== "undefined" ? (localStorage.getItem("imotara.content.guard.v1") ?? "standard") : "standard";
     if (contentGuardMode !== "relaxed" && detectAdultContent(lastUserText)) {
+      tallyFunnel("content_guard_refused");
       const profile = getImotaraProfile();
       const lang = profile?.user?.preferredLang ?? "en";
       const userAge = profile?.user?.ageRange ?? undefined;

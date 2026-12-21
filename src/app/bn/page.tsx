@@ -1,6 +1,8 @@
 // src/app/bn/page.tsx — Bengali multilingual landing page (server component, SSR)
 import type { Metadata } from "next";
 import Link from "next/link";
+import FirstMessageBox from "@/components/imotara/FirstMessageBox";
+import { HOME_BOX_COPY } from "@/lib/imotara/homeBoxCopy";
 import { WhyDifferentBlock } from "@/components/imotara/WhyDifferent";
 import { brandTitle } from "@/lib/seo/brandTitle";
 
@@ -87,6 +89,9 @@ export default function BengaliPage() {
               </span>
             </h1>
 
+            {/* #298 (owner 21 Dec 2026): the same message box as the English home page, in this page's language. */}
+            <FirstMessageBox from="home_bn" openers={false} mic startHere copy={HOME_BOX_COPY.bn} lang="bn" />
+
             <p className="mt-5 max-w-xl text-left text-base leading-7 text-zinc-300 sm:text-lg">
               Imotara নিঃশব্দে শোনে, কোমলভাবে মনে রাখে এবং তোমার আবেগের
               প্যাটার্ন তোমাকে ফিরিয়ে দেয় — কোনো বিচার ছাড়াই, তোমার
@@ -95,15 +100,6 @@ export default function BengaliPage() {
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
               <div className="flex flex-wrap items-center gap-3">
-                <Link
-                  href="/chat"
-                  className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-gradient-to-r from-indigo-500 via-sky-500 to-emerald-400 px-6 py-3 text-sm font-medium text-white shadow-lg shadow-sky-900/40 transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-indigo-400/70"
-                  aria-label="Imotara-র সাথে চ্যাট শুরু করো"
-                >
-                  <span>শুরু করো</span>
-                  <span className="text-xs opacity-80">/chat</span>
-                </Link>
-
                 <Link
                   href="/history"
                   className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-medium text-zinc-100 shadow-sm transition hover:bg-white/10"

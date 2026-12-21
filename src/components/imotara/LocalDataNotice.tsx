@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import { FIRST_MSG_SEEN_KEY } from "@/lib/imotara/homeJump";
 
 const STORAGE_KEY = "imotara.localNotice.v1";
 // "/chat": both banners are pinned to the bottom of the screen — exactly where
@@ -21,7 +22,11 @@ export default function LocalDataNotice() {
         if (SUPPRESS_PATHS.some((p) => pathname.startsWith(p))) { setVisible(false); return; }
         try {
             const val = window.localStorage.getItem(STORAGE_KEY);
-            if (val !== "dismissed") setVisible(true);
+            // #298 (21 Dec 2026): not before the first message. On a small phone this notice sat over the
+            // home page's Send / Speak buttons. The same facts are under the home box and in the privacy
+            // policy, and it was never shown in the chat itself, so waiting loses nothing.
+            const hasTalked = Boolean(window.localStorage.getItem(FIRST_MSG_SEEN_KEY));
+            if (val !== "dismissed" && hasTalked) setVisible(true);
         } catch {
             setVisible(true); // fail-open
         }

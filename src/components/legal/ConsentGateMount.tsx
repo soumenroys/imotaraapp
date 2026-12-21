@@ -34,6 +34,18 @@ function readStoredLang(): string | undefined {
     }
 }
 
+/**
+ * #298 (21 Dec 2026): the language of the page itself, for a first-time visitor who has not chosen one.
+ * Someone who opened the Bengali home page read Bengali and then met this screen in English.
+ * Only the language landing pages count; everything else keeps English until a language is chosen
+ * (owner decision: "Auto" stays English). Pure — tested.
+ */
+export const PAGE_LANG_PREFIXES = ["bn", "hi", "ta"] as const;
+export function pageLangOf(pathname: string | null | undefined): string | undefined {
+    const first = (pathname ?? "").split("/")[1] ?? "";
+    return (PAGE_LANG_PREFIXES as readonly string[]).includes(first) ? first : undefined;
+}
+
 export default function ConsentGateMount() {
     const pathname = usePathname();
     const [lang, setLang] = useState<string | undefined>(undefined);
@@ -66,5 +78,6 @@ export default function ConsentGateMount() {
 
     if (UNGATED.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return null;
 
-    return <ConsentGate lang={lang} onAccepted={persist} />;
+    // A language the person chose always wins; otherwise the page's own language (#298).
+    return <ConsentGate lang={lang ?? pageLangOf(pathname)} onAccepted={persist} />;
 }

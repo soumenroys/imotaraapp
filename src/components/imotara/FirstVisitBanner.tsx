@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { saveConsentMode } from "@/lib/imotara/analysisConsent";
+import { FIRST_MSG_SEEN_KEY } from "@/lib/imotara/homeJump";
 
 const CONSENT_KEY = "imotara.analysisConsent.v1";
 const ONBOARDED_KEY = "imotara.onboarded.v1";
@@ -34,8 +35,12 @@ export default function FirstVisitBanner() {
         // User can switch to local-only in Settings at any time.
         saveConsentMode("allow-remote");
       }
+      // #298 (21 Dec 2026): not before the person has said anything. A first-time visitor on the home
+      // page met this bar (and its "Customize" → Settings) before the message box — the wrong first
+      // step. It now waits until this browser has sent a first message (set by the chat on the first send).
+      const hasTalked = Boolean(window.localStorage.getItem(FIRST_MSG_SEEN_KEY));
       if (hideHere) setShow(false);
-      else if (!onboarded) setShow(true);
+      else if (!onboarded && hasTalked) setShow(true);
     } catch {
       // localStorage unavailable — don't show
     }

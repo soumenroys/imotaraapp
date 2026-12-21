@@ -161,11 +161,6 @@ export default function Home() {
             </span>
           </h1>
 
-          <p className="mt-5 max-w-xl text-left text-base leading-7 text-zinc-300 sm:text-lg">
-            Imotara listens quietly, remembers gently, and reflects your
-            emotional patterns back to you — without judgment, and with deep
-            respect for your privacy.
-          </p>
           </div>
           <HeroScene className="hidden h-auto w-full md:block" />
           </div>
@@ -173,7 +168,15 @@ export default function Home() {
           {/* #130 D (11 Nov 2026) + owner option A (12 Nov): ONE way in — the box, with the moods
               under it. The three openers and the big "Start talking" button are gone (three ways
               in, stacked, looked odd). ⇒ components/imotara/FirstMessageBox.tsx */}
+          {/* #298 (owner 21 Dec 2026, P1-3 "first minute"): the box sits right under the headline and the
+              description moved below it — on a phone the box was the last thing on the first screen. */}
           <FirstMessageBox from="home" openers={false} moods mic startHere />
+
+          <p className="mt-6 max-w-xl text-left text-base leading-7 text-zinc-300 sm:text-lg">
+            Imotara listens quietly, remembers gently, and reflects your
+            emotional patterns back to you — without judgment, and with deep
+            respect for your privacy.
+          </p>
 
           <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
             <div className="flex flex-wrap items-center gap-3">

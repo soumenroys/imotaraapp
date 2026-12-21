@@ -140,9 +140,15 @@ export async function sendSessionSummaryEmail(data: {
   currency:        string;
   sessionId:       string;
   invoiceNumber?:  string;
+  /** #282: session notes charge (₹, already taken from the balance) and whether the summary is ready. */
+  notesCharge?:    number;
+  notesReady?:     boolean;
 }) {
   const greet  = data.userName ? `Hi ${data.userName},` : "Hi,";
-  const amtStr = fmt(data.amountCharged, data.currency);
+  const notesCharge = data.notesCharge && data.notesCharge > 0 ? data.notesCharge : 0;
+  const amtStr = fmt(data.amountCharged + notesCharge, data.currency);
+  const notesStr = notesCharge > 0 ? fmt(notesCharge, data.currency) : "";
+  const sessionUrl = `${CONNECT_URL}/session/${encodeURIComponent(data.sessionId)}`;
   const subject = `Session complete — ${amtStr} charged | ${data.consultantName}`;
   const historyUrl = `${CONNECT_URL}?tab=sessions`;
   const text = [
@@ -152,10 +158,15 @@ export async function sendSessionSummaryEmail(data: {
     ``,
     `  Companion:       ${data.consultantName}`,
     `  Duration:        ${data.minutesUsed} min`,
+    notesStr ? `  Session:         ${fmt(data.amountCharged, data.currency)}` : "",
+    notesStr ? `  Session notes:   ${notesStr}` : "",
     `  Amount charged:  ${amtStr}   (deducted from your pre-paid balance)`,
     `  Session ref:     ${data.sessionId}`,
     data.invoiceNumber ? `  Invoice ref:     ${data.invoiceNumber}` : "",
     ``,
+    data.notesReady ? `Your session summary is ready. Only you and your companion can see it, in the app:` : "",
+    data.notesReady ? sessionUrl : "",
+    data.notesReady ? `` : "",
     `View your full session history at:`,
     historyUrl,
     ``,
@@ -185,7 +196,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#1
     <div class="row"><span class="lbl">Duration</span><span class="val">${data.minutesUsed} min</span></div>
     <div class="row"><span class="lbl">Session reference</span><span class="val" style="font-family:monospace;font-size:12px">${htmlEscape(data.sessionId)}</span></div>
     ${data.invoiceNumber ? `<div class="row"><span class="lbl">Invoice reference</span><span class="val">${htmlEscape(data.invoiceNumber)}</span></div>` : ""}
+    ${notesStr ? `<div class="row"><span class="lbl">Session</span><span class="val">${fmt(data.amountCharged, data.currency)}</span></div><div class="row"><span class="lbl">Session notes</span><span class="val">${notesStr}</span></div>` : ""}
     <div class="amt"><span class="amt-lbl">Amount charged</span><span class="amt-val">${amtStr}</span></div>
+    ${data.notesReady ? `<p style="font-size:14px;color:#374151;margin-top:20px">Your session summary is ready. Only you and your companion can see it, in the app.</p><a href="${sessionUrl}" class="cta">Open your summary</a>` : ""}
     <a href="${historyUrl}" class="cta">View Session History</a>
     <p style="text-align:center;margin-top:12px;font-size:12px;color:#6b7280">
       <a href="${CONNECT_URL}" style="color:#4f46e5;text-decoration:none">Book another session →</a>
@@ -214,8 +227,11 @@ export async function sendConsultantEarningsEmail(data: {
   currency:         string;
   sessionId:        string;
   userEmail?:       string;
+  /** #282: a session summary is ready for the companion (in the app only). */
+  notesReady?:      boolean;
 }) {
   const earnedStr  = fmt(data.earnedAmount, data.currency);
+  const sessionUrl = `${CONNECT_URL}/session/${encodeURIComponent(data.sessionId)}`;
   const subject    = `Earnings credited — ${earnedStr} from ${data.minutesUsed}-min session`;
 
   const text = [
@@ -230,6 +246,9 @@ export async function sendConsultantEarningsEmail(data: {
     `Your updated earnings balance is available in your Connect dashboard:`,
     `${CONNECT_URL}?tab=earnings`,
     ``,
+    data.notesReady ? `The session summary is ready in the app (only you and the person can see it):` : "",
+    data.notesReady ? sessionUrl : "",
+    data.notesReady ? `` : "",
     `Payouts are processed weekly. Questions? ${SUPPORT}`,
     footer(),
   ].filter((l) => l !== "").join("\n");
@@ -260,6 +279,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#1
     <div class="row"><span class="lbl">Session reference</span><span class="val" style="font-family:monospace;font-size:12px">${htmlEscape(data.sessionId)}</span></div>
     <div class="amt"><span class="amt-lbl">Credited to your wallet</span><span class="amt-val">${earnedStr}</span></div>
     <a href="${CONNECT_URL}?tab=earnings" class="cta">View Earnings Dashboard</a>
+    ${data.notesReady ? `<p style="font-size:14px;color:#374151;margin-top:20px;text-align:center">The session summary is ready in the app. Only you and the person can see it.</p><a href="${sessionUrl}" class="cta">Open the summary</a>` : ""}
   </div>
   <div class="ftr">Payouts processed weekly · Questions? ${SUPPORT}<br/>Imotara Connect · imotara.com</div>
 </div>
@@ -283,7 +303,11 @@ export async function sendPlatformRevenueEmail(data: {
   consultantEarned: number; // consultant's share
   currency:       string;
   invoiceNumber?: string;
+  /** #282: session notes charge — all of it is platform revenue. Money only: notes text never goes in this mail. */
+  notesCharge?:   number;
 }) {
+  const notesCharge = data.notesCharge && data.notesCharge > 0 ? data.notesCharge : 0;
+  const notesStr   = notesCharge > 0 ? fmt(notesCharge, data.currency) : "";
   const totalStr   = fmt(data.totalCharged, data.currency);
   const feeStr     = fmt(data.platformFee, data.currency);
   const earnedStr  = fmt(data.consultantEarned, data.currency);
@@ -312,6 +336,7 @@ export async function sendPlatformRevenueEmail(data: {
     `  Total charged to user:    ${totalStr}  (100%)`,
     `  Imotara platform fee:     ${feeStr}  (${feePct}) ← your revenue (incl. any translation)`,
     `  Consultant credited:      ${earnedStr}  (${earnedPct}) ← their wallet`,
+    notesStr ? `  Session notes (extra):    ${notesStr}  ← all platform (speech-to-text + summary, cost × 1.5)` : "",
     ``,
     `Verify in Supabase: connect_sessions where id = ${data.sessionId}`,
   ].filter((l) => l !== "").join("\n");
@@ -362,6 +387,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#1
           <span class="dim">Consultant credited</span>
           <span class="dim">${earnedStr} <span style="font-size:12px">(${earnedPct})</span></span>
         </div>
+        ${notesStr ? `<div class="srow"><span class="rev">Session notes (extra, all platform)</span><span class="rev">${notesStr}</span></div>` : ""}
       </div>
     </div>
   </div>

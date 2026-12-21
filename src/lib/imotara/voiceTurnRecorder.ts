@@ -144,12 +144,19 @@ export type VoiceTurnRecorder = {
  */
 export async function startVoiceTurnRecorder(o: {
     shouldListen: () => boolean;
-    onTurn: (blob: Blob) => void;
+    /** `durationMs`: how long that recording ran (for what speech-to-text costs). */
+    onTurn: (blob: Blob, durationMs: number) => void;
     onSpeechStart?: () => void;
     onLevel?: (level: number) => void;
     silenceMs?: number;
+    /**
+     * An already-open microphone stream to listen to (#282: the call's own
+     * microphone). It is NOT closed by stop() — its owner closes it.
+     */
+    stream?: MediaStream;
 }): Promise<VoiceTurnRecorder> {
-    const stream = await navigator.mediaDevices.getUserMedia({
+    const ownStream = !o.stream;
+    const stream = o.stream ?? await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
     });
     const AC = (window as any).AudioContext || (window as any).webkitAudioContext;
@@ -166,6 +173,7 @@ export async function startVoiceTurnRecorder(o: {
     // list, the last piece of a recording that was just stopped arrived AFTER the next recording had
     // started and landed at the front of it — the next turn was sent as a corrupt file.
     let rec: MediaRecorder | null = null;
+    let recStartedAt = 0;
     let chunks: Blob[] = [];
     let listening = false;
     let stopped = false;
@@ -176,15 +184,17 @@ export async function startVoiceTurnRecorder(o: {
         rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
         rec.ondataavailable = (e) => { if (e.data && e.data.size) own.push(e.data); };
         rec.start(250);
-        det.reset(performance.now());
+        recStartedAt = performance.now();
+        det.reset(recStartedAt);
     };
     /** End the current recording; `keep` hands it over as a turn. */
     const end = (keep: boolean) => {
         const r = rec; rec = null;
         if (!r) return;
         const mine = chunks;
+        const ranMs = Math.max(0, performance.now() - recStartedAt);
         r.onstop = () => { // fires after the LAST piece has arrived in `mine`
-            if (keep && mine.length) o.onTurn(new Blob(mine, { type: r.mimeType || mime || "audio/webm" }));
+            if (keep && mine.length) o.onTurn(new Blob(mine, { type: r.mimeType || mime || "audio/webm" }), ranMs);
         };
         try { r.stop(); } catch { /* already stopped */ }
     };
@@ -217,7 +227,7 @@ export async function startVoiceTurnRecorder(o: {
             stopped = true;
             clearInterval(timer);
             end(Boolean(opts?.sendWhatWasSaid) && det.inTurn());
-            try { stream.getTracks().forEach((t) => t.stop()); } catch { /* gone */ }
+            if (ownStream) { try { stream.getTracks().forEach((t) => t.stop()); } catch { /* gone */ } }
             try { void ctx.close(); } catch { /* gone */ }
             o.onLevel?.(0);
         },

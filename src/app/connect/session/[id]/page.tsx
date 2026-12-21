@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import EmergencyModal from "@/components/connect/EmergencyModal";
 import CallPanel from "@/components/connect/CallPanel";
+import { NotesConsentBar, NotesAfterSession, type NotesFields } from "@/components/connect/SessionNotes";
 import { isCallMode, pricePerMin, creditPerMinute } from "@/lib/connect/callPricing";
 import { TRANSLATION_MINUTE_FACTOR } from "@/lib/connect/money";
 import RechargeModal from "@/components/connect/RechargeModal";
@@ -33,7 +34,7 @@ interface Message {
   created_at: string;
 }
 
-interface SessionData {
+interface SessionData extends NotesFields {
   id: string;
   user_id: string;
   consultant_id: string;
@@ -908,6 +909,18 @@ export default function SessionChatPage() {
           sessionId={sessionId}
           mode={session.mode}
           otherLabel={isMine ? (consultant?.display_name ?? "your companion") : "your client"}
+          notesOn={session.notes_user_ok === true && session.notes_companion_ok === true}
+          speechLang={isMine ? session.user_lang : session.consultant_lang}
+        />
+      )}
+      {/* #282: session notes — each person says yes for themselves */}
+      {(isPending || isActive) && (
+        <NotesConsentBar
+          sessionId={sessionId}
+          isUser={isMine}
+          mode={session.mode ?? "chat"}
+          notes={session}
+          onChange={(n) => setSession((p) => (p ? { ...p, ...n } : p))}
         />
       )}
       {tickPaused && isActive && (
@@ -975,6 +988,16 @@ export default function SessionChatPage() {
 
       {/* Messages */}
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
+        {isCompleted && (
+          <NotesAfterSession
+            sessionId={sessionId}
+            isUser={isMine}
+            otherLabel={consultant?.display_name ?? "Companion"}
+            status={session.notes_status}
+            onEmergency={() => setShowEmergency(true)}
+            onDeleted={() => setSession((p) => (p ? { ...p, notes_status: "deleted" } : p))}
+          />
+        )}
         {messages.length === 0 && !isPending && (
           <p className="py-8 text-center text-sm text-zinc-500">
             {isActive ? "Session is active. Say hello!" : "No messages yet."}

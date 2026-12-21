@@ -477,6 +477,9 @@ export default function PrivacyPage() {
                 <strong>Calls in Connect</strong>: if you choose an audio or video call with a companion, the sound and picture of the call pass through a calling service provider so the two of you can hear and see each other. Calls are never recorded, and the provider receives no name, email address or account details.
               </li>
               <li>
+                <strong>Session notes in Connect</strong>: only if both you and your companion turn them on for a session, a written summary is made after it. For audio and video calls, what each of you says is turned into text while you talk: short sound clips go to our speech service provider, which returns the text, and the clips are not kept. The summary is written from that text and your chat messages by our language service provider. These providers receive no name, email address or account details. Only you and your companion can see the notes, in the app; they are never emailed and Imotara staff do not read them. You can delete them at any time.
+              </li>
+              <li>
                 <strong>Payments</strong>: a payment provider based in India handles card and UPI payments for licences and donations, and receives the billing details you enter. We never see or store your full card number.
               </li>
               <li>

@@ -3,9 +3,13 @@
 // that ends a session — the tick (balance used up), and the two cleanup jobs
 // (abandoned sessions), which until 22 Dec 2026 sent no email at all.
 // Never throws. Call inside after() so Vercel lets it finish.
+// #282: first writes the session notes (summary) when BOTH people said yes —
+// done here because every ending path already comes through this one step.
+// The mails only say a summary is ready (link to the app) — never its text.
 import type { getSupabaseAdmin } from "@/lib/supabaseServer";
 import type { MoneySplit } from "@/lib/connect/money";
 import { sendSessionSummaryEmail, sendConsultantEarningsEmail, sendPlatformRevenueEmail } from "@/lib/connect/mailer";
+import { finishSessionNotes } from "@/lib/connect/sessionNotes";
 
 export async function sendCompletionEmails(
   supabase: ReturnType<typeof getSupabaseAdmin>,
@@ -19,6 +23,9 @@ export async function sendCompletionEmails(
   }
 ) {
   try {
+    const notes          = await finishSessionNotes(supabase, data.sessionId);
+    const notesCharge    = notes.charge;
+    const notesReady     = notes.status === "ready";
     const totalCharged   = data.split.amountCharged;
     const earnedAmount   = data.split.consultantCredited;
     const platformFee    = data.split.platformFee;
@@ -59,6 +66,8 @@ export async function sendCompletionEmails(
         currency:      data.currency,
         sessionId:     data.sessionId,
         invoiceNumber,
+        notesCharge,
+        notesReady,
       });
     }
 
@@ -77,6 +86,7 @@ export async function sendCompletionEmails(
           currency:      data.currency,
           sessionId:     data.sessionId,
           userEmail:     userEmail ?? undefined,
+          notesReady,
         });
       }
     }
@@ -92,6 +102,7 @@ export async function sendCompletionEmails(
       consultantEarned: earnedAmount,
       currency:         data.currency,
       invoiceNumber,
+      notesCharge,
     });
   } catch (err) {
     console.error("[connect/completionEmails] error:", err);

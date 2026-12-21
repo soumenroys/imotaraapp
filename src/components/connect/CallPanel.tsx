@@ -8,10 +8,15 @@
 // • if the call drops without the person leaving (e.g. billing paused), it
 //   quietly tries again every 10 s — the server decides when that is allowed
 // • NO recording anywhere; the session's own End button ends the session
+// • #282 session notes (only while BOTH said yes): each person's OWN spoken
+//   turns are turned into text — read from the call's own microphone stream
+//   (no second microphone), sent as short clips to the transcriber and dropped;
+//   only the text is kept. Nothing is sent while muted.
 // • the calling library is loaded only when a call screen opens
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Mic, MicOff, Video as VideoIcon, VideoOff, PhoneOff, Phone } from "lucide-react";
+import { startVoiceTurnRecorder, serverVoiceTurnsSupported, type VoiceTurnRecorder } from "@/lib/imotara/voiceTurnRecorder";
 
 type Mode = "audio" | "video";
 
@@ -22,7 +27,14 @@ interface Props {
   mode: Mode;
   /** The other person's label (the companion's name for the user, "your client" for the companion). */
   otherLabel: string;
+  /** #282: both people said yes to session notes — turn my spoken words into text. */
+  notesOn?: boolean;
+  /** My language (the session's user_lang or consultant_lang), a hint for the transcriber. */
+  speechLang?: string | null;
 }
+
+/** Clips shorter than this are a click or a cough, not speech. */
+const MIN_TURN_MS = 400;
 
 // Minimal shapes we use from @azure/communication-calling (typed loosely so
 // the library stays a lazy import).
@@ -39,12 +51,13 @@ interface CallLite extends Emitter {
   startVideo(s: unknown): Promise<void>;
   stopVideo(s: unknown): Promise<void>;
   hangUp(): Promise<void>;
+  localAudioStreams?: ReadonlyArray<{ getMediaStream(): Promise<MediaStream> }>;
 }
 interface RendererLite { createView(o?: { isMirrored?: boolean; scalingMode?: string }): Promise<{ target: HTMLElement }>; dispose(): void }
 
 interface TokenReply { ok?: boolean; token?: string; expiresOn?: string; roomId?: string; error?: string; reconnecting?: boolean }
 
-export default function CallPanel({ sessionId, mode, otherLabel }: Props) {
+export default function CallPanel({ sessionId, mode, otherLabel, notesOn = false, speechLang = null }: Props) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState<string | null>(null);
   const [micOn, setMicOn] = useState(true);
@@ -216,6 +229,49 @@ export default function CallPanel({ sessionId, mode, otherLabel }: Props) {
     return () => { gone = true; try { r.dispose(); } catch { /* ignore */ } box.replaceChildren(); };
   }, [mode, camOn, phase]);
 
+  // #282: while in the call and notes are agreed, turn my spoken turns into text.
+  const micOnRef = useRef(micOn);
+  useEffect(() => { micOnRef.current = micOn; }, [micOn]);
+  const [notesListening, setNotesListening] = useState(false);
+  useEffect(() => {
+    if (!notesOn || phase !== "in-call" || !serverVoiceTurnsSupported()) return;
+    const call = callRef.current;
+    const local = call?.localAudioStreams?.[0];
+    if (!local) return;
+    let rec: VoiceTurnRecorder | null = null;
+    let gone = false;
+    const send = async (blob: Blob, ms: number) => {
+      if (ms < MIN_TURN_MS || blob.size < 1200) return;
+      try {
+        const fd = new FormData();
+        fd.append("file", blob, "voice");
+        if (speechLang) fd.append("lang", speechLang);
+        const res = await fetch("/api/voice/transcribe", { method: "POST", body: fd, credentials: "include" });
+        if (!res.ok) return;
+        const j = (await res.json().catch(() => ({}))) as { text?: unknown };
+        const text = String(j?.text ?? "").trim();
+        if (!text) return;
+        await fetch(`/api/connect/sessions/${sessionId}/speech`, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, seconds: +(ms / 1000).toFixed(1) }),
+        });
+      } catch { /* one lost turn; the call goes on */ }
+    };
+    void local.getMediaStream().then(async (stream) => {
+      if (gone) return;
+      rec = await startVoiceTurnRecorder({
+        stream,
+        shouldListen: () => micOnRef.current,
+        onTurn: (blob, ms) => { void send(blob, ms); },
+      });
+      if (gone) { rec.stop(); rec = null; return; }
+      setNotesListening(true);
+    }).catch((e) => console.error("[CallPanel] notes listener failed:", e instanceof Error ? e.message : e));
+    return () => { gone = true; rec?.stop({ sendWhatWasSaid: true }); rec = null; setNotesListening(false); };
+  }, [notesOn, phase, sessionId, speechLang]);
+
   // Leave the call when the page goes away (also when the session ends and
   // this panel is removed).
   useEffect(() => () => { leavingRef.current = true; void cleanup(); }, [cleanup]);
@@ -315,7 +371,11 @@ export default function CallPanel({ sessionId, mode, otherLabel }: Props) {
           <PhoneOff size={18} />
         </button>
       </div>
-      <p className="mt-2 text-center text-[11px] text-zinc-500">Calls are never recorded.</p>
+      <p className="mt-2 text-center text-[11px] text-zinc-500">
+        {notesOn && notesListening
+          ? "Calls are never recorded. Session notes are on: spoken words become text for your summary (the sound itself is not kept)."
+          : "Calls are never recorded."}
+      </p>
     </div>
   );
 }

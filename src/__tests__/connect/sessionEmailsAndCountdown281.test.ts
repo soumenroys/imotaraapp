@@ -25,9 +25,8 @@ describe("session route notifications", () => {
     expect(route).not.toMatch(/void supabase\.auth\.admin\.getUserById/);
     expect(route).not.toMatch(/\n\s*Promise\.all\(\[\s*\n\s*\/\/ 1\. Look up invoice/);
   });
-  it("the end-of-session emails run in after()", () => {
-    expect(route).toMatch(/after\(\(\) => Promise\.all\(\[[\s\S]{0,200}Look up invoice/);
-    for (const f of ["sendSessionSummaryEmail(", "sendPlatformRevenueEmail(", "sendConsultantEarningsEmail("]) expect(route).toContain(f);
+  it("the end-of-session emails run in after() through the shared step (#282: it also writes the notes)", () => {
+    expect(route).toMatch(/after\(\(\) => sendCompletionEmails\(/);
   });
 });
 
@@ -43,6 +42,7 @@ describe("every way a session ends sends the three emails", () => {
     "src/app/api/connect/sessions/[id]/tick/route.ts",          // balance used up
     "src/app/api/cron/connect-orphans/route.ts",                 // abandoned (cleanup job)
     "src/app/api/connect/consultant/sessions/route.ts",          // stale, closed when the companion opens the list
+    "src/app/api/connect/sessions/[id]/route.ts",                // End session (either side)
   ])("%s", (p) => {
     expect(r(p)).toMatch(/after\(\s*(async )?\(\) =>[\s\S]{0,40}sendCompletionEmails\(/);
   });

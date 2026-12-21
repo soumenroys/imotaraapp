@@ -12,12 +12,10 @@ import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
 import { splitForSession, getSessionPriceTerms } from "@/lib/connect/money";
 import { creditConsultantDurably } from "@/lib/connect/creditConsultant";
-import {
-  sendSessionSummaryEmail,
-  sendConsultantEarningsEmail,
-  sendPlatformRevenueEmail,
-  sendSessionAcceptedEmail,
-} from "@/lib/connect/mailer";
+import { sendSessionAcceptedEmail } from "@/lib/connect/mailer";
+import { sendCompletionEmails } from "@/lib/connect/completionEmails";
+import { finishSessionNotes, getNotesPricing } from "@/lib/connect/sessionNotes";
+import { notesAgreed, notesEstimateInr } from "@/lib/connect/notesPricing";
 
 export async function GET(
   req: NextRequest,
@@ -74,7 +72,79 @@ export async function GET(
     .maybeSingle();
   const call = !callErr && callRow ? callRow : { mode: "chat", mode_rate_per_min: null, call_charge_per_min: null };
 
-  return NextResponse.json({ ok: true, session: { ...session, ...call } });
+  // #282: session notes, read separately too (no v48 SQL ⇒ notes simply unavailable).
+  const notes = await readNotesState(supabase, id, call.mode as string, session.currency_code as string | null);
+
+  return NextResponse.json({ ok: true, session: { ...session, ...call, ...notes } });
+}
+
+/** Notes state for the session page. `notes_available` false ⇒ the page shows no notes option. */
+async function readNotesState(
+  supabase: ReturnType<typeof getSupabaseAdmin>,
+  id: string,
+  mode: string,
+  currency: string | null,
+) {
+  const off = { notes_available: false, notes_user_ok: false, notes_companion_ok: false, notes_on: false, notes_status: "off", notes_charge: null, notes_estimate_30min: null };
+  const { data, error } = await supabase
+    .from("connect_sessions")
+    .select("notes_user_ok, notes_companion_ok, notes_status, notes_charge")
+    .eq("id", id)
+    .maybeSingle();
+  if (error || !data) return off;
+  // Charged in ₹ only (the dollar rate is kept for ₹); other currencies: not offered yet.
+  if ((currency ?? "INR") !== "INR") return off;
+  const { pricing, usdToInr } = await getNotesPricing(supabase);
+  const m = mode === "audio" || mode === "video" ? mode : "chat";
+  return {
+    notes_available: true,
+    notes_user_ok: data.notes_user_ok === true,
+    notes_companion_ok: data.notes_companion_ok === true,
+    notes_on: notesAgreed(data),
+    notes_status: data.notes_status ?? "off",
+    notes_charge: data.notes_charge ?? null,
+    notes_estimate_30min: notesEstimateInr(pricing, m, 30, usdToInr),
+  };
+}
+
+/**
+ * #282: each person sets only THEIR OWN yes/no for session notes, before or
+ * during the session. Notes run only while both are yes.
+ */
+async function handleSetNotes(userId: string, sessionId: string, body: { on?: unknown }) {
+  if (typeof body?.on !== "boolean") {
+    return NextResponse.json({ ok: false, error: "on (boolean) required" }, { status: 400 });
+  }
+  const supabase = getSupabaseAdmin();
+  const { data: s } = await supabase
+    .from("connect_sessions")
+    .select("id, user_id, consultant_id, status, currency_code")
+    .eq("id", sessionId)
+    .maybeSingle();
+  if (!s) return NextResponse.json({ ok: false, error: "Session not found" }, { status: 404 });
+  const { data: c } = await supabase.from("connect_consultants").select("user_id").eq("id", s.consultant_id).maybeSingle();
+  const isUser = s.user_id === userId;
+  const isCompanion = c?.user_id === userId;
+  if (!isUser && !isCompanion) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
+  if (s.status !== "pending" && s.status !== "active") {
+    return NextResponse.json({ ok: false, error: "Session has ended" }, { status: 409 });
+  }
+  if ((s.currency_code ?? "INR") !== "INR") {
+    return NextResponse.json({ ok: false, error: "Session notes are not available for this session yet" }, { status: 409 });
+  }
+  const col = isUser ? "notes_user_ok" : "notes_companion_ok";
+  const { data: rows, error } = await supabase
+    .from("connect_sessions")
+    .update({ [col]: body.on })
+    .eq("id", sessionId)
+    .in("status", ["pending", "active"])
+    .select("notes_user_ok, notes_companion_ok");
+  if (error) {
+    console.error("[sessions/set_notes] update failed:", error.message, "session:", sessionId);
+    return NextResponse.json({ ok: false, error: "Could not update session notes" }, { status: 500 });
+  }
+  if (!rows || rows.length === 0) return NextResponse.json({ ok: false, error: "Session has ended" }, { status: 409 });
+  return NextResponse.json({ ok: true, notes_user_ok: rows[0].notes_user_ok, notes_companion_ok: rows[0].notes_companion_ok, notes_on: notesAgreed(rows[0]) });
 }
 
 const VALID_ACTIONS = ["accept", "decline", "complete", "cancel", "userEnd"] as const;
@@ -206,6 +276,9 @@ export async function PATCH(
   // Either participant may call it, reversibly, any number of times while active.
   if (body?.action === "toggle_translation") {
     return handleToggleTranslation(user.id, id, body);
+  }
+  if (body?.action === "set_notes") {
+    return handleSetNotes(user.id, id, body);
   }
 
   const action: Action | undefined = body?.action;
@@ -443,79 +516,22 @@ export async function PATCH(
       logTag: "[sessions/complete]",
     });
 
-    const currency        = session.currency_code ?? "INR";
-    const consultantName  = consultant.display_name ?? "Companion";
-    const minutesUsed     = freshMinutes;
-    const amountCharged   = split.amountCharged;
-    const platformFee     = split.platformFee;
-    const sessionEarnings = split.consultantCredited;
-
-    // Session statement (user), earnings (companion), revenue (Imotara) — in
-    // after() so the sends finish after the reply (as the tick route does).
-    after(() => Promise.all([
-      // 1. Look up invoice and user email in parallel
-      Promise.all([
-        supabase.auth.admin.getUserById(session.user_id),
-        supabase
-          .from("payment_invoices")
-          .select("invoice_number")
-          .eq("user_id", session.user_id)
-          .eq("product_id", "connect_session_minutes")
-          .order("issued_at", { ascending: false })
-          .limit(1)
-          .maybeSingle(),
-      ]).then(([{ data: uAuth }, { data: inv }]) => {
-        const userEmail     = uAuth?.user?.email;
-        const invoiceNumber = inv?.invoice_number ?? undefined;
-
-        const jobs: Promise<unknown>[] = [];
-
-        // User email
-        if (userEmail) {
-          jobs.push(sendSessionSummaryEmail({
-            userEmail,
-            consultantName,
-            minutesUsed,
-            amountCharged,
-            currency,
-            sessionId:    id,
-            invoiceNumber,
-          }));
-        }
-
-        // Imotara platform revenue email (always fires)
-        jobs.push(sendPlatformRevenueEmail({
-          sessionId:        id,
-          userEmail:        userEmail ?? session.user_id,
-          consultantName,
-          minutesUsed,
-          totalCharged:     amountCharged,
-          platformFee,
-          consultantEarned: sessionEarnings,
-          currency,
-          invoiceNumber,
-        }));
-
-        return Promise.all(jobs);
-      }),
-
-      // 2. Consultant earnings email
-      supabase.auth.admin.getUserById(consultant.user_id).then(({ data }) => {
-        const consultantEmail = data?.user?.email;
-        if (consultantEmail) {
-          return sendConsultantEarningsEmail({
-            consultantEmail,
-            consultantName,
-            minutesUsed,
-            earnedAmount:  sessionEarnings,
-            platformFee,
-            totalCharged:  amountCharged,
-            currency,
-            sessionId:     id,
-          });
-        }
-      }),
-    ]).catch((err) => console.error("[sessions/complete] email error:", err)));
+    // Session statement (user), earnings (companion), revenue (Imotara) — the
+    // same shared step every other ending uses; it also writes the session
+    // notes first when both people said yes (#282). In after() so the sends
+    // finish after the reply.
+    after(() => sendCompletionEmails(supabase, {
+      sessionId:    id,
+      userId:       session.user_id,
+      consultantId: consultant.id,
+      minutesUsed:  freshMinutes,
+      split,
+      currency:     session.currency_code ?? "INR",
+    }));
+  } else if (action === "complete" || action === "userEnd") {
+    // Ended before the first billed minute: no statement, but a chat may still
+    // have happened — notes are written (and charged) only if both said yes.
+    after(() => finishSessionNotes(supabase, id).then(() => undefined));
   }
 
   return NextResponse.json({ ok: true, status: transition.to });

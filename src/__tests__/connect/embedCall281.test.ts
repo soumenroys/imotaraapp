@@ -67,3 +67,14 @@ describe("refused microphone/camera is never a silent call", () => {
     expect(c).toMatch(/name: "NotAllowedError"/);
   });
 });
+
+describe("app support", () => {
+  it("the list tells the app whether calls are switched on (registration form)", () => {
+    expect(read("src/app/api/connect/consultants/route.ts").match(/calls_enabled: callsEnabled\(\)/g)?.length).toBe(2);
+  });
+  it("browser fallback: token only after '#', wiped from the address bar at once", () => {
+    const p = read("src/app/embed/call/[id]/page.tsx");
+    expect(p).toMatch(/window\.location\.hash\.match/);
+    expect(p).toMatch(/history\.replaceState\(null, "", window\.location\.pathname \+ window\.location\.search\)/);
+  });
+});

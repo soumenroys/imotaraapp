@@ -141,8 +141,8 @@ export async function GET(req: NextRequest) {
       balance_minutes: Math.max(0, Math.floor((creditedMap[c.id] ?? 0) - (usedMap[c.id] ?? 0))),
     }));
 
-    return NextResponse.json({ ok: true, consultants: enriched, page, limit, total, totalPages });
+    return NextResponse.json({ ok: true, consultants: enriched, page, limit, total, totalPages, calls_enabled: callsEnabled() });
   }
 
-  return NextResponse.json({ ok: true, consultants, page, limit, total, totalPages });
+  return NextResponse.json({ ok: true, consultants, page, limit, total, totalPages, calls_enabled: callsEnabled() });
 }

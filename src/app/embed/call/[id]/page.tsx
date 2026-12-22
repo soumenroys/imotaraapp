@@ -48,6 +48,17 @@ export default function EmbeddedCallPage() {
   // The app's token: injected before load, renewed by message.
   useEffect(() => {
     if (window.__IMOTARA_APP_TOKEN) { tokenRef.current = window.__IMOTARA_APP_TOKEN; setHasToken(true); }
+    // Fallback (owner 22 Dec, B → A): the app opened this page in the phone's
+    // OWN browser, token after "#" (never sent to any server). Take it and wipe
+    // it from the address bar and history at once.
+    else {
+      const m = window.location.hash.match(/(?:^#|&)t=([^&]+)/);
+      if (m) {
+        tokenRef.current = decodeURIComponent(m[1]);
+        setHasToken(true);
+        try { window.history.replaceState(null, "", window.location.pathname + window.location.search); } catch { /* ignore */ }
+      }
+    }
     const onMsg = (ev: MessageEvent | Event) => {
       const raw = (ev as MessageEvent).data;
       try {

@@ -34,11 +34,27 @@ export function NotesConsentBar({
 }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  if (!notes.notes_available) return null;
-
   const mine = isUser ? notes.notes_user_ok === true : notes.notes_companion_ok === true;
   const theirs = isUser ? notes.notes_companion_ok === true : notes.notes_user_ok === true;
   const both = mine && theirs;
+  const available = notes.notes_available === true;
+
+  // While waiting for the other person, look every 5 s as well — the live
+  // update normally brings their yes at once, this covers a missed one (22 Dec E2E).
+  useEffect(() => {
+    if (!available || !mine || theirs) return;
+    const t = setInterval(async () => {
+      try {
+        const r = await fetch(`/api/connect/sessions/${sessionId}`, { credentials: "include" });
+        const d = await r.json().catch(() => ({}));
+        const s = d?.session;
+        if (s && typeof s.notes_user_ok === "boolean") onChange({ notes_user_ok: s.notes_user_ok, notes_companion_ok: s.notes_companion_ok });
+      } catch { /* try again next time */ }
+    }, 5000);
+    return () => clearInterval(t);
+  }, [available, mine, theirs, sessionId, onChange]);
+
+  if (!available) return null;
   const other = isUser ? "your companion" : "the person";
   const est = notes.notes_estimate_30min;
   const isCall = mode === "audio" || mode === "video";
@@ -46,6 +62,11 @@ export function NotesConsentBar({
   async function set(on: boolean) {
     setBusy(true);
     setErr(null);
+    // Show the choice at once (the button stayed 'Yes, turn on' for 1–3 s);
+    // put it back if saving fails.
+    const ownKey = isUser ? "notes_user_ok" : "notes_companion_ok";
+    onChange({ [ownKey]: on });
+    let saved = false;
     try {
       const res = await fetch(`/api/connect/sessions/${sessionId}`, {
         method: "PATCH",
@@ -56,9 +77,11 @@ export function NotesConsentBar({
       const d = await res.json().catch(() => ({}));
       if (!res.ok || !d.ok) { setErr(typeof d.error === "string" ? d.error : "Could not change session notes."); return; }
       onChange({ notes_user_ok: d.notes_user_ok, notes_companion_ok: d.notes_companion_ok });
+      saved = true;
     } catch {
       setErr("Could not change session notes.");
     } finally {
+      if (!saved) onChange({ [ownKey]: !on });
       setBusy(false);
     }
   }

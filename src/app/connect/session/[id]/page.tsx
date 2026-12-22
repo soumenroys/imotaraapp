@@ -478,6 +478,9 @@ export default function SessionChatPage() {
     };
   }, [remaining, callStep]);
 
+  // Stable so the notes bar's 5-second check doesn't restart on every render.
+  const mergeNotes = useCallback((n: Partial<NotesFields>) => setSession((p) => (p ? { ...p, ...n } : p)), []);
+
   // ── 60-second billing tick ─────────────────────────────────────────────────
   // A tick that fails (network blip) is retried after 10 s instead of waiting a
   // whole minute: while ticks are missing the call is held ("Reconnecting…"), so
@@ -936,7 +939,7 @@ export default function SessionChatPage() {
           isUser={isMine}
           mode={session.mode ?? "chat"}
           notes={session}
-          onChange={(n) => setSession((p) => (p ? { ...p, ...n } : p))}
+          onChange={mergeNotes}
         />
       )}
       {tickPaused && isActive && (

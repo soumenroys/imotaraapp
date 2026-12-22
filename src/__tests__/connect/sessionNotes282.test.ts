@@ -2,6 +2,7 @@
 // both people must say yes, user pays real cost × 1.5, transcript in the app only.
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   DEFAULT_NOTES_PRICING as P,
   normalizeNotesPricing,
@@ -181,5 +182,17 @@ describe("#282 notes language when the session saved none (translation off)", ()
   });
   it("a saved language is still used as is", () => {
     expect(summaryPrompt("hi", null)).toMatch(/for_person": for the person, in Hindi/);
+  });
+});
+
+describe("#282 consent button responds at once", () => {
+  const bar = readFileSync(join(process.cwd(), "src/components/connect/SessionNotes.tsx"), "utf8");
+  it("shows the choice before the server answers and puts it back on failure", () => {
+    expect(bar).toMatch(/onChange\(\{ \[ownKey\]: on \}\)/);
+    expect(bar).toMatch(/if \(!saved\) onChange\(\{ \[ownKey\]: !on \}\)/);
+  });
+  it("checks every 5 s only while waiting for the other person", () => {
+    expect(bar).toMatch(/if \(!available \|\| !mine \|\| theirs\) return;/);
+    expect(bar).toMatch(/}, 5000\);/);
   });
 });

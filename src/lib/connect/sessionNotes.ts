@@ -128,11 +128,11 @@ Write TWO versions of the same notes:
 2. "for_companion": for the companion, ${cIn}, about "the person", factual and brief.
 
 Each version uses four short parts, each a heading line followed by 1–4 short lines. The headings below are given in English only as meaning — WRITE THEM TRANSLATED into that version's language, like all its text:
-- for_person: "What you talked about" · "How you were feeling" · "What your companion suggested or you agreed" · "Next steps"
+- for_person: "What you talked about" · "How it felt for you" · "What your companion suggested or you agreed" · "Next steps"
 - for_companion: "What was talked about" · "How the person seemed to feel" · "What was suggested or agreed" · "Next steps"
 In for_person, call the companion "your companion" — never "we" or "I" (you are not the companion).
 
-Grammar: in languages with gendered forms (e.g. Hindi, Marathi, Urdu, Punjabi, Arabic, Hebrew, Russian, French, Spanish, Portuguese, German), follow the gender each speaker uses for THEMSELVES in their own words (e.g. Hindi "करूँगी" ⇒ feminine); if a speaker's gender is not clear from their OWN words, never guess either way — rephrase so no gendered form is needed (e.g. Hindi "आपको थकान महसूस हो रही थी" instead of "आप थकी हुई थीं" / "आप थके हुए थे").${companionGender ? ` The companion is ${companionGender} — use that gender for the companion everywhere, headings too.` : ""}
+Grammar: in languages with gendered forms (e.g. Hindi, Marathi, Urdu, Punjabi, Arabic, Hebrew, Russian, French, Spanish, Portuguese, German), follow the gender each speaker uses for THEMSELVES in their own words (e.g. Hindi "करूँगी" ⇒ feminine) — in the headings too; if a speaker's gender is not clear from their OWN words, never guess either way — rephrase so no gendered form is needed (e.g. Hindi "आपको थकान महसूस हो रही थी" instead of "आप थकी हुई थीं" / "आप थके हुए थे").${companionGender ? ` The companion is ${companionGender} — use that gender for the companion everywhere, headings too.` : ""}
 
 Rules: only what is in the conversation — never invent details, names, diagnoses or advice that was not given. No labels or diagnoses. Keep each version under 220 words. Plain text, no markdown symbols except a "- " at the start of a line.
 

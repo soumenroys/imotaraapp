@@ -1,10 +1,10 @@
 # Imotara Connect
 
-Real human wellness companions, on your terms: browsing, wallet and minutes, sessions and billing, reviews, refunds — plus how to become a companion yourself.
+Real human wellness companions, on your terms: browsing, wallet and minutes, chat, audio and video sessions, session notes, billing, reviews, refunds — plus how to become a companion yourself.
 
 ## What is Imotara Connect?
 
-Connect lets you have a real-time **text chat session with a verified human wellness companion**, billed per minute from prepaid minutes you buy in advance. Companions set their own per-minute rate, and you only ever pay for minutes actually used.
+Connect lets you talk in real time with a **verified human wellness companion** — by **text chat**, an **audio call** or a **video call** — billed per minute from prepaid minutes you buy in advance. Companions set their own per-minute rate, and you only ever pay for minutes actually used.
 
 Two important things up front:
 
@@ -16,7 +16,7 @@ Connect is available on every plan. It is **hidden until you switch it on**: **S
 ## Browsing companions
 
 1. Open **Connect**. You'll see approved companions, with online companions and highly-rated companions surfacing first.
-2. Each card shows the companion's name, photo, bio, specialty tags, languages, role (e.g. wellness companion, mentor-style, yoga instructor), per-minute rate, online status, and rating.
+2. Each card shows the companion's name, photo, bio, specialty tags, languages, role (e.g. wellness companion, mentor-style, yoga instructor), per-minute rate, online status, rating, and which kinds of session they offer (chat, audio, video). A companion who offers calls shows **Start an audio call** / **Start a video call** buttons next to the chat button.
 3. Filter by language, specialty, gender, role, or online-now.
 4. Tap a card for the full profile.
 5. **Favorites:** tap the heart on a card to save a companion to your favorites (up to 100). If you already have paid minutes with a companion, the card shows your remaining balance with them.
@@ -48,7 +48,28 @@ Occasionally a payment window closes at the wrong moment. Don't worry:
 2. The companion accepts the request, and you'll both be reminded when the time comes.
 3. If a scheduled request is never accepted, it expires quietly a couple of hours after the scheduled time — **you are not charged** for a session that never happened.
 
-You can have one open session at a time. Cancel a pending request whenever you like — no charge.
+You can have one open session at a time. Cancel a pending request whenever you like — no charge. The request the companion sees says which kind of session you asked for (chat, audio or video).
+
+## Audio and video calls
+
+Some companions also offer **audio calls** (voice only) and **video calls** (face to face). Choose the kind under **Session Mode** when you start a session, or tap **Start an audio call** / **Start a video call** on the companion's card. Calls work in your web browser at imotara.com; in the phone app they arrive with the next app update (the call opens inside the app).
+
+- **Price:** a call has one price per minute, shown before you pay: the companion's own rate for that kind of call **plus a small calling-service charge** that covers the cost of carrying the call. Both are locked when you buy your minutes, and you only pay for minutes used, exactly like chat.
+- **One balance per companion:** the minutes you buy with a companion work for chat and calls alike — a call minute simply uses more of them than a chat minute. The screen shows how many minutes are left before and during the session.
+- **Camera and microphone:** the first time, your browser (or phone) asks to use the microphone — and the camera for video. Please allow it. If you said no by mistake, allow it in your browser or phone settings and try again. You can turn your camera off and on during a video call.
+- **Calls are never recorded.** Nobody — not the companion, not Imotara — keeps the sound or the picture.
+- **Leaving and coming back:** if you leave the call, the session stays open and the other person sees at once that you left; you can come back with **Join again** while the session is still running. Ending the session stops the billing.
+- **Not offered right now?** If a companion stops offering a kind of call, you'll be told and can start a chat with them instead.
+
+## Session notes (optional)
+
+After a chat, audio or video session you can get **session notes**: a short written summary of what you talked about, in your own language.
+
+- They are written **only if both you and the companion say yes** during the session (**Yes, turn on**). Either of you can say no; nothing changes for the session itself.
+- During a call with notes on, the words spoken are turned into text for the summary while you talk — **the sound itself is never kept**.
+- The summary is written automatically, so **please check it**. You can open the full transcript under it (**Show transcript**) and **Delete** your notes at any time.
+- Notes are seen **only by you and your companion, inside Imotara** — they are never emailed and never shown to anyone else.
+- Notes have a small cost, taken from the same balance and shown to you before you say yes. If nothing was said or written, or the summary could not be written, **nothing is charged**.
 
 ## How per-minute billing works
 
@@ -86,16 +107,19 @@ If you're a warm, steady presence and want to support others, we'd love to hear 
 
 ### Applying
 1. Go to **imotara.com/connect/register** (sign in first).
-2. Fill in your profile: display name, a bio (up to 500 characters), your expertise tags and languages, your role style (wellness companion, friend-style, mentor figure, yoga/fitness instructor, and more), and your **per-minute rate** and currency (INR, USD, EUR, GBP, AED, SGD, or AUD).
+2. Fill in your profile: display name, a bio (up to 500 characters), your expertise tags and languages, your role style (wellness companion, friend-style, mentor figure, yoga/fitness instructor, and more), the **kinds of session** you offer (chat, voice-only audio, face-to-face video), and your **per-minute rate** and currency (INR, USD, EUR, GBP, AED, SGD, or AUD). Audio and video calls need a chat price of 1 or more; you can set a separate rate for each kind of call.
 3. Upload your **verification documents** (ID/credentials) and a profile photo.
 4. Read and agree to the **Code of Conduct** — this is required, and it's the heart of what keeps Connect safe and kind.
 5. Submit. You'll receive a confirmation email, and Imotara reviews applications within **1–3 business days**. You'll get an email with the decision either way (and a reason, if it's not approved yet).
+
+**Applying again:** if your companion profile was removed or not approved earlier, you can sign up again with the same account — the form opens again for you. While an application is still waiting for review, a second one can't be sent.
 
 ### Once approved
 1. Your profile becomes publicly visible in Connect browse.
 2. Set your availability and toggle yourself **online** whenever you're ready to receive session requests.
 3. Session requests arrive as push notifications — accept to begin, or decline if it's not a good time.
-4. You can keep private session notes for yourself, and block a user if a conversation crosses a line.
+4. Accept chat, audio or video requests the same way — the request says which kind it is. In a call, allow your camera and microphone when asked.
+5. You can keep private notes for yourself, agree to shared **session notes** when the user asks for them (see above), and block a user if a conversation crosses a line.
 
 ### Earnings and payouts
 - Imotara keeps a platform fee from each session; the rest of every billed minute is credited to your wallet.

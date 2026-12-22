@@ -384,6 +384,24 @@ nobody else's business. The default time is **20:00 where you are**.
 
 ---
 
+## 14b. Connect — start an audio or video call, and session notes (added 22 Dec 2026)
+
+*On web now; in the phone app from version 1.8.1. Connect must be switched on first: **Settings → Appearance → Show Connect** (web) / **Settings → Advanced → Show Connect** (app).*
+
+1. Open **Connect** and find a companion whose card shows **Start an audio call** or **Start a video call**.
+2. Tap it (or tap the companion, then choose **Session Mode → Audio** / **Video**). The price line says "Call included (name ₹x + calling service ₹y per min)".
+3. If there aren't enough minutes with that companion, choose how many and pay. Then start the session; the companion accepts.
+4. When asked, **Allow** the microphone (and the camera for video). If the screen says **"Camera or microphone could not be used"**: on web click the camera/lock icon in the address bar → allow → **Join again**; on a phone open phone Settings → Imotara → allow Microphone/Camera.
+5. **Turn camera off / on** during a video call. **Leave** keeps the session open ("You left the call. The session is still open.") — **Join again** to come back. End the session to stop billing.
+6. **Session notes (optional):** tap **Yes, turn on**. The screen says "You said yes · waiting for …" until the other person agrees. After the session: "Writing your summary… this takes about a minute." Then **Show transcript** / **Hide transcript**, and **Delete**. Tell the user the summary is "Written automatically — please check it", that only they and the companion can see it, and that support cannot read it.
+
+## 14c. TV — sign in with your phone (added 22 Dec 2026)
+
+1. On the TV choose **Sign in with your phone**. A QR code and a short code appear.
+2. On the phone, scan the QR with the camera (or open **imotara.com/tv** and type the code).
+3. Sign in on the phone any way (Google, email code, password). Check the code matches → **Sign in on my TV**. The phone says "Done. Your TV is signing in now."
+4. If the phone says the code is wrong or too old, get a new code on the TV and try again. A guest on the phone can't sign a TV in — sign in with a real account first.
+
 ## 15. Get help — report a problem, crash/bug report, contact support
 
 ### 15a. Report a problem or bug (mobile)

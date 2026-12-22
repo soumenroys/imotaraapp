@@ -420,6 +420,8 @@ The architecture does not currently support wearables. Heart rate data from Appl
 A professional-facing view where a therapist can (with user consent) see anonymised emotional patterns to supplement sessions. Requires strict consent architecture and possibly HIPAA-adjacent compliance. Long-term vision, not near-term.
 
 ### 14.11 Imotara Connect — Human Consultancy Marketplace (Planned MVP v1.2)
+
+> **Current state (22 Dec 2026):** Connect is live as **peer support** (not consultancy) with text chat, **audio and video calls** (web since 22 Dec 2026; phone apps from 1.8.1), scheduled sessions, live translation, optional **session notes** (#282) and per-companion platform fees (chat default 20 %, audio/video default 25 %, hidden from companions and users). The text below is the original 2026 plan, kept for history — the up-to-date reference is `ImotaraKnowledgebase/Imotara-Connect-Marketplace.md` (22 Dec block).
 A real-human consultancy layer on top of the AI companion. Users browse verified wellness companions, recharge a pre-paid minute wallet, and chat in real time. Phase 1 MVP covers text chat with a Mental Wellness Companion role; later phases add audio/video, 11 additional consultant roles, and scheduled bookings.
 
 **Revenue model:** User pays a recharge amount. Imotara keeps 20% at recharge time. Consultant receives 80% (paid out as earned credits). Billing is per-minute — `minutes_credited = (amount × 0.80) / rate_per_min`. Consultants set their own rate in their local currency (INR/USD/EUR/GBP/AED/SGD/AUD).

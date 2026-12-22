@@ -401,8 +401,16 @@ Behavior (`POST .../members` with `action: "resend_password_link"`, super-admin 
 
 ### 12.1 Approve or reject a consultant application
 1. Open **Connect -> pending**. Each application shows the submitted profile; verification documents are shown via **1-hour signed URLs**, and banking/payout fields are **masked** to the last 4 digits.
-2. Choose **approve** or **reject**. A rejection **requires a reason**; an approval can include an optional personal note.
-3. Submit (`PATCH /api/admin/connect/[id]/approve` with `{"action":"approve"|"reject","reason":"..."}`). The consultant is emailed the outcome. The action is idempotent (approving an already-approved application is a no-op).
+2. **Check the history first (#305, 22 Dec 2026).** If the person signed up before, the card shows **🔁 Signed up again** and a box "Signed up before on this account — N earlier entries" listing each earlier entry: when it was made, what happened to it (deleted / rejected) and when, and the reason. **⚠️ Same contact as another account** lists entries on *other* logins with the same contact email or phone — the same person may be back with a new login. Read both before approving.
+3. **Set the platform fee** on the card before approving (hidden from the companion and from users): **chat** fee, default **20 %**, allowed 0–30 %; and, when calls are on, the **audio/video** fee, default **25 %**, allowed 0–35 %. It applies to the companion part only and to **new** sessions only; it can be changed later on the companion's row in the consultants list.
+4. Choose **approve** or **reject**. A rejection **requires a reason**; an approval can include an optional personal note.
+5. Submit (`PATCH /api/admin/connect/[id]/approve` with `{"action":"approve"|"reject","reason":"...","platform_fee_percent":20,"call_fee_percent":25}`; fees later via `PATCH /api/admin/connect/[id]/fee`). The consultant is emailed the outcome. The action is idempotent (approving an already-approved application is a no-op).
+
+### 12.1b Audio / video calls and session notes — what admin sees (#281, #282)
+- A session's mode (chat / audio / video) is stored on the session row in `connect_sessions`; the admin session monitor does not show it yet. Calls are **never recorded**, so there is nothing to play back.
+- **Session notes are private to the user and the companion** — they never appear in admin screens, mails or logs. Support cannot read them; if a user asks, tell them the notes are under the session in their own Connect history and they can delete them there.
+- The call charge per minute and the notes price come from `app_settings` rows `connect_call_pricing` / `connect_notes_pricing` (no admin screen; change by SQL only, with the owner's OK). Calls are switched on by the Vercel env `NEXT_PUBLIC_CONNECT_CALLS=on` (Production since 22 Dec 2026); removing it hides every call button and price, chat continues.
+- ⏰ The calling-service plan ends after **30 Sep 2028** — board #304, hard reminder Apr–May 2028.
 
 ### 12.2 Process a payout
 - `PATCH /api/admin/connect/payouts/[id]` moves a payout through `processing -> completed | failed`. Completing (or failing) atomically decrements the consultant's pending payout; a completed payout cannot be re-completed (optimistic lock).

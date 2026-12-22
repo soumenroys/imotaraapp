@@ -4,7 +4,7 @@ A friendly walkthrough of your first steps: what Imotara is, using it with or wi
 
 ## What is Imotara?
 
-Imotara is a private, emotion-aware companion that helps you understand your feelings, track your mood over time, and grow emotionally — without ads, without data tracking, and without paywalls interrupting your conversations. It's available as a web app at www.imotara.com, plus iOS and Android apps. Imotara is a wellness companion for self-reflection and emotional awareness — it is **not** therapy and is not a replacement for professional mental health care. If you ever need clinical help, please reach out to a professional or the crisis helplines listed in the app (see our Safety & Crisis article).
+Imotara is a private, emotion-aware companion that helps you understand your feelings, track your mood over time, and grow emotionally — without ads, without data tracking, and without paywalls interrupting your conversations. It's available as a web app at www.imotara.com, plus iOS and Android apps and an Android TV / Google TV app. Imotara is a wellness companion for self-reflection and emotional awareness — it is **not** therapy and is not a replacement for professional mental health care. If you ever need clinical help, please reach out to a professional or the crisis helplines listed in the app (see our Safety & Crisis article).
 
 ## The welcome screen you see first
 
@@ -69,6 +69,17 @@ Signing in is what turns on cross-device sync, cloud backup, and unlimited voice
 Imotara also has an app for iPhone and Android. On the website chat, tap **App** at the top to open the App Store or Google Play. After your third message you may also see one quiet line — "Want me with you on your phone?" — with the same two links; it appears once, and **×** hides it.
 
 One link works on any phone: **imotara.com/get-app** opens Google Play on Android, the App Store on iPhone and iPad, and this website on a computer.
+
+## Imotara on your TV (Android TV and Google TV)
+
+Imotara also comes as an app for **Android TV and Google TV** (app version 1.8.0 and later, from Google Play on the TV).
+
+- **Signing in:** the TV offers the same ways as the phone app — continue as a guest, an email code, or email and password — plus **sign in with your phone**: the TV shows a QR code, the address **imotara.com/tv** and a short code. Scan it with your phone's camera (or open the address and type the code), sign in there any way you like, check that the code matches and tap **Sign in on my TV**. The TV then signs in to the same account, with the same history.
+- **Talking:** the chat sits on the left and a calm picture with one big **Talk** button on the right. Press **OK** on the remote, speak, and press **OK** again when you are done; Imotara answers in its voice. You can also type. If your remote has no microphone, plug in a USB microphone or a webcam with a microphone.
+- **Two screens:** **Settings → TV screen** lets you choose **Chat + picture** or **Voice first** — the voice-first screen shows just your last words and the latest reply in large letters, with **Whole chat** one press away.
+- **Safety:** the emergency numbers for your country are always on screen, and the full crisis card appears whenever it is needed.
+- **Optional camera:** if you plug a USB camera into the TV, you can see yourself while you talk. It is a preview only — nothing is photographed, recorded, stored or sent.
+- **Updates:** like the phone app, the TV shows a small card when a newer version is in the store — **Update** or **Not now**.
 
 ## Signing in on a second device
 

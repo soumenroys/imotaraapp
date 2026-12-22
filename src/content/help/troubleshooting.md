@@ -119,6 +119,14 @@ The default is **20:00 in your own timezone**, and you can change the time in **
 
 If it arrives at an odd hour, open **Settings** once while signed in — that is what tells us which timezone you are in. Until then we fall back to a fixed hour that may not match your local evening.
 
+## "My Connect call has no sound or no picture"
+
+1. **Allow the microphone (and camera for video).** If you tapped "Block" or "Don't allow", the call shows "Camera or microphone could not be used". On the web, click the camera/lock icon in the address bar and allow both, then press **Join again**. On a phone, open the phone's Settings → Imotara (or your browser) → allow Microphone and Camera.
+2. **Another app may be using the camera.** Close video apps and try again.
+3. **The other person left?** You'll see it at once. The session stays open while minutes remain, so either of you can come back with **Join again**.
+4. **Weak network?** Audio needs much less than video — switch your camera off with **Turn camera off** and the call usually steadies.
+5. If you won't rejoin, **end the session** — billing runs while the session is open, and ending it stops it. (Calls are never recorded, so a dropped call can't be replayed.)
+
 ## "The app crashed"
 
 1. If you see the "Something went wrong" screen, tap **Restart app** — your data is safe, and most one-off glitches clear immediately.

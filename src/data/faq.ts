@@ -154,7 +154,7 @@ export const FAQ: FaqItem[] = [
         id: "what-devices",
         section: "Using it",
         q: "What devices does Imotara work on?",
-        a: "Imotara runs in any web browser at www.imotara.com, and as an app on iOS and Android. If you sign in on more than one, your history follows you between them.",
+        a: "Imotara runs in any web browser at www.imotara.com, as an app on iOS and Android, and on Android TV and Google TV (from app version 1.8.0, where you can sign in with your phone). If you sign in on more than one, your history follows you between them.",
     },
     {
         id: "speak-instead-of-type",

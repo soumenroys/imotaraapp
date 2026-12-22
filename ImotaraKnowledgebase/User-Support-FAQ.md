@@ -16,6 +16,18 @@
 **Q: How do I export my data?**
 **A:** On web, use **Export** (`/api/export`) to download everything as **JSON or CSV**. A GDPR-style data request (a machine-readable package of all data held about your account) is available on all tiers. Data export as a downloadable file is a Plus-and-above feature in the licensing matrix, but the GDPR data-request path is available to everyone.
 
+**Q: Can I talk to a Connect companion by voice or video?** *(web 22 Dec 2026+, app 1.8.1+)*
+**A:** Yes, if that companion offers it — their card shows **Start an audio call** / **Start a video call**, or pick **Session Mode → Audio / Video** when starting. A call minute costs the companion's rate for that kind of call plus a small calling-service charge, both shown before paying; the same minutes with that companion work for chat and calls. Calls are **never recorded**. Allow the microphone (and camera for video) when asked; if blocked, allow it in the browser/phone settings and press **Join again**. Leaving the call keeps the session open — end the session to stop billing.
+
+**Q: What are session notes? Who can read them?** *(web 22 Dec 2026+)*
+**A:** An optional written summary after a Connect session, in each person's own language. Only made if **both** the user and the companion say yes. In a call the spoken words become text while talking (sound never kept). Only that user and that companion can see them, inside Imotara — never emailed, and Imotara support **cannot** read them. Small cost, shown before saying yes; nothing charged if nothing was written. The user can delete them.
+
+**Q: Is there an Imotara TV app?** *(1.8.0+)*
+**A:** Yes — for Android TV and Google TV, from Google Play on the TV. Sign in as on the phone, or with **Sign in with your phone**: scan the QR (or open imotara.com/tv and type the code), sign in on the phone and tap **Sign in on my TV**. Press OK on the remote to talk. Settings → TV screen switches between **Chat + picture** and **Voice first**.
+
+**Q: I was removed as a companion — can I apply again?**
+**A:** Yes, with the same account: open imotara.com/connect/register and the form is there again. While one application is waiting for review a second can't be sent. The reviewer sees the earlier entries, so mention anything that changed.
+
 **Q: I can't find the Connect tab.** *(web 22 Nov 2026+, app 1.7.3+)*
 **A:** It is **off by default**. Switch it on in **Settings → Appearance → Show Connect** (web) or **Settings → Advanced → Show Connect** (app); typing *connect* in the Settings search finds it too. The setting stays on until switched off. Teens (13–17) do not get Connect.
 

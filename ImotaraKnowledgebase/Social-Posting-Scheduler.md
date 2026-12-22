@@ -145,6 +145,15 @@ Post text carries no links by design (reach), which is why social sent ~7 visits
 - **YouTube:** every description carries a tracked imotara.com link (an existing imotara.com link is tagged in place).
 - **Facebook first-comment TRIAL, 7–22 Nov 2026:** after a post publishes, the Page adds one comment with a tracked link (`utm_campaign=first_comment`, `src/lib/social/firstComment.ts`). It switches itself off on 22 Nov. The comment auto-reply system ignores the Page's own comment. 🔴 Review reach and visits against the baseline on 22 Nov (board #96) before keeping or dropping it. ⚠️ **Until 8 Nov evening, VIDEO posts got no comment**: Facebook returns a video post's id bare (no `{pageId}_` prefix) and refuses a comment on it ("(#12) singular statuses API is deprecated"); the post itself is fine. `commentTargetId()` now qualifies the id. ⇒ In the 22 Nov review, count only posts that actually carried the comment.
 
+## 7b. How the scheduler learns which angles work (#131, #263 — updated 22 Dec 2026)
+
+Each post is written from an **angle** (a kind of subject, e.g. privacy, ways of saying a feeling, quiet hours). After posts are measured (`social_post_stats`, newest 500 rows), `src/lib/social/learning.ts` scores each angle **per channel** and gives the better angles more turns in the cycle:
+
+- **What is measured.** Owner rule (12 Dec 2026): while the typical post on a channel still gets **fewer than 1 save or share** (median saves + shares < 1, `MIN_MEDIAN_SAVES_SHARES`), that channel is ranked on **reach** (people who saw the post). Once the typical post earns ≥ 1 save/share, it switches automatically to **engagement rate**. Posts on an upsetting subject never count.
+- **How much it tilts.** An angle needs at least **5 measured posts** to be ranked; the best angle gets at most **3 turns** per cycle against 1 for the rest. If the best angle leads by **less than 25 %** (`MIN_LEAD` 1.25) nothing is tilted — that is noise, every angle stays at 1 turn.
+- **Where to read it.** The social-queue cron's result lists one line per channel, e.g. "ranked on REACH — the typical post still gets fewer than 1 save/share… — pool N people/post", or "not enough to rank" in as many words.
+- **Subject variety still wins.** A draft whose subject is too close to a recent one is rejected and the slot falls through to the next angle — so one angle can appear more often than its turns because another angle's subjects were refused. Check the drafts themselves, not only the turns.
+
 ## 8. Things that have already gone wrong here
 
 Kept because each one cost time and none was visible from a test:

@@ -10,13 +10,13 @@ This Project is the knowledge base for **Imotara** — a privacy-first, emotion-
 |---|---|
 | **Imotara Product Overview & Positioning** | What Imotara is, mission, features, 22 languages, personas, competitors, brand voice, B2B story — marketing & general questions |
 | **Web App Technical Guide** | Web/backend stack, repo layout, routing, auth model, core libraries, env vars, testing, fragile areas |
-| **Mobile App Technical Guide** | Expo/RN stack, screens, mobile auth (incl. the accessToken vs anonymousAccessToken rule), TTS, sync, payments, storage keys, fragile areas |
+| **Mobile App Technical Guide** | Expo/RN stack, screens, mobile auth (incl. the accessToken vs anonymousAccessToken rule), TTS, sync, payments, storage keys, fragile areas · §13 Android TV app + Connect calls in the app |
 | **AI, TTS & Language Systems** | How replies are generated (orchestrator, models, fallbacks), language/emotion detection, TTS/STT, safety systems, quotas |
 | **Licensing, Tiers & Payments** | Tier matrix, feature gating, soft-launch state, effective-tier resolution, payment rails overview |
 | **Database & Backend Reference** | Supabase schema (all tables), RPCs & triggers, RLS, full API route catalog, cron jobs, env var reference, migration process |
 | **Imotara Admin Guide (Super-Admin)** | Operator reference: superadmin roles/creation, 2FA, password resets, bans, licenses, NGO verification, org oversight, comment moderation, **broadcast email (§16, owner-only)** |
 | **Organization Owner & Admin How-Tos** | Org owner/admin reference: create an org, invites, domain auto-join, seats & pools, cohorts, analytics, API keys, org deletion — with honest "Coming soon" flags |
-| **Imotara Connect (Consultant Marketplace)** | Connect reference: marketplace model, wallet architecture, consultant lifecycle, moderation, safety rules |
+| **Imotara Connect (Consultant Marketplace)** | Connect reference: marketplace model, wallet architecture, consultant lifecycle, moderation, safety rules · **22 Dec 2026:** audio/video calls, session notes, per-companion fees, signing up again |
 | **Release Runbook (Web + Mobile)** | Shipping a release end-to-end: version bump, Vercel deploy, manual SQL migrations, webhook checks, EAS builds, store submission, OTA rules, rollback |
 | **Social Posting Scheduler (Admin)** | The `/admin/social` tool: schedules, the three-list word check, the language tiers, picture recipes, QR codes, animation, token storage and the re-validate alert — ⛔ admin-only, and it does not publish yet |
 | **User Support FAQ** | Ready-made Q&A answers for end-user questions |

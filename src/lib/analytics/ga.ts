@@ -44,7 +44,8 @@ export function analyticsEnabled(): boolean {
  * made "new users 518 / returning 12" a measure of us and of scanners, not of
  * visitors. ⇒ GA is not loaded, and no page view is sent, on these paths.
  */
-const UNTRACKED_PREFIXES = ["/admin", "/unsubscribe"] as const;
+// "/embed": pages shown INSIDE the phone apps — owner 21 Dec: no analytics in the apps.
+const UNTRACKED_PREFIXES = ["/admin", "/unsubscribe", "/embed"] as const;
 
 /** True for pages whose visits are not visitors: our own admin, and scanners. */
 export function isUntrackedPath(pathname: string | null | undefined): boolean {

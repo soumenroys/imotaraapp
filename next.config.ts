@@ -183,6 +183,15 @@ const nextConfig: NextConfig = {
           { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=()" },
         ],
       },
+      // #281 app (owner 22 Dec, option B): the in-app call page — same rules.
+      {
+        source: "/embed/call/:id",
+        headers: [
+          { key: "Content-Security-Policy", value: CALL_PAGE_CSP },
+          { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=()" },
+          { key: "Cache-Control", value: "no-store" },
+        ],
+      },
     ];
   },
 

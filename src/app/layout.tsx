@@ -7,6 +7,7 @@ import SiteHeader from "@/components/SiteHeader";
 import MobileTabBar from "@/components/imotara/MobileTabBar";
 import SiteFooter from "@/components/SiteFooter";
 import SiteFooterSlot from "@/components/SiteFooterSlot";
+import HideOnEmbed from "@/components/layout/HideOnEmbed";
 import LocalDataNotice from "@/components/imotara/LocalDataNotice";
 import FirstVisitBanner from "@/components/imotara/FirstVisitBanner";
 import SignInPanel from "@/components/auth/SignInPanel";
@@ -414,19 +415,23 @@ export default function RootLayout({
       <body
         className={`${inter.className} flex min-h-screen flex-col overflow-x-hidden pb-24 text-zinc-900 dark:text-zinc-100`}
       >
-        <SiteHeader />
-        <MobileTabBar />
+        {/* #281: /embed/ pages open inside the phone app — bare page only. */}
+        <HideOnEmbed>
+          <SiteHeader />
+          <MobileTabBar />
+        </HideOnEmbed>
 
         <main id="main-content" className="mx-auto w-full max-w-5xl flex-1 px-4 py-4 pb-8 sm:px-6 sm:py-10">
           <PageTransition>{children}</PageTransition>
         </main>
 
+        <AppearanceInit />
+        <RtlInit />
+        <HideOnEmbed>
         {/* local-storage notice overlays */}
         <LocalDataNotice />
         {/* First-use Terms/Privacy acceptance. Renders nothing once accepted. */}
         <ConsentGateMount />
-        <AppearanceInit />
-        <RtlInit />
         <FirstVisitBanner />
         {/* #134: the one sign-in panel every "Sign in" button opens */}
         <SignInPanel />
@@ -439,13 +444,16 @@ export default function RootLayout({
         {/* Renders nothing unless NEXT_PUBLIC_GA_MEASUREMENT_ID is set. */}
         <GoogleAnalytics />
         <VisitTally />
+        </HideOnEmbed>
 
         <JsonLd />
         {/* Hidden on full-height app routes (/chat) — see SiteFooterSlot.
             Passed as children so SiteFooter stays a server component. */}
-        <SiteFooterSlot>
-          <SiteFooter />
-        </SiteFooterSlot>
+        <HideOnEmbed>
+          <SiteFooterSlot>
+            <SiteFooter />
+          </SiteFooterSlot>
+        </HideOnEmbed>
       </body>
     </html>
   );

@@ -31,7 +31,19 @@ interface Props {
   notesOn?: boolean;
   /** My language (the session's user_lang or consultant_lang), a hint for the transcriber. */
   speechLang?: string | null;
+  /** #281 app: the in-app call page sends the app's sign-in with every request. Default: fetch (cookies). */
+  apiFetch?: (url: string, init?: RequestInit) => Promise<Response>;
+  /** #281 app: tells the app what happens (phase changes, camera/mic refused). */
+  onEvent?: (e: CallEvent) => void;
+  /** #281 app: the person already pressed Join in the app — start at once. */
+  autoStart?: boolean;
+  /** #281 app: fill the whole screen (in-app call page) instead of the strip above the chat. */
+  fullScreen?: boolean;
 }
+
+export type CallEvent =
+  | { type: "phase"; phase: string }
+  | { type: "media-refused"; name: string };
 
 /** Passing server errors retried quietly (10 s apart) before an error is shown. */
 const MAX_QUIET_SERVER_RETRIES = 3;
@@ -60,7 +72,12 @@ interface RendererLite { createView(o?: { isMirrored?: boolean; scalingMode?: st
 
 interface TokenReply { ok?: boolean; token?: string; expiresOn?: string; roomId?: string; error?: string; reconnecting?: boolean }
 
-export default function CallPanel({ sessionId, mode, otherLabel, notesOn = false, speechLang = null }: Props) {
+export default function CallPanel({ sessionId, mode, otherLabel, notesOn = false, speechLang = null, apiFetch, onEvent, autoStart = false, fullScreen = false }: Props) {
+  // Latest fetch + event sink without re-creating callbacks.
+  const fetchRef = useRef<(url: string, init?: RequestInit) => Promise<Response>>(apiFetch ?? ((u, i) => fetch(u, i)));
+  useEffect(() => { fetchRef.current = apiFetch ?? ((u, i) => fetch(u, i)); }, [apiFetch]);
+  const eventRef = useRef(onEvent);
+  useEffect(() => { eventRef.current = onEvent; }, [onEvent]);
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState<string | null>(null);
   const [micOn, setMicOn] = useState(true);
@@ -107,7 +124,7 @@ export default function CallPanel({ sessionId, mode, otherLabel, notesOn = false
   }, []);
 
   const fetchToken = useCallback(async (): Promise<{ status: number; d: TokenReply }> => {
-    const res = await fetch(`/api/connect/sessions/${sessionId}/call-token`, { method: "POST", credentials: "include" });
+    const res = await fetchRef.current(`/api/connect/sessions/${sessionId}/call-token`, { method: "POST", credentials: "include" });
     const d = (await res.json().catch(() => ({}))) as TokenReply;
     return { status: res.ok && d.ok ? 200 : res.status || 500, d };
   }, [sessionId]);
@@ -212,12 +229,27 @@ export default function CallPanel({ sessionId, mode, otherLabel, notesOn = false
       syncRemotes();
     } catch (e) {
       console.error("[CallPanel] join failed:", e instanceof Error ? e.message : e);
+      // The app falls back to the phone's own browser when the embedded page
+      // may not use the camera/microphone (owner 22 Dec: option B → A).
+      const name = e instanceof Error ? e.name : "";
+      eventRef.current?.({ type: "media-refused", name: name || "unknown" });
       await cleanup();
       setError("Camera or microphone could not be used. Please allow them in your browser and try again.");
       setPhase("error");
     }
   }, [mode, cleanup, fetchToken, retrySoon]);
   useEffect(() => { startRef.current = start; }, [start]);
+
+  // Tell the app (if any) where the call is.
+  useEffect(() => { eventRef.current?.({ type: "phase", phase }); }, [phase]);
+
+  // In the app the person already pressed Join — start once on open.
+  const autoStartedRef = useRef(false);
+  useEffect(() => {
+    if (!autoStart || autoStartedRef.current) return;
+    autoStartedRef.current = true;
+    void startRef.current?.();
+  }, [autoStart, start]);
 
   // Draw the other person's video while it is on.
   useEffect(() => {
@@ -259,12 +291,12 @@ export default function CallPanel({ sessionId, mode, otherLabel, notesOn = false
         const fd = new FormData();
         fd.append("file", blob, "voice");
         if (speechLang) fd.append("lang", speechLang);
-        const res = await fetch("/api/voice/transcribe", { method: "POST", body: fd, credentials: "include" });
+        const res = await fetchRef.current("/api/voice/transcribe", { method: "POST", body: fd, credentials: "include" });
         if (!res.ok) return;
         const j = (await res.json().catch(() => ({}))) as { text?: unknown };
         const text = String(j?.text ?? "").trim();
         if (!text) return;
-        await fetch(`/api/connect/sessions/${sessionId}/speech`, {
+        await fetchRef.current(`/api/connect/sessions/${sessionId}/speech`, {
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
@@ -315,7 +347,7 @@ export default function CallPanel({ sessionId, mode, otherLabel, notesOn = false
 
   if (phase === "idle" || phase === "left" || phase === "error") {
     return (
-      <div className="shrink-0 border-b border-white/8 bg-zinc-900/70 px-4 py-3 text-center">
+      <div className={fullScreen ? "flex h-full flex-col items-center justify-center bg-black px-6 text-center" : "shrink-0 border-b border-white/8 bg-zinc-900/70 px-4 py-3 text-center"}>
         {error && <p className="mb-2 text-xs text-rose-300">{error}</p>}
         {phase === "left" && <p className="mb-2 text-xs text-zinc-400">You left the call. The session is still open.</p>}
         <button
@@ -330,8 +362,8 @@ export default function CallPanel({ sessionId, mode, otherLabel, notesOn = false
   }
 
   return (
-    <div className="shrink-0 border-b border-white/8 bg-black/60 px-3 py-3">
-      <div className="relative mx-auto aspect-video w-full max-w-xl overflow-hidden rounded-2xl bg-zinc-900">
+    <div className={fullScreen ? "flex h-full flex-col bg-black px-3 py-3" : "shrink-0 border-b border-white/8 bg-black/60 px-3 py-3"}>
+      <div className={`relative mx-auto w-full overflow-hidden rounded-2xl bg-zinc-900 ${fullScreen ? "flex-1" : "aspect-video max-w-xl"}`}>
         {/* 🔴 The calling library draws its video INSIDE the two boxes below, so
             React must never add or remove them while the call shows — only
             hide them. Rendering them conditionally crashed the whole page

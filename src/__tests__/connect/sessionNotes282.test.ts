@@ -171,3 +171,15 @@ describe("user-visible words", () => {
     expect(ui + r("src/lib/connect/sessionNotes.ts")).not.toMatch(/counsel/i);
   });
 });
+
+describe("#282 notes language when the session saved none (translation off)", () => {
+  it("never falls back to English — each version follows what that person spoke", () => {
+    const p = summaryPrompt(null, null);
+    expect(p).toMatch(/language the person mostly used/);
+    expect(p).toMatch(/language the companion mostly used/);
+    expect(p).not.toMatch(/in English \(in English's own script\)/);
+  });
+  it("a saved language is still used as is", () => {
+    expect(summaryPrompt("hi", null)).toMatch(/for_person": for the person, in Hindi/);
+  });
+});

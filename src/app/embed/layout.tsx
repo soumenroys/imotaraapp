@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
-  title: "Imotara call",
+  title: "Call", // the site template adds " · Imotara"
   robots: { index: false, follow: false },
 };
 

@@ -10,6 +10,8 @@ import { getConnectUser } from "@/lib/connect/auth";
 import nodemailer from "nodemailer";
 import { bookableSessionTypes } from "@/lib/connect/callsEnabled";
 import { parseCallRate } from "@/lib/connect/callPricing";
+import { isActiveConsultantStatus } from "@/lib/connect/currentConsultant";
+import { registrationHistoryFor, historyLines } from "@/lib/connect/registrationHistory";
 
 const SUPPORTED_CURRENCIES = ["INR", "USD", "EUR", "GBP", "AED", "SGD", "AUD"];
 const VALID_ROLE_CATEGORIES = [
@@ -257,20 +259,26 @@ export async function POST(req: NextRequest) {
 
   const supabase = getSupabaseAdmin();
 
-  // Prevent duplicate registrations
-  const { data: existing, error: existingErr } = await supabase
+  // Prevent duplicate registrations (#305): an account may hold several entries over
+  // time — a deleted or rejected one may sign up again; an active one (pending /
+  // approved / suspended) may not. The earlier entries stay, so the admin sees the
+  // history at approval (registrationHistory).
+  const { data: mine, error: existingErr } = await supabase
     .from("connect_consultants")
     .select("id, status")
     .eq("user_id", user.id)
-    .maybeSingle();
+    .order("created_at", { ascending: false });
   if (existingErr) {
     console.error("[consultant/register] duplicate check failed:", existingErr.message);
     return NextResponse.json({ ok: false, error: "Registration check failed. Please try again." }, { status: 500 });
   }
+  const existing = (mine ?? []).find((r) => isActiveConsultantStatus(r.status));
   if (existing) {
     const msg = existing.status === "pending"
       ? "You already have a pending application"
-      : "You are already registered as a consultant";
+      : existing.status === "suspended"
+        ? "Your companion profile is on hold. Please contact us before signing up again."
+        : "You are already registered as a consultant";
     return NextResponse.json({ ok: false, error: msg, existing_status: existing.status }, { status: 409 });
   }
 
@@ -318,12 +326,20 @@ export async function POST(req: NextRequest) {
 
   // Notify admin + confirm receipt to applicant (fire-and-forget — SMTP latency must not block the response)
   const applicantEmail = contact_email?.trim() || user.email || "";
-  after(async () => { try { await sendRegistrationEmails({
+  after(async () => { try {
+    // #305: tell the admin when this is a repeat sign-up (same account or same contact).
+    const history = await registrationHistoryFor(supabase, [{
+      id: consultant.id, user_id: user.id, status: "pending", display_name: display_name.trim(),
+      created_at: new Date().toISOString(), updated_at: null,
+      contact_email: contact_email?.trim() ?? null, contact_phone: contact_phone?.trim() ?? null,
+    }]).catch(() => ({} as Record<string, never>));
+    await sendRegistrationEmails({
     display_name,
     applicant_email: applicantEmail,
     auth_email: user.email ?? "",
     currency_code,
     rate_per_min,
+    history_lines: historyLines(history[consultant.id]),
   }).catch((e) => console.error("[consultant/register] email error:", e)); } catch (e) { console.error("[email after response]", e); } });
 
   return NextResponse.json({ ok: true, id: consultant.id, status: "pending" }, { status: 201 });
@@ -351,23 +367,26 @@ async function sendRegistrationEmails(data: {
   auth_email: string;
   currency_code: string;
   rate_per_min: number;
+  history_lines?: string[];
 }) {
   const t = makeTransporter();
   if (!t) return;
+  const repeat = (data.history_lines?.length ?? 0) > 0;
 
   // Notify admin
   try {
     await t.transporter.sendMail({
       from:    t.from,
       to:      "info@imotara.com",
-      subject: `[Connect] New companion application — ${data.display_name}`,
+      subject: `[Connect] ${repeat ? "Repeat" : "New"} companion application — ${data.display_name}`,
       text: [
-        `A new companion has applied on Imotara Connect.`,
+        `A ${repeat ? "repeat" : "new"} companion application on Imotara Connect.`,
         ``,
         `Name:          ${data.display_name}`,
         `Auth email:    ${data.auth_email}`,
         `Contact email: ${data.applicant_email || "(not provided)"}`,
         `Rate:          ${data.rate_per_min} ${data.currency_code}/min`,
+        ...(repeat ? [``, ...(data.history_lines ?? [])] : []),
         ``,
         `Review at: https://imotara.com/admin → Connect tab`,
       ].join("\n"),

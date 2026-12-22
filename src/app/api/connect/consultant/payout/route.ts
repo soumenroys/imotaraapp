@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
 import nodemailer from "nodemailer";
+import { currentConsultant } from "@/lib/connect/currentConsultant";
 
 export async function GET(req: NextRequest) {
   const user = await getConnectUser(req);
@@ -96,11 +97,9 @@ export async function POST(req: NextRequest) {
 
   const supabase = getSupabaseAdmin();
 
-  const { data: consultant } = await supabase
-    .from("connect_consultants")
-    .select("id, display_name, status, currency_code")
-    .eq("user_id", user.id)
-    .single();
+  // #305: the current entry — an account may also hold old deleted ones.
+  const { data: consultant } = await currentConsultant<{ id: string; display_name: string; status: string; currency_code: string }>(
+    supabase, user.id, "id, display_name, status, currency_code");
 
   if (!consultant || consultant.status !== "approved") {
     return NextResponse.json({ ok: false, error: "Consultant account not approved" }, { status: 403 });

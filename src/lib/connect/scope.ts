@@ -185,9 +185,12 @@ export async function assertSessionAccess(
   if (session.user_id === scope.userId) return { ok: true, session };
 
   // The consultant who took the session, identified by their consultant row.
+  // #305: check THIS session's companion entry belongs to the account (an account
+  // may hold several entries over time — an old deleted one and a new sign-up).
   const { data: consultant } = await supabaseServer
     .from("connect_consultants")
     .select("id")
+    .eq("id", session.consultant_id)
     .eq("user_id", scope.userId)
     .maybeSingle();
   if (consultant && consultant.id === session.consultant_id) {

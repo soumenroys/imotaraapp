@@ -8,6 +8,7 @@ import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
 import { callsEnabled } from "@/lib/connect/callsEnabled";
 import { parseCallRate } from "@/lib/connect/callPricing";
+import { currentConsultant } from "@/lib/connect/currentConsultant";
 
 const SUPPORTED_CURRENCIES = ["INR", "USD", "EUR", "GBP", "AED", "SGD", "AUD"];
 // The full 22 languages Imotara advertises (see src/content/help/languages-and-voice.md) —
@@ -22,11 +23,8 @@ export async function GET(req: NextRequest) {
   }
 
   const supabase = getSupabaseAdmin();
-  const { data, error } = await supabase
-    .from("connect_consultants")
-    .select("*")
-    .eq("user_id", user.id)
-    .single();
+  // #305: the current entry — an account may also hold old deleted ones.
+  const { data, error } = await currentConsultant<Record<string, unknown>>(supabase, user.id, "*");
 
   if (error || !data) {
     return NextResponse.json({ ok: false, error: "Profile not found" }, { status: 404 });
@@ -87,11 +85,7 @@ export async function PATCH(req: NextRequest) {
   // "$5,000" payable). Locked from then on; the Imotara team can change it.
   if ("currency_code" in updates) {
     const supabaseLock = getSupabaseAdmin();
-    const { data: me } = await supabaseLock
-      .from("connect_consultants")
-      .select("id, currency_code")
-      .eq("user_id", user.id)
-      .maybeSingle();
+    const { data: me } = await currentConsultant<{ id: string; currency_code: string }>(supabaseLock, user.id, "id, currency_code");
     if (me && updates.currency_code !== me.currency_code) {
       const [{ count: paidCount, error: paidErr }, { data: wallet, error: walletErr }] = await Promise.all([
         supabaseLock
@@ -210,11 +204,7 @@ export async function PATCH(req: NextRequest) {
   const supabase = getSupabaseAdmin();
 
   // Verify the profile exists and fetch status — used to guard is_online below.
-  const { data: existing } = await supabase
-    .from("connect_consultants")
-    .select("id, status")
-    .eq("user_id", user.id)
-    .maybeSingle();
+  const { data: existing } = await currentConsultant<{ id: string; status: string }>(supabase, user.id, "id, status");
   if (!existing) {
     return NextResponse.json({ ok: false, error: "Consultant profile not found" }, { status: 404 });
   }
@@ -226,10 +216,11 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "Account must be approved to go online" }, { status: 403 });
   }
 
+  // #305: only the current entry — never old deleted ones of the same account.
   const { error } = await supabase
     .from("connect_consultants")
     .update(updates)
-    .eq("user_id", user.id);
+    .eq("id", existing.id);
 
   if (error) {
     console.error("[consultant/profile PATCH] update failed:", error.message);

@@ -37,6 +37,8 @@ interface Props {
   onEvent?: (e: CallEvent) => void;
   /** #281 app: the person already pressed Join in the app — start at once. */
   autoStart?: boolean;
+  /** #305 app: the app asks to leave (its own Leave button) — counts up each time. */
+  leaveRequest?: number;
   /** #281 app: fill the whole screen (in-app call page) instead of the strip above the chat. */
   fullScreen?: boolean;
 }
@@ -56,7 +58,7 @@ const MIN_TURN_MS = 400;
 type Listener = (...args: unknown[]) => void;
 interface Emitter { on(e: string, l: Listener): void; off(e: string, l: Listener): void }
 interface VideoStreamLite extends Emitter { isAvailable: boolean; mediaStreamType: string }
-interface ParticipantLite extends Emitter { videoStreams: ReadonlyArray<VideoStreamLite> }
+interface ParticipantLite extends Emitter { videoStreams: ReadonlyArray<VideoStreamLite>; state?: string }
 interface CallLite extends Emitter {
   state: string;
   isMuted: boolean;
@@ -72,7 +74,7 @@ interface RendererLite { createView(o?: { isMirrored?: boolean; scalingMode?: st
 
 interface TokenReply { ok?: boolean; token?: string; expiresOn?: string; roomId?: string; error?: string; reconnecting?: boolean }
 
-export default function CallPanel({ sessionId, mode, otherLabel, notesOn = false, speechLang = null, apiFetch, onEvent, autoStart = false, fullScreen = false }: Props) {
+export default function CallPanel({ sessionId, mode, otherLabel, notesOn = false, speechLang = null, apiFetch, onEvent, autoStart = false, fullScreen = false, leaveRequest = 0 }: Props) {
   // Latest fetch + event sink without re-creating callbacks.
   const fetchRef = useRef<(url: string, init?: RequestInit) => Promise<Response>>(apiFetch ?? ((u, i) => fetch(u, i)));
   useEffect(() => { fetchRef.current = apiFetch ?? ((u, i) => fetch(u, i)); }, [apiFetch]);
@@ -202,6 +204,7 @@ export default function CallPanel({ sessionId, mode, otherLabel, notesOn = false
       setCamOn(!!localStream);
 
       const watchParticipant = (p: ParticipantLite) => {
+        listen(p, "stateChanged", () => syncRemotes());
         const pick = () => {
           const v = p.videoStreams.find((s) => s.mediaStreamType === "Video" && s.isAvailable) ?? null;
           setRemoteVideo(v);
@@ -215,10 +218,13 @@ export default function CallPanel({ sessionId, mode, otherLabel, notesOn = false
         });
         pick();
       };
+      // #305: someone who left can stay in the list for a while, marked
+      // Disconnected — count only people who are really there.
+      const here = (p: ParticipantLite) => !p.state || (p.state !== "Disconnected" && p.state !== "Idle");
       const syncRemotes = () => {
-        const list = call.remoteParticipants;
-        setHasRemote(list.length > 0);
-        if (list.length === 0) setRemoteVideo(null);
+        const n = call.remoteParticipants.filter(here).length;
+        setHasRemote(n > 0);
+        if (n === 0) setRemoteVideo(null);
       };
 
       listen(call, "stateChanged", () => {
@@ -330,11 +336,24 @@ export default function CallPanel({ sessionId, mode, otherLabel, notesOn = false
   // this panel is removed).
   useEffect(() => () => { leavingRef.current = true; void cleanup(); }, [cleanup]);
 
+  // #305: the page is being closed (the app closes its call screen) — hang up now,
+  // so the other side sees at once that this person left.
+  useEffect(() => {
+    const bye = () => { const c = callRef.current; if (c && c.state !== "Disconnected") { leavingRef.current = true; void c.hangUp().catch(() => {}); } };
+    window.addEventListener("pagehide", bye);
+    return () => window.removeEventListener("pagehide", bye);
+  }, []);
+
   async function leave() {
     leavingRef.current = true;
     await cleanup();
     setPhase("left");
   }
+
+  // #305: the app's own Leave button — leave properly, then the app closes on "left".
+  const leaveRef = useRef(leave);
+  useEffect(() => { leaveRef.current = leave; });
+  useEffect(() => { if (leaveRequest > 0) void leaveRef.current(); }, [leaveRequest]);
 
   async function toggleMic() {
     const c = callRef.current;

@@ -8,6 +8,8 @@ import { connectAdminAuthorized, requireSuperAdmin } from "@/app/api/admin/_auth
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getFeeRatesFor, getCallFeeRatesFor } from "@/lib/connect/money";
 import { callsEnabled } from "@/lib/connect/callsEnabled";
+import { otherActiveEntry } from "@/lib/connect/currentConsultant";
+import { registrationHistoryFor } from "@/lib/connect/registrationHistory";
 
 export async function GET(req: NextRequest) {
   if (!(await connectAdminAuthorized(req))) {
@@ -55,8 +57,15 @@ export async function GET(req: NextRequest) {
   // #261: the companion's platform fee — admin only.
   const feeRates = await getFeeRatesFor(supabase, rowsTyped.map((c) => String(c.id)));
   const callFees = callsEnabled() ? await getCallFeeRatesFor(supabase, rowsTyped.map((c) => String(c.id))) : null;
+  // #305: earlier sign-ups of the same person (same account, or same contact on another).
+  const history = await registrationHistoryFor(supabase, rowsTyped.map((c) => ({
+    id: String(c.id), user_id: String(c.user_id), status: String(c.status), display_name: (c.display_name as string) ?? null,
+    created_at: String(c.created_at), updated_at: null,
+    contact_email: (c.contact_email as string) ?? null, contact_phone: (c.contact_phone as string) ?? null,
+  })));
   const consultants = rowsTyped.map((c) => ({
     ...c,
+    registration_history: history[String(c.id)] ?? null,
     payout_info: maskPayout(c.payout_info ?? null),
     platform_fee_percent: Math.round((feeRates[String(c.id)] ?? 0.2) * 1000) / 10,
     ...(callFees ? { call_fee_percent: Math.round((callFees[String(c.id)] ?? 0.25) * 1000) / 10 } : {}),
@@ -101,6 +110,15 @@ export async function PATCH(req: NextRequest) {
     .select("id, user_id, display_name")
     .eq("id", id)
     .single();
+
+  // #305: never two active profiles for one person — reinstating an old entry while
+  // the same account already has another active one is refused.
+  if (action === "reinstate" && consultantRow?.user_id) {
+    const other = await otherActiveEntry(supabase, consultantRow.user_id, id);
+    if (other) {
+      return NextResponse.json({ ok: false, error: `This person already has another companion profile (${other}). Change that one instead.` }, { status: 409 });
+    }
+  }
 
   // Build update object conditionally — passing `undefined` as a value causes the Supabase
   // client to serialise it as JSON null, which would silently overwrite is_online to NULL

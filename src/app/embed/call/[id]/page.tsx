@@ -4,6 +4,8 @@
 //   • puts its own sign-in token in window.__IMOTARA_APP_TOKEN before the page
 //     loads, and sends a fresh one as {type:"token"} when it renews — every
 //     request here carries it (no cookies are used)
+//   • sends {type:"leave"} from its own Leave button: we hang up properly
+//     (the other side sees at once) and answer with phase "left" (#305)
 //   • keeps the session (chat + billing ticks) on its own screen underneath
 //   • receives our events: phase changes, "media-refused" (⇒ it opens the
 //     phone's own browser instead), "ended", "not-callable"
@@ -44,6 +46,8 @@ export default function EmbeddedCallPage() {
   const [hasToken, setHasToken] = useState(false);
   const [session, setSession] = useState<SessionLite | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  /** #305: the app's own Leave button asks the call to end properly first. */
+  const [leaveRequest, setLeaveRequest] = useState(0);
 
   // The app's token: injected before load, renewed by message.
   useEffect(() => {
@@ -64,6 +68,7 @@ export default function EmbeddedCallPage() {
       try {
         const m = typeof raw === "string" ? JSON.parse(raw) : raw;
         if (m && m.type === "token" && typeof m.token === "string" && m.token) { tokenRef.current = m.token; setHasToken(true); }
+        if (m && m.type === "leave") setLeaveRequest((n) => n + 1);
       } catch { /* not ours */ }
     };
     window.addEventListener("message", onMsg);
@@ -127,6 +132,7 @@ export default function EmbeddedCallPage() {
           onEvent={onEvent}
           autoStart
           fullScreen
+          leaveRequest={leaveRequest}
         />
       )}
     </div>

@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
 import { splitForSession, getSessionPriceTerms, type SessionPriceTerms } from "@/lib/connect/money";
+import { currentConsultant } from "@/lib/connect/currentConsultant";
 
 export async function GET(req: NextRequest) {
   const user = await getConnectUser(req);
@@ -15,14 +16,10 @@ export async function GET(req: NextRequest) {
 
   const supabase = getSupabaseAdmin();
 
-  const { data: consultant } = await supabase
-    .from("connect_consultants")
-    .select("id, rate_per_min, currency_code, status, sessions_completed")
-    .eq("user_id", user.id)
-    .eq("status", "approved")
-    .order("created_at", { ascending: true })
-    .limit(1)
-    .maybeSingle();
+  // #305: the current entry (an account may also hold old deleted ones); approved only.
+  const { data: current } = await currentConsultant<{ id: string; rate_per_min: number; currency_code: string; status: string; sessions_completed: number }>(
+    supabase, user.id, "id, rate_per_min, currency_code, status, sessions_completed");
+  const consultant = current?.status === "approved" ? current : null;
 
   if (!consultant) {
     return NextResponse.json({ ok: false, error: "Consultant profile not found" }, { status: 404 });

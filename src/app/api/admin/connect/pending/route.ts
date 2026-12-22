@@ -6,6 +6,7 @@ import { connectAdminAuthorized } from "@/app/api/admin/_auth";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getFeeRatesFor, getCallFeeRatesFor } from "@/lib/connect/money";
 import { callsEnabled } from "@/lib/connect/callsEnabled";
+import { registrationHistoryFor } from "@/lib/connect/registrationHistory";
 
 export async function GET(req: NextRequest) {
   if (!(await connectAdminAuthorized(req))) {
@@ -104,8 +105,11 @@ export async function GET(req: NextRequest) {
   // #261: the companion's platform fee — admin only, never sent to companions/users.
   const feeRates = await getFeeRatesFor(supabase, rows.map((c) => c.id as string));
   const callFees = callsEnabled() ? await getCallFeeRatesFor(supabase, rows.map((c) => c.id as string)) : null;
+  // #305: earlier sign-ups of the same person (same account, or same contact on another).
+  const history = await registrationHistoryFor(supabase, rows.map((c) => ({ ...c, updated_at: null })));
   const consultants = await Promise.all(rows.map(async (c) => ({
     ...c,
+    registration_history: history[c.id] ?? null,
     platform_fee_percent: Math.round((feeRates[c.id as string] ?? 0.2) * 1000) / 10,
     ...(callFees ? { call_fee_percent: Math.round((callFees[c.id as string] ?? 0.25) * 1000) / 10 } : {}),
     email:             emailMap[c.user_id] ?? null,

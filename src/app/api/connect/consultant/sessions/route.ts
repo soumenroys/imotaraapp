@@ -12,6 +12,7 @@ import { getConnectUser } from "@/lib/connect/auth";
 import { creditConsultantDurably } from "@/lib/connect/creditConsultant";
 import { splitForSession, getSessionPriceTerms } from "@/lib/connect/money";
 import { sendCompletionEmails } from "@/lib/connect/completionEmails";
+import { currentConsultant } from "@/lib/connect/currentConsultant";
 
 export async function GET(req: NextRequest) {
   const user = await getConnectUser(req);
@@ -22,11 +23,8 @@ export async function GET(req: NextRequest) {
   const supabase = getSupabaseAdmin();
 
   // Resolve consultant id from authenticated user
-  const { data: consultant } = await supabase
-    .from("connect_consultants")
-    .select("id, user_id")
-    .eq("user_id", user.id)
-    .single();
+  // #305: the current entry — an account may also hold old deleted ones.
+  const { data: consultant } = await currentConsultant<{ id: string; user_id: string }>(supabase, user.id, "id, user_id");
 
   if (!consultant) {
     return NextResponse.json({ ok: false, error: "Not a registered consultant" }, { status: 403 });

@@ -1628,6 +1628,10 @@ function DashboardTab() {
                         <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-xs font-medium text-amber-400">
                           {s.type === "instant" ? "Instant" : "Scheduled"}
                         </span>
+                        {/* #305: say what is being asked for before Accept */}
+                        <span className="rounded-full bg-sky-500/20 px-2 py-0.5 text-xs font-medium text-sky-300">
+                          {s.mode === "video" ? "🎥 Video call" : s.mode === "audio" ? "📞 Audio call" : "💬 Chat"}
+                        </span>
                         {secs <= 60 && (
                           <span className="rounded-full bg-rose-500/20 px-2 py-0.5 text-xs font-medium text-rose-400">
                             Expires in {secs}s
@@ -1652,7 +1656,7 @@ function DashboardTab() {
                       className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-600/80 py-2 text-xs font-semibold text-white transition hover:bg-emerald-600 disabled:opacity-50"
                     >
                       {actionLoading === s.id ? <Loader2 size={12} className="animate-spin" /> : null}
-                      Accept &amp; Chat
+                      {s.mode === "video" ? "Accept video call" : s.mode === "audio" ? "Accept audio call" : <>Accept &amp; Chat</>}
                     </button>
                     <button
                       onClick={() => handleAction(s.id, "decline")}

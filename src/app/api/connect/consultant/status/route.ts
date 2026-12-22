@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
+import { currentConsultant } from "@/lib/connect/currentConsultant";
 
 export async function PATCH(req: NextRequest) {
   const user = await getConnectUser(req);
@@ -20,11 +21,8 @@ export async function PATCH(req: NextRequest) {
 
   const supabase = getSupabaseAdmin();
 
-  const { data: consultant } = await supabase
-    .from("connect_consultants")
-    .select("id, status")
-    .eq("user_id", user.id)
-    .single();
+  // #305: the current entry — an account may also hold old deleted ones.
+  const { data: consultant } = await currentConsultant<{ id: string; status: string }>(supabase, user.id, "id, status");
 
   if (!consultant) {
     return NextResponse.json({ ok: false, error: "Consultant profile not found" }, { status: 404 });

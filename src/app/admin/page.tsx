@@ -106,6 +106,7 @@ import { ADMIN_TUTORIALS } from "@/app/admin/_components/adminTutorials";
 import { MESSAGE_RANGES, formatIST, type GuestMode } from "@/lib/admin/userListFilters";
 import { formatMoney, type PaymentSummary } from "@/lib/admin/paymentsSummary";
 import { callsEnabled } from "@/lib/connect/callsEnabled";
+import type { RegistrationHistory } from "@/lib/connect/registrationHistory";
 
 const SESSION_KEY = "imotara_admin_token";
 
@@ -3260,6 +3261,8 @@ interface ConnectConsultant {
   rate_per_min_audio?: number | null;
   rate_per_min_video?: number | null;
   created_at: string; email?: string | null;
+  /** #305: earlier sign-ups of the same person — shown at approval. */
+  registration_history?: RegistrationHistory | null;
 }
 
 interface EarningsConsultant extends ConnectConsultant {
@@ -3669,6 +3672,12 @@ function ConnectSection({ token }: { token: string }) {
                       {c.status}
                     </span>
                     {c.is_online && <span className="text-[10px] text-emerald-400">● Online</span>}
+                    {(c.registration_history?.previous.length ?? 0) > 0 && (
+                      <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-medium text-amber-300">🔁 Signed up again</span>
+                    )}
+                    {(c.registration_history?.sameContact.length ?? 0) > 0 && (
+                      <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-medium text-amber-300">⚠️ Same contact as another account</span>
+                    )}
                   </div>
                   {c.email && <p className="text-[11px] text-zinc-500">{c.email}</p>}
                   {/* Own line for what the companion offers (22 Dec polish: only prices showed it). */}
@@ -3679,12 +3688,45 @@ function ConnectSection({ token }: { token: string }) {
                     Chat {c.rate_per_min} {c.currency_code}/min
                     {(c.session_types ?? []).includes("audio") && ` · Audio ${c.rate_per_min_audio ?? "— no price"}${c.rate_per_min_audio != null ? ` ${c.currency_code}/min` : ""}`}
                     {(c.session_types ?? []).includes("video") && ` · Video ${c.rate_per_min_video ?? "— no price"}${c.rate_per_min_video != null ? ` ${c.currency_code}/min` : ""}`}
-                    {c.sessions_completed > 0 && ` · ${c.sessions_completed} sessions`}
+                    {c.sessions_completed > 0 && ` · ${c.sessions_completed} ${c.sessions_completed === 1 ? "session" : "sessions"}`}
                     {c.rating_avg > 0 && ` · ★ ${c.rating_avg}`}
                   </p>
                 </div>
                 <p className="shrink-0 text-[10px] text-zinc-600">{new Date(c.created_at).toLocaleDateString()}</p>
               </div>
+
+              {/* ── #305: earlier sign-ups of this person ── */}
+              {c.registration_history && (
+                <div className="space-y-1 rounded-lg border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-100">
+                  {c.registration_history.previous.length > 0 && (
+                    <>
+                      <p className="font-medium">🔁 Signed up before on this account — {c.registration_history.previous.length} earlier {c.registration_history.previous.length === 1 ? "entry" : "entries"}:</p>
+                      <ul className="space-y-0.5 pl-3">
+                        {c.registration_history.previous.map((p) => (
+                          <li key={p.id}>
+                            {new Date(p.created_at).toLocaleDateString()} as “{p.display_name ?? "—"}” — <span className="font-medium">{p.status}</span>
+                            {p.ended_at && ` on ${new Date(p.ended_at).toLocaleDateString()}`}
+                            {p.reason && ` · reason: ${p.reason}`}
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                  {c.registration_history.sameContact.length > 0 && (
+                    <>
+                      <p className="font-medium">⚠️ Same contact on another account — {c.registration_history.sameContact.length}:</p>
+                      <ul className="space-y-0.5 pl-3">
+                        {c.registration_history.sameContact.map((p) => (
+                          <li key={p.id}>
+                            {new Date(p.created_at).toLocaleDateString()} as “{p.display_name ?? "—"}” — <span className="font-medium">{p.status}</span>
+                            {p.ended_at && ` on ${new Date(p.ended_at).toLocaleDateString()}`} · same {p.match.join(" + ")}
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                </div>
+              )}
 
               {/* ── Full Application toggle ── */}
               <button

@@ -9,6 +9,7 @@ import { DEFAULT_PLATFORM_FEE_RATE, feePercentToRate } from "@/lib/connect/money
 import { DEFAULT_CALL_FEE_RATE, callFeePercentToRate } from "@/lib/connect/callPricing";
 import { callsEnabled } from "@/lib/connect/callsEnabled";
 import nodemailer from "nodemailer";
+import { otherActiveEntry } from "@/lib/connect/currentConsultant";
 
 export async function PATCH(
   req: NextRequest,
@@ -72,6 +73,15 @@ export async function PATCH(
   // Idempotency guard: skip DB write + email if already in target status.
   if (consultant.status === newStatus) {
     return NextResponse.json({ ok: true, status: newStatus });
+  }
+
+  // #305: never two active profiles for one person (e.g. approving an old entry
+  // while the same account already has a newer one).
+  if (action === "approve") {
+    const other = await otherActiveEntry(supabase, consultant.user_id, consultant.id);
+    if (other) {
+      return NextResponse.json({ ok: false, error: `This person already has another companion profile (${other}). Approve or remove that one instead.` }, { status: 409 });
+    }
   }
 
   // Fee first: an approved companion must never be live without their terms

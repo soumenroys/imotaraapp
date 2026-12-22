@@ -131,7 +131,7 @@ export default function ConsultantCard({
                 <span className="text-zinc-500">({consultant.rating_count})</span>
               )}
               <span className="text-zinc-600">·</span>
-              <span className="text-zinc-400">{consultant.sessions_completed} sessions</span>
+              <span className="text-zinc-400">{consultant.sessions_completed} {consultant.sessions_completed === 1 ? "session" : "sessions"}</span>
             </div>
           </div>
 
@@ -289,7 +289,7 @@ export default function ConsultantCard({
                   <span>{consultant.rating_avg > 0 ? consultant.rating_avg.toFixed(1) : "New"}</span>
                   {consultant.rating_count > 0 && <span className="text-zinc-500">({consultant.rating_count} reviews)</span>}
                   <span className="text-zinc-600">·</span>
-                  <span>{consultant.sessions_completed} sessions</span>
+                  <span>{consultant.sessions_completed} {consultant.sessions_completed === 1 ? "session" : "sessions"}</span>
                 </div>
               </div>
               <button onClick={() => setShowProfile(false)}

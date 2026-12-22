@@ -7,13 +7,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
+import { currentConsultant } from "@/lib/connect/currentConsultant";
 
 async function resolveConsultant(supabase: ReturnType<typeof import("@/lib/supabaseServer").getSupabaseAdmin>, userId: string) {
-  const { data } = await supabase
-    .from("connect_consultants")
-    .select("id")
-    .eq("user_id", userId)
-    .single();
+  // #305: the current entry — an account may also hold old deleted ones.
+  const { data } = await currentConsultant<{ id: string }>(supabase, userId, "id");
   return data;
 }
 

@@ -109,7 +109,10 @@ export function companionGenderWord(g: unknown): "female" | "male" | null {
 // companion call had none) — each version follows the language that person
 // actually used in the conversation.
 function versionLanguage(lang: string | null, who: "person" | "companion"): string {
-  if (lang) { const n = languageLabel(lang); return `in ${n} (in ${n}'s own script)`; }
+  // A saved language can be the booking form's default ("en"), not a real choice
+  // (trap #222). If that side clearly wrote/spoke another language, use what they
+  // used — someone who writes Hindi reads Hindi (22 Dec E2E: saved "en", wrote Hindi).
+  if (lang) { const n = languageLabel(lang); return `in ${n} (in ${n}'s own script) — but if the ${who} clearly wrote or spoke in a different language in their own lines, use that language instead`; }
   return `in the language the ${who} mostly used in their own lines of the conversation (in that language's own script; English only if unclear)`;
 }
 
@@ -129,7 +132,7 @@ Each version uses four short parts, each a heading line followed by 1–4 short 
 - for_companion: "What was talked about" · "How the person seemed to feel" · "What was suggested or agreed" · "Next steps"
 In for_person, call the companion "your companion" — never "we" or "I" (you are not the companion).
 
-Grammar: in languages with gendered forms (e.g. Hindi, Marathi, Urdu, Punjabi, Arabic, Hebrew, Russian, French, Spanish, Portuguese, German), follow the gender each speaker uses for THEMSELVES in their own words (e.g. Hindi "करूँगी" ⇒ feminine); if it is not clear, use respectful neutral or plural forms — never assume masculine.${companionGender ? ` The companion is ${companionGender} — use that gender for the companion everywhere, headings too.` : ""}
+Grammar: in languages with gendered forms (e.g. Hindi, Marathi, Urdu, Punjabi, Arabic, Hebrew, Russian, French, Spanish, Portuguese, German), follow the gender each speaker uses for THEMSELVES in their own words (e.g. Hindi "करूँगी" ⇒ feminine); if a speaker's gender is not clear from their OWN words, never guess either way — rephrase so no gendered form is needed (e.g. Hindi "आपको थकान महसूस हो रही थी" instead of "आप थकी हुई थीं" / "आप थके हुए थे").${companionGender ? ` The companion is ${companionGender} — use that gender for the companion everywhere, headings too.` : ""}
 
 Rules: only what is in the conversation — never invent details, names, diagnoses or advice that was not given. No labels or diagnoses. Keep each version under 220 words. Plain text, no markdown symbols except a "- " at the start of a line.
 

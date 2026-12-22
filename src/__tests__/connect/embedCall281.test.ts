@@ -78,3 +78,16 @@ describe("app support", () => {
     expect(p).toMatch(/history\.replaceState\(null, "", window\.location\.pathname \+ window\.location\.search\)/);
   });
 });
+
+describe("#281 in-app call page is truly full screen and dark (22 Dec emulator test)", () => {
+  const root = join(__dirname, "..", "..");
+  it("no page-enter wrapper on /embed/ (its transform shrank the fixed call box to height 0)", () => {
+    const src = readFileSync(join(root, "components/imotara/PageTransition.tsx"), "utf8");
+    expect(src).toMatch(/if \(isEmbedPath\(pathname\)\) return <>\{children\}<\/>;/);
+  });
+  it("the call page is always dark, without changing the person's saved theme", () => {
+    const layout = readFileSync(join(root, "app/layout.tsx"), "utf8");
+    expect(layout).toMatch(/if\(location\.pathname\.indexOf\("\/embed\/"\)===0\)\{d\.setAttribute\("data-theme","dark"\);return\}/);
+    expect(layout).toMatch(/<HideOnEmbed><AppearanceInit \/><\/HideOnEmbed>/);
+  });
+});

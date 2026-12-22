@@ -408,7 +408,7 @@ export default function RootLayout({
         */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var d=document.documentElement,s=localStorage,g=function(k,f){var v=s.getItem(k);return v||f},t=s.getItem("imotara.theme.v1");if(t!=="light"&&t!=="dark"&&t!=="system"){var e=false;for(var i=0;i<s.length;i++){var k=s.key(i);if(k&&k.indexOf("imotara.")===0){e=true;break}}t=e?"dark":"system";s.setItem("imotara.theme.v1",t)}var m=t==="system"?((window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches)?"light":"dark"):t;d.setAttribute("data-theme",m);d.setAttribute("data-theme-pref",t);d.setAttribute("data-accent",g("imotara.accent.v1","indigo"));d.setAttribute("data-fontsize",g("imotara.fontsize.v1","md"))}catch(e){}})();`,
+            __html: `(function(){try{var d=document.documentElement;if(location.pathname.indexOf("/embed/")===0){d.setAttribute("data-theme","dark");return}var s=localStorage,g=function(k,f){var v=s.getItem(k);return v||f},t=s.getItem("imotara.theme.v1");if(t!=="light"&&t!=="dark"&&t!=="system"){var e=false;for(var i=0;i<s.length;i++){var k=s.key(i);if(k&&k.indexOf("imotara.")===0){e=true;break}}t=e?"dark":"system";s.setItem("imotara.theme.v1",t)}var m=t==="system"?((window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches)?"light":"dark"):t;d.setAttribute("data-theme",m);d.setAttribute("data-theme-pref",t);d.setAttribute("data-accent",g("imotara.accent.v1","indigo"));d.setAttribute("data-fontsize",g("imotara.fontsize.v1","md"))}catch(e){}})();`,
           }}
         />
       </head>
@@ -425,7 +425,8 @@ export default function RootLayout({
           <PageTransition>{children}</PageTransition>
         </main>
 
-        <AppearanceInit />
+        {/* #281: the in-app call page is always dark (black call screen) */}
+        <HideOnEmbed><AppearanceInit /></HideOnEmbed>
         <RtlInit />
         <HideOnEmbed>
         {/* local-storage notice overlays */}

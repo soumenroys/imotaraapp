@@ -185,15 +185,58 @@ export type AngleScore = {
   platform: string;
   pool: string;
   posts: number;
-  /** Mean engagement rate across the posts that had a measurable audience. */
+  /**
+   * The number the angles are ranked on: the mean engagement rate, or — while
+   * the channel's saves + shares are still too small to mean anything — the
+   * mean REACH per post ⇒ `basis`.
+   */
   rate: number;
   /** ⚠️ False until `posts` reaches MIN_POSTS_PER_ANGLE. */
   trusted: boolean;
+  /** What `rate` is ⇒ scoreBasis. Every angle of one channel shares it. */
+  basis: "engagement" | "reach";
 };
+
+/**
+ * 🔴 #131 / #263 — OWNER 12 Dec 2026: "learning signal = reach/views until
+ * saves/shares mean ≥ 1". Built 22 Dec, when it turned out it never had been.
+ *
+ * ⛔ WHAT WENT WRONG WITHOUT IT (measured 22 Dec, Instagram): engagement ÷
+ * reach rewards the posts NOBODY saw. 'privacy' reached 10 people a post with
+ * ~2.6 reactions (mostly our own team) = the best "rate", so it got the most
+ * turns — 4 of the next 6 Instagram posts were privacy — while 'the-unsaid'
+ * reached 63 people a post, six times more, and got the fewest.
+ *
+ * 🔑 While the typical post on a channel gets fewer than one save or share,
+ * the rate is noise and REACH (people, not impressions) is the only signal
+ * that means something. Once the median post earns ≥ 1, engagement rate takes
+ * over again on its own.
+ */
+export const MIN_MEDIAN_SAVES_SHARES = 1;
+
+function median(xs: number[]): number {
+  if (xs.length === 0) return 0;
+  const a = [...xs].sort((x, y) => x - y);
+  const m = Math.floor(a.length / 2);
+  return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+}
+
+/** Per channel: rank on reach (early days) or on engagement rate. */
+export function scoreBasis(rows: PostOutcome[], platform: string): "engagement" | "reach" {
+  const per = rows
+    .filter((r) => r.platform === platform && !upsetSignal(r).upset && engagementRate(r) !== null)
+    .map((r) => (r.saves ?? 0) + (r.shares ?? 0));
+  return median(per) >= MIN_MEDIAN_SAVES_SHARES ? "engagement" : "reach";
+}
 
 /** What each angle has actually achieved, per channel. */
 export function angleScores(rows: PostOutcome[]): AngleScore[] {
   const buckets = new Map<string, { platform: string; pool: string; rates: number[] }>();
+  const bases = new Map<string, "engagement" | "reach">();
+  const basisOf = (platform: string) => {
+    if (!bases.has(platform)) bases.set(platform, scoreBasis(rows, platform));
+    return bases.get(platform)!;
+  };
 
   for (const row of rows) {
     if (!row.pool) continue;
@@ -209,9 +252,12 @@ export function angleScores(rows: PostOutcome[]): AngleScore[] {
     // reach "trusted" on five posts nobody can measure.
     if (rate === null) continue;
 
+    // ⚠️ engagementRate already proved the audience is measurable (> 0).
+    const value = basisOf(row.platform) === "reach" ? (row.reach ?? row.impressions)! : rate;
+
     const key = `${row.platform}|${row.pool}`;
     if (!buckets.has(key)) buckets.set(key, { platform: row.platform, pool: row.pool, rates: [] });
-    buckets.get(key)!.rates.push(rate);
+    buckets.get(key)!.rates.push(value);
   }
 
   return [...buckets.values()]
@@ -221,6 +267,7 @@ export function angleScores(rows: PostOutcome[]): AngleScore[] {
       posts: rates.length,
       rate: rates.reduce((a, b) => a + b, 0) / rates.length,
       trusted: rates.length >= MIN_POSTS_PER_ANGLE,
+      basis: basisOf(platform),
     }))
     .sort((a, b) => b.rate - a.rate);
 }
@@ -241,6 +288,9 @@ export function angleScores(rows: PostOutcome[]): AngleScore[] {
  */
 export const MAX_TURNS = 3;
 
+/** The best angle must beat the worst by 25% before evidence tilts anything. */
+export const MIN_LEAD = 1.25;
+
 export function turnsFor(pools: string[], scores: AngleScore[], platform: string): Map<string, number> {
   const out = new Map<string, number>(pools.map((p) => [p, 1]));
 
@@ -253,6 +303,16 @@ export function turnsFor(pools: string[], scores: AngleScore[], platform: string
   const best = usable[0].rate;
   const worst = usable[usable.length - 1].rate;
   if (!(best > worst)) return out;
+  /**
+   * ⛔ A LEAD THAT IS NOISE TILTS NOTHING (#263, 22 Dec 2026). The tilt is
+   * linear between worst and best, so ANY gap gave the leader all three turns:
+   * Facebook gave quiet-hours 3:1 for 10.03% vs 9.92%, Instagram gave
+   * ways-of-saying 3:1 for 9 vs 8 people a post. On Instagram that angle then
+   * kept writing near-identical subjects, each was rejected, and every
+   * rejected slot fell through to 'privacy' — 4 of the next 6 posts.
+   * ⇒ The best must beat the worst by MIN_LEAD, or the rotation stays even.
+   */
+  if (best < worst * MIN_LEAD) return out;
 
   for (const s of usable) {
     // Linear between the worst trusted angle (1 turn) and the best (MAX_TURNS).
@@ -302,6 +362,13 @@ export function angleReport(scores: AngleScore[], platform: string): string {
     );
   }
 
+  if (trusted[0].basis === "reach") {
+    const line = trusted.map((s) => `${s.pool} ${Math.round(s.rate)} people/post (n=${s.posts})`).join(" · ");
+    return (
+      `${platform}: ranked on REACH — the typical post still gets fewer than ${MIN_MEDIAN_SAVES_SHARES} ` +
+      `save/share, so engagement rate is noise (owner, 12 Dec) — ${line}`
+    );
+  }
   const metric = CHANNEL_METRIC[platform]?.why ?? "engagement";
   const line = trusted
     .map((s) => `${s.pool} ${(s.rate * 100).toFixed(2)}% (n=${s.posts})`)

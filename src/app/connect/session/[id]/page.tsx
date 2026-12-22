@@ -751,14 +751,17 @@ export default function SessionChatPage() {
         </button>
 
         <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-violet-500/20 flex items-center justify-center">
-          {consultant?.photo_url
-            ? <img src={consultant.photo_url} className="h-full w-full object-cover" alt="" />
-            : (consultant?.gender === "female" ? "👩" : "👨")}
+          {/* The companion sees the person here, not their own photo (22 Dec polish). */}
+          {!isMine
+            ? "🙂"
+            : consultant?.photo_url
+              ? <img src={consultant.photo_url} className="h-full w-full object-cover" alt="" />
+              : (consultant?.gender === "female" ? "👩" : "👨")}
         </div>
 
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-zinc-100">
-            {consultant?.display_name ?? "Companion"}
+            {isMine ? (consultant?.display_name ?? "Companion") : "The person you're supporting"}
           </p>
           <p className={`text-xs ${isActive ? "text-emerald-400" : "text-zinc-500"}`}>
             {isActive ? "Session active" : isPending ? "Waiting for companion…" : session.status}
@@ -861,7 +864,9 @@ export default function SessionChatPage() {
       {(isActive || isCompleted) && panelOpen && (
         <div className="shrink-0 border-b border-white/6 bg-zinc-950/70 backdrop-blur-sm px-3 py-2.5">
           {/* Metrics row */}
-          <div className="grid grid-cols-4 gap-1.5 mb-2">
+          {/* The companion sees time only — never the person's money (and "Used"
+              beside their own earnings would reveal the hidden platform fee). */}
+          <div className={`grid ${isMine ? "grid-cols-4" : "grid-cols-2"} gap-1.5 mb-2`}>
             {/* Elapsed */}
             <div className="rounded-xl bg-amber-500/10 border border-amber-500/20 px-2.5 py-2 text-center">
               <p className="text-[9px] font-semibold uppercase tracking-widest text-amber-500/70 mb-0.5">Elapsed</p>
@@ -878,6 +883,7 @@ export default function SessionChatPage() {
                 {displaySeconds !== null ? formatDuration(displaySeconds) : "—"}
               </p>
             </div>
+            {isMine && (<>
             {/* Consumed */}
             <div className="rounded-xl bg-rose-500/10 border border-rose-500/20 px-2.5 py-2 text-center">
               <p className="text-[9px] font-semibold uppercase tracking-widest text-rose-400/70 mb-0.5">Used</p>
@@ -890,6 +896,7 @@ export default function SessionChatPage() {
                 {sessionBalance !== null ? `${sym}${sessionBalance.toFixed(2)}` : "—"}
               </p>
             </div>
+            </>)}
           </div>
 
           {/* Dual clock row */}
@@ -1011,7 +1018,7 @@ export default function SessionChatPage() {
           <NotesAfterSession
             sessionId={sessionId}
             isUser={isMine}
-            otherLabel={consultant?.display_name ?? "Companion"}
+            otherLabel={isMine ? (consultant?.display_name ?? "Companion") : "the person"}
             status={session.notes_status}
             onEmergency={() => setShowEmergency(true)}
             onDeleted={() => setSession((p) => (p ? { ...p, notes_status: "deleted" } : p))}

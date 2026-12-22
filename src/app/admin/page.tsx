@@ -3671,6 +3671,10 @@ function ConnectSection({ token }: { token: string }) {
                     {c.is_online && <span className="text-[10px] text-emerald-400">● Online</span>}
                   </div>
                   {c.email && <p className="text-[11px] text-zinc-500">{c.email}</p>}
+                  {/* Own line for what the companion offers (22 Dec polish: only prices showed it). */}
+                  <p className="text-[11px] text-zinc-400">
+                    Offers: {(c.session_types?.length ? c.session_types : ["chat"]).map((t) => ({ chat: "Chat", audio: "Audio call", video: "Video call" } as Record<string, string>)[t] ?? t).join(" · ")}
+                  </p>
                   <p className="text-[11px] text-zinc-500">
                     Chat {c.rate_per_min} {c.currency_code}/min
                     {(c.session_types ?? []).includes("audio") && ` · Audio ${c.rate_per_min_audio ?? "— no price"}${c.rate_per_min_audio != null ? ` ${c.currency_code}/min` : ""}`}

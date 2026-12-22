@@ -90,11 +90,15 @@ interface ConsultantSession {
   rate_per_min: number | null;
   amount_charged: number | null;
   consultant_credited?: number | null;
+  mode?: string | null;
   rating: number | null;
   review_text: string | null;
   created_at: string;
   user_preview: { email: string } | null;
 }
+
+// Which kind of session each earnings row was (22 Dec polish: rows didn't say).
+const MODE_LABEL: Record<string, string> = { chat: "Chat", audio: "Audio call", video: "Video call" };
 
 const CURRENCY_SYMBOLS: Record<string, string> = {
   INR: "₹", USD: "$", EUR: "€", GBP: "£", AED: "د.إ", SGD: "S$", AUD: "A$",
@@ -1798,7 +1802,7 @@ function DashboardTab() {
                           )}
                         </div>
                         <p className="text-[11px] text-zinc-500">
-                          {new Date(s.created_at).toLocaleDateString()} · {s.type} · {Math.round(s.minutes_used)} min
+                          {new Date(s.created_at).toLocaleDateString()} · {MODE_LABEL[s.mode ?? "chat"] ?? "Chat"} · {s.type} · {Math.round(s.minutes_used)} min
                           {(() => {
                             // #261: what was actually credited — never a fixed % (the
                             // platform fee is per companion and not shown to them).

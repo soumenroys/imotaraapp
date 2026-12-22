@@ -11,6 +11,7 @@ import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
 import { sessionBillingFresh, BILLING_PAUSED_MESSAGE } from "@/lib/connect/billingFresh";
 import { translateText } from "@/lib/connect/translate";
+import { companionGenderWord } from "@/lib/connect/sessionNotes";
 
 const MAX_LEN = 2000;
 const RATE_LIMIT_MAX = 60;
@@ -87,7 +88,7 @@ export async function POST(
   // Verify caller is a session participant before revealing anything about session state
   const { data: consultant } = await supabase
     .from("connect_consultants")
-    .select("user_id")
+    .select("user_id, gender")
     .eq("id", session.consultant_id)
     .single();
 
@@ -106,6 +107,7 @@ export async function POST(
   }
 
   // Server-side translation: translate message to the other party's language
+  const companionGender = companionGenderWord((consultant as { gender?: string | null } | null)?.gender);
   let translatedContent: string | null = null;
   if (session.translation_enabled) {
     const sourceLang = isConsultant
@@ -134,7 +136,11 @@ export async function POST(
       const tTranslate = Date.now();
       const timeoutPromise = new Promise<null>((res) => setTimeout(() => res(null), 4000));
       translatedContent = await Promise.race([
-        translateText(content.trim(), targetLang, sourceLang),
+        translateText(content.trim(), targetLang, sourceLang, {
+          // Only the companion's gender is known (profile) — the person's is not.
+          writer: isConsultant ? companionGender : null,
+          reader: isConsultant ? null : companionGender,
+        }),
         timeoutPromise,
       ]);
       if (translatedContent === null) {

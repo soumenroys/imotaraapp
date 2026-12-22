@@ -163,7 +163,7 @@ export async function GET(req: NextRequest) {
     .select(
       "id, user_id, type, status, scheduled_note, scheduled_at, started_at, ended_at, " +
       "minutes_used, rate_per_min, amount_charged, consultant_credited, rating, review_text, created_at, " +
-      "translation_enabled, user_lang, consultant_lang, currency_code"
+      "translation_enabled, user_lang, consultant_lang, currency_code, mode"
     )
     .eq("consultant_id", consultant.id)
     .in("status", statusFilter)

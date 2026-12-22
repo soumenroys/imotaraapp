@@ -173,7 +173,16 @@ export default function CallPanel({ sessionId, mode, otherLabel, notesOn = false
       });
       const client = new calling.CallClient();
       const deviceManager = await client.getDeviceManager();
-      await deviceManager.askDevicePermission({ audio: true, video: mode === "video" });
+      // The answer used to be ignored: with the microphone refused the call
+      // still "joined" — silent, nobody told (22 Dec in-app test). Microphone
+      // refused ⇒ stop and say so. Camera refused: the website goes on with the
+      // camera off; inside the app ⇒ stop, so the app can open the phone's own
+      // browser instead (owner 22 Dec, option B → A).
+      const access = (await deviceManager.askDevicePermission({ audio: true, video: mode === "video" })) as { audio?: boolean; video?: boolean } | undefined;
+      const inApp = !!eventRef.current;
+      if (access && (access.audio === false || (inApp && mode === "video" && access.video === false))) {
+        throw Object.assign(new Error(access.audio === false ? "microphone refused" : "camera refused"), { name: "NotAllowedError" });
+      }
 
       let localStream: InstanceType<typeof calling.LocalVideoStream> | null = null;
       if (mode === "video") {

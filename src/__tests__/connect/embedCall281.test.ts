@@ -58,3 +58,12 @@ describe("the in-app call page", () => {
     expect(c).not.toMatch(/await fetch\(/);
   });
 });
+
+describe("refused microphone/camera is never a silent call", () => {
+  const c = read("src/components/connect/CallPanel.tsx");
+  it("checks the permission answer: mic refused ⇒ stop; camera refused inside the app ⇒ stop (app falls back)", () => {
+    expect(c).toMatch(/const access = \(await deviceManager\.askDevicePermission/);
+    expect(c).toMatch(/access\.audio === false \|\| \(inApp && mode === "video" && access\.video === false\)/);
+    expect(c).toMatch(/name: "NotAllowedError"/);
+  });
+});

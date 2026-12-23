@@ -3,7 +3,8 @@
 // family schedule, add family. Money (top-up) and calls are added on top of this.
 
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, Copy, Check, RefreshCw, UserPlus, X } from "lucide-react";
+import { Loader2, Copy, Check, RefreshCw, UserPlus, X, MessageCircle, Phone, Video } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { openSignIn } from "@/lib/auth/signInOptions";
 import { FAMILY_RELATIONS, RELATION_LABEL, formatFamilyCode } from "@/lib/connect/familyRelations";
 
@@ -18,7 +19,9 @@ interface FamilyLink {
   state: LinkState;
   familySchedule: Win[] | null;
   balancePaise: number;
+  prices: { chat: number; audio: number; video: number; custom: boolean };
 }
+interface OpenCall { id: string; linkId: string; mode: "chat" | "audio" | "video"; status: "ringing" | "active"; incoming: boolean }
 interface FamilyData {
   code: string;
   prices: { chat: number; audio: number; video: number };
@@ -76,8 +79,10 @@ async function post(body: Record<string, unknown>) {
   return (await res.json().catch(() => null)) as { ok?: boolean; error?: string; code?: string } | null;
 }
 
-export default function FamilyTab() {
+export default function FamilyTab({ callsOn = false }: { callsOn?: boolean }) {
+  const router = useRouter();
   const [data, setData] = useState<FamilyData | null>(null);
+  const [openCalls, setOpenCalls] = useState<OpenCall[]>([]);
   const [signedOut, setSignedOut] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -114,6 +119,33 @@ export default function FamilyTab() {
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+
+  // Incoming / open family calls — checked every 10 s while this tab is open.
+  useEffect(() => {
+    if (signedOut) return;
+    const pull = async () => {
+      const d = await fetch("/api/connect/family/calls", { credentials: "include" }).then((r) => r.json()).catch(() => null);
+      if (d?.ok) setOpenCalls(d.calls ?? []);
+    };
+    void pull();
+    const t = setInterval(pull, 10_000);
+    return () => clearInterval(t);
+  }, [signedOut]);
+
+  async function talk(l: FamilyLink, mode: "chat" | "audio" | "video") {
+    setBusy(`talk-${l.id}`); setError(""); setInfo("");
+    const d = await fetch("/api/connect/family/calls", {
+      method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ linkId: l.id, mode }),
+    }).then((r) => r.json()).catch(() => null);
+    setBusy(null);
+    if (!d?.ok) {
+      setError(d?.error ?? "Could not start. Please try again.");
+      if (d?.needMoney) { setTopUpFor(l.id); setTopUpAmount("200"); }
+      return;
+    }
+    router.push(`/connect/family/call/${d.id}`);
+  }
 
   async function run(key: string, body: Record<string, unknown>, done?: string) {
     setBusy(key); setError(""); setInfo("");
@@ -214,6 +246,23 @@ export default function FamilyTab() {
       {error && <p className="text-xs text-rose-400">{error}</p>}
       {info && <p className="text-xs text-emerald-300">{info}</p>}
 
+      {openCalls.map((c) => {
+        const l = data.links.find((x) => x.id === c.linkId);
+        const who = l?.otherName ?? "Your family member";
+        const what = c.mode === "chat" ? "chat" : `${c.mode} call`;
+        return (
+          <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4">
+            <p className="text-sm text-zinc-100">
+              {c.status === "active" ? `Your ${what} with ${who} is on.` : c.incoming ? `${who} wants to talk (${what}).` : `Calling ${who}…`}
+            </p>
+            <button onClick={() => router.push(`/connect/family/call/${c.id}`)}
+              className="rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500">
+              {c.status === "ringing" && c.incoming ? "Answer" : "Open"}
+            </button>
+          </div>
+        );
+      })}
+
       {/* Requests waiting for me */}
       {incoming.length > 0 && (
         <section className="imotara-glass-card space-y-3 rounded-2xl p-5">
@@ -258,7 +307,28 @@ export default function FamilyTab() {
                 <span className={`rounded-full px-2 py-0.5 text-[11px] ${st.cls}`}>{st.text}</span>
               </div>
               {l.state !== "waiting_for_elder" && (
-                <p className="text-xs text-zinc-400">Shared balance: <span className="text-zinc-200">{rupees(l.balancePaise)}</span></p>
+                <p className="text-xs text-zinc-400">
+                  Shared balance: <span className="text-zinc-200">{rupees(l.balancePaise)}</span>
+                  <span className="text-zinc-500"> · chat {rupees(l.prices.chat)} · audio {rupees(l.prices.audio)} · video {rupees(l.prices.video)} per minute</span>
+                </p>
+              )}
+              {l.state === "live" && (
+                <div className="flex flex-wrap gap-2">
+                  <button disabled={busy !== null} onClick={() => talk(l, "chat")}
+                    className="flex items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50">
+                    <MessageCircle size={13} /> Chat
+                  </button>
+                  {callsOn && (<>
+                    <button disabled={busy !== null} onClick={() => talk(l, "audio")}
+                      className="flex items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50">
+                      <Phone size={13} /> Audio call
+                    </button>
+                    <button disabled={busy !== null} onClick={() => talk(l, "video")}
+                      className="flex items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50">
+                      <Video size={13} /> Video call
+                    </button>
+                  </>)}
+                </div>
               )}
               {topUpFor === l.id && (
                 <div className="space-y-2 rounded-lg border border-white/10 bg-black/20 p-3">
@@ -368,8 +438,8 @@ export default function FamilyTab() {
           );
         })}
         <p className="text-[11px] leading-relaxed text-zinc-500">
-          Family prices: chat {rupees(data.prices.chat)} · audio {rupees(data.prices.audio)} · video {rupees(data.prices.video)} per minute,
-          from a balance you share. Either of you can add money to it.
+          Family prices (set by Imotara): chat {rupees(data.prices.chat)} · audio {rupees(data.prices.audio)} · video {rupees(data.prices.video)} per minute,
+          from a balance you share. Either of you can add money to it. A family member may have their own rate, shown above.
         </p>
       </section>
 

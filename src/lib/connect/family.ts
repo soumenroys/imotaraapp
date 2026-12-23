@@ -105,6 +105,7 @@ export interface LinkRow {
   family_availability_windows: unknown;
   created_at: string;
   decided_at: string | null;
+  family_prices?: unknown;
 }
 
 export type LinkState =
@@ -210,4 +211,70 @@ export async function creditFamilyTopUp(
   }
   const row = (Array.isArray(data) ? data[0] : data) as { ok?: boolean; credited?: boolean; balance_paise?: number } | null;
   return { ok: row?.ok === true, credited: row?.credited === true, balancePaise: row?.balance_paise ?? null };
+}
+
+// ── Per-link prices (owner 24 Dec: admin default for all + a rate PER LINK) ────
+export type FamilyMode = "chat" | "audio" | "video";
+export const FAMILY_MODES: readonly FamilyMode[] = ["chat", "audio", "video"];
+export function isFamilyMode(x: unknown): x is FamilyMode {
+  return x === "chat" || x === "audio" || x === "video";
+}
+
+/** A link's own rate, field by field; a missing or bad field falls back to the default. */
+export function effectiveFamilyPrices(defaults: FamilyPrices, linkPrices: unknown): FamilyPrices & { custom: boolean } {
+  if (!linkPrices || typeof linkPrices !== "object") return { ...defaults, custom: false };
+  const own = parseFamilyPrices({ ...pricesToSetting(defaults), ...(linkPrices as Record<string, unknown>) });
+  const custom = own.chat !== defaults.chat || own.audio !== defaults.audio || own.video !== defaults.video;
+  return { ...own, custom };
+}
+
+export function pricesToSetting(p: FamilyPrices): Record<string, number> {
+  return { chat_paise_min: p.chat, audio_paise_min: p.audio, video_paise_min: p.video };
+}
+
+/**
+ * Admin input in RUPEES per minute (e.g. "0.50") ⇒ paise. Every mode required,
+ * ₹0.01 … ₹1,000 per minute. null + message when something is wrong.
+ */
+export function pricesFromRupees(v: unknown): { prices: FamilyPrices | null; error: string | null } {
+  const o = (v ?? {}) as Record<string, unknown>;
+  const out: Partial<FamilyPrices> = {};
+  for (const m of FAMILY_MODES) {
+    const raw = o[m];
+    const n = typeof raw === "string" ? Number(raw.trim()) : Number(raw);
+    if (raw === "" || raw === null || raw === undefined || !Number.isFinite(n)) return { prices: null, error: `Please enter the ${m} price.` };
+    const paise = Math.round(n * 100);
+    if (Math.abs(n * 100 - paise) > 1e-6) return { prices: null, error: `The ${m} price can have at most 2 decimals.` };
+    if (paise < 1 || paise > 100_000) return { prices: null, error: `The ${m} price must be from ₹0.01 to ₹1,000 per minute.` };
+    out[m] = paise;
+  }
+  return { prices: out as FamilyPrices, error: null };
+}
+
+// ── Billing clock (server time only; the browser just says "still here") ─────
+/** A tick never bills more than this — a longer silence means someone left. */
+export const FAMILY_MAX_TICK_SECONDS = 120;
+/** Ticks closer together than this are ignored (two tabs / both people ticking). */
+export const FAMILY_MIN_TICK_SECONDS = 20;
+/** Unanswered after this ⇒ missed. */
+export const FAMILY_RING_SECONDS = 60;
+
+/**
+ * Seconds to bill now. `stale` = nobody ticked for longer than FAMILY_MAX_TICK_SECONDS:
+ * bill only up to that cap and end the call (never charge for a gap nobody used).
+ */
+export function familyBillableSeconds(
+  lastBilledAt: string | null, startedAt: string | null, nowMs: number,
+): { seconds: number; stale: boolean; tooSoon: boolean } {
+  const from = Date.parse(lastBilledAt ?? startedAt ?? "");
+  if (!Number.isFinite(from)) return { seconds: 0, stale: false, tooSoon: true };
+  const gap = Math.floor((nowMs - from) / 1000);
+  if (gap < FAMILY_MIN_TICK_SECONDS) return { seconds: 0, stale: false, tooSoon: true };
+  if (gap > FAMILY_MAX_TICK_SECONDS) return { seconds: FAMILY_MAX_TICK_SECONDS, stale: true, tooSoon: false };
+  return { seconds: gap, stale: false, tooSoon: false };
+}
+
+/** Same rounding as connect_family_charge (SQL): ceil(rate × seconds ÷ 60). */
+export function familyCost(ratePaiseMin: number, seconds: number): number {
+  return Math.ceil((ratePaiseMin * seconds) / 60);
 }

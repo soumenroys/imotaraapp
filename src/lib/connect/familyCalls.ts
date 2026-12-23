@@ -1,0 +1,202 @@
+// src/lib/connect/familyCalls.ts — #309 family chat / audio / video, charged per minute
+// from the pair's shared balance at the pair's rate (default or the admin's per-link rate,
+// locked when the call starts). Separate from Connect sessions on purpose: nobody in a
+// family earns, so none of the companion money code is involved.
+//
+// Billing: server clock only. Either person's screen says "still here" about once a
+// minute (tick); the server bills the seconds since the last bill, never more than
+// FAMILY_MAX_TICK_SECONDS at once, and only ONE of two simultaneous ticks bills
+// (the last_billed_at claim). Money moves only inside connect_family_charge (SQL v49).
+
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { acsEnv, createIdentity, createRoom, deleteRoom, addToRoom, removeFromRoom, revokeTokens, type AcsEnv } from "@/lib/connect/acs";
+import { currentConsultant } from "@/lib/connect/currentConsultant";
+import {
+  linkState, familyBillableSeconds, FAMILY_RING_SECONDS, FAMILY_MAX_TICK_SECONDS,
+  getFamilyPrices, effectiveFamilyPrices, type FamilyMode,
+} from "@/lib/connect/family";
+
+export interface FamilyCall {
+  id: string;
+  link_id: string;
+  caller_id: string;
+  callee_id: string;
+  mode: FamilyMode;
+  rate_paise_min: number;
+  status: "ringing" | "active" | "ended" | "missed" | "declined" | "failed";
+  started_at: string | null;
+  ended_at: string | null;
+  last_billed_at: string | null;
+  billed_seconds: number;
+  charged_paise: number;
+  created_at: string;
+  call_room_id: string | null;
+  call_identity_caller: string | null;
+  call_identity_callee: string | null;
+  end_reason: string | null;
+}
+
+export const CALL_COLS =
+  "id, link_id, caller_id, callee_id, mode, rate_paise_min, status, started_at, ended_at, last_billed_at, " +
+  "billed_seconds, charged_paise, created_at, call_room_id, call_identity_caller, call_identity_callee, end_reason";
+
+export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The link, if this user is on it AND it works now (accepted + both admin-approved). */
+export async function liveLinkFor(db: SupabaseClient, linkId: string, userId: string) {
+  const { data: link } = await db.from("connect_family_links")
+    .select("id, elder_id, relative_id, status, family_prices").eq("id", linkId).maybeSingle();
+  if (!link || (link.elder_id !== userId && link.relative_id !== userId)) return null;
+  const [{ data: rel }, { data: elder }] = await Promise.all([
+    currentConsultant<{ status: string }>(db, link.relative_id as string, "status"),
+    db.from("connect_family_elders").select("status").eq("user_id", link.elder_id).maybeSingle(),
+  ]);
+  const state = linkState({ status: link.status as "accepted" }, rel?.status ?? null, (elder?.status as string) ?? null);
+  if (state !== "live") return null;
+  return {
+    id: link.id as string,
+    elderId: link.elder_id as string,
+    relativeId: link.relative_id as string,
+    other: (link.elder_id === userId ? link.relative_id : link.elder_id) as string,
+    prices: effectiveFamilyPrices(await getFamilyPrices(db), link.family_prices),
+  };
+}
+
+export async function balanceOf(db: SupabaseClient, linkId: string): Promise<number> {
+  const { data } = await db.from("connect_family_wallet").select("balance_paise").eq("link_id", linkId).maybeSingle();
+  return Number(data?.balance_paise ?? 0) || 0;
+}
+
+/** A call this user is part of (caller or callee), with a ringing call past its time marked missed. */
+export async function loadCall(db: SupabaseClient, callId: string, userId: string): Promise<FamilyCall | null> {
+  if (!UUID_RE.test(callId)) return null;
+  const { data } = await db.from("connect_family_calls").select(CALL_COLS).eq("id", callId).maybeSingle();
+  const call = data as unknown as FamilyCall | null;
+  if (!call || (call.caller_id !== userId && call.callee_id !== userId)) return null;
+  return expireIfUnanswered(db, call);
+}
+
+export async function expireIfUnanswered(db: SupabaseClient, call: FamilyCall): Promise<FamilyCall> {
+  if (call.status === "active") {
+    // Both screens gone (no tick for a long while) ⇒ end it, charging nothing for the gap.
+    const last = Date.parse(call.last_billed_at ?? call.started_at ?? "");
+    if (Number.isFinite(last) && Date.now() - last > 3 * FAMILY_MAX_TICK_SECONDS * 1000) {
+      await endFamilyCall(db, call, null, "left", { skipBill: true });
+      return { ...call, status: "ended", end_reason: "left" };
+    }
+    return call;
+  }
+  if (call.status !== "ringing") return call;
+  if (Date.now() - Date.parse(call.created_at) < FAMILY_RING_SECONDS * 1000) return call;
+  await db.from("connect_family_calls")
+    .update({ status: "missed", ended_at: new Date().toISOString(), end_reason: "no_answer" })
+    .eq("id", call.id).eq("status", "ringing");
+  return { ...call, status: "missed", end_reason: "no_answer" };
+}
+
+/**
+ * Bill the seconds since the last bill. Returns what happened; ends the call when the
+ * balance ran out or nobody has been there for a while. `final` = the call is ending now:
+ * bill whatever is left (even under the minimum tick gap).
+ */
+export async function billFamilyCall(
+  db: SupabaseClient, call: FamilyCall, opts: { final?: boolean } = {},
+): Promise<{ billed: number; balanceOut: boolean; stale: boolean; balance: number | null }> {
+  if (call.status !== "active") return { billed: 0, balanceOut: false, stale: false, balance: null };
+  const now = Date.now();
+  const bill = familyBillableSeconds(call.last_billed_at, call.started_at, now);
+  const stale = bill.stale;
+  let { seconds, tooSoon } = bill;
+  if (tooSoon && opts.final) {
+    const from = Date.parse(call.last_billed_at ?? call.started_at ?? "");
+    seconds = Number.isFinite(from) ? Math.max(0, Math.floor((now - from) / 1000)) : 0;
+    tooSoon = false;
+  }
+  if (tooSoon || seconds <= 0) return { billed: 0, balanceOut: false, stale: false, balance: null };
+
+  // Claim this stretch of time: only one of two simultaneous ticks wins.
+  const claim = db.from("connect_family_calls").update({ last_billed_at: new Date(now).toISOString() }).eq("id", call.id).eq("status", "active");
+  const { data: won } = await (call.last_billed_at ? claim.eq("last_billed_at", call.last_billed_at) : claim.is("last_billed_at", null)).select("id");
+  if (!won?.length) return { billed: 0, balanceOut: false, stale: false, balance: null };
+
+  const { data, error } = await db.rpc("connect_family_charge", { p_call_id: call.id, p_seconds: Math.min(seconds, 600) });
+  if (error) {
+    console.error("[familyCalls] charge failed:", error.message, "call:", call.id);
+    return { billed: 0, balanceOut: false, stale, balance: null };
+  }
+  const row = (Array.isArray(data) ? data[0] : data) as { ok?: boolean; balance_paise?: number; charged_paise?: number } | null;
+  if (!row?.ok) return { billed: 0, balanceOut: true, stale, balance: 0 };
+  return { billed: Number(row.charged_paise ?? 0), balanceOut: false, stale, balance: Number(row.balance_paise ?? 0) };
+}
+
+/** End a call (bills what is left first when it was active). Safe to call twice. */
+export async function endFamilyCall(
+  db: SupabaseClient, call: FamilyCall, endedBy: string | null, reason: string,
+  opts: { skipBill?: boolean } = {},
+): Promise<void> {
+  if (call.status === "active" && !opts.skipBill) {
+    // Re-read: a tick may have billed since this copy was loaded.
+    const { data } = await db.from("connect_family_calls").select(CALL_COLS).eq("id", call.id).maybeSingle();
+    const fresh = (data as unknown as FamilyCall | null) ?? call;
+    await billFamilyCall(db, fresh, { final: true });
+  }
+  if (call.status === "active" || call.status === "ringing") {
+    const status = call.status === "active" ? "ended" : reason === "declined" ? "declined" : "missed";
+    await db.from("connect_family_calls")
+      .update({ status, ended_at: new Date().toISOString(), ended_by: endedBy, end_reason: reason })
+      .eq("id", call.id).in("status", ["ringing", "active"]);
+  }
+  await closeFamilyRoom({ ...call, ...(await reread(db, call.id)) } as FamilyCall);
+}
+
+// ── Call room (same calling service as Connect sessions) ──────────────────────
+
+type Side = "caller" | "callee";
+const ID_COL: Record<Side, "call_identity_caller" | "call_identity_callee"> = {
+  caller: "call_identity_caller", callee: "call_identity_callee",
+};
+
+async function reread(db: SupabaseClient, id: string) {
+  const { data } = await db.from("connect_family_calls")
+    .select("call_room_id, call_identity_caller, call_identity_callee").eq("id", id).maybeSingle();
+  return (data ?? {}) as { call_room_id?: string | null; call_identity_caller?: string | null; call_identity_callee?: string | null };
+}
+
+/** Room + this side's identity + membership. Two racing requests end up in the same room. */
+export async function prepareFamilyCall(
+  db: SupabaseClient, env: AcsEnv, callId: string, side: Side,
+): Promise<{ roomId: string; userId: string } | null> {
+  let cur = await reread(db, callId);
+  let roomId = cur.call_room_id ?? null;
+  if (!roomId) {
+    const made = await createRoom(env);
+    if (!made) return null;
+    await db.from("connect_family_calls").update({ call_room_id: made }).eq("id", callId).is("call_room_id", null);
+    cur = await reread(db, callId);
+    roomId = cur.call_room_id ?? made;
+    if (roomId !== made) await deleteRoom(env, made);
+  }
+  let userId = cur[ID_COL[side]] ?? null;
+  if (!userId) {
+    const made = await createIdentity(env);
+    if (!made) return null;
+    await db.from("connect_family_calls").update({ [ID_COL[side]]: made }).eq("id", callId).is(ID_COL[side], null);
+    userId = (await reread(db, callId))[ID_COL[side]] ?? made;
+  }
+  if (!(await addToRoom(env, roomId, userId))) return null;
+  return { roomId, userId };
+}
+
+export async function closeFamilyRoom(call: Pick<FamilyCall, "id" | "call_room_id" | "call_identity_caller" | "call_identity_callee">): Promise<void> {
+  try {
+    const env = acsEnv();
+    if (!env || !call.call_room_id) return;
+    const people = [call.call_identity_caller, call.call_identity_callee].filter((x): x is string => !!x);
+    await removeFromRoom(env, call.call_room_id, people);
+    await deleteRoom(env, call.call_room_id);
+    for (const p of people) await revokeTokens(env, p);
+  } catch (e) {
+    console.error("[familyCalls] room close failed:", e instanceof Error ? e.message : e);
+  }
+}

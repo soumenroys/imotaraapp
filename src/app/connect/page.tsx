@@ -1969,7 +1969,7 @@ export default function ConnectPage() {
 
       {activeTab === "browse"    && <BrowseTab />}
       {activeTab === "sessions"  && <SessionsTab />}
-      {activeTab === "family"    && <FamilyTab />}
+      {activeTab === "family"    && <FamilyTab callsOn={callsEnabled()} />}
       {activeTab === "wallet"    && <WalletTab />}
       {activeTab === "dashboard" && <DashboardTab />}
     </main>

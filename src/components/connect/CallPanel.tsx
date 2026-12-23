@@ -41,6 +41,8 @@ interface Props {
   leaveRequest?: number;
   /** #281 app: fill the whole screen (in-app call page) instead of the strip above the chat. */
   fullScreen?: boolean;
+  /** #309 family calls ask for their call pass here. Default: the Connect session's call-token route. */
+  tokenUrl?: string;
 }
 
 export type CallEvent =
@@ -74,7 +76,7 @@ interface RendererLite { createView(o?: { isMirrored?: boolean; scalingMode?: st
 
 interface TokenReply { ok?: boolean; token?: string; expiresOn?: string; roomId?: string; error?: string; reconnecting?: boolean }
 
-export default function CallPanel({ sessionId, mode, otherLabel, notesOn = false, speechLang = null, apiFetch, onEvent, autoStart = false, fullScreen = false, leaveRequest = 0 }: Props) {
+export default function CallPanel({ sessionId, mode, otherLabel, notesOn = false, speechLang = null, apiFetch, onEvent, autoStart = false, fullScreen = false, leaveRequest = 0, tokenUrl }: Props) {
   // Latest fetch + event sink without re-creating callbacks.
   const fetchRef = useRef<(url: string, init?: RequestInit) => Promise<Response>>(apiFetch ?? ((u, i) => fetch(u, i)));
   useEffect(() => { fetchRef.current = apiFetch ?? ((u, i) => fetch(u, i)); }, [apiFetch]);
@@ -126,10 +128,10 @@ export default function CallPanel({ sessionId, mode, otherLabel, notesOn = false
   }, []);
 
   const fetchToken = useCallback(async (): Promise<{ status: number; d: TokenReply }> => {
-    const res = await fetchRef.current(`/api/connect/sessions/${sessionId}/call-token`, { method: "POST", credentials: "include" });
+    const res = await fetchRef.current(tokenUrl ?? `/api/connect/sessions/${sessionId}/call-token`, { method: "POST", credentials: "include" });
     const d = (await res.json().catch(() => ({}))) as TokenReply;
     return { status: res.ok && d.ok ? 200 : res.status || 500, d };
-  }, [sessionId]);
+  }, [sessionId, tokenUrl]);
 
   const retrySoon = useCallback(() => {
     setPhase("waiting-billing");

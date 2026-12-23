@@ -3,10 +3,32 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+type Prices = { chat: number; audio: number; video: number };
 type Relative = {
   linkId: string; relation: string; linkStatus: string; guardianConsent: boolean;
   companionId: string | null; name: string; companionStatus: string | null;
+  prices: Prices & { custom: boolean };
 };
+type RupeeForm = { chat: string; audio: string; video: string };
+const MODES = ["chat", "audio", "video"] as const;
+const toRupees = (p: Prices): RupeeForm => ({ chat: (p.chat / 100).toFixed(2), audio: (p.audio / 100).toFixed(2), video: (p.video / 100).toFixed(2) });
+const show = (p: Prices) => `chat ₹${(p.chat / 100).toFixed(2)} · audio ₹${(p.audio / 100).toFixed(2)} · video ₹${(p.video / 100).toFixed(2)} /min`;
+
+function RateInputs({ value, onChange }: { value: RupeeForm; onChange: (v: RupeeForm) => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {MODES.map((m) => (
+        <label key={m} className="flex items-center gap-1 text-[11px] text-zinc-400">
+          {m} ₹
+          <input type="number" step="0.01" min="0.01" inputMode="decimal" aria-label={`${m} rupees per minute`}
+            value={value[m]} onChange={(e) => onChange({ ...value, [m]: e.target.value })}
+            className="w-20 rounded-md border border-white/10 bg-black/20 px-2 py-1 text-xs text-zinc-100" />
+          /min
+        </label>
+      ))}
+    </div>
+  );
+}
 type Elder = {
   userId: string; status: string; email: string | null; name: string | null; under18: boolean;
   accountCreated: string | null; requestedAt: string; decidedAt: string | null; adminNote: string | null;
@@ -32,6 +54,10 @@ export default function FamilyElders({ token }: { token: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
+  const [saved, setSaved] = useState("");
+  const [defaults, setDefaults] = useState<Prices | null>(null);
+  const [defForm, setDefForm] = useState<RupeeForm | null>(null);
+  const [linkForm, setLinkForm] = useState<Record<string, RupeeForm>>({});
 
   const load = useCallback(async (f: string) => {
     setLoading(true); setError("");
@@ -40,6 +66,7 @@ export default function FamilyElders({ token }: { token: string }) {
       const d = await res.json().catch(() => null);
       if (!d?.ok) { setError(d?.error ?? "Failed to load."); return; }
       setRows(d.elders ?? []);
+      if (d.defaults) { setDefaults(d.defaults); setDefForm((f) => f ?? toRupees(d.defaults)); }
     } catch { setError("Network error."); }
     finally { setLoading(false); }
   }, [token]);
@@ -61,8 +88,55 @@ export default function FamilyElders({ token }: { token: string }) {
     finally { setBusy(null); }
   }
 
+  async function saveDefault() {
+    if (!defForm) return;
+    setBusy("default"); setError(""); setSaved("");
+    try {
+      const res = await fetch("/api/admin/connect/family/prices", {
+        method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify(defForm),
+      });
+      const d = await res.json().catch(() => null);
+      if (!d?.ok) { setError(d?.error ?? "Could not save."); return; }
+      setDefaults(d.prices); setDefForm(toRupees(d.prices)); setSaved("Default rates saved. Running calls keep the rate they started with.");
+      await load(filter);
+    } catch { setError("Network error."); }
+    finally { setBusy(null); }
+  }
+
+  async function saveLink(linkId: string, prices: RupeeForm | null) {
+    setBusy(`link-${linkId}`); setError(""); setSaved("");
+    try {
+      const res = await fetch("/api/admin/connect/family", {
+        method: "PATCH", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ action: "link_prices", linkId, prices }),
+      });
+      const d = await res.json().catch(() => null);
+      if (!d?.ok) { setError(d?.error ?? "Could not save."); return; }
+      setRows((prev) => prev.map((e) => ({ ...e, relatives: e.relatives.map((r) => r.linkId === linkId ? { ...r, prices: d.prices } : r) })));
+      setLinkForm((p) => { const n = { ...p }; delete n[linkId]; return n; });
+      setSaved(prices ? "Rate saved for this pair." : "This pair is back on the default rate.");
+    } catch { setError("Network error."); }
+    finally { setBusy(null); }
+  }
+
   return (
     <div className="space-y-4">
+      {defForm && (
+        <div className="imotara-glass-card space-y-2 rounded-xl p-4">
+          <p className="text-sm font-medium text-zinc-100">Default family rates</p>
+          <p className="text-xs text-zinc-400">Everyone sees these. Each family pair uses them unless you set its own rate below. Charged from the pair&apos;s shared balance; the rate is fixed when a call starts.</p>
+          <RateInputs value={defForm} onChange={setDefForm} />
+          <div className="flex items-center gap-3">
+            <button disabled={busy !== null} onClick={saveDefault}
+              className="rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50">
+              {busy === "default" ? "Saving…" : "Save default"}
+            </button>
+            {defaults && <span className="text-[11px] text-zinc-500">Now: {show(defaults)}</span>}
+          </div>
+        </div>
+      )}
+      {saved && <p className="text-xs text-emerald-300">{saved}</p>}
       <p className="text-xs text-zinc-400">
         Family members named by a registered relative (son, daughter, grandchild…). Approve each person once.
         The relative is checked separately, as a companion, under <b>Pending</b>. A family link works only when both are approved.
@@ -91,12 +165,37 @@ export default function FamilyElders({ token }: { token: string }) {
           </div>
           <div className="space-y-1">
             <p className="text-[11px] uppercase tracking-wide text-zinc-500">Linked relatives</p>
-            {e.relatives.length === 0 ? <p className="text-xs text-zinc-500">None open.</p> : e.relatives.map((r) => (
-              <p key={r.linkId} className="text-xs text-zinc-300">
-                {r.name} — {r.relation} · link {r.linkStatus} · companion profile {r.companionStatus ?? "none"}
-                {r.guardianConsent && " · guardian agreed"}
-              </p>
-            ))}
+            {e.relatives.length === 0 ? <p className="text-xs text-zinc-500">None open.</p> : e.relatives.map((r) => {
+              const form = linkForm[r.linkId];
+              return (
+                <div key={r.linkId} className="space-y-1 rounded-lg border border-white/5 bg-black/10 p-2">
+                  <p className="text-xs text-zinc-300">
+                    {r.name} — {r.relation} · link {r.linkStatus} · companion profile {r.companionStatus ?? "none"}
+                    {r.guardianConsent && " · guardian agreed"}
+                  </p>
+                  <p className="text-[11px] text-zinc-400">
+                    Rate: {show(r.prices)} {r.prices.custom ? <span className="text-amber-300">(own rate)</span> : <span className="text-zinc-500">(default)</span>}
+                  </p>
+                  {form ? (
+                    <div className="space-y-2">
+                      <RateInputs value={form} onChange={(v) => setLinkForm((p) => ({ ...p, [r.linkId]: v }))} />
+                      <div className="flex gap-2 text-xs">
+                        <button disabled={busy !== null} onClick={() => saveLink(r.linkId, form)}
+                          className="rounded-md bg-violet-600 px-2.5 py-1 font-semibold text-white hover:bg-violet-500 disabled:opacity-50">Save rate</button>
+                        <button onClick={() => setLinkForm((p) => { const n = { ...p }; delete n[r.linkId]; return n; })} className="text-zinc-500">Cancel</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex gap-3 text-[11px]">
+                      <button onClick={() => setLinkForm((p) => ({ ...p, [r.linkId]: toRupees(r.prices) }))} className="text-violet-300 hover:text-violet-200">Change rate for this pair</button>
+                      {r.prices.custom && (
+                        <button disabled={busy !== null} onClick={() => saveLink(r.linkId, null)} className="text-zinc-500 hover:text-zinc-300">Use default</button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
           {e.adminNote && <p className="text-xs text-zinc-500">Note: {e.adminNote}</p>}
           {(ACTIONS[e.status] ?? []).length > 0 && (

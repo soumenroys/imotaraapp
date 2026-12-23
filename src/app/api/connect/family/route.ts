@@ -16,14 +16,14 @@ import { getConnectUser } from "@/lib/connect/auth";
 import { currentConsultant } from "@/lib/connect/currentConsultant";
 import {
   getOrCreateCode, rotateCode, userIdByCode, userIdByEmail, normaliseCode, looksLikeEmail,
-  isFamilyRelation, linkState, getFamilyPrices, familyWindowsError, RELATION_LABEL,
+  isFamilyRelation, linkState, getFamilyPrices, familyWindowsError, RELATION_LABEL, effectiveFamilyPrices,
   type LinkRow, type FamilyRelation,
 } from "@/lib/connect/family";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_OPEN_REQUESTS = 20;
 const LINK_COLS =
-  "id, elder_id, relative_id, relation, named_by, status, guardian_consent, family_availability_windows, created_at, decided_at";
+  "id, elder_id, relative_id, relation, named_by, status, guardian_consent, family_availability_windows, created_at, decided_at, family_prices";
 
 function bad(error: string, status = 400) {
   return NextResponse.json({ ok: false, error }, { status });
@@ -98,6 +98,7 @@ export async function GET(req: NextRequest) {
         state: linkState(l, rel?.status ?? null, elderStatus.get(l.elder_id) ?? null),
         familySchedule: l.family_availability_windows ?? null,
         balancePaise: balances.get(l.id) ?? 0,
+        prices: effectiveFamilyPrices(prices, l.family_prices),
         createdAt: l.created_at,
       };
     });

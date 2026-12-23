@@ -1,5 +1,6 @@
 // GET   /api/admin/connect/family?status=pending|approved|rejected|suspended — family members (elders) waiting / decided
 // PATCH /api/admin/connect/family — { userId, action: "approve" | "reject" | "suspend" | "reinstate", note }
+//                                  — { action: "link_prices", linkId, prices: {chat,audio,video} in ₹/min | null (= default) }
 // #309 (owner Q5 24 Dec 2026): an elder = an Imotara account + Accept + ONE admin approval.
 // Relatives are approved through the normal companion approval (full checks, owner Q4).
 
@@ -7,7 +8,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectAdminAuthorized, requireSuperAdmin } from "@/app/api/admin/_auth";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { currentConsultant } from "@/lib/connect/currentConsultant";
-import { RELATION_LABEL, type FamilyRelation } from "@/lib/connect/family";
+import {
+  RELATION_LABEL, type FamilyRelation, getFamilyPrices, effectiveFamilyPrices, pricesFromRupees, pricesToSetting,
+} from "@/lib/connect/family";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STATUSES = ["pending", "approved", "rejected", "suspended"] as const;
@@ -25,6 +28,7 @@ export async function GET(req: NextRequest) {
   const want = req.nextUrl.searchParams.get("status") ?? "pending";
   const status = (STATUSES as readonly string[]).includes(want) ? want : "pending";
   const db = getSupabaseAdmin();
+  const defaults = await getFamilyPrices(db);
 
   const { data: elders, error } = await db.from("connect_family_elders")
     .select("user_id, status, created_at, decided_at, admin_note")
@@ -41,7 +45,7 @@ export async function GET(req: NextRequest) {
     const [{ data: au }, { data: links }] = await Promise.all([
       db.auth.admin.getUserById(uid),
       db.from("connect_family_links")
-        .select("id, relative_id, relation, status, guardian_consent, created_at")
+        .select("id, relative_id, relation, status, guardian_consent, created_at, family_prices")
         .eq("elder_id", uid).in("status", ["pending", "accepted"]).limit(50),
     ]);
     const meta = (au?.user?.user_metadata ?? {}) as Record<string, unknown>;
@@ -56,6 +60,7 @@ export async function GET(req: NextRequest) {
         companionId: c?.id ?? null,
         name: c?.display_name ?? "(no Connect profile)",
         companionStatus: c?.status ?? null,
+        prices: effectiveFamilyPrices(defaults, l.family_prices),
       };
     }));
     return {
@@ -72,7 +77,7 @@ export async function GET(req: NextRequest) {
     };
   }));
 
-  return NextResponse.json({ ok: true, elders: rows });
+  return NextResponse.json({ ok: true, elders: rows, defaults });
 }
 
 export async function PATCH(req: NextRequest) {
@@ -84,6 +89,28 @@ export async function PATCH(req: NextRequest) {
   }
 
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+
+  // Owner 24 Dec: a rate for ONE family pair (at approval or later). null ⇒ back to the default.
+  if (body?.action === "link_prices") {
+    const linkId = String(body.linkId ?? "");
+    if (!UUID_RE.test(linkId)) return NextResponse.json({ ok: false, error: "Link not found" }, { status: 400 });
+    let value: Record<string, number> | null = null;
+    if (body.prices !== null) {
+      const { prices, error } = pricesFromRupees(body.prices);
+      if (!prices) return NextResponse.json({ ok: false, error }, { status: 400 });
+      value = pricesToSetting(prices);
+    }
+    const db = getSupabaseAdmin();
+    const { data, error } = await db.from("connect_family_links")
+      .update({ family_prices: value }).eq("id", linkId).in("status", ["pending", "accepted"]).select("id");
+    if (error) {
+      console.error("[admin/connect/family] link price failed:", error.message);
+      return NextResponse.json({ ok: false, error: "Internal error" }, { status: 500 });
+    }
+    if (!data?.length) return NextResponse.json({ ok: false, error: "Link not found" }, { status: 404 });
+    return NextResponse.json({ ok: true, prices: effectiveFamilyPrices(await getFamilyPrices(db), value) });
+  }
+
   const userId = String(body?.userId ?? "");
   const step = NEXT[String(body?.action ?? "")];
   const note = String(body?.note ?? "").trim().slice(0, 500);

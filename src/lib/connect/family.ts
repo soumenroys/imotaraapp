@@ -181,3 +181,33 @@ export function familyWindowsError(v: unknown): string | null {
   }
   return null;
 }
+
+// ── Top-up (owner Q3: any amount, min ₹50, into the link's ONE shared balance) ──
+export const FAMILY_TOPUP_PURPOSE = "connect_family_topup";
+
+/** Whole rupees ⇒ paise, or null when outside ₹50 … ₹1,00,000. */
+export function topUpPaise(rupees: unknown): number | null {
+  const n = Number(rupees);
+  if (!Number.isFinite(n) || !Number.isInteger(n)) return null;
+  const p = n * 100;
+  return p >= MIN_FAMILY_TOPUP_PAISE && p <= MAX_FAMILY_TOPUP_PAISE ? p : null;
+}
+
+/**
+ * Adds a PAID amount to the link's balance — once per payment (SQL v50). Used by
+ * the browser check AND the payment webhook; whichever comes second adds nothing.
+ */
+export async function creditFamilyTopUp(
+  db: SupabaseClient,
+  a: { linkId: string; userId: string; paise: number; paymentId: string },
+): Promise<{ ok: boolean; credited: boolean; balancePaise: number | null }> {
+  const { data, error } = await db.rpc("connect_family_credit", {
+    p_link_id: a.linkId, p_user_id: a.userId, p_paise: a.paise, p_ref: a.paymentId,
+  });
+  if (error) {
+    console.error("[family/credit]", error.message);
+    return { ok: false, credited: false, balancePaise: null };
+  }
+  const row = (Array.isArray(data) ? data[0] : data) as { ok?: boolean; credited?: boolean; balance_paise?: number } | null;
+  return { ok: row?.ok === true, credited: row?.credited === true, balancePaise: row?.balance_paise ?? null };
+}

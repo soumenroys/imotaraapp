@@ -2,7 +2,7 @@
 import { describe, it, expect } from "vitest";
 import {
   newFamilyCode, normaliseCode, CODE_RE, looksLikeEmail, linkState,
-  parseFamilyPrices, DEFAULT_FAMILY_PRICES, familyWindowsError, isFamilyRelation, FAMILY_RELATIONS, RELATION_LABEL,
+  parseFamilyPrices, DEFAULT_FAMILY_PRICES, familyWindowsError, topUpPaise, isFamilyRelation, FAMILY_RELATIONS, RELATION_LABEL,
 } from "@/lib/connect/family";
 
 describe("family connection codes", () => {
@@ -102,5 +102,35 @@ describe("#309 wiring", () => {
   });
   it("minutes are never sold for a family-only profile", () => {
     expect(read("src/app/api/connect/wallet/recharge/create/route.ts")).toContain('.neq("visibility", "family_only")');
+  });
+});
+
+describe("#309 top-up", () => {
+  it("any whole amount from ₹50 to ₹1,00,000", () => {
+    expect(topUpPaise(50)).toBe(5000);
+    expect(topUpPaise("200")).toBe(20000);
+    expect(topUpPaise(100000)).toBe(10_000_000);
+    expect(topUpPaise(49)).toBeNull();
+    expect(topUpPaise(100001)).toBeNull();
+    expect(topUpPaise(75.5)).toBeNull();
+    expect(topUpPaise("abc")).toBeNull();
+  });
+  it("what a payment is for comes from the server's order, never the browser", () => {
+    const v = read("src/app/api/connect/family/topup/verify/route.ts");
+    expect(v).toContain("fetchRzpOrder(orderId)");
+    expect(v).toContain("notes.userId !== user.id");
+    expect(v).toContain("paise: order.amount");
+    expect(v).not.toMatch(/body\?\.(amount|rupees|link_?[iI]d)/);
+  });
+  it("the webhook adds a family top-up only when the payment paid its order in full", () => {
+    const w = read("src/app/api/payments/razorpay/webhook/route.ts");
+    expect(w).toContain("purpose === FAMILY_TOPUP_PURPOSE");
+    expect(w).toMatch(/if \(!paidInFull \|\| !paymentId/);
+  });
+  it("SQL v50: server-only, adds a payment once", () => {
+    const sql = read("docs/sql/connect_v50_family_credit.sql");
+    expect(sql).toContain("security definer");
+    expect(sql).toMatch(/revoke execute on function public\.connect_family_credit\(uuid, uuid, bigint, text\) from public, anon, authenticated/);
+    expect(sql).toContain("on conflict (ref_id) where reason = 'top_up' do nothing");
   });
 });

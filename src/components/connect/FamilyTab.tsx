@@ -51,6 +51,21 @@ function stateText(l: FamilyLink): { text: string; cls: string } {
   }
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type RazorpayCtor = new (opts: Record<string, any>) => { open(): void };
+function loadCheckout(): Promise<boolean> {
+  return new Promise((resolve) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    if ((window as any).Razorpay) { resolve(true); return; }
+    const sc = document.createElement("script");
+    sc.src = "https://checkout.razorpay.com/v1/checkout.js";
+    sc.onload = () => resolve(true);
+    sc.onerror = () => resolve(false);
+    document.head.appendChild(sc);
+  });
+}
+const TOPUP_PRESETS = [100, 200, 500];
+
 async function post(body: Record<string, unknown>) {
   const res = await fetch("/api/connect/family", {
     method: "POST",
@@ -71,6 +86,9 @@ export default function FamilyTab() {
   const [copied, setCopied] = useState(false);
   const [confirmRotate, setConfirmRotate] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
+  // add money (owner Q3: any amount, min ₹50)
+  const [topUpFor, setTopUpFor] = useState<string | null>(null);
+  const [topUpAmount, setTopUpAmount] = useState("200");
   // add family
   const [relation, setRelation] = useState<string>("son");
   const [codeOrEmail, setCodeOrEmail] = useState("");
@@ -119,6 +137,52 @@ export default function FamilyTab() {
     const windows = anyTime ? null : wins.map((w) => ({ ...w, timezone: w.timezone ?? tz }));
     if (!anyTime && wins.length === 0) { setError("Add at least one time, or choose Any time."); return; }
     if (await run(`sched-${linkId}`, { action: "schedule", linkId, windows }, "Family schedule saved.")) setEditing(null);
+  }
+
+  async function addMoney(l: FamilyLink) {
+    const rupees = Number(topUpAmount);
+    if (!Number.isInteger(rupees) || rupees < 50 || rupees > 100000) { setError("Please enter a whole amount from ₹50 to ₹1,00,000."); return; }
+    setBusy(`pay-${l.id}`); setError(""); setInfo("");
+    try {
+      const res = await fetch("/api/connect/family/topup/create", {
+        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ linkId: l.id, rupees }),
+      });
+      const d = await res.json().catch(() => null);
+      if (!d?.ok) throw new Error(d?.error ?? "Payment could not start. Please try again.");
+      if (!(await loadCheckout())) throw new Error("Payment window could not open. Please try again.");
+      await new Promise<void>((resolve, reject) => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const Rz = (window as any).Razorpay as RazorpayCtor;
+        new Rz({
+          key: d.razorpay_key_id,
+          order_id: d.razorpay_order_id,
+          amount: d.amount_paise,
+          currency: "INR",
+          name: "Imotara Connect",
+          description: `Family balance with ${l.otherName}`,
+          handler: async (r: { razorpay_payment_id: string; razorpay_order_id: string; razorpay_signature: string }) => {
+            try {
+              const v = await fetch("/api/connect/family/topup/verify", {
+                method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(r),
+              }).then((x) => x.json()).catch(() => null);
+              if (!v?.ok) reject(new Error(v?.error ?? "Payment received — it will show here shortly."));
+              else resolve();
+            } catch (e) { reject(e); }
+          },
+          modal: { ondismiss: () => reject(new Error("Payment cancelled.")) },
+          theme: { color: "#6366f1" },
+        }).open();
+      });
+      setTopUpFor(null);
+      setInfo(`₹${rupees} added to your shared balance with ${l.otherName}.`);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Payment failed.");
+    } finally {
+      setBusy(null);
+    }
   }
 
   if (loading && !data) {
@@ -196,6 +260,32 @@ export default function FamilyTab() {
               {l.state !== "waiting_for_elder" && (
                 <p className="text-xs text-zinc-400">Shared balance: <span className="text-zinc-200">{rupees(l.balancePaise)}</span></p>
               )}
+              {topUpFor === l.id && (
+                <div className="space-y-2 rounded-lg border border-white/10 bg-black/20 p-3">
+                  <p className="text-xs text-zinc-300">Add money to the balance you share with {l.otherName}. Either of you can use it.</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {TOPUP_PRESETS.map((v) => (
+                      <button key={v} type="button" onClick={() => setTopUpAmount(String(v))}
+                        className={`rounded-md border px-3 py-1 text-xs ${topUpAmount === String(v) ? "border-violet-500 bg-violet-500/20 text-violet-200" : "border-white/10 text-zinc-300"}`}>
+                        ₹{v}
+                      </button>
+                    ))}
+                    <label className="flex items-center gap-1 text-xs text-zinc-400">
+                      ₹<input type="number" min={50} max={100000} step={1} inputMode="numeric" aria-label="Amount in rupees"
+                        value={topUpAmount} onChange={(e) => setTopUpAmount(e.target.value)}
+                        className="w-24 rounded-md border border-white/10 bg-white/5 px-2 py-1 text-zinc-100" />
+                    </label>
+                  </div>
+                  <p className="text-[11px] text-zinc-500">Any amount from ₹50.</p>
+                  <div className="flex gap-2">
+                    <button disabled={busy !== null} onClick={() => addMoney(l)}
+                      className="rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50">
+                      {busy === `pay-${l.id}` ? "Opening…" : "Pay"}
+                    </button>
+                    <button onClick={() => setTopUpFor(null)} className="rounded-lg px-3 py-1.5 text-xs text-zinc-400 hover:text-zinc-200">Cancel</button>
+                  </div>
+                </div>
+              )}
               <p className="text-xs text-zinc-400">
                 {l.myRole === "relative" ? "Your time for them: " : "Usually free: "}
                 <span className="text-zinc-200">{scheduleLabel(l.familySchedule)}</span>
@@ -256,6 +346,9 @@ export default function FamilyTab() {
               )}
 
               <div className="flex flex-wrap gap-3 pt-1 text-xs">
+                {l.state === "live" && topUpFor !== l.id && (
+                  <button onClick={() => { setTopUpFor(l.id); setTopUpAmount("200"); }} className="font-medium text-emerald-300 hover:text-emerald-200">Add money</button>
+                )}
                 {l.myRole === "relative" && editing !== l.id && (
                   <button onClick={() => startEdit(l)} className="text-violet-300 hover:text-violet-200">Change my time for them</button>
                 )}

@@ -10,6 +10,7 @@ import { grantLicense, isValidProductId, PRODUCT_CATALOG } from "@/lib/imotara/g
 import { createInvoice, getProductDescription } from "@/lib/imotara/invoiceUtils";
 import { claimPayment, releasePayment } from "@/lib/imotara/claimPayment";
 import { fetchRzpOrder, orderNotes, paymentMatchesOrder, type RzpOrder } from "@/lib/imotara/razorpayOrder";
+import { creditFamilyTopUp, FAMILY_TOPUP_PURPOSE } from "@/lib/connect/family";
 import { isLicenseTier } from "@/types/license";
 import { releasePriorOrgMembership, orgTermExpiresAt, resolveOrgTier, grantOrgTierWithFloor } from "@/lib/imotara/org";
 
@@ -225,6 +226,29 @@ export async function POST(req: Request) {
                     console.error("[razorpay/webhook] grantLicense failed:", e);
                     await releasePayment(getSupabaseAdmin(), paymentRef);
                     return NextResponse.json({ ok: false, error: "grant failed" }, { status: 503 });
+                }
+            } else if (purpose === FAMILY_TOPUP_PURPOSE) {
+                // ---- #309 family balance top-up — the safety net when the page closed before verify.
+                // Order notes are server-set; the payment must pay that order in full. Adds once (SQL v50).
+                const paymentId = paymentEntity?.id;
+                const linkId = String(notes?.link_id ?? "");
+                if (!paidInFull || !paymentId || !linkId || !userId || !order) {
+                    console.warn("[razorpay/webhook] family top-up does not match its order — not added", paymentId);
+                } else {
+                    const r = await creditFamilyTopUp(getSupabaseAdmin(), { linkId, userId, paise: order.amount, paymentId });
+                    if (!r.ok) return NextResponse.json({ ok: false, error: "family credit failed" }, { status: 503 });
+                    if (r.credited) {
+                        console.log("[razorpay/webhook] family top-up added via webhook");
+                        createInvoice(getSupabaseAdmin(), {
+                            userId,
+                            productId: "connect_family_balance",
+                            description: "Imotara Connect · Family balance",
+                            paymentGateway: "razorpay",
+                            gatewayRef: paymentId,
+                            amountPaise: order.amount,
+                            currency: "INR",
+                        }).catch((err: unknown) => console.error("[razorpay/webhook] family invoice failed:", err));
+                    }
                 }
             } else {
                 // ---- Check if this is a Connect recharge (no purpose note set at order creation) ----

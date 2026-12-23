@@ -1,0 +1,347 @@
+"use client";
+// #309 Family in Connect — my connection code, requests to accept, my family, the
+// family schedule, add family. Money (top-up) and calls are added on top of this.
+
+import { useCallback, useEffect, useState } from "react";
+import { Loader2, Copy, Check, RefreshCw, UserPlus, X } from "lucide-react";
+import { openSignIn } from "@/lib/auth/signInOptions";
+import { FAMILY_RELATIONS, RELATION_LABEL, formatFamilyCode } from "@/lib/connect/familyRelations";
+
+type Win = { days: string[]; start: string; end: string; timezone?: string };
+type LinkState = "waiting_for_elder" | "waiting_for_approval" | "live" | "declined" | "removed";
+interface FamilyLink {
+  id: string;
+  myRole: "elder" | "relative";
+  relation: string;
+  relationLabel: string;
+  otherName: string;
+  state: LinkState;
+  familySchedule: Win[] | null;
+  balancePaise: number;
+}
+interface FamilyData {
+  code: string;
+  prices: { chat: number; audio: number; video: number };
+  canAddFamily: boolean;
+  myElderStatus: string | null;
+  links: FamilyLink[];
+}
+
+const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;
+const DAY_SHORT: Record<string, string> = {
+  monday: "Mon", tuesday: "Tue", wednesday: "Wed", thursday: "Thu", friday: "Fri", saturday: "Sat", sunday: "Sun",
+};
+
+const rupees = (paise: number) => `₹${(paise / 100).toFixed(2).replace(/\.00$/, "")}`;
+
+export function scheduleLabel(w: Win[] | null): string {
+  if (!w || w.length === 0) return "Any time";
+  return w.map((x) => `${x.days.map((d) => DAY_SHORT[d.toLowerCase()] ?? d).join(", ")} ${x.start}–${x.end}`).join(" · ");
+}
+
+function stateText(l: FamilyLink): { text: string; cls: string } {
+  switch (l.state) {
+    case "live": return { text: "Connected", cls: "bg-emerald-500/15 text-emerald-300" };
+    case "waiting_for_elder":
+      return l.myRole === "elder"
+        ? { text: "Waiting for your answer", cls: "bg-amber-500/15 text-amber-300" }
+        : { text: "Waiting for them to accept", cls: "bg-amber-500/15 text-amber-300" };
+    case "waiting_for_approval": return { text: "Being checked by Imotara", cls: "bg-sky-500/15 text-sky-300" };
+    default: return { text: "Ended", cls: "bg-zinc-500/15 text-zinc-400" };
+  }
+}
+
+async function post(body: Record<string, unknown>) {
+  const res = await fetch("/api/connect/family", {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return (await res.json().catch(() => null)) as { ok?: boolean; error?: string; code?: string } | null;
+}
+
+export default function FamilyTab() {
+  const [data, setData] = useState<FamilyData | null>(null);
+  const [signedOut, setSignedOut] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [info, setInfo] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [confirmRotate, setConfirmRotate] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
+  // add family
+  const [relation, setRelation] = useState<string>("son");
+  const [codeOrEmail, setCodeOrEmail] = useState("");
+  const [guardian, setGuardian] = useState(false);
+  // schedule editor (one link at a time)
+  const [editing, setEditing] = useState<string | null>(null);
+  const [anyTime, setAnyTime] = useState(true);
+  const [wins, setWins] = useState<Win[]>([]);
+  const [wDays, setWDays] = useState<string[]>([]);
+  const [wStart, setWStart] = useState("18:00");
+  const [wEnd, setWEnd] = useState("20:00");
+
+  const load = useCallback(async () => {
+    setLoading(true); setError("");
+    try {
+      const res = await fetch("/api/connect/family", { credentials: "include" });
+      if (res.status === 401) { setSignedOut(true); return; }
+      const d = await res.json().catch(() => null);
+      if (!d?.ok) { setError(d?.error ?? "Could not load your family."); return; }
+      setData(d as FamilyData);
+    } catch { setError("Network error. Please try again."); }
+    finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  async function run(key: string, body: Record<string, unknown>, done?: string) {
+    setBusy(key); setError(""); setInfo("");
+    const d = await post(body);
+    setBusy(null);
+    if (!d?.ok) { setError(d?.error ?? "Something went wrong. Please try again."); return false; }
+    if (done) setInfo(done);
+    await load();
+    return true;
+  }
+
+  function startEdit(l: FamilyLink) {
+    setEditing(l.id);
+    setAnyTime(!l.familySchedule || l.familySchedule.length === 0);
+    setWins(l.familySchedule ?? []);
+    setWDays([]);
+  }
+
+  async function saveSchedule(linkId: string) {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    const windows = anyTime ? null : wins.map((w) => ({ ...w, timezone: w.timezone ?? tz }));
+    if (!anyTime && wins.length === 0) { setError("Add at least one time, or choose Any time."); return; }
+    if (await run(`sched-${linkId}`, { action: "schedule", linkId, windows }, "Family schedule saved.")) setEditing(null);
+  }
+
+  if (loading && !data) {
+    return <div className="flex justify-center py-16"><Loader2 className="animate-spin text-zinc-500" size={22} /></div>;
+  }
+  if (signedOut) {
+    return (
+      <div className="imotara-glass-card rounded-2xl p-8 text-center">
+        <p className="text-sm text-zinc-300">Sign in to talk with your family through Connect.</p>
+        <button onClick={() => openSignIn("/connect?tab=family")}
+          className="mt-4 rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-violet-500">
+          Sign in
+        </button>
+      </div>
+    );
+  }
+  if (!data) return <p className="py-10 text-center text-sm text-rose-400">{error || "Could not load your family."}</p>;
+
+  const incoming = data.links.filter((l) => l.myRole === "elder" && l.state === "waiting_for_elder");
+  const family = data.links.filter((l) => !(l.myRole === "elder" && l.state === "waiting_for_elder"));
+
+  return (
+    <div className="space-y-5">
+      <p className="text-sm leading-relaxed text-zinc-400">
+        Talk with your own family — a son, daughter or grandchild far away — by chat, audio or video.
+        Only the family you accept can reach you here.
+      </p>
+
+      {error && <p className="text-xs text-rose-400">{error}</p>}
+      {info && <p className="text-xs text-emerald-300">{info}</p>}
+
+      {/* Requests waiting for me */}
+      {incoming.length > 0 && (
+        <section className="imotara-glass-card space-y-3 rounded-2xl p-5">
+          <h2 className="text-sm font-semibold text-zinc-100">Asking to join your family</h2>
+          {incoming.map((l) => (
+            <div key={l.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/5 p-3">
+              <p className="text-sm text-zinc-200">
+                <b>{l.otherName}</b> <span className="text-zinc-400">says they are your {l.relationLabel.toLowerCase()}.</span>
+              </p>
+              <div className="flex gap-2">
+                <button disabled={busy !== null} onClick={() => run(`acc-${l.id}`, { action: "respond", linkId: l.id, accept: true }, "Accepted. Imotara checks new family members once — usually within a few days.")}
+                  className="rounded-lg bg-emerald-600/80 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-600 disabled:opacity-50">
+                  {busy === `acc-${l.id}` ? "…" : "Accept"}
+                </button>
+                <button disabled={busy !== null} onClick={() => run(`dec-${l.id}`, { action: "respond", linkId: l.id, accept: false }, "Declined.")}
+                  className="rounded-lg border border-white/15 px-3 py-1.5 text-xs text-zinc-300 hover:bg-white/5 disabled:opacity-50">
+                  Decline
+                </button>
+              </div>
+            </div>
+          ))}
+          <p className="text-[11px] text-zinc-500">Accept only people you know. You can remove anyone later.</p>
+        </section>
+      )}
+
+      {/* My family */}
+      <section className="imotara-glass-card space-y-3 rounded-2xl p-5">
+        <h2 className="text-sm font-semibold text-zinc-100">My family</h2>
+        {family.length === 0 ? (
+          <p className="text-xs text-zinc-500">Nobody yet. Share your connection code below, or add a family member.</p>
+        ) : family.map((l) => {
+          const st = stateText(l);
+          return (
+            <div key={l.id} className="space-y-2 rounded-xl border border-white/10 bg-white/5 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm text-zinc-100">
+                  <b>{l.otherName}</b>{" "}
+                  <span className="text-zinc-400">
+                    {l.myRole === "elder" ? `· your ${l.relationLabel.toLowerCase()}` : `· you are their ${l.relationLabel.toLowerCase()}`}
+                  </span>
+                </p>
+                <span className={`rounded-full px-2 py-0.5 text-[11px] ${st.cls}`}>{st.text}</span>
+              </div>
+              {l.state !== "waiting_for_elder" && (
+                <p className="text-xs text-zinc-400">Shared balance: <span className="text-zinc-200">{rupees(l.balancePaise)}</span></p>
+              )}
+              <p className="text-xs text-zinc-400">
+                {l.myRole === "relative" ? "Your time for them: " : "Usually free: "}
+                <span className="text-zinc-200">{scheduleLabel(l.familySchedule)}</span>
+              </p>
+
+              {editing === l.id && (
+                <div className="space-y-2 rounded-lg border border-white/10 bg-black/20 p-3">
+                  <label className="flex items-center gap-2 text-xs text-zinc-300">
+                    <input type="radio" checked={anyTime} onChange={() => setAnyTime(true)} className="accent-violet-500" /> Any time
+                  </label>
+                  <label className="flex items-center gap-2 text-xs text-zinc-300">
+                    <input type="radio" checked={!anyTime} onChange={() => setAnyTime(false)} className="accent-violet-500" /> Only on these days and times
+                  </label>
+                  {!anyTime && (
+                    <div className="space-y-2 ps-5">
+                      <div className="flex flex-wrap gap-1">
+                        {DAYS.map((d) => (
+                          <button key={d} type="button"
+                            onClick={() => setWDays((p) => p.includes(d) ? p.filter((x) => x !== d) : [...p, d])}
+                            className={`rounded-md border px-2 py-1 text-[11px] ${wDays.includes(d) ? "border-violet-500 bg-violet-500/20 text-violet-200" : "border-white/10 text-zinc-400"}`}>
+                            {DAY_SHORT[d]}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
+                        <input type="time" aria-label="From" value={wStart} onChange={(e) => setWStart(e.target.value)}
+                          className="rounded-md border border-white/10 bg-white/5 px-2 py-1 text-zinc-100" />
+                        to
+                        <input type="time" aria-label="To" value={wEnd} onChange={(e) => setWEnd(e.target.value)}
+                          className="rounded-md border border-white/10 bg-white/5 px-2 py-1 text-zinc-100" />
+                        <button type="button"
+                          onClick={() => {
+                            if (wDays.length === 0) { setError("Pick at least one day."); return; }
+                            if (wEnd <= wStart) { setError("The end time must be after the start time."); return; }
+                            setError("");
+                            setWins((p) => [...p, { days: DAYS.filter((d) => wDays.includes(d)), start: wStart, end: wEnd }]);
+                            setWDays([]);
+                          }}
+                          className="rounded-md border border-white/15 px-2 py-1 text-zinc-200 hover:bg-white/5">Add</button>
+                      </div>
+                      {wins.map((w, i) => (
+                        <p key={i} className="flex items-center gap-2 text-xs text-zinc-300">
+                          {scheduleLabel([w])}
+                          <button type="button" aria-label="Remove this time" onClick={() => setWins((p) => p.filter((_, j) => j !== i))}
+                            className="text-zinc-500 hover:text-rose-400"><X size={12} /></button>
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                  <div className="flex gap-2 pt-1">
+                    <button disabled={busy !== null} onClick={() => saveSchedule(l.id)}
+                      className="rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50">
+                      {busy === `sched-${l.id}` ? "Saving…" : "Save"}
+                    </button>
+                    <button onClick={() => setEditing(null)} className="rounded-lg px-3 py-1.5 text-xs text-zinc-400 hover:text-zinc-200">Cancel</button>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-wrap gap-3 pt-1 text-xs">
+                {l.myRole === "relative" && editing !== l.id && (
+                  <button onClick={() => startEdit(l)} className="text-violet-300 hover:text-violet-200">Change my time for them</button>
+                )}
+                {confirmRemove !== l.id ? (
+                  <button onClick={() => setConfirmRemove(l.id)} className="text-zinc-500 hover:text-rose-400">Remove</button>
+                ) : (
+                  <span className="flex items-center gap-2 text-zinc-400">
+                    Remove {l.otherName} from your family here?
+                    <button disabled={busy !== null}
+                      onClick={async () => { await run(`rm-${l.id}`, { action: "remove", linkId: l.id }, "Removed."); setConfirmRemove(null); }}
+                      className="text-rose-300 hover:text-rose-200 disabled:opacity-50">Yes, remove</button>
+                    <button onClick={() => setConfirmRemove(null)} className="text-zinc-500">Cancel</button>
+                  </span>
+                )}
+              </div>
+            </div>
+          );
+        })}
+        <p className="text-[11px] leading-relaxed text-zinc-500">
+          Family prices: chat {rupees(data.prices.chat)} · audio {rupees(data.prices.audio)} · video {rupees(data.prices.video)} per minute,
+          from a balance you share. Either of you can add money to it.
+        </p>
+      </section>
+
+      {/* Add family */}
+      <section className="imotara-glass-card space-y-3 rounded-2xl p-5">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-100"><UserPlus size={15} /> Add a family member</h2>
+        {data.canAddFamily ? (
+          <>
+            <p className="text-xs text-zinc-400">Ask them for the connection code on their Family tab, or use the email of their Imotara account. They accept your request.</p>
+            <div className="grid gap-2 sm:grid-cols-[11rem_1fr_auto]">
+              <select aria-label="How you are related" value={relation} onChange={(e) => setRelation(e.target.value)}
+                className="rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-sm text-zinc-100">
+                {FAMILY_RELATIONS.map((r) => <option key={r} value={r}>I am their {RELATION_LABEL[r].toLowerCase()}</option>)}
+              </select>
+              <input aria-label="Their connection code or email" value={codeOrEmail} onChange={(e) => setCodeOrEmail(e.target.value)}
+                placeholder="Code (e.g. ABCD-2345) or email" maxLength={254}
+                className="rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-sm text-zinc-100 placeholder-zinc-500" />
+              <button disabled={busy !== null || !codeOrEmail.trim()}
+                onClick={async () => {
+                  if (await run("add", { action: "request", relation, codeOrEmail: codeOrEmail.trim(), guardianConsent: guardian },
+                    "Request sent. If the details are right, they will see it on their Family tab.")) setCodeOrEmail("");
+                }}
+                className="rounded-xl bg-violet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-500 disabled:opacity-50">
+                {busy === "add" ? "Sending…" : "Send"}
+              </button>
+            </div>
+            <label className="flex items-start gap-2 text-[11px] text-zinc-500">
+              <input type="checkbox" checked={guardian} onChange={(e) => setGuardian(e.target.checked)} className="mt-0.5 accent-violet-500" />
+              I am under 18 and my parent or guardian agrees.
+            </label>
+          </>
+        ) : (
+          <p className="text-xs text-zinc-400">
+            To add a parent or grandparent, first <a href="/connect/register" className="text-violet-300 underline">register in Connect</a> —
+            you can choose “Only my family can see me”.
+          </p>
+        )}
+      </section>
+
+      {/* My connection code */}
+      <section className="imotara-glass-card space-y-2 rounded-2xl p-5">
+        <h2 className="text-sm font-semibold text-zinc-100">My connection code</h2>
+        <p className="text-xs text-zinc-400">Give this code to a family member who wants to talk with you here. Nobody can reach you until you accept.</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="rounded-xl border border-white/15 bg-white/5 px-4 py-2 font-mono text-lg tracking-[0.2em] text-zinc-100">
+            {formatFamilyCode(data.code)}
+          </span>
+          <button onClick={() => { void navigator.clipboard?.writeText(formatFamilyCode(data.code)); setCopied(true); setTimeout(() => setCopied(false), 2000); }}
+            className="flex items-center gap-1 text-xs text-violet-300 hover:text-violet-200">
+            {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? "Copied" : "Copy"}
+          </button>
+          {!confirmRotate ? (
+            <button onClick={() => setConfirmRotate(true)} className="flex items-center gap-1 text-xs text-zinc-500 hover:text-zinc-300">
+              <RefreshCw size={12} /> New code
+            </button>
+          ) : (
+            <span className="flex items-center gap-2 text-xs text-zinc-400">
+              The old code will stop working.
+              <button disabled={busy !== null} onClick={async () => { await run("rotate", { action: "rotate_code" }, "New code ready."); setConfirmRotate(false); }}
+                className="text-violet-300 hover:text-violet-200">Make a new code</button>
+              <button onClick={() => setConfirmRotate(false)} className="text-zinc-500">Cancel</button>
+            </span>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}

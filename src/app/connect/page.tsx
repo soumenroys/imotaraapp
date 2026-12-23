@@ -1,6 +1,6 @@
 // src/app/connect/page.tsx
 // Imotara Connect — human consultancy marketplace
-// Tabs: Browse | My Sessions | Wallet | Dashboard (if consultant)
+// Tabs: Browse | My Sessions | Family (#309) | Wallet | Dashboard (if consultant)
 "use client";
 
 import { openSignIn } from "@/lib/auth/signInOptions";
@@ -16,10 +16,11 @@ import {
   FileText, Ban, ChevronDown, ChevronUp, Shield,
 } from "lucide-react";
 import ConsultantCard from "@/components/connect/ConsultantCard";
+import FamilyTab from "@/components/connect/FamilyTab";
 import { getImotaraProfile } from "@/lib/imotara/profile";
 import { callsEnabled } from "@/lib/connect/callsEnabled";
 
-type Tab = "browse" | "sessions" | "wallet" | "dashboard";
+type Tab = "browse" | "sessions" | "family" | "wallet" | "dashboard";
 
 const supabaseBrowser = createBrowserClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -1894,7 +1895,7 @@ function DashboardTab() {
 
 // ── Main export ───────────────────────────────────────────────────────────────
 
-const VALID_TABS: Tab[] = ["browse", "sessions", "wallet", "dashboard"];
+const VALID_TABS: Tab[] = ["browse", "sessions", "family", "wallet", "dashboard"];
 
 /** #108: true when the list is empty because nobody is listed, not because of a filter. */
 function noFiltersActive(f: { gender: string; online: boolean; tag: string; category: string; lang: string }): boolean {
@@ -1932,6 +1933,7 @@ export default function ConnectPage() {
   const tabs: Array<{ key: Tab; label: string; icon: React.ReactNode }> = [
     { key: "browse",   label: "Browse",      icon: <Users size={15} />         },
     { key: "sessions", label: "My Sessions", icon: <MessageCircle size={15} /> },
+    { key: "family",   label: "Family",      icon: <Heart size={15} />         },
     { key: "wallet",   label: "Credits",     icon: <Wallet size={15} />        },
     ...(isConsultant
       ? [{ key: "dashboard" as Tab, label: "Dashboard", icon: <LayoutDashboard size={15} /> }]
@@ -1967,6 +1969,7 @@ export default function ConnectPage() {
 
       {activeTab === "browse"    && <BrowseTab />}
       {activeTab === "sessions"  && <SessionsTab />}
+      {activeTab === "family"    && <FamilyTab />}
       {activeTab === "wallet"    && <WalletTab />}
       {activeTab === "dashboard" && <DashboardTab />}
     </main>

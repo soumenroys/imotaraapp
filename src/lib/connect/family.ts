@@ -16,24 +16,8 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export const FAMILY_RELATIONS = [
-  "son", "daughter", "grandson", "granddaughter",
-  "brother", "sister", "father", "mother",
-  "uncle", "aunt", "nephew", "niece", "cousin",
-  "husband", "wife", "other_relative",
-] as const;
-export type FamilyRelation = (typeof FAMILY_RELATIONS)[number];
-
-export const RELATION_LABEL: Record<FamilyRelation, string> = {
-  son: "Son", daughter: "Daughter", grandson: "Grandson", granddaughter: "Granddaughter",
-  brother: "Brother", sister: "Sister", father: "Father", mother: "Mother",
-  uncle: "Uncle", aunt: "Aunt", nephew: "Nephew", niece: "Niece", cousin: "Cousin",
-  husband: "Husband", wife: "Wife", other_relative: "Relative",
-};
-
-export function isFamilyRelation(x: unknown): x is FamilyRelation {
-  return typeof x === "string" && (FAMILY_RELATIONS as readonly string[]).includes(x);
-}
+export { FAMILY_RELATIONS, RELATION_LABEL, isFamilyRelation, type FamilyRelation } from "./familyRelations";
+import type { FamilyRelation } from "./familyRelations";
 
 // ── Connection codes ─────────────────────────────────────────────────────────
 // 8 characters, no 0/O/1/I (read aloud over the phone without confusion).

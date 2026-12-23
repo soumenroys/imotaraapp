@@ -4,6 +4,7 @@
 
 import { openSignIn } from "@/lib/auth/signInOptions";
 import { useState, useRef, useEffect } from "react";
+import { FAMILY_RELATIONS, RELATION_LABEL } from "@/lib/connect/familyRelations";
 import { useRouter } from "next/navigation";
 import { createBrowserClient } from "@supabase/ssr";
 import {
@@ -156,13 +157,9 @@ const DOC_FIELDS = [
   { key: "eligibility",   label: "Eligibility Proof *",   hint: "Psychology/counselling degree, wellness coaching cert, mental health first-aid cert, or any relevant qualification. Peer support: upload a signed declaration." },
 ] as const;
 
-// #309 — same list and labels as src/lib/connect/family.ts (server-only there).
-const FAMILY_RELATION_OPTIONS: ReadonlyArray<readonly [string, string]> = [
-  ["son","Son"],["daughter","Daughter"],["grandson","Grandson"],["granddaughter","Granddaughter"],
-  ["brother","Brother"],["sister","Sister"],["father","Father"],["mother","Mother"],
-  ["uncle","Uncle"],["aunt","Aunt"],["nephew","Nephew"],["niece","Niece"],["cousin","Cousin"],
-  ["husband","Husband"],["wife","Wife"],["other_relative","Relative"],
-];
+// #309 — the family relations (shared with the server).
+const FAMILY_RELATION_OPTIONS: ReadonlyArray<readonly [string, string]> =
+  FAMILY_RELATIONS.map((r) => [r, RELATION_LABEL[r]] as const);
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 

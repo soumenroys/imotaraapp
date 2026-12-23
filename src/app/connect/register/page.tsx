@@ -419,7 +419,9 @@ export default function RegisterConsultantPage() {
         return "Enter SWIFT code and IBAN.";
     }
     if (s === 4) {
-      if (!agreeAdult)     return "You must confirm you are 18 years or older.";
+      if (!agreeAdult)     return familyOnly
+        ? "Please confirm your age (18 or older, or 13 to 17 with a parent's or guardian's OK)."
+        : "You must confirm you are 18 years or older.";
       if (!agreeCoc)       return "You must agree to the Code of Conduct.";
       if (!agreeDisclaimer)return "You must accept the platform disclaimer.";
       if (!agreePeer)      return "You must acknowledge the peer-support nature of this platform.";

@@ -733,6 +733,7 @@ function ToneAndContextTile() {
             credentials: "include",
             body: JSON.stringify({
                 restricted: userAge === "under_13" || userAge === "13_17",
+                ageRange: userAge === "under_13" || userAge === "13_17" ? userAge : null,
             }),
         }).catch(() => {});
     }

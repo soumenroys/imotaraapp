@@ -12,6 +12,7 @@ export const maxDuration = 30;
 
 import { NextRequest, NextResponse, after } from "next/server";
 import { syncFamilySeats } from "@/lib/connect/familySeats";
+import { connectAgeOf, UNDER_13_MESSAGE } from "@/lib/connect/ageGate";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
 import { currentConsultant } from "@/lib/connect/currentConsultant";
@@ -32,7 +33,7 @@ function bad(error: string, status = 400) {
 
 /** Under 18 by the Connect age gate ⇒ family use needs a parent's / guardian's OK (owner: 13+ with consent). */
 function isMinor(meta: Record<string, unknown> | undefined): boolean {
-  return meta?.connect_age_restricted === true;
+  return connectAgeOf(meta) !== "adult";
 }
 
 function personName(meta: Record<string, unknown> | undefined, email: string | undefined): string {
@@ -137,6 +138,7 @@ export async function POST(req: NextRequest) {
 
       case "request": {
         if (!isFamilyRelation(body.relation)) return bad("Please choose how you are related.");
+        if (connectAgeOf(user.user_metadata) === "under_13") return bad(UNDER_13_MESSAGE, 403); // #309 ⑧
         if (isMinor(user.user_metadata) && body.guardianConsent !== true) {
           return bad("Under 18: a parent or guardian needs to agree first.");
         }
@@ -196,6 +198,7 @@ export async function POST(req: NextRequest) {
           .select("id, elder_id, relative_id, status").eq("id", linkId).maybeSingle();
         if (!link || link.elder_id !== user.id || link.status !== "pending") return bad("Request not found.", 404);
         const accept = body.accept === true;
+        if (accept && connectAgeOf(user.user_metadata) === "under_13") return bad(UNDER_13_MESSAGE, 403); // #309 ⑧
         if (accept && isMinor(user.user_metadata) && body.guardianConsent !== true) {
           return bad("Under 18: a parent or guardian needs to agree first.");
         }

@@ -7,6 +7,7 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
+import { connectAgeOf, UNDER_13_MESSAGE, PUBLIC_ADULTS_MESSAGE } from "@/lib/connect/ageGate";
 import nodemailer from "nodemailer";
 import { bookableSessionTypes } from "@/lib/connect/callsEnabled";
 import { parseCallRate } from "@/lib/connect/callPricing";
@@ -33,6 +34,15 @@ export async function POST(req: NextRequest) {
   // at Imotara family prices from the family's shared balance (/api/connect/family).
   // The family schedule is set per family member on the link, not here.
   const familyOnly = body.family_only === true;
+  // #309 ⑧ age rules, enforced here (the form's checkbox alone was the only gate):
+  // under 13 ⇒ no Connect · 13–17 ⇒ family-only (a guardian's OK is part of the agreement) · public = 18+.
+  const age = connectAgeOf(user.user_metadata as Record<string, unknown> | undefined);
+  if (age === "under_13") {
+    return NextResponse.json({ ok: false, error: UNDER_13_MESSAGE }, { status: 403 });
+  }
+  if (age === "minor" && !familyOnly) {
+    return NextResponse.json({ ok: false, error: PUBLIC_ADULTS_MESSAGE }, { status: 403 });
+  }
   if (familyOnly) {
     body.rate_per_min = 0;
     body.rate_per_min_audio = undefined;

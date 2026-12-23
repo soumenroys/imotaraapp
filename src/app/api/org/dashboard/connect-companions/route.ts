@@ -124,6 +124,7 @@ export async function DELETE(req: NextRequest) {
     .update({ org_id: null, visibility: "public", updated_at: new Date().toISOString() })
     .eq("id", consultantId)
     .eq("org_id", auth.orgId)
+    .neq("visibility", "family_only") // #309: a family-only profile is never made public by an org
     .select(SELECT)
     .maybeSingle();
 

@@ -4,6 +4,8 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import nodemailer from "nodemailer";
+import { after } from "next/server";
+import { syncFamilySeats } from "@/lib/connect/familySeats";
 import { connectAdminAuthorized, requireSuperAdmin } from "@/app/api/admin/_auth";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getFeeRatesFor, getCallFeeRatesFor } from "@/lib/connect/money";
@@ -148,6 +150,8 @@ export async function PATCH(req: NextRequest) {
     }).catch((e) => console.error("[admin/connect/consultants PATCH] notify error:", e));
   }
 
+  // #309 ⑦: a suspended / reinstated relative loses / regains a care-home family seat.
+  if (consultantRow?.user_id) after(() => syncFamilySeats(supabase, consultantRow.user_id as string));
   return NextResponse.json({ ok: true, status: statusMap[action] });
 }
 

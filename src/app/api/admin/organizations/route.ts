@@ -30,7 +30,18 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: result.error }, { status: 500 });
   }
 
-  return NextResponse.json({ orgs: result.data }, { status: 200 });
+  // #309 ⑦: the "family of residents take a seat" switch (org_settings.family_seats). Fail-soft.
+  const orgs: (typeof result.data[number] & { familySeats?: boolean })[] = result.data;
+  try {
+    const ids = orgs.map((o) => o.orgId);
+    if (ids.length) {
+      const { data } = await getSupabaseAdmin().from("organizations").select("id, org_settings").in("id", ids);
+      const on = new Set((data ?? []).filter((o) => (o.org_settings as Record<string, unknown> | null)?.family_seats === true).map((o) => String(o.id)));
+      for (const o of orgs) o.familySeats = on.has(o.orgId);
+    }
+  } catch { /* leave familySeats undefined */ }
+
+  return NextResponse.json({ orgs }, { status: 200 });
 }
 
 // ── POST — create org (Imotara admin manually creates org for a client) ───────

@@ -13,6 +13,7 @@ import { adminAuthorized, requireSuperAdmin } from "@/app/api/admin/_auth";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { revokeOrgLicense, assignOrgLicense, releasePriorOrgMembership, provisionOrgMember } from "@/lib/imotara/org";
 import { sendOrgInviteEmail } from "@/lib/connect/mailer";
+import { syncFamilySeats } from "@/lib/connect/familySeats";
 import { checkIpRateLimit } from "@/lib/imotara/ipRateLimit";
 import { isLicenseTier } from "@/types/license";
 
@@ -200,6 +201,8 @@ export async function DELETE(req: NextRequest, { params }: Params) {
 
   const result = await revokeOrgLicense(userId, orgId, undefined, "imotara_admin");
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: 500 });
+  // #309 ⑦: a resident who leaves takes their relatives' family seats with them.
+  await syncFamilySeats(getSupabaseAdmin(), userId);
   return NextResponse.json({ ok: true });
 }
 

@@ -10,7 +10,8 @@
 
 export const maxDuration = 30;
 
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
+import { syncFamilySeats } from "@/lib/connect/familySeats";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
 import { currentConsultant } from "@/lib/connect/currentConsultant";
@@ -104,6 +105,8 @@ export async function GET(req: NextRequest) {
     });
 
     const { data: me } = await currentConsultant<{ status: string }>(db, user.id, "status");
+    // #309 ⑦ self-heal: a link may have gone live (or ended) through a path without a hook.
+    after(() => syncFamilySeats(db, user.id));
     return NextResponse.json({
       ok: true,
       code,
@@ -190,7 +193,7 @@ export async function POST(req: NextRequest) {
         const linkId = String(body.linkId ?? "");
         if (!UUID_RE.test(linkId)) return bad("Request not found.");
         const { data: link } = await db.from("connect_family_links")
-          .select("id, elder_id, status").eq("id", linkId).maybeSingle();
+          .select("id, elder_id, relative_id, status").eq("id", linkId).maybeSingle();
         if (!link || link.elder_id !== user.id || link.status !== "pending") return bad("Request not found.", 404);
         const accept = body.accept === true;
         if (accept && isMinor(user.user_metadata) && body.guardianConsent !== true) {
@@ -205,6 +208,7 @@ export async function POST(req: NextRequest) {
           // One admin approval per elder (owner Q5), one shared balance per link (Q3).
           await db.from("connect_family_elders").upsert({ user_id: user.id }, { onConflict: "user_id", ignoreDuplicates: true });
           await db.from("connect_family_wallet").upsert({ link_id: linkId }, { onConflict: "link_id", ignoreDuplicates: true });
+          after(() => syncFamilySeats(db, String(link.relative_id))); // #309 ⑦ care-home seat
         }
         return NextResponse.json({ ok: true });
       }
@@ -221,6 +225,7 @@ export async function POST(req: NextRequest) {
           .eq("id", linkId);
         if (error) throw new Error(error.message);
         // The shared balance stays on the link row (ledger keeps the history) — refunds are an admin step.
+        after(() => syncFamilySeats(db, String(link.relative_id))); // #309 ⑦ release a care-home seat
         return NextResponse.json({ ok: true });
       }
 

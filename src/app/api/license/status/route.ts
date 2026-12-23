@@ -102,7 +102,7 @@ export async function GET(req: Request) {
         let effectiveStatus: string = "valid";
         let effectiveExpiry: string | null = null;
         let effectiveTokens: number = 0;
-        let orgContext: { orgId: string; orgName: string; orgRole: string; billingType: string | null } | null = null;
+        let orgContext: { orgId: string; orgName: string; orgRole: string; billingType: string | null; familySeat?: boolean } | null = null;
 
         if (tierResult.ok) {
             const t = tierResult.data;
@@ -119,6 +119,13 @@ export async function GET(req: Request) {
 
             if (t.orgId) {
                 orgContext = { orgId: t.orgId, orgName: t.orgName ?? "", orgRole: t.orgRole ?? "member", billingType: t.orgBillingType ?? null };
+                // #309 ⑦: a relative's seat in an old-age home — the org dashboard shows a short
+                // note instead of the home's pages (the API refuses them anyway). Fail-soft.
+                try {
+                    const { data: m } = await getSupabaseAdmin().from("org_members")
+                        .select("family_of_user_id").eq("org_id", t.orgId).eq("user_id", userId).eq("status", "active").maybeSingle();
+                    if (m?.family_of_user_id) orgContext.familySeat = true;
+                } catch { /* column missing or read failed: behave as before */ }
             }
         }
 

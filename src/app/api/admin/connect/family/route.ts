@@ -4,7 +4,8 @@
 // #309 (owner Q5 24 Dec 2026): an elder = an Imotara account + Accept + ONE admin approval.
 // Relatives are approved through the normal companion approval (full checks, owner Q4).
 
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
+import { syncFamilySeats } from "@/lib/connect/familySeats";
 import { connectAdminAuthorized, requireSuperAdmin } from "@/app/api/admin/_auth";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { currentConsultant } from "@/lib/connect/currentConsultant";
@@ -140,5 +141,7 @@ export async function PATCH(req: NextRequest) {
     console.error("[admin/connect/family] update failed:", error.message);
     return NextResponse.json({ ok: false, error: "Internal error" }, { status: 500 });
   }
+  // #309 ⑦: the elder's approval makes links live (or not) ⇒ relatives' care-home seats.
+  after(() => syncFamilySeats(db, userId));
   return NextResponse.json({ ok: true, status: step.to });
 }

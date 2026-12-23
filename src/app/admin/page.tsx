@@ -1941,6 +1941,7 @@ interface OrgRow {
   orgId: string; name: string; slug: string; billingType: string;
   tier: string; status: string; seatsPurchased: number; seatsUsed: number;
   ownerEmail: string | null; expiresAt: string | null; createdAt: string; memberCount: number;
+  familySeats?: boolean;
 }
 
 const BILLING_COLORS: Record<string, string> = {
@@ -2172,6 +2173,7 @@ function OrganizationsSection({ token, myRole }: { token: string; myRole: string
                       status: org.status, seats_purchased: String(org.seatsPurchased),
                       expires_at: org.expiresAt ? org.expiresAt.split("T")[0] : "",
                       notes: "",
+                      family_seats: org.familySeats ? "on" : "off",
                     });
                   }} className="rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-zinc-400 transition hover:text-zinc-200">
                     {isOpen ? "Close" : "Edit"}
@@ -2198,6 +2200,8 @@ function OrganizationsSection({ token, myRole }: { token: string; myRole: string
                         { key: "billing_type", label: "Type",   opts: ["commercial","ngo","edu","govt"] },
                         { key: "tier",         label: "Tier",   opts: ["plus","edu","enterprise"] },
                         { key: "status",       label: "Status", opts: ["pending","active","suspended","cancelled"] },
+                        // #309 ⑦ old-age homes only: a resident's linked relative takes a seat and the home sees the name.
+                        { key: "family_seats", label: "Family of residents take a seat (old-age homes)", opts: ["off","on"] },
                       ].map(({ key, label, opts }) => (
                         <label key={key}>
                           <span className={labelCls}>{label}</span>

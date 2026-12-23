@@ -9,6 +9,8 @@ import { DEFAULT_PLATFORM_FEE_RATE, feePercentToRate } from "@/lib/connect/money
 import { DEFAULT_CALL_FEE_RATE, callFeePercentToRate } from "@/lib/connect/callPricing";
 import { callsEnabled } from "@/lib/connect/callsEnabled";
 import nodemailer from "nodemailer";
+import { after } from "next/server";
+import { syncFamilySeats } from "@/lib/connect/familySeats";
 import { otherActiveEntry } from "@/lib/connect/currentConsultant";
 
 export async function PATCH(
@@ -126,6 +128,9 @@ export async function PATCH(
   } catch {
     // email failure is non-blocking
   }
+
+  // #309 ⑦: approving a relative's profile can make a family link live ⇒ care-home seat.
+  after(() => syncFamilySeats(supabase, consultant.user_id as string));
 
   return NextResponse.json({ ok: true, status: newStatus });
 }

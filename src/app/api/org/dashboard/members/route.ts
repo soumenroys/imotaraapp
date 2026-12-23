@@ -9,6 +9,7 @@ import nodemailer from "nodemailer";
 import { requireOrgAdmin, requireOrgMember } from "@/app/api/org/_auth";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getOrgMembers, checkOrgSeatAvailable, revokeOrgLicense } from "@/lib/imotara/org";
+import { syncFamilySeats, familyOfResidents } from "@/lib/connect/familySeats";
 import { isLicenseTier } from "@/types/license";
 
 // ── GET — list members ────────────────────────────────────────────────────────
@@ -36,7 +37,15 @@ export async function GET(req: NextRequest) {
     invites = data ?? [];
   }
 
-  return NextResponse.json({ members: result.data, invites, currentUserId: auth.userId });
+  // #309 ⑦: old-age homes (switch on) see each resident's linked family by name —
+  // with a seat here, or "has their own plan". Owners/admins only; fail-soft.
+  let familyOfResidentsList: unknown[] = [];
+  if (auth.role === "owner" || auth.role === "admin") {
+    try { familyOfResidentsList = await familyOfResidents(getSupabaseAdmin(), auth.orgId); }
+    catch (e) { console.error("[org members] family of residents:", e instanceof Error ? e.message : e); }
+  }
+
+  return NextResponse.json({ members: result.data, invites, currentUserId: auth.userId, familyOfResidents: familyOfResidentsList });
 }
 
 // ── POST — invite a member by email ──────────────────────────────────────────
@@ -117,6 +126,8 @@ export async function DELETE(req: NextRequest) {
 
   const result = await revokeOrgLicense(targetUserId, auth.orgId, auth.userId, "org_admin", "Removed by org admin");
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: 500 });
+  // #309 ⑦: a resident who leaves takes their relatives' family seats with them.
+  await syncFamilySeats(admin, targetUserId);
 
   return NextResponse.json({ ok: true });
 }

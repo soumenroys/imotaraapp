@@ -59,7 +59,8 @@ describe("the individual view honours consent", () => {
     // the .select(), so deleting the filter still passed. Mutation testing
     // caught this: assert the FILTER, not the mention.
     const s = INDIVIDUAL();
-    expect(s).toMatch(/filter\(\s*\(m\)\s*=>\s*m\.report_consent\s*\)/);
+    // #309 ⑦: family seats are also excluded — the consent filter must still lead.
+    expect(s).toMatch(/filter\(\s*\(m\)\s*=>\s*m\.report_consent\s*(\)|&&\s*!m\.family_of_user_id\s*\))/);
   });
 
   it("the user ids queried are the CONSENTING ones", () => {

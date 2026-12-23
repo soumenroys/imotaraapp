@@ -37,6 +37,18 @@ export function resolveOrgId(req: NextRequest, pathOrgId?: string): string | nul
 }
 
 /**
+ * #309 ⑦ (owner 24 Dec 2026): a relative holding a FAMILY SEAT in an old-age
+ * home (org_members.family_of_user_id set) may not open the home's dashboard
+ * or member list — they would otherwise see every resident's email.
+ */
+function familySeatRefused(): { ok: false; response: NextResponse } {
+  return {
+    ok:       false,
+    response: NextResponse.json({ error: "family seat", familySeat: true }, { status: 403 }),
+  };
+}
+
+/**
  * Guard: user must be an active member (any role) of the org.
  * Returns { ok: true, userId, orgId, role } or a 401/403 NextResponse.
  *
@@ -64,7 +76,7 @@ export async function requireOrgMember(
     // Explicit org_id: verify membership directly
     const { data, error } = await admin
       .from("org_members")
-      .select("role, status")
+      .select("role, status, family_of_user_id")
       .eq("org_id", explicitOrgId)
       .eq("user_id", userId)
       .maybeSingle();
@@ -76,6 +88,7 @@ export async function requireOrgMember(
       };
     }
 
+    if (data.family_of_user_id) return familySeatRefused();
     return { ok: true, userId, orgId: explicitOrgId, role: data.role };
   }
 
@@ -83,7 +96,7 @@ export async function requireOrgMember(
   // Used by web dashboard pages that don't pass X-Org-Id.
   const { data: memberships, error: mErr } = await admin
     .from("org_members")
-    .select("org_id, role, status")
+    .select("org_id, role, status, family_of_user_id")
     .eq("user_id", userId)
     .eq("status", "active")
     .order("joined_at", { ascending: true })
@@ -97,6 +110,7 @@ export async function requireOrgMember(
   }
 
   const m = memberships[0];
+  if (m.family_of_user_id) return familySeatRefused();
   return { ok: true, userId, orgId: m.org_id, role: m.role };
 }
 

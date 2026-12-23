@@ -2,11 +2,19 @@
 // src/app/org/dashboard/members/page.tsx
 
 import { useEffect, useState, useCallback, useRef } from "react";
+import { RELATION_LABEL } from "@/lib/connect/familyRelations";
 
 interface Member {
   userId: string; email: string; role: string;
   status: string; joinedAt: string; lastSignIn: string | null;
 }
+interface FamilyOfResident {
+  relativeName: string;
+  residentName: string;
+  relation: string;
+  seat: "home" | "own_plan";
+}
+
 interface Invite {
   id: string; email: string; role: string; expires_at: string; created_at: string;
 }
@@ -65,6 +73,8 @@ const ROLE_COLORS: Record<string, string> = {
 export default function MembersPage() {
   const [members, setMembers]     = useState<Member[]>([]);
   const [invites, setInvites]     = useState<Invite[]>([]);
+  // #309 ⑦: old-age homes see each resident's linked family by name.
+  const [familyList, setFamilyList] = useState<FamilyOfResident[]>([]);
   const [loading, setLoading]     = useState(true);
   const [error, setError]         = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
@@ -93,6 +103,7 @@ export default function MembersPage() {
       const j = await r.json();
       setMembers(j.members ?? []);
       setInvites(j.invites ?? []);
+      setFamilyList(Array.isArray(j.familyOfResidents) ? j.familyOfResidents : []);
       if (j.currentUserId) setCurrentUserId(j.currentUserId);
     } catch (e) {
       setError(String(e));
@@ -357,6 +368,31 @@ export default function MembersPage() {
       )}
 
       {removeError && <p className="text-xs text-rose-400">{removeError}</p>}
+
+      {/* #309 ⑦ Family of residents (only when Imotara switched family seats on for this home) */}
+      {familyList.length > 0 && (
+        <div>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.15em] text-zinc-500">Family of residents</p>
+          <div className="space-y-1.5">
+            {familyList.map((f, i) => (
+              <div key={`${f.residentName}-${f.relativeName}-${i}`} className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5">
+                <div>
+                  <p className="text-sm text-zinc-200">{f.relativeName}</p>
+                  <p className="text-[11px] text-zinc-500">
+                    {(RELATION_LABEL as Record<string, string>)[f.relation] ?? "Family"} of {f.residentName}
+                  </p>
+                </div>
+                <span className={`rounded-full px-2 py-0.5 text-[10px] ${f.seat === "home" ? "bg-emerald-500/15 text-emerald-300" : "bg-zinc-500/15 text-zinc-300"}`}>
+                  {f.seat === "home" ? "uses a seat here" : "has their own plan"}
+                </span>
+              </div>
+            ))}
+          </div>
+          <p className="mt-2 text-[11px] text-zinc-500">
+            Family members cannot open this dashboard or see other residents.
+          </p>
+        </div>
+      )}
 
       {/* Pending invites */}
       {invites.length > 0 && (

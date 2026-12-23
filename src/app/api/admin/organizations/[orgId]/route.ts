@@ -13,6 +13,7 @@ import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { TIER_ORDER, TIER_RANK, isLicenseTier, type LicenseTier } from "@/types/license";
 import { adminAuthorized, requireSuperAdmin } from "@/app/api/admin/_auth";
 import { getOrgMembers } from "@/lib/imotara/org";
+import { syncOrgFamilySeats } from "@/lib/connect/familySeats";
 import { removeSsoProvider, ssoProviderIdOf } from "@/lib/auth/companySso";
 import { sendOrgVerificationDecisionEmail } from "@/lib/connect/mailer";
 import nodemailer from "nodemailer";
@@ -68,6 +69,8 @@ export async function PATCH(
     // past "pending_review" (see docs/org/dashboard/verification submit route).
     verification_decision:    "approved" | "rejected";
     verification_review_note: string | null;
+    // #309 ⑦: old-age homes — a resident's linked relative takes a seat (org_settings.family_seats).
+    family_seats:             "on" | "off" | boolean;
   }>;
 
   try {
@@ -107,6 +110,16 @@ export async function PATCH(
   if (body.expires_at      !== undefined) update.expires_at      = body.expires_at;
   if (body.notes           !== undefined) update.notes           = body.notes;
 
+  // #309 ⑦ family seats switch — validated here, merged into org_settings below.
+  let familySeats: boolean | undefined;
+  if (body.family_seats !== undefined && body.family_seats !== null) {
+    const v = body.family_seats;
+    if (v === true || v === "on") familySeats = true;
+    else if (v === false || v === "off") familySeats = false;
+    else return NextResponse.json({ error: "family_seats must be on or off" }, { status: 400 });
+  }
+  let familySeatsChanged = false;
+
   let orgSettingsForEmail: Record<string, unknown> | null = null;
   let ownerUserIdForEmail: string | null = null;
   let orgNameForEmail: string | null = null;
@@ -132,6 +145,15 @@ export async function PATCH(
     orgNameForEmail      = existing?.name ?? null;
   }
 
+  if (familySeats !== undefined) {
+    // ⚠️ org_settings is SHARED (branding, domain, SSO, verification) — read and MERGE.
+    const base = (update.org_settings as Record<string, unknown> | undefined) ?? (
+      ((await admin.from("organizations").select("org_settings").eq("id", orgId).single()).data?.org_settings ?? {}) as Record<string, unknown>
+    );
+    familySeatsChanged = (base.family_seats === true) !== familySeats;
+    update.org_settings = { ...base, family_seats: familySeats };
+  }
+
   // #132 (12 Nov 2026 live pilot run): the org's END DATE before this edit — see the
   // propagation below the update.
   const { data: before } = await admin
@@ -151,6 +173,9 @@ export async function PATCH(
     console.error("[admin/organizations PATCH]", error.message);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
+
+  // #309 ⑦: switch flipped (or the home's status changed) ⇒ seat / release linked relatives.
+  if (familySeatsChanged || body.status !== undefined) after(() => syncOrgFamilySeats(admin, orgId));
 
   // Notify the org owner of the verification decision (fire-and-forget).
   if (body.verification_decision !== undefined && ownerUserIdForEmail) {

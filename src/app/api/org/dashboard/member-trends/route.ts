@@ -66,7 +66,7 @@ export async function GET(req: NextRequest) {
   // breakdown on or off — which leaks precisely what the threshold hides.
   const { data: activeMembers } = await admin
     .from("org_members")
-    .select("user_id, report_consent")
+    .select("user_id, report_consent, family_of_user_id")
     .eq("org_id", auth.orgId)
     .eq("status", "active");
 
@@ -88,7 +88,9 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  const consenting = (activeMembers ?? []).filter((m) => m.report_consent);
+  // #309 ⑦: a resident's relative holding a family seat is never reported per person —
+  // they are family visitors, not the home's members (their row also starts with consent off).
+  const consenting = (activeMembers ?? []).filter((m) => m.report_consent && !m.family_of_user_id);
   const consentingIds = consenting.map((m) => m.user_id);
 
   // Everyone opted out — a real, reportable state, not an empty chart.

@@ -20,6 +20,7 @@
 // orphan every table above rather than clear them.
 
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
+import { endFamilyForDeletedAccount } from "@/lib/connect/familySeats";
 
 /**
  * Tables keyed by a plain `user_id` column.
@@ -72,6 +73,10 @@ export async function purgeUserData(userId: string): Promise<PurgeResult> {
             errors.push(`${table}: ${String(e)}`);
         }
     }
+
+    // #309 ⑦: end family links + release care-home seats while the user still exists.
+    const familyErr = await endFamilyForDeletedAccount(admin, userId);
+    if (familyErr) errors.push(familyErr);
 
     // ⛔ LAST, always. See the header.
     const { error: authError } = await admin.auth.admin.deleteUser(userId);

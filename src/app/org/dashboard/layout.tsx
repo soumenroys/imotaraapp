@@ -35,6 +35,8 @@ export default function OrgDashboardLayout({ children }: { children: React.React
   // #134 (12 Nov 2026): a signed-OUT org admin was sent to /org/new ("submit an organisation
   // request"), as if they had no organisation. Signed out ⇒ ask them to sign in, then come back.
   const [signedOut, setSignedOut] = useState(false);
+  // #309 ⑦: a relative holding a family seat in an old-age home does not see the home's pages.
+  const [familySeatOrg, setFamilySeatOrg] = useState<string | null>(null);
 
   useEffect(() => {
     async function load() {
@@ -64,6 +66,7 @@ export default function OrgDashboardLayout({ children }: { children: React.React
         const o    = json?.org;
 
         if (!o?.orgId) { router.replace("/org/new"); return; }
+        if (o.familySeat) { setFamilySeatOrg(o.orgName || ""); setLoading(false); return; }
 
         // Load branding (non-blocking)
         let brandName: string | null = null;
@@ -116,6 +119,23 @@ export default function OrgDashboardLayout({ children }: { children: React.React
           Sign in
         </button>
         <p className="mt-4 text-xs text-zinc-500">Google, or your work or personal email — a code, or a password.</p>
+      </div>
+    );
+  }
+
+  if (familySeatOrg !== null) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-16 text-center">
+        <p className="text-4xl">👪</p>
+        <h1 className="mt-4 text-xl font-semibold text-zinc-100">
+          You have a family seat{familySeatOrg ? ` at ${familySeatOrg}` : ""}
+        </h1>
+        <p className="mt-2 text-sm text-zinc-400">
+          It comes with your family member&apos;s home, so you can use Imotara on their plan. The home&apos;s own pages are for its staff.
+        </p>
+        <Link href="/connect" className="mt-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-6 py-2.5 text-sm font-medium text-zinc-100 transition hover:bg-white/10">
+          Go to Family in Connect
+        </Link>
       </div>
     );
   }

@@ -19,6 +19,7 @@ import { NextRequest, NextResponse, after } from "next/server";
 import { requireSuperAdmin } from "@/app/api/admin/_auth";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { revokeOrgLicense } from "@/lib/imotara/org";
+import { endFamilyForDeletedAccount } from "@/lib/connect/familySeats";
 import nodemailer from "nodemailer";
 
 type Params = { params: Promise<{ userId: string }> };
@@ -96,6 +97,10 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   } catch (e) { errors.push(`usage_events: ${String(e)}`); }
 
   // Delete the auth user last.
+  // #309 ⑦: end family links + release care-home seats while the user still exists.
+  const familyErr = await endFamilyForDeletedAccount(admin, userId);
+  if (familyErr) errors.push(familyErr);
+
   const { error: authError } = await admin.auth.admin.deleteUser(userId);
   if (authError) {
     return NextResponse.json(

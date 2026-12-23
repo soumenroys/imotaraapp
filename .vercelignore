@@ -1,0 +1,122 @@
+# CLI deploys (vercel deploy) upload the WORKING FOLDER, not git — keep them identical to git builds.
+# Found 24 Dec 2026: earlier CLI Previews uploaded .env, an .env.local backup, the private board and test kit.
+# Rule: everything git ignores is never uploaded. Keep this in step with .gitignore.
+
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# Claude Code
+.claude/
+
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files (never commit secrets)
+.env
+.env.*
+!.env.example
+
+# vercel
+.vercel
+.vercel_last_url
+
+# expo (leftover from running expo CLI in web project directory)
+.expo/
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# prisma generated
+/src/generated/prisma
+
+# build / cache
+.next/
+out/
+build/
+node_modules/
+
+# dev-route prune artifacts (temporary folders created by scripts/devRoutes.mjs)
+src/app/__dev_pruned/
+src/app/__license_debug_pruned/
+
+# misc / secrets
+.DS_Store
+__MACOSX/
+*.pem
+*.key
+
+# local logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+.dev-web.log
+
+#vscode settings
+.vscode/
+.scratch/
+.env*
+
+# Design canvas: keep the .dc.html sources, not the 2.5MB generated bundle
+# (rebuild with the design skill: seed-canvas.mjs)
+.design-broadcast/imotara-admin-broadcast.html
+
+# Generated sales PDFs — build output, not source.
+# `npm run docs:sales` rebuilds them from the live /for/* pages; the business
+# copies live in ~/Documents/Imotara/Sales. Committing 5MB of regenerable
+# binaries would re-create the very problem this replaced: PDFs treated as
+# source, drifting away from the prices they are supposed to quote.
+docs/sales/
+
+# Local output of scripts/preview-card.tsx — never committed.
+card-*.png
+
+# local-only excludes (.git/info/exclude)
+**/.claude/scheduled_tasks.lock
+**/.claude/scheduled_tasks.json
+**/.claude/routines/.state/
+**/.claude/worktrees/
+**/.claude/checkpoints/
+**/.claude/mailbox/
+**/.claude/agent-registry.json
+**/.claude/agent-memory-local
+**/.claude/first-run
+**/.claude/assistant-daemon-state.json
+docs/PENDING_TASKS.md
+scripts/.calltest/
+
+# belt and braces
+.env
+.env*
+.claude/
+docs/PENDING_TASKS.md
+scripts/.calltest/
+*.pem
+*.key

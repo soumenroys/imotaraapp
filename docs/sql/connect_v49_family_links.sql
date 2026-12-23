@@ -156,6 +156,7 @@ grant select, insert, update, delete on
   to service_role;
 
 -- 9. atomic charge: one billed slice from the LINK's shared balance ──────────
+-- ⚠️ BROKEN AS WRITTEN (charged_paise ambiguous) — replaced by connect_v52_family_charge_fix.sql. Run v52 after this file.
 create or replace function public.connect_family_charge(
   p_call_id uuid, p_seconds integer
 ) returns table (ok boolean, balance_paise bigint, charged_paise bigint)

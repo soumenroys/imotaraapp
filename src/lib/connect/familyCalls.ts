@@ -120,9 +120,14 @@ export async function billFamilyCall(
   const { data: won } = await (call.last_billed_at ? claim.eq("last_billed_at", call.last_billed_at) : claim.is("last_billed_at", null)).select("id");
   if (!won?.length) return { billed: 0, balanceOut: false, stale: false, balance: null };
 
+  const claimedAt = new Date(now).toISOString();
   const { data, error } = await db.rpc("connect_family_charge", { p_call_id: call.id, p_seconds: Math.min(seconds, 600) });
   if (error) {
     console.error("[familyCalls] charge failed:", error.message, "call:", call.id);
+    // Give the claimed time back, so a failed charge never turns minutes free (Preview test 24 Dec).
+    const undo = db.from("connect_family_calls").update({ last_billed_at: call.last_billed_at ?? null })
+      .eq("id", call.id).eq("last_billed_at", claimedAt);
+    await undo;
     return { billed: 0, balanceOut: false, stale, balance: null };
   }
   const row = (Array.isArray(data) ? data[0] : data) as { ok?: boolean; balance_paise?: number; charged_paise?: number } | null;

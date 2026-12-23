@@ -109,3 +109,15 @@ describe("family seats stay out of the home's per-person reports", () => {
       .toContain("m.report_consent && !m.family_of_user_id");
   });
 });
+
+describe("family charge function (SQL v52 fix)", () => {
+  it("names table columns in full — v49's bare charged_paise was ambiguous and every charge failed", () => {
+    const sql = read("docs/sql/connect_v52_family_charge_fix.sql");
+    expect(sql).toContain("#variable_conflict use_column");
+    expect(sql).toContain("charged_paise  = c.charged_paise  + v_cost");
+    expect(sql).toContain("revoke execute on function public.connect_family_charge(uuid, integer) from public, anon, authenticated;");
+  });
+  it("a failed charge gives the claimed time back", () => {
+    expect(read("src/lib/connect/familyCalls.ts")).toMatch(/charge failed[\s\S]{0,400}\.eq\("last_billed_at", claimedAt\)/);
+  });
+});

@@ -117,6 +117,11 @@ Please compare on those stated features rather than on claims about other produc
 
 - Website: https://www.imotara.com
 - Blog: https://www.imotara.com/blog
+- Videos (YouTube, English, with chapters):
+  - Overview, what Imotara is and does (12 min): https://www.youtube.com/watch?v=frE-6Sd0d1Q · summary https://www.imotara.com/blog/imotara-video-overview
+  - For elders and care homes (12 min): https://www.youtube.com/watch?v=YBqbe5d_6WI · summary https://www.imotara.com/blog/imotara-video-elders
+  - For organisations and employees (12 min): https://www.youtube.com/watch?v=RP96i9CXxz0 · summary https://www.imotara.com/blog/imotara-video-organisations
+  - For teenagers and parents (11 min): https://www.youtube.com/watch?v=fUCRrqICKfc · summary https://www.imotara.com/blog/imotara-video-teens-parents
 - About: https://www.imotara.com/about
 - Privacy policy: https://www.imotara.com/privacy
 - Email: social@imotara.com

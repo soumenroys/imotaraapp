@@ -16,6 +16,22 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AUDIENCE_PAGES, type AudienceSlug } from "@/data/audiencePages";
 import { brandTitle } from "@/lib/seo/brandTitle";
+import { VideoCard } from "@/components/blog/VideoCard";
+import type { ImotaraVideoKey } from "@/data/imotaraVideos";
+
+/** #313.3: which long video each audience page shows. */
+const AUDIENCE_VIDEO: Partial<Record<AudienceSlug, ImotaraVideoKey>> = {
+  everyone: "overview",
+  adults: "overview",
+  "young-adults": "overview",
+  seniors: "elders",
+  "care-homes": "elders",
+  parents: "teens",
+  "young-people": "teens",
+  schools: "teens",
+  ngos: "organisations",
+  hospitals: "organisations",
+};
 
 const SITE_URL = "https://www.imotara.com";
 
@@ -238,6 +254,16 @@ export default async function AudienceLandingPage({
           <h2 className="text-lg font-semibold text-zinc-100">{page.closing.title}</h2>
           <p className="mt-3 text-sm leading-6 text-zinc-300">{page.closing.body}</p>
         </section>
+
+        {/* #313.3: the long video for this audience — a link out, nothing from YouTube loads here */}
+        {AUDIENCE_VIDEO[page.slug] && (
+          <section className="imotara-glass-soft rounded-2xl px-6 py-6 sm:px-8">
+            <h2 className="text-lg font-semibold text-zinc-100">Watch the video</h2>
+            <div className="mt-4">
+              <VideoCard video={AUDIENCE_VIDEO[page.slug]!} />
+            </div>
+          </section>
+        )}
 
         {/* Institutional pages get a real contact route; consumer ones do not
             need one — the app is the call to action. */}

@@ -16,6 +16,7 @@ export const meta: BlogPost = {
   featured: true,
   language: "हिन्दी",
   languageCode: "hi",
+  relatedVideo: "overview",
   titleEn: "Emotional Dependence and Synthetic Loneliness",
   descriptionEn:
     "When we start seeking emotional support from apps, do we become even more alone? The delicate balance between digital convenience and the need for real human connection.",

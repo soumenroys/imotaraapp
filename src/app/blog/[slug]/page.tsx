@@ -1,4 +1,6 @@
 // src/app/blog/[slug]/page.tsx
+import { IMOTARA_VIDEOS, videoObjectJsonLd } from "@/data/imotaraVideos";
+import { VideoCard, VideoLink } from "@/components/blog/VideoCard";
 import Link from "next/link";
 import FirstMessageBox from "@/components/imotara/FirstMessageBox";
 import { blogChatCta } from "@/lib/blog/blogChatCta";
@@ -260,11 +262,20 @@ function ArticleJsonLd({
     },
   };
 
+  const video = meta.video ? IMOTARA_VIDEOS[meta.video] : null;
   return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }}
-    />
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }}
+      />
+      {video && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(videoObjectJsonLd(video, siteUrl)) }}
+        />
+      )}
+    </>
   );
 }
 
@@ -312,7 +323,8 @@ export default async function BlogPostPage({
           <BlogHero
             category={meta.category}
             coverEmoji={meta.coverEmoji}
-            coverImage={meta.coverImage}
+            // #313: a video post shows its picture once, in the video card below
+            coverImage={meta.video ? undefined : meta.coverImage}
             title={meta.title}
           />
 
@@ -383,10 +395,18 @@ export default async function BlogPostPage({
           </div>
         </header>
 
+        {/* #313: the video this post is about — a link out, nothing from YouTube loads here */}
+        {meta.video && <VideoCard video={meta.video} showChapters />}
+
         {/* Post body */}
         <div className="imotara-glass-soft rounded-2xl px-5 py-6 shadow-md backdrop-blur-md sm:px-8 sm:py-8">
           <Content lang={showEnglish ? "en" : undefined} />
         </div>
+
+        {/* #313.3: a related long video (link out only) */}
+        {meta.relatedVideo && (
+          <VideoLink video={meta.relatedVideo}>There is a video on this topic.</VideoLink>
+        )}
 
         {/* #186 (30 Nov 2026): one way into the chat, in the language the post is read in ⇒ lib/blog/blogChatCta.ts */}
         {(() => {

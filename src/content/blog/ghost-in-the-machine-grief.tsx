@@ -16,6 +16,7 @@ export const meta: BlogPost = {
   featured: false,
   language: "中文",
   languageCode: "zh",
+  relatedVideo: "elders",
   titleEn: "The Ghost in the Machine — Grief, Memory, and Technology After Loss",
   descriptionEn:
     "Technology is beginning to simulate the dead. Before we embrace digital grief tools, we need to ask what they cost us — and what they take away.",

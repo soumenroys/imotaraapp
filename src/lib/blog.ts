@@ -4,6 +4,7 @@
 // `meta` (BlogPost metadata) and a default React component (the body).
 
 import type { ComponentType } from "react";
+import type { ImotaraVideoKey } from "@/data/imotaraVideos";
 
 export interface BlogPost {
   slug: string;
@@ -21,6 +22,10 @@ export interface BlogPost {
   languageCode?: string;       // BCP-47 code e.g. "es", "hi" — omit or "en" for English
   titleEn?: string;            // English title shown when ?en=1 (SEO + header)
   descriptionEn?: string;      // English description shown when ?en=1
+  /** #313: the post is about one of the long YouTube videos ⇒ card + VideoObject + video sitemap. */
+  video?: ImotaraVideoKey;
+  /** #313.3: an older post on a related topic points to one of the videos (one line after the body). */
+  relatedVideo?: ImotaraVideoKey;
 }
 
 export type BlogCategory =
@@ -61,6 +66,10 @@ import * as GhostInTheMachineGrief from "@/content/blog/ghost-in-the-machine-gri
 import * as HowToTalkAboutFeelings from "@/content/blog/how-to-talk-about-feelings";
 import * as AiVsTherapy from "@/content/blog/ai-vs-therapy-mental-health";
 import * as MoodTrackingBenefits from "@/content/blog/mood-tracking-benefits";
+import * as VideoOverview from "@/content/blog/imotara-video-overview";
+import * as VideoElders from "@/content/blog/imotara-video-elders";
+import * as VideoOrganisations from "@/content/blog/imotara-video-organisations";
+import * as VideoTeensParents from "@/content/blog/imotara-video-teens-parents";
 
 const ALL_MODULES: BlogPostModule[] = [
   WhatIsImotara as BlogPostModule,
@@ -79,6 +88,10 @@ const ALL_MODULES: BlogPostModule[] = [
   HowToTalkAboutFeelings as BlogPostModule,
   AiVsTherapy as BlogPostModule,
   MoodTrackingBenefits as BlogPostModule,
+  VideoOverview as BlogPostModule,
+  VideoElders as BlogPostModule,
+  VideoOrganisations as BlogPostModule,
+  VideoTeensParents as BlogPostModule,
 ];
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────

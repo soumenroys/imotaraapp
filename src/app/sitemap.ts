@@ -1,5 +1,11 @@
 import type { MetadataRoute } from "next";
 import { getAllPosts } from "@/lib/blog";
+import { IMOTARA_VIDEOS } from "@/data/imotaraVideos";
+
+function durationSeconds(iso: string): number {
+  const m = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(iso);
+  return m ? Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0) : 0;
+}
 import { AUDIENCE_PAGES } from "@/data/audiencePages";
 import { LANG_FAQ_CODES } from "@/data/faqLang";
 import { COMPARE_SLUGS } from "@/data/comparePages";
@@ -68,6 +74,21 @@ export default function sitemap(): MetadataRoute.Sitemap {
     lastModified: new Date(post.date),
     changeFrequency: "monthly",
     priority: post.featured ? 0.85 : 0.75,
+    // #313: posts about a long video also list it in the video sitemap.
+    ...(post.video
+      ? {
+          videos: [
+            {
+              title: IMOTARA_VIDEOS[post.video].title,
+              thumbnail_loc: `${base}${IMOTARA_VIDEOS[post.video].thumbnail}`,
+              description: IMOTARA_VIDEOS[post.video].description,
+              player_loc: `https://www.youtube.com/embed/${IMOTARA_VIDEOS[post.video].youtubeId}`,
+              duration: durationSeconds(IMOTARA_VIDEOS[post.video].duration),
+              publication_date: IMOTARA_VIDEOS[post.video].uploadDate,
+            },
+          ],
+        }
+      : {}),
   }));
 
   return [

@@ -16,6 +16,7 @@ export const meta: BlogPost = {
   featured: false,
   language: "한국어",
   languageCode: "ko",
+  relatedVideo: "teens",
   titleEn: "The Anxiety Loop Algorithms Create — Doomscrolling & Echo Chambers",
   descriptionEn:
     "Recommendation engines don't just show you what you like — they amplify what disturbs you. Here's what that does to the emotional brain, and how to find your way out.",

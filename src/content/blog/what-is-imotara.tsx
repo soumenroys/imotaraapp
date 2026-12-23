@@ -19,6 +19,7 @@ export const meta: BlogPost = {
   featured: true,
   language: "English",
   languageCode: "en",
+  relatedVideo: "overview",
 };
 
 export default function Content({ lang: _lang }: { lang?: "en" } = {}) {

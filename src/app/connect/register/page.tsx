@@ -156,6 +156,14 @@ const DOC_FIELDS = [
   { key: "eligibility",   label: "Eligibility Proof *",   hint: "Psychology/counselling degree, wellness coaching cert, mental health first-aid cert, or any relevant qualification. Peer support: upload a signed declaration." },
 ] as const;
 
+// #309 — same list and labels as src/lib/connect/family.ts (server-only there).
+const FAMILY_RELATION_OPTIONS: ReadonlyArray<readonly [string, string]> = [
+  ["son","Son"],["daughter","Daughter"],["grandson","Grandson"],["granddaughter","Granddaughter"],
+  ["brother","Brother"],["sister","Sister"],["father","Father"],["mother","Mother"],
+  ["uncle","Uncle"],["aunt","Aunt"],["nephew","Nephew"],["niece","Niece"],["cousin","Cousin"],
+  ["husband","Husband"],["wife","Wife"],["other_relative","Relative"],
+];
+
 // ─── Types ───────────────────────────────────────────────────────────────────
 
 type AvailWindow = { days: string[]; months: string[]; start: string; end: string; timezone: string; year: string; };
@@ -193,6 +201,11 @@ export default function RegisterConsultantPage() {
   const [displayName, setDisplayName]   = useState("");
   const [gender, setGender]             = useState<"male"|"female"|"">("");
   const [roleCategory, setRoleCategory] = useState("wellness_companion");
+  // #309 family (owner 24 Dec): "Only my family can see me" + optional family member to add now.
+  const [familyOnly, setFamilyOnly]         = useState(false);
+  const [famRelation, setFamRelation]       = useState<string>("son");
+  const [famCodeOrEmail, setFamCodeOrEmail] = useState("");
+  const [famNote, setFamNote]               = useState("");
   const [contactEmail, setContactEmail] = useState("");
   const [countryCode, setCountryCode]   = useState("+91");
   const [contactPhone, setContactPhone] = useState("");
@@ -369,14 +382,17 @@ export default function RegisterConsultantPage() {
       if (!contactPhone.trim()) return "Enter a contact phone number.";
       if (!/^\d{7,15}$/.test(contactPhone.trim().replace(/[\s\-\(\)]/g, "")))
         return "Enter a valid phone number (7–15 digits).";
-      if (expertiseTags.length === 0) return "Select at least one expertise area.";
+      if (!familyOnly && expertiseTags.length === 0) return "Select at least one expertise area.";
       if (languages.length === 0) return "Select at least one language.";
-      if (sessionTypes.length === 0) return "Select at least one session type (Chat, Audio, or Video).";
+      if (!familyOnly && sessionTypes.length === 0) return "Select at least one session type (Chat, Audio, or Video).";
+      if (famCodeOrEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(famCodeOrEmail.trim()) &&
+          !/^[A-HJ-NP-Z2-9]{8}$/.test(famCodeOrEmail.trim().toUpperCase().replace(/[\s-]/g, "")))
+        return "Enter your family member's 8-character connection code or their email — or leave it empty.";
     }
     if (s === 2) {
       if (bio.trim().length < 30) return "Bio must be at least 30 characters.";
       if (bio.length > 500)       return "Bio must be 500 characters or less.";
-      {
+      if (!familyOnly) {
         const rateNum = Number(ratePerMin);
         if (ratePerMin === "" || isNaN(rateNum) || rateNum < 0 || (rateNum !== 0 && !Number.isInteger(rateNum)))
           return "Enter a rate per minute — 0 for free, or a whole number of 1 or more (no decimals).";
@@ -393,6 +409,7 @@ export default function RegisterConsultantPage() {
       for (const k of required) {
         if (!docs[k]) return `Please upload your ${DOC_FIELDS.find(d => d.key === k)?.label.replace(" *","") ?? k}.`;
       }
+      if (familyOnly) return "";
       if (payoutMethod === "upi" && !upiId.trim())
         return "Enter your UPI ID.";
       if (payoutMethod === "paypal" && !paypalEmail.trim())
@@ -409,7 +426,7 @@ export default function RegisterConsultantPage() {
       if (!agreeCoc)       return "You must agree to the Code of Conduct.";
       if (!agreeDisclaimer)return "You must accept the platform disclaimer.";
       if (!agreePeer)      return "You must acknowledge the peer-support nature of this platform.";
-      if (!agreeTax)       return "You must accept responsibility for tax obligations.";
+      if (!familyOnly && !agreeTax) return "You must accept responsibility for tax obligations.";
     }
     if (s === 5) {
       if (!agreeInfoTrue)  return "You must confirm that all submitted information is true.";
@@ -468,6 +485,7 @@ export default function RegisterConsultantPage() {
           payout_info:         payoutInfo,
           coc_agreed:          true,
           digital_signature:   digitalSignature.trim(),
+          ...(familyOnly ? { family_only: true } : {}),
         }),
         credentials: "include",
       });
@@ -475,6 +493,22 @@ export default function RegisterConsultantPage() {
       if (!data.ok) {
         setError(data.error ?? "Submission failed. Please try again.");
       } else {
+        // #309: name the family member now, if given. Registration already succeeded —
+        // a problem here is shown, and can be fixed from the Family tab.
+        if (famCodeOrEmail.trim()) {
+          try {
+            const fr = await fetch("/api/connect/family", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              credentials: "include",
+              body: JSON.stringify({ action: "request", relation: famRelation, codeOrEmail: famCodeOrEmail.trim() }),
+            });
+            const fd = await fr.json().catch(() => null);
+            setFamNote(fd?.ok
+              ? "Your request was sent to your family member. They accept it from the Family tab in Connect."
+              : `${fd?.error ?? "Your family member could not be added."} You can add them from the Family tab.`);
+          } catch { setFamNote("Your family member could not be added. You can add them from the Family tab."); }
+        }
         setSubmitted(true);
       }
     } catch { setError("Network error. Please try again."); }
@@ -492,6 +526,7 @@ export default function RegisterConsultantPage() {
             Your application and documents are under review. You&apos;ll receive an email once approved or if we need more information.
           </p>
           <p className="mt-2 text-xs text-zinc-500">Document verification typically takes 2–5 business days.</p>
+          {famNote && <p className="mt-3 text-xs leading-relaxed text-zinc-300">{famNote}</p>}
           <button onClick={() => router.push("/connect")}
             className="mt-6 rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-500">
             Back to Connect
@@ -584,6 +619,33 @@ export default function RegisterConsultantPage() {
           <div className="space-y-5">
             <h2 className="text-base font-semibold text-zinc-100">Basic Information</h2>
 
+            {/* #309 Family */}
+            <div className="space-y-3 rounded-xl border border-white/10 bg-white/5 p-4">
+              <p className="text-sm font-medium text-zinc-100">Joining to talk with your own family?</p>
+              <p className="text-xs leading-relaxed text-zinc-400">
+                For example a son, daughter or grandchild who lives far from a parent or grandparent.
+                Add your family member now with their connection code or email, or later from the Family tab in Connect.
+              </p>
+              <label className="flex cursor-pointer items-start gap-3">
+                <input type="checkbox" checked={familyOnly} onChange={e => setFamilyOnly(e.target.checked)} className="mt-0.5 shrink-0 accent-violet-500" />
+                <span className="text-sm text-zinc-200">Only my family can see me</span>
+              </label>
+              <p className="text-[11px] leading-relaxed text-zinc-500">
+                {familyOnly
+                  ? "You will not be listed in Connect. There is no price and no payout: talking with your family is charged at Imotara family prices from a balance you share with them."
+                  : "Leave this off to also be a companion for other people, with the role, prices and schedule you choose below. You can still add your family."}
+              </p>
+              <div className="grid gap-2 sm:grid-cols-[10rem_1fr]">
+                <select aria-label="How you are related" value={famRelation} onChange={e => setFamRelation(e.target.value)}
+                  className="rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-sm text-zinc-100 outline-none focus:border-violet-500">
+                  {FAMILY_RELATION_OPTIONS.map(([k, label]) => <option key={k} value={k}>I am their {label.toLowerCase()}</option>)}
+                </select>
+                <input aria-label="Family member's connection code or email" value={famCodeOrEmail} onChange={e => setFamCodeOrEmail(e.target.value)}
+                  placeholder="Their connection code or email (optional)" maxLength={254}
+                  className="rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 outline-none focus:border-violet-500" />
+              </div>
+            </div>
+
             {/* Display name */}
             <div>
               <label htmlFor="reg-display-name" className="mb-1.5 block text-xs font-medium uppercase tracking-widest text-zinc-500">Display Name *</label>
@@ -605,7 +667,7 @@ export default function RegisterConsultantPage() {
             </div>
 
             {/* Role Category */}
-            <div>
+            {!familyOnly && (<div>
               <label className="mb-1.5 block text-xs font-medium uppercase tracking-widest text-zinc-500">
                 Role Category *
                 <span className="ms-2 normal-case font-normal text-zinc-600">— defines the relationship type you will offer</span>
@@ -637,7 +699,7 @@ export default function RegisterConsultantPage() {
                   );
                 })}
               </div>
-            </div>
+            </div>)}
 
             {/* Contact email */}
             <div>
@@ -765,7 +827,7 @@ export default function RegisterConsultantPage() {
             </div>
 
             {/* Expertise */}
-            <div>
+            {!familyOnly && (<div>
               <label className="mb-2 block text-xs font-medium uppercase tracking-widest text-zinc-500">
                 Expertise Areas * <span className="text-zinc-600 normal-case">(select all that apply)</span>
               </label>
@@ -778,7 +840,7 @@ export default function RegisterConsultantPage() {
                   </button>
                 ))}
               </div>
-            </div>
+            </div>)}
 
             {/* Languages */}
             <div>
@@ -797,7 +859,7 @@ export default function RegisterConsultantPage() {
             </div>
 
             {/* Session types */}
-            <div>
+            {!familyOnly && (<div>
               <label className="mb-1.5 block text-xs font-medium uppercase tracking-widest text-zinc-500">
                 Session Types * <span className="text-zinc-600 normal-case">(select all modalities you can offer)</span>
               </label>
@@ -827,7 +889,7 @@ export default function RegisterConsultantPage() {
                   );
                 })}
               </div>
-            </div>
+            </div>)}
           </div>
         )}
 
@@ -849,6 +911,12 @@ export default function RegisterConsultantPage() {
                 className="w-full resize-none rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm text-zinc-100 placeholder-zinc-500 outline-none focus:border-violet-500" />
             </div>
 
+            {familyOnly && (
+              <p className="rounded-xl border border-white/10 bg-white/5 p-3 text-xs leading-relaxed text-zinc-400">
+                No price or public schedule for family-only. You set a separate schedule for each family member on the Family tab (or leave it as any time).
+              </p>
+            )}
+            {!familyOnly && (<>
             {/* Rate + currency */}
             <div className="flex gap-3">
               <div className="flex-1">
@@ -979,6 +1047,7 @@ export default function RegisterConsultantPage() {
                 </div>
               )}
             </div>
+            </>)}
           </div>
         )}
 
@@ -1069,7 +1138,7 @@ export default function RegisterConsultantPage() {
             ))}
 
             {/* Payout Method */}
-            <div>
+            {!familyOnly && (<div>
               <h3 className="mb-1 text-base font-semibold text-zinc-100">Payout Method</h3>
               <p className="mb-3 text-xs text-zinc-500 leading-relaxed">
                 Imotara pays out earnings every Monday for the prior week&apos;s completed sessions.
@@ -1155,7 +1224,7 @@ export default function RegisterConsultantPage() {
                   ))}
                 </div>
               )}
-            </div>
+            </div>)}
           </div>
         )}
 
@@ -1223,11 +1292,15 @@ export default function RegisterConsultantPage() {
               <p className="text-xs font-medium uppercase tracking-widest text-zinc-500">Your Agreement (all required)</p>
 
               {[
-                { state: agreeAdult,     set: setAgreeAdult,      text: "I confirm that I am 18 years of age or older. I understand that minors are not permitted to register as companions." },
+                { state: agreeAdult,     set: setAgreeAdult,      text: familyOnly
+                    ? "I confirm that I am 18 years of age or older — or that I am 13 to 17 years old and my parent or guardian has agreed that I use Imotara Connect with my family."
+                    : "I confirm that I am 18 years of age or older. I understand that minors are not permitted to register as companions." },
                 { state: agreeCoc,       set: setAgreeCoc,        text: "I have read, understood, and agree to abide by the Imotara Wellness Companion Code of Conduct in its entirety." },
                 { state: agreeDisclaimer,set: setAgreeDisclaimer, text: "I have read and accept the Platform Disclaimer and Limitation of Liability, and agree that Imotara bears no responsibility for outcomes of sessions I conduct." },
                 { state: agreePeer,      set: setAgreePeer,       text: "I understand and acknowledge that Imotara Connect is a peer support platform only — not a medical, clinical, or therapeutic service — and I will clearly communicate this to users during sessions." },
+                ...(familyOnly ? [] : [
                 { state: agreeTax,       set: setAgreeTax,        text: "I accept full responsibility for declaring and paying all applicable taxes on earnings received through Imotara in my jurisdiction, and indemnify Imotara against any tax-related claims." },
+                ]),
               ].map((item, i) => (
                 <label key={i} className="flex cursor-pointer items-start gap-3 rounded-xl border border-white/10 bg-white/5 p-3.5 transition hover:bg-white/8">
                   <input type="checkbox" checked={item.state} onChange={e => item.set(e.target.checked)} className="mt-0.5 shrink-0 accent-violet-500" />
@@ -1279,7 +1352,10 @@ export default function RegisterConsultantPage() {
             <div className="rounded-xl border border-white/10 bg-white/3 p-4 space-y-3">
               <p className="text-[11px] font-semibold uppercase tracking-widest text-zinc-500">Profile & Rate</p>
               <p className="text-xs text-zinc-300 leading-relaxed">{bio}</p>
-              <ReviewRow label="Rate" value={`${CURRENCIES.find(c => c.code === currency)?.label.split(" ")[0]}${Number(ratePerMin).toFixed(2)} / min (${currency})`} />
+              {familyOnly
+                ? <ReviewRow label="Seen by" value="Only my family" />
+                : <ReviewRow label="Rate" value={`${CURRENCIES.find(c => c.code === currency)?.label.split(" ")[0]}${Number(ratePerMin).toFixed(2)} / min (${currency})`} />}
+              {famCodeOrEmail.trim() && <ReviewRow label="Family member" value={`${famCodeOrEmail.trim()} (I am their ${FAMILY_RELATION_OPTIONS.find(([k]) => k === famRelation)?.[1].toLowerCase() ?? "relative"})`} />}
               {sessionTypes.includes("audio") && (
                 <ReviewRow label="Audio call" value={`${CURRENCIES.find(c => c.code === currency)?.label.split(" ")[0]}${Number(rateAudio).toFixed(2)} / min (${currency})`} />
               )}
@@ -1311,12 +1387,12 @@ export default function RegisterConsultantPage() {
                   />
                 );
               })}
-              <ReviewRow label="Payout Method" value={
+              {!familyOnly && <ReviewRow label="Payout Method" value={
                 payoutMethod === "upi"      ? `UPI — ${upiId}` :
                 payoutMethod === "paypal"   ? `PayPal — ${paypalEmail}` :
                 payoutMethod === "bank_in"  ? `Bank (India) — ${bankName}` :
                                              `International Wire — ${bankName}`
-              } />
+              } />}
             </div>
 
             {/* ── Legal ── */}

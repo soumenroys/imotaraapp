@@ -67,6 +67,7 @@ export async function POST(req: NextRequest) {
     .select("id, rate_per_min, rate_per_min_audio, rate_per_min_video, session_types, currency_code, display_name")
     .eq("id", consultant_id)
     .eq("status", "approved")
+    .neq("visibility", "family_only") // #309: never sell minutes for someone only their family can reach
     .single();
 
   if (!consultant) {

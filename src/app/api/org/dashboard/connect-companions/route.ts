@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
 
   const { data: consultant, error: readErr } = await admin
     .from("connect_consultants")
-    .select("id, user_id, org_id, display_name")
+    .select("id, user_id, org_id, display_name, visibility")
     .eq("id", consultantId)
     .maybeSingle();
 
@@ -61,6 +61,15 @@ export async function POST(req: NextRequest) {
   if (consultant.org_id && consultant.org_id !== auth.orgId) {
     return NextResponse.json(
       { error: "This companion already belongs to another organisation." },
+      { status: 409 },
+    );
+  }
+
+  // 🔴 #309: a family-only profile is the person's own choice ("only my family can
+  // see me") — an org admin can never turn it into an org-wide companion.
+  if (consultant.visibility === "family_only") {
+    return NextResponse.json(
+      { error: "This person chose to be seen only by their own family." },
       { status: 409 },
     );
   }

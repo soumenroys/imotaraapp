@@ -105,15 +105,19 @@ export async function getConnectScope(req: Request): Promise<ConnectScope> {
  */
 export function applyConsultantVisibility<T extends {
   eq: (col: string, val: unknown) => T;
+  neq: (col: string, val: unknown) => T;
   or: (filter: string) => T;
 }>(query: T, scope: ConnectScope): T {
   if (!scope.orgId) {
     return query.eq("visibility", "public");
   }
+  // 🔴 #309: a 'family_only' companion is never listed or bookable here — not even
+  // inside their own org (a care home): only their linked family reaches them,
+  // through /api/connect/family, never through this rule.
   if (!scope.allowsPublic) {
-    return query.eq("org_id", scope.orgId);
+    return query.eq("org_id", scope.orgId).neq("visibility", "family_only");
   }
-  return query.or(`visibility.eq.public,org_id.eq.${scope.orgId}`);
+  return query.or(`visibility.eq.public,and(org_id.eq.${scope.orgId},visibility.neq.family_only)`);
 }
 
 export interface ScopedSession {

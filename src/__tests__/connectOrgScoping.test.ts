@@ -92,9 +92,10 @@ beforeEach(() => {
 
 describe("🔴 a caller never sees another organisation's private consultants", () => {
   const fake = () => {
-    const calls = { eq: [] as Array<[string, unknown]>, or: [] as string[] };
+    const calls = { eq: [] as Array<[string, unknown]>, neq: [] as Array<[string, unknown]>, or: [] as string[] };
     const q = {
       eq(c: string, v: unknown) { calls.eq.push([c, v]); return q; },
+      neq(c: string, v: unknown) { calls.neq.push([c, v]); return q; },
       or(f: string) { calls.or.push(f); return q; },
     };
     return { q, calls };
@@ -123,7 +124,15 @@ describe("🔴 a caller never sees another organisation's private consultants", 
     const { q, calls } = fake();
     applyConsultantVisibility(q, { userId: "u", orgId: "ORG-A", orgRole: "member", allowsPublic: false });
     expect(calls.eq).toEqual([["org_id", "ORG-A"]]);
+    expect(calls.neq).toEqual([["visibility", "family_only"]]);
     expect(calls.or).toEqual([]);
+  });
+
+  it("🔴 #309 a family-only companion is never shown through the org rule (only to linked family)", () => {
+    const { q, calls } = fake();
+    applyConsultantVisibility(q, { userId: "u", orgId: "ORG-A", orgRole: "member", allowsPublic: true });
+    expect(calls.or[0]).toContain("and(org_id.eq.ORG-A,visibility.neq.family_only)");
+    expect(calls.or[0]).not.toMatch(/(^|,)org_id\.eq\.ORG-A/);
   });
 
   it("the switch never widens access to another org", () => {

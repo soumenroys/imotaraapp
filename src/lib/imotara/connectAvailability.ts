@@ -26,7 +26,8 @@ export async function anyApprovedCompanion(now: number = Date.now()): Promise<bo
         const { count, error } = await getSupabaseAdmin()
             .from("connect_consultants")
             .select("id", { count: "exact", head: true })
-            .eq("status", "approved");
+            .eq("status", "approved")
+            .neq("visibility", "family_only"); // #309: family-only people are not open to everyone
         const any = !error && (count ?? 0) > 0;
         cached = { at: now, any };
         return any;

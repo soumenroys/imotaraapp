@@ -79,3 +79,29 @@ describe("familyWindowsError", () => {
     expect(familyWindowsError(Array(29).fill(ok))).toBeTruthy();
   });
 });
+
+import fs from "fs";
+import path from "path";
+const read = (p: string) => fs.readFileSync(path.join(process.cwd(), p), "utf8");
+
+describe("#309 wiring", () => {
+  it("the registration form offers exactly the server's relations, with the same labels", () => {
+    const all = read("src/app/connect/register/page.tsx");
+    const src = all.slice(all.indexOf("const FAMILY_RELATION_OPTIONS"), all.indexOf("];", all.indexOf("const FAMILY_RELATION_OPTIONS")));
+    const pairs = [...src.matchAll(/\["([a-z_]+)","([A-Za-z]+)"\]/g)].map((m) => [m[1], m[2]]);
+    expect(pairs).toEqual(FAMILY_RELATIONS.map((r) => [r, RELATION_LABEL[r]]));
+  });
+  it("family-only registrations are stored as family_only and never priced", () => {
+    const src = read("src/app/api/connect/consultant/register/route.ts");
+    expect(src).toContain('body.family_only === true');
+    expect(src).toContain('visibility: "family_only"');
+    expect(src).toMatch(/if \(familyOnly\) \{\s*body\.rate_per_min = 0;/);
+  });
+  it("an org admin can never turn a family-only profile into an org companion", () => {
+    const src = read("src/app/api/org/dashboard/connect-companions/route.ts");
+    expect(src).toContain('consultant.visibility === "family_only"');
+  });
+  it("minutes are never sold for a family-only profile", () => {
+    expect(read("src/app/api/connect/wallet/recharge/create/route.ts")).toContain('.neq("visibility", "family_only")');
+  });
+});

@@ -2,7 +2,7 @@
 // POST /api/connect/consultant/register
 // Auth required. Creates a pending consultant application.
 // Body: { display_name, gender, role_category?, photo_url?, bio, expertise_tags, languages,
-//         rate_per_min, currency_code, availability_note?, coc_agreed }
+//         rate_per_min, currency_code, availability_note?, coc_agreed, family_only? }
 
 import { NextRequest, NextResponse, after } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
@@ -27,6 +27,22 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json().catch(() => null);
   if (!body) return NextResponse.json({ ok: false, error: "Invalid body" }, { status: 400 });
+
+  // #309 "Only my family can see me" (owner 24 Dec): the SAME full checks and admin
+  // approval, but never listed, never paid per minute, no payout. Family talk is charged
+  // at Imotara family prices from the family's shared balance (/api/connect/family).
+  // The family schedule is set per family member on the link, not here.
+  const familyOnly = body.family_only === true;
+  if (familyOnly) {
+    body.rate_per_min = 0;
+    body.rate_per_min_audio = undefined;
+    body.rate_per_min_video = undefined;
+    body.session_types = ["chat"];
+    body.payout_info = null;
+    body.availability_windows = null;
+    body.role_category = "wellness_companion"; // unused: the relation lives on each family link
+    if (!Array.isArray(body.expertise_tags) || body.expertise_tags.length === 0) body.expertise_tags = ["Family"];
+  }
 
   const {
     display_name, gender, role_category, contact_email, contact_phone, website_url, social_links,
@@ -310,6 +326,7 @@ export async function POST(req: NextRequest) {
       digital_signature:    digital_signature?.trim() ?? null,
       preferred_lang:       (typeof preferred_lang === "string" && ["en","hi","bn","mr","ta","te","gu","pa","kn","ml","or","ur","ar","he","ru","zh","ja","es","fr","de","pt","id"].includes(preferred_lang.trim())) ? preferred_lang.trim() : "en",
       status:               "pending",
+      ...(familyOnly ? { visibility: "family_only" } : {}),
     })
     .select("id, status")
     .single();
@@ -339,6 +356,7 @@ export async function POST(req: NextRequest) {
     auth_email: user.email ?? "",
     currency_code,
     rate_per_min,
+    family_only: familyOnly,
     history_lines: historyLines(history[consultant.id]),
   }).catch((e) => console.error("[consultant/register] email error:", e)); } catch (e) { console.error("[email after response]", e); } });
 
@@ -367,6 +385,7 @@ async function sendRegistrationEmails(data: {
   auth_email: string;
   currency_code: string;
   rate_per_min: number;
+  family_only?: boolean;
   history_lines?: string[];
 }) {
   const t = makeTransporter();
@@ -385,7 +404,9 @@ async function sendRegistrationEmails(data: {
         `Name:          ${data.display_name}`,
         `Auth email:    ${data.auth_email}`,
         `Contact email: ${data.applicant_email || "(not provided)"}`,
-        `Rate:          ${data.rate_per_min} ${data.currency_code}/min`,
+        data.family_only
+          ? `Type:          FAMILY ONLY (seen only by linked family; no rate, no payout)`
+          : `Rate:          ${data.rate_per_min} ${data.currency_code}/min`,
         ...(repeat ? [``, ...(data.history_lines ?? [])] : []),
         ``,
         `Review at: https://imotara.com/admin → Connect tab`,
@@ -406,7 +427,9 @@ async function sendRegistrationEmails(data: {
       text: [
         `Hi ${data.display_name},`,
         ``,
-        `Thank you for applying to become a Wellness Companion on Imotara Connect!`,
+        data.family_only
+          ? `Thank you for joining Imotara Connect to talk with your family!`
+          : `Thank you for applying to become a Wellness Companion on Imotara Connect!`,
         ``,
         `We've received your application and our team will review it carefully. This usually takes 1–3 business days.`,
         ``,

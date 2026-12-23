@@ -374,7 +374,7 @@ export const AUDIENCE_PAGES: Record<AudienceSlug, AudiencePage> = {
       { title: "Made for teenagers", body: "Imotara adapts its tone for young people — extra-sensitive, patient, never preachy, and never romantic or adult. Exams, friendships, feeling left out, who they are becoming." },
       { title: "Private — and that is the point", body: "Your child’s conversations are private. No ads, no data selling, no tracking. You will not be able to read their chats, and they are never shown to anyone else. A teenager only opens up somewhere that is truly theirs." },
       { title: "It points them back to you", body: "Imotara consistently encourages young people to talk to a trusted adult — a parent, a teacher, an elder. It is a bridge to real people, not a replacement for them." },
-      { title: "Safe by design — and not therapy", body: "If a conversation turns serious, Imotara gently shares a helpline and urges them to reach out to someone they trust. It does not diagnose and does not replace a counsellor or doctor." },
+      { title: "Safe by design — and not therapy", body: "If a conversation turns serious, Imotara shows the helpline and emergency numbers for your child’s own country, in their language — one tap calls — and urges them to reach out to someone they trust. It does not diagnose and does not replace a counsellor or doctor." },
     ],
     afterCards:
       "Real tools for the ordinary hard days: two-minute breathing before an exam, a mood tracker that helps them see their own patterns, gentle check-ins that notice when they have gone quiet — built on approaches used by psychologists, in everyday language.",
@@ -382,6 +382,7 @@ export const AUDIENCE_PAGES: Record<AudienceSlug, AudiencePage> = {
     moments: [
       ["Try it yourself first,", "so you know what it is and what it is not before you mention it."],
       ["Mention it once, lightly.", "“I found this. It’s private, I can’t see it, it’s yours if you want it.” Then let it go."],
+      ["Or give it as a gift.", "Instead of another social app, set it up together: choose their language, let them give the companion a name — then hand the phone back. From that moment it is theirs."],
       ["Do not check whether they are using it.", "The moment it feels monitored, it stops being theirs."],
       ["Keep the door open.", "Imotara will keep nudging them towards you; your job is simply to be there when they walk through."],
     ],
@@ -390,7 +391,7 @@ export const AUDIENCE_PAGES: Record<AudienceSlug, AudiencePage> = {
       "Free is not a trial, and there is nothing to buy to keep your child safe — every safety feature is in the free companion. Paid plans are easy to stop from inside the app.",
     closing: {
       title: "For you, too",
-      body: "Parenting a teenager is hard on you as well — the worry, the guilt, the arguments you replay at midnight. Imotara is there for your own 11 p.m. thoughts too, on your own phone, in your own language, just as privately. And when you would rather talk to a person, Imotara Connect offers verified wellness companions by the minute. Imotara is for ages 13 and up; teenagers under 18 should use it with a parent’s or guardian’s knowledge.",
+      body: "Parenting a teenager is hard on you as well — the worry, the guilt, the arguments you replay at midnight. Imotara is there for your own 11 p.m. thoughts too, on your own phone, in your own language, just as privately. And when you would rather talk to a person, Imotara Connect offers verified wellness companions by chat, audio or video call, by the minute — Connect is meant for adults like you, not for your teenager. Imotara itself is for ages 13 and up; anyone under 18 uses it with a parent’s or guardian’s knowledge and consent.",
     },
     pullQuote: ["You cannot be inside your child’s head.", "But you can make sure that when they need to say something out loud, there is a kind, safe place to say it — and that place keeps pointing them home."],
     institutional: false,

@@ -107,6 +107,7 @@ import { MESSAGE_RANGES, formatIST, type GuestMode } from "@/lib/admin/userListF
 import { formatMoney, type PaymentSummary } from "@/lib/admin/paymentsSummary";
 import { callsEnabled } from "@/lib/connect/callsEnabled";
 import type { RegistrationHistory } from "@/lib/connect/registrationHistory";
+import FamilyElders from "./_components/FamilyElders";
 
 const SESSION_KEY = "imotara_admin_token";
 
@@ -3238,8 +3239,8 @@ const LANG_NAMES: Record<string, string> = {
 // ConnectSection
 // ─────────────────────────────────────────────────────────────────────────────
 
-type ConnectTab = "pending" | "all" | "payouts" | "sessions";
-const CONNECT_TABS = ["pending", "all", "payouts", "sessions"] as const;
+type ConnectTab = "pending" | "all" | "family" | "payouts" | "sessions";
+const CONNECT_TABS = ["pending", "all", "family", "payouts", "sessions"] as const;
 
 interface ConnectConsultant {
   id: string; display_name: string; gender: string | null; status: string;
@@ -3374,6 +3375,8 @@ function ConnectSection({ token }: { token: string }) {
         const d = await res.json();
         setEarnings(d.consultants ?? []);
         setPayouts(d.payouts ?? []);
+      } else if (tab === "family") {
+        // #309: the Family panel loads its own list.
       } else if (tab === "sessions") {
         const res = await fetch("/api/admin/connect/active-sessions", { headers: { Authorization: `Bearer ${token}` } });
         if (!res.ok) { setError("Failed to load sessions."); return; }
@@ -3496,6 +3499,7 @@ function ConnectSection({ token }: { token: string }) {
         {([
           ["pending",  "Pending"],
           ["all",      "All Companions"],
+          ["family",   "👪 Family"],
           ["payouts",  "💰 Earnings & Payouts"],
           ["sessions", "📡 Session Monitor"],
         ] as const).map(([key, label]) => (
@@ -3509,6 +3513,8 @@ function ConnectSection({ token }: { token: string }) {
       </div>
 
       {error && <p className="mb-4 text-xs text-rose-400">{error}</p>}
+
+      {ctab === "family" && <FamilyElders token={token} />}
 
       {/* ── Earnings & Payouts Tab ── */}
       {ctab === "payouts" && !loading && (

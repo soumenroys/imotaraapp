@@ -42,7 +42,7 @@ grant select, insert, update, delete on public.connect_family_messages to servic
 
 commit;
 
--- CHECK after running (expect: rls true · client_grants null · service_role 4 privileges; 1 + 6 columns):
+-- CHECK after running (expect: rls true · client_grants null · service_role 7 privileges (Supabase default, same as connect_family_calls); 1 + 6 columns):
 -- select c.relrowsecurity as rls,
 --        (select string_agg(privilege_type, ',') from information_schema.role_table_grants g
 --          where g.table_name = 'connect_family_messages' and g.grantee in ('anon','authenticated')) as client_grants,

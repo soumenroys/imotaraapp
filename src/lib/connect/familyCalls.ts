@@ -205,3 +205,46 @@ export async function closeFamilyRoom(call: Pick<FamilyCall, "id" | "call_room_i
     console.error("[familyCalls] room close failed:", e instanceof Error ? e.message : e);
   }
 }
+
+/** The name the other person sees: their Connect name, else their account name. */
+export async function familyPersonName(db: SupabaseClient, userId: string): Promise<string> {
+  const { data: c } = await currentConsultant<{ display_name: string }>(db, userId, "display_name");
+  if (c?.display_name) return c.display_name;
+  const { data: au } = await db.auth.admin.getUserById(userId);
+  const meta = (au?.user?.user_metadata ?? {}) as Record<string, unknown>;
+  return String(meta.full_name ?? meta.name ?? "").trim().slice(0, 80) || "Your family member";
+}
+
+const RING_WHAT = { chat: "chat", audio: "audio call", video: "video call" } as const;
+
+/** The push that rings the person called (#309 app): the phone shows it even when
+ *  the app is closed; a tap opens that call. Best effort — the Family tab still
+ *  shows the call while open. Only for a phone that gave the app its push address. */
+export async function ringFamilyCallee(
+  db: SupabaseClient,
+  call: { id: string; caller_id: string; callee_id: string; mode: "chat" | "audio" | "video" },
+): Promise<boolean> {
+  try {
+    const { data: au } = await db.auth.admin.getUserById(call.callee_id);
+    const token = (au?.user?.user_metadata as Record<string, unknown> | undefined)?.expo_connect_push_token;
+    if (typeof token !== "string" || !/^Expo(nent)?PushToken\[.+\]$/.test(token)) return false;
+    const who = await familyPersonName(db, call.caller_id);
+    const res = await fetch("https://exp.host/--/api/v2/push/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        to: token,
+        sound: "default",
+        priority: "high",
+        ttl: 120, // a ring older than ~2 minutes is no use (unanswered calls end)
+        title: "Family",
+        body: `${who} wants to talk (${RING_WHAT[call.mode]}).`,
+        data: { type: "family_call", call_id: call.id, mode: call.mode },
+      }),
+    });
+    return res.ok;
+  } catch (e) {
+    console.error("[family/calls] ring push failed:", e instanceof Error ? e.message : e);
+    return false;
+  }
+}

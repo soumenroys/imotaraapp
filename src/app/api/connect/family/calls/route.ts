@@ -4,12 +4,12 @@
 
 export const maxDuration = 30;
 
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
 import { callsEnabled } from "@/lib/connect/callsEnabled";
 import { isFamilyMode } from "@/lib/connect/family";
-import { CALL_COLS, UUID_RE, liveLinkFor, balanceOf, expireIfUnanswered, type FamilyCall } from "@/lib/connect/familyCalls";
+import { CALL_COLS, UUID_RE, liveLinkFor, balanceOf, expireIfUnanswered, ringFamilyCallee, type FamilyCall } from "@/lib/connect/familyCalls";
 
 export async function GET(req: NextRequest) {
   const user = await getConnectUser(req);
@@ -61,5 +61,7 @@ export async function POST(req: NextRequest) {
     console.error("[family/calls] start failed:", error.message);
     return NextResponse.json({ ok: false, error: "Could not start. Please try again." }, { status: 500 });
   }
+  // Ring the other person's phone (app closed too) — after the reply, never delays it.
+  after(() => ringFamilyCallee(db, { id: data.id, caller_id: user.id, callee_id: link.other, mode }));
   return NextResponse.json({ ok: true, id: data.id });
 }

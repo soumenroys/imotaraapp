@@ -69,8 +69,15 @@ function loadCheckout(): Promise<boolean> {
 }
 const TOPUP_PRESETS = [100, 200, 500];
 
-async function post(body: Record<string, unknown>) {
-  const res = await fetch("/api/connect/family", {
+type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
+const plainFetch: Fetcher = (u, i) => fetch(u, i);
+/** What the app's native payment sheet returns (the server verifies the signature). */
+export interface PaidOrder { razorpay_payment_id: string; razorpay_order_id: string; razorpay_signature: string }
+/** The create-order reply, handed to the app when it pays (key + order id + amount). */
+export interface FamilyOrder { razorpay_key_id: string; razorpay_order_id: string; amount_paise: number }
+
+async function post(doFetch: Fetcher, body: Record<string, unknown>) {
+  const res = await doFetch("/api/connect/family", {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
@@ -79,8 +86,24 @@ async function post(body: Record<string, unknown>) {
   return (await res.json().catch(() => null)) as { ok?: boolean; error?: string; code?: string } | null;
 }
 
-export default function FamilyTab({ callsOn = false }: { callsOn?: boolean }) {
+export default function FamilyTab({ callsOn = false, apiFetch, onOpenCall, payInApp, onRegister, canAddMoney = true }: {
+  callsOn?: boolean;
+  // ── Inside the phone app (embedded page) only; the website leaves these out ──
+  /** A fetch that carries the app's sign-in token. */
+  apiFetch?: Fetcher;
+  /** Open one family conversation (default: the website's call page). */
+  onOpenCall?: (callId: string) => void;
+  /** Pay with the phone's own payment sheet instead of the web checkout. */
+  payInApp?: (order: FamilyOrder, description: string) => Promise<PaidOrder>;
+  /** Open the app's own Connect registration (default: the website's page). */
+  onRegister?: () => void;
+  /** False in the iPhone app (owner 24 Dec): no "Add money" there — the balance is
+   *  shared, so it is added from Android or the website; calls still use it. */
+  canAddMoney?: boolean;
+}) {
   const router = useRouter();
+  const doFetch = apiFetch ?? plainFetch;
+  const openCall = (callId: string) => (onOpenCall ? onOpenCall(callId) : router.push(`/connect/family/call/${callId}`));
   const [data, setData] = useState<FamilyData | null>(null);
   const [openCalls, setOpenCalls] = useState<OpenCall[]>([]);
   const [signedOut, setSignedOut] = useState(false);
@@ -109,14 +132,14 @@ export default function FamilyTab({ callsOn = false }: { callsOn?: boolean }) {
   const load = useCallback(async () => {
     setLoading(true); setError("");
     try {
-      const res = await fetch("/api/connect/family", { credentials: "include" });
+      const res = await doFetch("/api/connect/family", { credentials: "include" });
       if (res.status === 401) { setSignedOut(true); return; }
       const d = await res.json().catch(() => null);
       if (!d?.ok) { setError(d?.error ?? "Could not load your family."); return; }
       setData(d as FamilyData);
     } catch { setError("Network error. Please try again."); }
     finally { setLoading(false); }
-  }, []);
+  }, [doFetch]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -124,32 +147,32 @@ export default function FamilyTab({ callsOn = false }: { callsOn?: boolean }) {
   useEffect(() => {
     if (signedOut) return;
     const pull = async () => {
-      const d = await fetch("/api/connect/family/calls", { credentials: "include" }).then((r) => r.json()).catch(() => null);
+      const d = await doFetch("/api/connect/family/calls", { credentials: "include" }).then((r) => r.json()).catch(() => null);
       if (d?.ok) setOpenCalls(d.calls ?? []);
     };
     void pull();
     const t = setInterval(pull, 10_000);
     return () => clearInterval(t);
-  }, [signedOut]);
+  }, [signedOut, doFetch]);
 
   async function talk(l: FamilyLink, mode: "chat" | "audio" | "video") {
     setBusy(`talk-${l.id}`); setError(""); setInfo("");
-    const d = await fetch("/api/connect/family/calls", {
+    const d = await doFetch("/api/connect/family/calls", {
       method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ linkId: l.id, mode }),
     }).then((r) => r.json()).catch(() => null);
     setBusy(null);
     if (!d?.ok) {
       setError(d?.error ?? "Could not start. Please try again.");
-      if (d?.needMoney) { setTopUpFor(l.id); setTopUpAmount("200"); }
+      if (d?.needMoney && canAddMoney) { setTopUpFor(l.id); setTopUpAmount("200"); }
       return;
     }
-    router.push(`/connect/family/call/${d.id}`);
+    openCall(d.id);
   }
 
   async function run(key: string, body: Record<string, unknown>, done?: string) {
     setBusy(key); setError(""); setInfo("");
-    const d = await post(body);
+    const d = await post(doFetch, body);
     setBusy(null);
     if (!d?.ok) { setError(d?.error ?? "Something went wrong. Please try again."); return false; }
     if (done) setInfo(done);
@@ -176,12 +199,22 @@ export default function FamilyTab({ callsOn = false }: { callsOn?: boolean }) {
     if (!Number.isInteger(rupees) || rupees < 50 || rupees > 100000) { setError("Please enter a whole amount from ₹50 to ₹1,00,000."); return; }
     setBusy(`pay-${l.id}`); setError(""); setInfo("");
     try {
-      const res = await fetch("/api/connect/family/topup/create", {
+      const res = await doFetch("/api/connect/family/topup/create", {
         method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ linkId: l.id, rupees }),
       });
       const d = await res.json().catch(() => null);
       if (!d?.ok) throw new Error(d?.error ?? "Payment could not start. Please try again.");
+      const verify = async (r: PaidOrder) => {
+        const v = await doFetch("/api/connect/family/topup/verify", {
+          method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(r),
+        }).then((x) => x.json()).catch(() => null);
+        if (!v?.ok) throw new Error(v?.error ?? "Payment received — it will show here shortly.");
+      };
+      if (payInApp) {
+        await verify(await payInApp(d as FamilyOrder, `Family balance with ${l.otherName}`));
+      } else {
       if (!(await loadCheckout())) throw new Error("Payment window could not open. Please try again.");
       await new Promise<void>((resolve, reject) => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -194,19 +227,13 @@ export default function FamilyTab({ callsOn = false }: { callsOn?: boolean }) {
           name: "Imotara Connect",
           description: `Family balance with ${l.otherName}`,
           handler: async (r: { razorpay_payment_id: string; razorpay_order_id: string; razorpay_signature: string }) => {
-            try {
-              const v = await fetch("/api/connect/family/topup/verify", {
-                method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(r),
-              }).then((x) => x.json()).catch(() => null);
-              if (!v?.ok) reject(new Error(v?.error ?? "Payment received — it will show here shortly."));
-              else resolve();
-            } catch (e) { reject(e); }
+            try { await verify(r); resolve(); } catch (e) { reject(e); }
           },
           modal: { ondismiss: () => reject(new Error("Payment cancelled.")) },
           theme: { color: "#6366f1" },
         }).open();
       });
+      }
       setTopUpFor(null);
       setInfo(`₹${rupees} added to your shared balance with ${l.otherName}.`);
       await load();
@@ -255,7 +282,7 @@ export default function FamilyTab({ callsOn = false }: { callsOn?: boolean }) {
             <p className="text-sm text-zinc-100">
               {c.status === "active" ? `Your ${what} with ${who} is on.` : c.incoming ? `${who} wants to talk (${what}).` : `Calling ${who}…`}
             </p>
-            <button onClick={() => router.push(`/connect/family/call/${c.id}`)}
+            <button onClick={() => openCall(c.id)}
               className="rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500">
               {c.status === "ringing" && c.incoming ? "Answer" : "Open"}
             </button>
@@ -330,7 +357,7 @@ export default function FamilyTab({ callsOn = false }: { callsOn?: boolean }) {
                   </>)}
                 </div>
               )}
-              {topUpFor === l.id && (
+              {canAddMoney && topUpFor === l.id && (
                 <div className="space-y-2 rounded-lg border border-white/10 bg-black/20 p-3">
                   <p className="text-xs text-zinc-300">Add money to the balance you share with {l.otherName}. Either of you can use it.</p>
                   <div className="flex flex-wrap items-center gap-2">
@@ -416,7 +443,7 @@ export default function FamilyTab({ callsOn = false }: { callsOn?: boolean }) {
               )}
 
               <div className="flex flex-wrap gap-3 pt-1 text-xs">
-                {l.state === "live" && topUpFor !== l.id && (
+                {l.state === "live" && canAddMoney && topUpFor !== l.id && (
                   <button onClick={() => { setTopUpFor(l.id); setTopUpAmount("200"); }} className="font-medium text-emerald-300 hover:text-emerald-200">Add money</button>
                 )}
                 {l.myRole === "relative" && editing !== l.id && (
@@ -473,7 +500,9 @@ export default function FamilyTab({ callsOn = false }: { callsOn?: boolean }) {
           </>
         ) : (
           <p className="text-xs text-zinc-400">
-            To add a parent or grandparent, first <a href="/connect/register" className="text-violet-300 underline">register in Connect</a> —
+            To add a parent or grandparent, first {onRegister
+              ? <button type="button" onClick={onRegister} className="text-violet-300 underline">register in Connect</button>
+              : <a href="/connect/register" className="text-violet-300 underline">register in Connect</a>} —
             you can choose “Only my family can see me”.
           </p>
         )}

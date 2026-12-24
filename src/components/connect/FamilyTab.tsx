@@ -6,8 +6,14 @@ import { useCallback, useEffect, useState } from "react";
 import { Loader2, Copy, Check, RefreshCw, UserPlus, X, MessageCircle, Phone, Video } from "lucide-react";
 import { openSignIn } from "@/lib/auth/signInOptions";
 import { FAMILY_RELATIONS, RELATION_LABEL, formatFamilyCode } from "@/lib/connect/familyRelations";
+import { BUSINESS } from "@/lib/imotara/businessIdentity";
 
 type Win = { days: string[]; start: string; end: string; timezone?: string };
+/** Owner 24 Dec: money left when a link is removed is refunded on request (as the Refunds page says). */
+export function removeBalanceNote(amount: string): string {
+  return `Your shared balance of ${amount} stays with Imotara after you remove them. Either of you can ask for a refund at ${BUSINESS.email}.`;
+}
+
 type LinkState = "waiting_for_elder" | "waiting_for_approval" | "live" | "declined" | "removed";
 interface FamilyLink {
   id: string;
@@ -452,8 +458,11 @@ export default function FamilyTab({ callsOn = false, apiFetch, onOpenCall, payIn
                 {confirmRemove !== l.id ? (
                   <button onClick={() => setConfirmRemove(l.id)} className="text-zinc-500 hover:text-rose-400">Remove</button>
                 ) : (
-                  <span className="flex items-center gap-2 text-zinc-400">
+                  <span className="flex flex-wrap items-center gap-2 text-zinc-400">
                     Remove {l.otherName} from your family here?
+                    {l.balancePaise > 0 && (
+                      <span className="basis-full text-amber-200/90">{removeBalanceNote(rupees(l.balancePaise))}</span>
+                    )}
                     <button disabled={busy !== null}
                       onClick={async () => { await run(`rm-${l.id}`, { action: "remove", linkId: l.id }, "Removed."); setConfirmRemove(null); }}
                       className="text-rose-300 hover:text-rose-200 disabled:opacity-50">Yes, remove</button>

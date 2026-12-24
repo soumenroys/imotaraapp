@@ -91,3 +91,15 @@ describe("the screen stays on during a conversation (Android screen-off test 24 
     expect(read("src/app/connect/session/[id]/page.tsx")).toContain('useScreenAwake(session?.status === "active");');
   });
 });
+
+describe("money left when a link is removed (owner 24 Dec: refund on request)", () => {
+  it("the remove step names the amount and how to ask for a refund", async () => {
+    const { removeBalanceNote } = await import("@/components/connect/FamilyTab");
+    const t = removeBalanceNote("₹42");
+    expect(t).toBe("Your shared balance of ₹42 stays with Imotara after you remove them. Either of you can ask for a refund at info@imotara.com.");
+    expect(read("src/components/connect/FamilyTab.tsx")).toContain("{l.balancePaise > 0 && (");
+  });
+  it("the Refunds page still says Connect balances are refundable on request", () => {
+    expect(read("src/app/refunds/page.tsx")).toContain("your balance is refundable on request");
+  });
+});

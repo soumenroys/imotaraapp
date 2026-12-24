@@ -54,6 +54,7 @@ describe("#326 owner 24 Dec: no microphone/camera ⇒ warn, the chosen price sta
     expect(noMediaWarning("video")).toMatch(/Video is not available on this device/);
     const view = read("src/components/connect/FamilyCallView.tsx");
     expect(view).toContain("charged at {rupees(call.ratePaiseMin)}/min as chosen");
+    expect(view).toContain('This stays {call.mode === "audio" ? "an audio" : "a video"} call');
   });
   it("the other person is told once in the chat", () => {
     expect(NO_MEDIA_NOTE).toMatch(/I will write here/);
@@ -75,5 +76,14 @@ describe("balance almost out", () => {
   it("tells the right person how to add money (iPhone cannot)", () => {
     expect(lowBalanceText(2, true)).toBe("The shared balance has about 2 minutes left. The call ends when it runs out — you can add money on the Family tab.");
     expect(lowBalanceText(0, false)).toMatch(/less than a minute left[\s\S]*your family member can add money/);
+  });
+});
+
+describe("the screen stays on during a conversation (Android screen-off test 24 Dec)", () => {
+  it("asks the browser to keep the screen awake while active and lets go after", () => {
+    const v = read("src/components/connect/FamilyCallView.tsx");
+    expect(v).toContain('nav.wakeLock!.request("screen")');
+    expect(v).toContain('document.addEventListener("visibilitychange", ask)');
+    expect(v).toContain("void lock.release()");
   });
 });

@@ -151,6 +151,30 @@ export default function FamilyCallView({ id, apiFetch = plainFetch, onBack, onCa
     return () => { stop = true; };
   }, [active, mediaReady, callMode, mediaOk]);
 
+  // Keep the screen on while the conversation is on (24 Dec review, Android test):
+  // when the screen timed out, the page stopped saying "still here" and the call
+  // was ended after ~2 minutes as if nobody was there. Browsers that support it
+  // (phone Chrome, Safari) keep the screen awake; re-asked after the page is shown again.
+  useEffect(() => {
+    if (!active) return;
+    type Lock = { release: () => Promise<void> };
+    const nav = navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<Lock> } };
+    if (!nav.wakeLock) return;
+    let lock: Lock | null = null;
+    let stop = false;
+    const ask = () => {
+      if (stop || document.visibilityState !== "visible") return;
+      void nav.wakeLock!.request("screen").then((l) => { if (stop) void l.release().catch(() => {}); else lock = l; }).catch(() => {});
+    };
+    ask();
+    document.addEventListener("visibilitychange", ask);
+    return () => {
+      stop = true;
+      document.removeEventListener("visibilitychange", ask);
+      if (lock) void lock.release().catch(() => {});
+    };
+  }, [active]);
+
   // "Still here" once a minute while active — the server bills by its own clock.
   useEffect(() => {
     if (!active) return;
@@ -274,7 +298,7 @@ export default function FamilyCallView({ id, apiFetch = plainFetch, onBack, onCa
         <div role="alert" className="mb-4 space-y-1 rounded-2xl border border-amber-400/30 bg-amber-400/10 p-4 text-center text-sm text-amber-100">
           <p>{noMediaWarning(call.mode as "audio" | "video")}</p>
           <p className="text-xs text-amber-200/80">
-            This stays a {MODE_LABEL[call.mode].toLowerCase()}, charged at {rupees(call.ratePaiseMin)}/min as chosen. You can keep talking by text below.
+            This stays {call.mode === "audio" ? "an audio" : "a video"} call, charged at {rupees(call.ratePaiseMin)}/min as chosen. You can keep talking by text below.
           </p>
         </div>
       )}

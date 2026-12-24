@@ -1,12 +1,12 @@
 // src/lib/connect/doctorTerms.ts
-// #310 DRAFT doctor terms — shown ONLY to doctors on the Connect sign-up page,
+// #310 doctor terms — shown ONLY to doctors on the Connect sign-up page,
 // and only while the doctor switch (NEXT_PUBLIC_CONNECT_DOCTORS) is on.
-// ⚠️ DRAFT for the owner's review (24 Dec 2026). Nothing here changes the
+// ✅ APPROVED by the owner 24 Dec 2026. Nothing here changes the
 // Wellness Companion Code of Conduct, the platform disclaimer, /terms or
 // /privacy. Owner decisions behind it: verbal guidance only, no prescriptions,
 // any medical system, cross-border talk as general discussion, US/Canada out.
 
-export const DOCTOR_TERMS_VERSION = "draft-2026-12-24";
+export const DOCTOR_TERMS_VERSION = "2026-12-24";
 
 export const DOCTOR_CODE: ReadonlyArray<{ title: string; text: string }> = [
   {

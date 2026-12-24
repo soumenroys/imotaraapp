@@ -12,6 +12,7 @@ export const maxDuration = 30;
 
 import { NextRequest, NextResponse, after } from "next/server";
 import { syncFamilySeats } from "@/lib/connect/familySeats";
+import { CALL_COLS, endFamilyCall, type FamilyCall } from "@/lib/connect/familyCalls";
 import { connectAgeOf, UNDER_13_MESSAGE } from "@/lib/connect/ageGate";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
@@ -227,6 +228,10 @@ export async function POST(req: NextRequest) {
           .update({ status: "removed", removed_at: new Date().toISOString(), removed_by: user.id })
           .eq("id", linkId);
         if (error) throw new Error(error.message);
+        // A call still open on this link ends now, charging only what was used (review 24 Dec).
+        const { data: open } = await db.from("connect_family_calls").select(CALL_COLS)
+          .eq("link_id", linkId).in("status", ["ringing", "active"]);
+        for (const c of (open ?? []) as unknown as FamilyCall[]) await endFamilyCall(db, c, user.id, "link_not_live");
         // The shared balance stays on the link row (ledger keeps the history) — refunds are an admin step.
         after(() => syncFamilySeats(db, String(link.relative_id))); // #309 ⑦ release a care-home seat
         return NextResponse.json({ ok: true });

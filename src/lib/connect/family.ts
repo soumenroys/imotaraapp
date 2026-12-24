@@ -278,3 +278,15 @@ export function familyBillableSeconds(
 export function familyCost(ratePaiseMin: number, seconds: number): number {
   return Math.ceil((ratePaiseMin * seconds) / 60);
 }
+
+/**
+ * How many of `wanted` seconds a balance still pays for at this rate (cost never
+ * above the balance, same rounding as the SQL). Used when the balance runs out
+ * mid-stretch, so the last part-minute is charged instead of free (review 24 Dec).
+ */
+export function familySecondsCovered(balancePaise: number, ratePaiseMin: number, wanted: number): number {
+  if (!(balancePaise > 0) || !(ratePaiseMin > 0) || !(wanted > 0)) return 0;
+  let s = Math.min(wanted, Math.floor((balancePaise * 60) / ratePaiseMin));
+  while (s > 0 && familyCost(ratePaiseMin, s) > balancePaise) s--;
+  return s;
+}

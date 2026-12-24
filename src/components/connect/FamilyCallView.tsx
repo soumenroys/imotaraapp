@@ -36,6 +36,25 @@ const END_TEXT_INCOMING: Record<string, string> = {
   no_answer: "You missed this call. You can call them back from the Family tab.",
 };
 
+/** Sent once into the chat when this side has no microphone/camera (#326). */
+export const NO_MEDIA_NOTE = "(My device has no microphone or camera for this call, or it was not allowed. I will write here — please write back.)";
+export function noMediaWarning(mode: "audio" | "video"): string {
+  return mode === "video"
+    ? "Video is not available on this device: it has no camera or microphone, or they were not allowed."
+    : "Audio is not available on this device: it has no microphone, or it was not allowed.";
+}
+/** Minutes the shared balance still covers at this rate. */
+export function familyMinutesLeft(balancePaise: number, ratePaiseMin: number): number {
+  return ratePaiseMin > 0 ? Math.floor(balancePaise / ratePaiseMin) : 0;
+}
+/** Warn when the shared balance covers fewer minutes than this. */
+export const LOW_BALANCE_MINUTES = 3;
+export function lowBalanceText(minutes: number, canAddMoney: boolean): string {
+  const left = minutes <= 0 ? "less than a minute" : minutes === 1 ? "about 1 minute" : `about ${minutes} minutes`;
+  return `The shared balance has ${left} left. The call ends when it runs out` +
+    (canAddMoney ? " — you can add money on the Family tab." : " — your family member can add money.");
+}
+
 type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
 const plainFetch: Fetcher = (u, i) => fetch(u, i);
 
@@ -90,6 +109,27 @@ export default function FamilyCallView({ id, apiFetch = plainFetch, onBack, onCa
   // Phone permission first (app only): null = not asked yet.
   const [mediaOk, setMediaOk] = useState<boolean | null>(null);
   const callMode = call?.mode;
+  // The call panel could not use the microphone/camera (no device, or not allowed).
+  const [panelRefused, setPanelRefused] = useState(false);
+  const onPanelEvent = useCallback((e: CallEvent) => {
+    if (e.type === "media-refused") setPanelRefused(true);
+    else if (e.type === "phase" && e.phase === "in-call") setPanelRefused(false); // allowed on a retry
+    onCallEvent?.(e);
+  }, [onCallEvent]);
+  const noMedia = active && callMode !== "chat" && ((!!mediaReady && mediaOk === false) || panelRefused);
+
+  // Owner 24 Dec (#326): the call stays at the price chosen when it started; this
+  // side is told so, and the other person gets one note in the chat (they would
+  // otherwise talk into a call nobody hears).
+  const noMediaSent = useRef(false);
+  useEffect(() => {
+    if (!noMedia || noMediaSent.current) return;
+    noMediaSent.current = true;
+    void apiFetch(`/api/connect/family/calls/${id}/messages`, {
+      method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ body: NO_MEDIA_NOTE }),
+    }).catch(() => null);
+  }, [noMedia, id, apiFetch]);
   // Audio/video need this page's OWN headers (camera + the calling service,
   // next.config.ts). Arriving by a move inside the site keeps the previous
   // page's strict headers, so the call cannot start — reload once, as the
@@ -205,6 +245,11 @@ export default function FamilyCallView({ id, apiFetch = plainFetch, onBack, onCa
       </header>
 
       {error && <p className="mb-3 text-xs text-rose-400">{error}</p>}
+      {active && balance != null && familyMinutesLeft(balance, call.ratePaiseMin) < LOW_BALANCE_MINUTES && (
+        <p role="status" className="mb-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-center text-xs text-amber-100">
+          {lowBalanceText(familyMinutesLeft(balance, call.ratePaiseMin), canAddMoney)}
+        </p>
+      )}
 
       {call.status === "ringing" && (
         <div className="imotara-glass-card space-y-4 rounded-2xl p-8 text-center">
@@ -225,16 +270,20 @@ export default function FamilyCallView({ id, apiFetch = plainFetch, onBack, onCa
         </div>
       )}
 
-      {active && call.mode !== "chat" && mediaReady && mediaOk === false && (
-        <p className="mb-4 rounded-2xl border border-white/10 bg-white/5 p-4 text-center text-sm text-zinc-300">
-          This device did not allow the {call.mode === "video" ? "microphone and camera" : "microphone"}. You can still chat below.
-        </p>
+      {noMedia && (
+        <div role="alert" className="mb-4 space-y-1 rounded-2xl border border-amber-400/30 bg-amber-400/10 p-4 text-center text-sm text-amber-100">
+          <p>{noMediaWarning(call.mode as "audio" | "video")}</p>
+          <p className="text-xs text-amber-200/80">
+            This stays a {MODE_LABEL[call.mode].toLowerCase()}, charged at {rupees(call.ratePaiseMin)}/min as chosen. You can keep talking by text below.
+          </p>
+        </div>
       )}
+      {/* Kept on a refusal in the browser: its "try again" works once allowed. */}
       {active && call.mode !== "chat" && (!mediaReady || mediaOk === true) && (
         <div className="mb-4">
           <CallPanel sessionId={call.id} mode={call.mode} otherLabel={other}
             tokenUrl={`/api/connect/family/calls/${call.id}/call-token`}
-            apiFetch={apiFetch === plainFetch ? undefined : apiFetch} onEvent={onCallEvent} />
+            apiFetch={apiFetch === plainFetch ? undefined : apiFetch} onEvent={onPanelEvent} />
         </div>
       )}
 

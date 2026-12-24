@@ -30,6 +30,7 @@ import { creditConsultantDurably } from "@/lib/connect/creditConsultant";
 import { splitForSession, getSessionPriceTerms } from "@/lib/connect/money";
 import { markCronFired } from "@/lib/cron/heartbeat";
 import { sendCompletionEmails } from "@/lib/connect/completionEmails";
+import { CALL_COLS as FAMILY_CALL_COLS, expireIfUnanswered, type FamilyCall } from "@/lib/connect/familyCalls";
 
 const CRON_SECRET = process.env.CRON_SECRET ?? "";
 
@@ -304,5 +305,23 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  return NextResponse.json({ ok: true, completed, cancelled, callsEnded });
+  // ── 4. #309 family calls nobody closed ──────────────────────────────────
+  // Both screens gone (phones off, app killed) without End: the call stayed open
+  // and its room alive until someone opened Family again (review 24 Dec). Same
+  // rules as opening it: ringing past its time ⇒ missed (₹0); active with no
+  // "still here" for a long while ⇒ ended, room closed, the gap never charged.
+  let familyEnded = 0;
+  {
+    const { data: fam, error: famErr } = await supabase
+      .from("connect_family_calls").select(FAMILY_CALL_COLS)
+      .in("status", ["ringing", "active"]).limit(200);
+    if (!famErr) {
+      for (const c of (fam ?? []) as unknown as FamilyCall[]) {
+        const next = await expireIfUnanswered(supabase, c);
+        if (next.status !== c.status) familyEnded++;
+      }
+    }
+  }
+
+  return NextResponse.json({ ok: true, completed, cancelled, callsEnded, familyEnded });
 }

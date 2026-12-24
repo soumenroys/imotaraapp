@@ -7,7 +7,7 @@ export const maxDuration = 30;
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
-import { loadCall, billFamilyCall, endFamilyCall, balanceOf } from "@/lib/connect/familyCalls";
+import { loadCall, billFamilyCall, endFamilyCall, balanceOf, liveLinkFor } from "@/lib/connect/familyCalls";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -17,6 +17,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const call = await loadCall(db, id, user.id);
   if (!call) return NextResponse.json({ ok: false, error: "Not found" }, { status: 404 });
   if (call.status !== "active") return NextResponse.json({ ok: true, status: call.status });
+
+  // The link was removed, or an admin suspended one of them, during the call ⇒ bill
+  // what was used and end it (review 24 Dec: it kept going and charging before).
+  if (!(await liveLinkFor(db, call.link_id, user.id))) {
+    await endFamilyCall(db, call, null, "link_not_live");
+    return NextResponse.json({ ok: true, status: "ended", reason: "link_not_live" });
+  }
 
   const r = await billFamilyCall(db, call);
   if (r.balanceOut || r.stale) {

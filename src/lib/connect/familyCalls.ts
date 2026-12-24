@@ -13,7 +13,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { acsEnv, createIdentity, createRoom, deleteRoom, addToRoom, removeFromRoom, revokeTokens, type AcsEnv } from "@/lib/connect/acs";
 import { currentConsultant } from "@/lib/connect/currentConsultant";
 import {
-  linkState, familyBillableSeconds, FAMILY_RING_SECONDS, FAMILY_MAX_TICK_SECONDS,
+  linkState, familyBillableSeconds, familySecondsCovered, FAMILY_RING_SECONDS, FAMILY_MAX_TICK_SECONDS,
   getFamilyPrices, effectiveFamilyPrices, type FamilyMode,
 } from "@/lib/connect/family";
 
@@ -131,7 +131,19 @@ export async function billFamilyCall(
     return { billed: 0, balanceOut: false, stale, balance: null };
   }
   const row = (Array.isArray(data) ? data[0] : data) as { ok?: boolean; balance_paise?: number; charged_paise?: number } | null;
-  if (!row?.ok) return { billed: 0, balanceOut: true, stale, balance: 0 };
+  if (!row?.ok) {
+    // Balance smaller than this stretch: charge the seconds it still covers (never past ₹0),
+    // so the last part-minute is not free (review 24 Dec), then the call ends.
+    const left = await balanceOf(db, call.link_id);
+    const fit = familySecondsCovered(left, call.rate_paise_min, Math.min(seconds, 600));
+    let billed = 0;
+    if (fit > 0) {
+      const { data: d2 } = await db.rpc("connect_family_charge", { p_call_id: call.id, p_seconds: fit });
+      const r2 = (Array.isArray(d2) ? d2[0] : d2) as { ok?: boolean; charged_paise?: number } | null;
+      if (r2?.ok) billed = Number(r2.charged_paise ?? 0);
+    }
+    return { billed, balanceOut: true, stale, balance: await balanceOf(db, call.link_id) };
+  }
   return { billed: Number(row.charged_paise ?? 0), balanceOut: false, stale, balance: Number(row.balance_paise ?? 0) };
 }
 

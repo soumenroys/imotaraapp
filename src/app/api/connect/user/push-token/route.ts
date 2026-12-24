@@ -7,6 +7,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
+import { addPushToken, PUSH_TOKEN_RE } from "@/lib/connect/pushTokens";
 
 export async function PATCH(req: NextRequest) {
   const user = await getConnectUser(req);
@@ -19,13 +20,16 @@ export async function PATCH(req: NextRequest) {
   if (typeof token !== "string" || token.length === 0 || token.length > 200) {
     return NextResponse.json({ ok: false, error: "Invalid push token" }, { status: 400 });
   }
-  if (!/^Expo(nent)?PushToken\[.+\]$/.test(token)) {
+  if (!PUSH_TOKEN_RE.test(token)) {
     return NextResponse.json({ ok: false, error: "Invalid push token format" }, { status: 400 });
   }
 
   const supabase = getSupabaseAdmin();
+  // #309 (owner 24 Dec): one ring address per device — read the saved list fresh.
+  const { data: au } = await supabase.auth.admin.getUserById(user.id);
+  const meta = (au?.user?.user_metadata ?? {}) as Record<string, unknown>;
   const { error } = await supabase.auth.admin.updateUserById(user.id, {
-    user_metadata: { expo_connect_push_token: token },
+    user_metadata: { expo_connect_push_token: token, expo_connect_push_tokens: addPushToken(meta.expo_connect_push_tokens, token) },
   });
 
   if (error) {

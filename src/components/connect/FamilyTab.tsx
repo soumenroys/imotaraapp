@@ -9,6 +9,9 @@ import { FAMILY_RELATIONS, RELATION_LABEL, formatFamilyCode } from "@/lib/connec
 import { BUSINESS } from "@/lib/imotara/businessIdentity";
 
 type Win = { days: string[]; start: string; end: string; timezone?: string; months?: string[] };
+/** Owner 24 Dec: a TV cannot ring loudly while Imotara is closed. */
+export const TV_RING_NOTE = "To hear family calls on this TV, keep Imotara open. You can also add the Imotara app on a phone — calls ring on every device you use.";
+
 export function outsideNote(name: string, when: string): string {
   return `This is outside ${name}'s usual time for you (${when}). They may not answer. Nothing is charged unless they answer.`;
 }
@@ -118,7 +121,7 @@ async function post(doFetch: Fetcher, body: Record<string, unknown>) {
   return (await res.json().catch(() => null)) as { ok?: boolean; error?: string; code?: string } | null;
 }
 
-export default function FamilyTab({ callsOn = false, apiFetch, onOpenCall, payInApp, onRegister, canAddMoney = true }: {
+export default function FamilyTab({ callsOn = false, apiFetch, onOpenCall, payInApp, onRegister, canAddMoney = true, onTv = false }: {
   callsOn?: boolean;
   // ── Inside the phone app (embedded page) only; the website leaves these out ──
   /** A fetch that carries the app's sign-in token. */
@@ -132,6 +135,8 @@ export default function FamilyTab({ callsOn = false, apiFetch, onOpenCall, payIn
   /** False in the iPhone app (owner 24 Dec): no "Add money" there — the balance is
    *  shared, so it is added from Android or the website; calls still use it. */
   canAddMoney?: boolean;
+  /** The TV app (?tv=1, owner 24 Dec): a TV rings only while Imotara is open. */
+  onTv?: boolean;
 }) {
   const doFetch = apiFetch ?? plainFetch;
   // A full page load, not router.push: the call page needs its own headers
@@ -310,6 +315,7 @@ export default function FamilyTab({ callsOn = false, apiFetch, onOpenCall, payIn
         Talk with your own family — a son, daughter or grandchild far away — by chat, audio or video.
         Only the family you accept can reach you here.
       </p>
+      {onTv && <p className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-zinc-300">{TV_RING_NOTE}</p>}
 
       {error && <p className="text-xs text-rose-400">{error}</p>}
       {info && <p className="text-xs text-emerald-300">{info}</p>}

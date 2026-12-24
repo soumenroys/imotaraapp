@@ -19,7 +19,9 @@ export default function EmbeddedFamilyPage() {
 }
 
 function EmbeddedFamily() {
-  const canAddMoney = useSearchParams().get("pay") !== "0";
+  const params = useSearchParams();
+  const canAddMoney = params.get("pay") !== "0";
+  const onTv = params.get("tv") === "1"; // the TV app (owner 24 Dec): ring advice
   const { hasToken, apiFetch, onAppMessage } = useAppToken();
   const pending = useRef<{ resolve(p: PaidOrder): void; reject(e: Error): void } | null>(null);
 
@@ -47,6 +49,7 @@ function EmbeddedFamily() {
         apiFetch={apiFetch}
         payInApp={payInApp}
         canAddMoney={canAddMoney}
+        onTv={onTv}
         onOpenCall={(id) => window.location.assign(`/embed/family/call/${id}${canAddMoney ? "" : "?pay=0"}`)}
         onRegister={() => tellApp({ type: "register" })}
       />

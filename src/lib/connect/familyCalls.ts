@@ -12,6 +12,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { acsEnv, createIdentity, createRoom, deleteRoom, addToRoom, removeFromRoom, revokeTokens, type AcsEnv } from "@/lib/connect/acs";
 import { currentConsultant } from "@/lib/connect/currentConsultant";
+import { pushTokensOf } from "@/lib/connect/pushTokens";
 import {
   linkState, familyBillableSeconds, familySecondsCovered, FAMILY_RING_SECONDS, FAMILY_MAX_TICK_SECONDS,
   getFamilyPrices, effectiveFamilyPrices, type FamilyMode,
@@ -238,14 +239,15 @@ export async function ringFamilyCallee(
 ): Promise<boolean> {
   try {
     const { data: au } = await db.auth.admin.getUserById(call.callee_id);
-    const token = (au?.user?.user_metadata as Record<string, unknown> | undefined)?.expo_connect_push_token;
-    if (typeof token !== "string" || !/^Expo(nent)?PushToken\[.+\]$/.test(token)) return false;
+    // Every device the person uses Family on (phone, tablet, TV) — owner 24 Dec.
+    const tokens = pushTokensOf(au?.user?.user_metadata as Record<string, unknown> | undefined);
+    if (tokens.length === 0) return false;
     const who = await familyPersonName(db, call.caller_id);
     const res = await fetch("https://exp.host/--/api/v2/push/send", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({
-        to: token,
+        to: tokens,
         sound: "default",
         priority: "high",
         ttl: 120, // a ring older than ~2 minutes is no use (unanswered calls end)

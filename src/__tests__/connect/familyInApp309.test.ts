@@ -68,7 +68,7 @@ describe("the ring push", () => {
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("https://exp.host/--/api/v2/push/send");
     const body = JSON.parse(String(init.body));
-    expect(body.to).toBe("ExponentPushToken[abc]");
+    expect(body.to).toEqual(["ExponentPushToken[abc]"]);
     expect(body.body).toBe("Rina wants to talk (video call).");
     expect(body.data).toEqual({ type: "family_call", call_id: "c1", mode: "video" });
     expect(body.ttl).toBeLessThanOrEqual(180);

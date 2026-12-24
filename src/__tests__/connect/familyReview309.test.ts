@@ -139,3 +139,27 @@ describe("calling outside the relative's family time (owner 24 Dec: allow, with 
     expect(src).toContain(">Call anyway</button>");
   });
 });
+
+describe("family calls ring every device (owner 24 Dec)", () => {
+  it("keeps one ring address per device, newest first, at most 5", async () => {
+    const { addPushToken, pushTokensOf, MAX_PUSH_TOKENS } = await import("@/lib/connect/pushTokens");
+    const t = (n: number) => `ExponentPushToken[dev${n}]`;
+    expect(addPushToken(undefined, t(1))).toEqual([t(1)]);
+    expect(addPushToken([t(1), t(2)], t(2))).toEqual([t(2), t(1)]);
+    expect(addPushToken([t(1), t(2), t(3), t(4), t(5)], t(6))).toHaveLength(MAX_PUSH_TOKENS);
+    expect(addPushToken(["junk", 7, t(1)], t(2))).toEqual([t(2), t(1)]);
+    expect(pushTokensOf({ expo_connect_push_tokens: [t(1), t(2)], expo_connect_push_token: t(3) })).toEqual([t(1), t(2), t(3)]);
+    expect(pushTokensOf({ expo_connect_push_token: t(1) })).toEqual([t(1)]);
+    expect(pushTokensOf(null)).toEqual([]);
+  });
+  it("the ring goes to all of them; the old single field is still saved for session notices", () => {
+    expect(read("src/lib/connect/familyCalls.ts")).toContain("to: tokens,");
+    const route = read("src/app/api/connect/user/push-token/route.ts");
+    expect(route).toContain("expo_connect_push_token: token, expo_connect_push_tokens: addPushToken(");
+  });
+  it("the TV page tells people how to hear calls", async () => {
+    const { TV_RING_NOTE } = await import("@/components/connect/FamilyTab");
+    expect(TV_RING_NOTE).toMatch(/keep Imotara open/);
+    expect(read("src/app/embed/family/page.tsx")).toContain('params.get("tv") === "1"');
+  });
+});

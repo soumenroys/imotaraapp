@@ -19,6 +19,8 @@ import { TRANSLATION_MINUTE_FACTOR } from "@/lib/connect/money";
 import RechargeModal from "@/components/connect/RechargeModal";
 import TranslationToggleModal from "@/components/connect/TranslationToggleModal";
 import Modal from "@/components/ui/Modal";
+import { DOCTOR_ROLE } from "@/lib/connect/doctors";
+import { DOCTOR_USER_NOTE } from "@/lib/connect/doctorUserTerms";
 
 const supabase = createBrowserClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -63,6 +65,7 @@ interface SessionData extends NotesFields {
     photo_url: string | null;
     gender: string | null;
     rate_per_min: number;
+    role_category?: string | null;
   } | null;
 }
 
@@ -1006,7 +1009,8 @@ export default function SessionChatPage() {
 
       {/* Disclaimer */}
       <div className="shrink-0 bg-zinc-900/60 px-4 py-1.5 text-center text-[10px] text-zinc-600">
-        {DISCLAIMER}
+        {/* #310: a doctor session is not peer support — show the doctor note instead. */}
+        {session.connect_consultants?.role_category === DOCTOR_ROLE ? DOCTOR_USER_NOTE : DISCLAIMER}
       </div>
 
       {/* Translation active banner */}

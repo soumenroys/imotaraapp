@@ -37,7 +37,7 @@ export async function GET(
       "translation_enabled, user_lang, consultant_lang, " +
       "rating, review_text, review_submitted_at, created_at, last_tick_at, " +
       "user_timezone, consultant_timezone, " +
-      "connect_consultants(display_name, photo_url, gender, rate_per_min, preferred_lang)"
+      "connect_consultants(display_name, photo_url, gender, rate_per_min, preferred_lang, role_category)"
     )
     .eq("id", id)
     .single();

@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, PhoneOff, Send } from "lucide-react";
 import CallPanel, { type CallEvent } from "@/components/connect/CallPanel";
+import { useScreenAwake } from "@/lib/connect/useScreenAwake";
 
 interface CallInfo {
   id: string;
@@ -151,29 +152,8 @@ export default function FamilyCallView({ id, apiFetch = plainFetch, onBack, onCa
     return () => { stop = true; };
   }, [active, mediaReady, callMode, mediaOk]);
 
-  // Keep the screen on while the conversation is on (24 Dec review, Android test):
-  // when the screen timed out, the page stopped saying "still here" and the call
-  // was ended after ~2 minutes as if nobody was there. Browsers that support it
-  // (phone Chrome, Safari) keep the screen awake; re-asked after the page is shown again.
-  useEffect(() => {
-    if (!active) return;
-    type Lock = { release: () => Promise<void> };
-    const nav = navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<Lock> } };
-    if (!nav.wakeLock) return;
-    let lock: Lock | null = null;
-    let stop = false;
-    const ask = () => {
-      if (stop || document.visibilityState !== "visible") return;
-      void nav.wakeLock!.request("screen").then((l) => { if (stop) void l.release().catch(() => {}); else lock = l; }).catch(() => {});
-    };
-    ask();
-    document.addEventListener("visibilitychange", ask);
-    return () => {
-      stop = true;
-      document.removeEventListener("visibilitychange", ask);
-      if (lock) void lock.release().catch(() => {});
-    };
-  }, [active]);
+  // Keep the screen on while the conversation is on (24 Dec Android screen-off test).
+  useScreenAwake(active);
 
   // "Still here" once a minute while active — the server bills by its own clock.
   useEffect(() => {

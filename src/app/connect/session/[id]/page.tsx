@@ -11,6 +11,7 @@ import {
   Star, X, CheckCircle2, Globe,
 } from "lucide-react";
 import EmergencyModal from "@/components/connect/EmergencyModal";
+import { useScreenAwake } from "@/lib/connect/useScreenAwake";
 import CallPanel from "@/components/connect/CallPanel";
 import { NotesConsentBar, NotesAfterSession, type NotesFields } from "@/components/connect/SessionNotes";
 import { isCallMode, pricePerMin, creditPerMinute } from "@/lib/connect/callPricing";
@@ -447,6 +448,10 @@ export default function SessionChatPage() {
     }, 1000);
     return () => { if (clockRef.current) { clearInterval(clockRef.current); clockRef.current = null; } };
   }, [session?.started_at, session?.status]);
+
+  // Screen stays on while the session is active (owner OK 24 Dec, #281): asleep, the
+  // page stopped its billing tick and the call was taken out of its room.
+  useScreenAwake(session?.status === "active");
 
   // ── Auto-scroll ────────────────────────────────────────────────────────────
   useEffect(() => {

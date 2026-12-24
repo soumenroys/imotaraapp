@@ -81,9 +81,13 @@ describe("balance almost out", () => {
 
 describe("the screen stays on during a conversation (Android screen-off test 24 Dec)", () => {
   it("asks the browser to keep the screen awake while active and lets go after", () => {
-    const v = read("src/components/connect/FamilyCallView.tsx");
-    expect(v).toContain('nav.wakeLock!.request("screen")');
-    expect(v).toContain('document.addEventListener("visibilitychange", ask)');
-    expect(v).toContain("void lock.release()");
+    expect(read("src/components/connect/FamilyCallView.tsx")).toContain("useScreenAwake(active);");
+    const h = read("src/lib/connect/useScreenAwake.ts");
+    expect(h).toContain('nav.wakeLock!.request("screen")');
+    expect(h).toContain('document.addEventListener("visibilitychange", ask)');
+    expect(h).toContain("void lock.release()");
+  });
+  it("Connect sessions do the same while active (#281)", () => {
+    expect(read("src/app/connect/session/[id]/page.tsx")).toContain('useScreenAwake(session?.status === "active");');
   });
 });

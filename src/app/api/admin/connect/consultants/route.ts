@@ -3,6 +3,7 @@
 // Admin only.
 
 import { legalNameColumn } from "@/lib/connect/legalName";
+import { doctorColumns } from "@/lib/connect/doctors";
 import { NextRequest, NextResponse } from "next/server";
 import nodemailer from "nodemailer";
 import { after } from "next/server";
@@ -30,7 +31,7 @@ export async function GET(req: NextRequest) {
       "languages, rate_per_min, currency_code, is_online, rating_avg,session_types, rate_per_min_audio, rate_per_min_video, " +
       "sessions_completed, availability_note, availability_windows, " +
       "contact_email, contact_phone, website_url, social_links, " +
-      "payout_info, digital_signature, rejection_reason, approval_note, created_at" + legalNameColumn()
+      "role_category, payout_info, digital_signature, rejection_reason, approval_note, created_at" + legalNameColumn() + doctorColumns()
     )
     .order("created_at", { ascending: false })
     .limit(500);

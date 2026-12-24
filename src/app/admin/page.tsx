@@ -3248,6 +3248,9 @@ const CONNECT_TABS = ["pending", "all", "family", "payouts", "sessions"] as cons
 
 interface ConnectConsultant {
   id: string; display_name: string; legal_name?: string | null; gender: string | null; status: string;
+  /** #310: role + doctor licence / optional registration (present while the doctor switch is on). */
+  role_category?: string | null; medical_system?: string | null; qualification?: string | null;
+  licence_number?: string | null; licensing_authority?: string | null; licence_country?: string | null;
   photo_url: string | null;
   rate_per_min: number; currency_code: string; is_online: boolean;
   rating_avg: number; sessions_completed: number; bio: string | null;
@@ -3693,6 +3696,19 @@ function ConnectSection({ token }: { token: string }) {
                     )}
                   </div>
                   {c.email && <p className="text-[11px] text-zinc-500">{c.email}</p>}
+                  {/* #310: role, and the doctor's licence — check it on the council's own register before approving. */}
+                  {c.role_category === "doctor" ? (
+                    <div className="mt-1 rounded-lg border border-sky-500/25 bg-sky-500/10 px-2.5 py-1.5 text-[11px] text-sky-200">
+                      <p className="font-semibold">🩺 Doctor · {c.medical_system ?? "—"} · licence country {c.licence_country ?? "—"}</p>
+                      <p>{c.qualification ?? "—"}</p>
+                      <p>Registration no. {c.licence_number ?? "—"} · {c.licensing_authority ?? "—"}</p>
+                      <p className="text-sky-300/80">Before approving: look this number up on the council/board&apos;s own register and match the name to the ID{c.legal_name ? ` (${c.legal_name})` : ""}.</p>
+                    </div>
+                  ) : (c.qualification || c.licence_number) ? (
+                    <p className="text-[11px] text-zinc-400">
+                      Background (optional): {c.qualification ?? ""}{c.licence_number ? ` · Reg. ${c.licence_number} · ${c.licensing_authority ?? ""} · ${c.licence_country ?? ""}` : ""}
+                    </p>
+                  ) : null}
                   {/* Own line for what the companion offers (22 Dec polish: only prices showed it). */}
                   <p className="text-[11px] text-zinc-400">
                     Offers: {(c.session_types?.length ? c.session_types : ["chat"]).map((t) => ({ chat: "Chat", audio: "Audio call", video: "Video call" } as Record<string, string>)[t] ?? t).join(" · ")}

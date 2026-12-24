@@ -119,7 +119,8 @@ describe("#310 every user-facing companion query applies the doctor rule", () =>
   }
   it("the directory asks for doctor columns only through doctorColumns()", () => {
     const src = readFileSync("src/app/api/connect/consultants/route.ts", "utf8");
-    expect(src).not.toMatch(/"[^"]*licence_country[^"]*"/);
+    // one string literal on one line (a select list), not code that reads the field
+    expect(src).not.toMatch(/"[^"\n]*licence_country[^"\n]*"/);
   });
 });
 

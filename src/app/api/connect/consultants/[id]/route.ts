@@ -15,7 +15,7 @@ import { getConnectScope, applyConsultantVisibility } from "@/lib/connect/scope"
 import { callsEnabled } from "@/lib/connect/callsEnabled";
 import { getTodaysCallCharges } from "@/lib/connect/callPricingServer";
 import { pricePerMin } from "@/lib/connect/callPricing";
-import { applyDoctorRule, doctorColumns, viewerCountryOf } from "@/lib/connect/doctors";
+import { applyDoctorRule, doctorColumns, viewerCountryOf, isCrossBorder, DOCTOR_ROLE } from "@/lib/connect/doctors";
 
 export async function GET(
   req: NextRequest,
@@ -77,5 +77,10 @@ export async function GET(
     }
   }
 
-  return NextResponse.json({ ok: true, consultant: call_prices ? { ...(data as unknown as Record<string, unknown>), call_prices } : data });
+  // #310: tell the user when a doctor is licensed in another country.
+  const row = data as unknown as Record<string, unknown>;
+  const extra: Record<string, unknown> = {};
+  if (call_prices) extra.call_prices = call_prices;
+  if (row.role_category === DOCTOR_ROLE) extra.cross_border = isCrossBorder(row.licence_country, viewerCountryOf(req.headers));
+  return NextResponse.json({ ok: true, consultant: Object.keys(extra).length ? { ...row, ...extra } : data });
 }

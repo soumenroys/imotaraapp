@@ -8,7 +8,7 @@ import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectScope, applyConsultantVisibility } from "@/lib/connect/scope";
 import { callsEnabled } from "@/lib/connect/callsEnabled";
 import { parseCallRate } from "@/lib/connect/callPricing";
-import { applyDoctorRule, doctorColumns, viewerCountryOf } from "@/lib/connect/doctors";
+import { applyDoctorRule, doctorColumns, viewerCountryOf, isCrossBorder, DOCTOR_ROLE } from "@/lib/connect/doctors";
 
 const MAX_PAGE_LIMIT = 50;
 const DEFAULT_LIMIT  = 20;
@@ -53,6 +53,9 @@ export async function GET(req: NextRequest) {
   if (tag)             query = query.contains("expertise_tags", [tag]);
   if (lang)            query = query.contains("languages", [lang]);
   if (category)        query = query.eq("role_category", category);
+  // #310: doctors have their own section — the ordinary list stays peer
+  // companions only (its banner says "peer wellness support only").
+  else                 query = query.neq("role_category", DOCTOR_ROLE);
 
   // #310 doctors: hidden unless the doctor switch is on; never shown to a viewer
   // in the US/Canada or whose country is unknown (src/lib/connect/doctors.ts).
@@ -96,6 +99,12 @@ export async function GET(req: NextRequest) {
   // #281: call_modes = the audio/video the companion offers WITH a price, and
   // only while calls are switched on. The card shows call buttons from this
   // alone. Read separately so a missing price column can never break the list.
+  // #310: the user sees when a doctor is licensed in another country.
+  const viewerCountry = viewerCountryOf(req.headers);
+  for (const c of consultants) {
+    if (c.role_category === DOCTOR_ROLE) c.cross_border = isCrossBorder(c.licence_country, viewerCountry);
+  }
+
   for (const c of consultants) c.call_modes = [];
   if (callsEnabled() && consultants.length > 0) {
     const { data: rateRows, error: rateErr } = await supabase

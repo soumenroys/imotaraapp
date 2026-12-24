@@ -6,6 +6,8 @@ import Modal from "@/components/ui/Modal";
 import { useState } from "react";
 import { Star, Globe, CircleDot, MessageCircle, Mic, Video, Heart, X, Loader2, Clock } from "lucide-react";
 import { callsEnabled } from "@/lib/connect/callsEnabled";
+import { MEDICAL_SYSTEM_LABEL } from "@/lib/connect/doctors";
+import { DOCTOR_USER_NOTE, countryLabel } from "@/lib/connect/doctorUserTerms";
 
 const ROLE_CATEGORY_LABELS: Record<string, string> = {
   wellness_companion: "🧘 Wellness Companion",
@@ -18,7 +20,28 @@ const ROLE_CATEGORY_LABELS: Record<string, string> = {
   grandmother:        "👵 Grandmother",
   yoga_instructor:    "🧘 Yoga Instructor",
   fitness_companion:  "💪 Fitness Companion",
+  doctor:             "🩺 Doctor",
 };
+
+/** #310: what a user sees about a doctor — system, licence country, registration. */
+function DoctorFacts({ c, full }: { c: Consultant; full?: boolean }) {
+  if (c.role_category !== "doctor") return null;
+  const system = c.medical_system ? (MEDICAL_SYSTEM_LABEL as Record<string, string>)[c.medical_system] ?? c.medical_system : "";
+  const where = countryLabel(c.licence_country);
+  return (
+    <div className="mt-1 space-y-0.5 text-[11px] text-zinc-400">
+      <p>{[system, where && `Licensed in ${where}`].filter(Boolean).join(" · ")}</p>
+      {c.cross_border && (
+        <p className="inline-block rounded-full bg-sky-500/10 px-2 py-0.5 text-[10px] text-sky-300">🌍 Licensed in another country — general discussion only</p>
+      )}
+      {full && c.qualification && <p>{c.qualification}</p>}
+      {full && c.licence_number && (
+        <p>Registration no. {c.licence_number}{c.licensing_authority ? ` · ${c.licensing_authority}` : ""}</p>
+      )}
+      {full && <p className="pt-1 text-zinc-500">{DOCTOR_USER_NOTE}</p>}
+    </div>
+  );
+}
 
 const CURRENCY_SYMBOLS: Record<string, string> = {
   INR: "₹", USD: "$", EUR: "€", GBP: "£", AED: "د.إ", SGD: "S$", AUD: "A$",
@@ -57,6 +80,13 @@ interface Consultant {
   rating_count: number;
   sessions_completed: number;
   balance_minutes?: number;
+  /** #310 doctors only (present while the doctor switch is on). */
+  medical_system?: string | null;
+  qualification?: string | null;
+  licence_number?: string | null;
+  licensing_authority?: string | null;
+  licence_country?: string | null;
+  cross_border?: boolean;
 }
 
 interface Props {
@@ -121,6 +151,7 @@ export default function ConsultantCard({
                 {ROLE_CATEGORY_LABELS[consultant.role_category] ?? consultant.role_category}
               </span>
             )}
+            <DoctorFacts c={consultant} />
 
             <div className="mt-1 flex items-center gap-1.5 text-xs">
               <Star size={11} className="fill-amber-400 text-amber-400" />
@@ -275,6 +306,7 @@ export default function ConsultantCard({
                     {ROLE_CATEGORY_LABELS[consultant.role_category] ?? consultant.role_category}
                   </span>
                 )}
+                <DoctorFacts c={consultant} full />
                 <div className="mt-1 flex items-center gap-1.5 text-xs">
                   {consultant.is_busy ? (
                     <span className="rounded-full bg-orange-500/20 px-2 py-0.5 text-[11px] font-medium text-orange-400">In Session</span>

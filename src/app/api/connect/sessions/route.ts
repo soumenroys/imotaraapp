@@ -8,7 +8,8 @@ import { NextRequest, NextResponse, after } from "next/server";
 import { getConsultantFeeRate, lockedRateFromPurchases } from "@/lib/connect/money";
 import { normalizeSessionMode, normalizeCallFeeRate, pricePerMin, creditPerMinute, parseCallRate } from "@/lib/connect/callPricing";
 import { getTodaysCallCharges, lockedCallCharge } from "@/lib/connect/callPricingServer";
-import { applyDoctorRule, viewerCountryOf } from "@/lib/connect/doctors";
+import { applyDoctorRule, viewerCountryOf, DOCTOR_ROLE } from "@/lib/connect/doctors";
+import { hasCurrentDoctorAck } from "@/lib/connect/doctorUserTerms";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
 import { getConnectScope, applyConsultantVisibility } from "@/lib/connect/scope";
@@ -165,7 +166,7 @@ export async function POST(req: NextRequest) {
   // straight around both the list filter and the by-id filter.
   let consultantQuery = supabase
     .from("connect_consultants")
-    .select("id, status, is_busy, is_online, currency_code, preferred_lang, rate_per_min, rate_per_min_audio, rate_per_min_video, session_types")
+    .select("id, status, is_busy, is_online, currency_code, preferred_lang, rate_per_min, rate_per_min_audio, rate_per_min_video, session_types, role_category")
     .eq("id", consultant_id)
     .eq("status", "approved");
   consultantQuery = applyConsultantVisibility(consultantQuery, scope);
@@ -175,6 +176,18 @@ export async function POST(req: NextRequest) {
 
   if (!consultant) {
     return NextResponse.json({ ok: false, error: "Consultant not found or not approved" }, { status: 404 });
+  }
+
+  // #310: a doctor session needs the user's one-time agreement on the account
+  // (general health discussion only — no diagnosis, no prescription).
+  if (consultant.role_category === DOCTOR_ROLE) {
+    const { data: me } = await supabase.auth.admin.getUserById(user.id);
+    if (!hasCurrentDoctorAck(me?.user?.app_metadata)) {
+      return NextResponse.json(
+        { ok: false, code: "doctor_ack_required", error: "Please read and agree to the doctor terms first." },
+        { status: 403 }
+      );
+    }
   }
 
   if (type === "instant" && !consultant.is_online) {

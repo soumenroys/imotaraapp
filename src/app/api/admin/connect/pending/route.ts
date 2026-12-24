@@ -2,6 +2,7 @@
 // Admin only. Lists pending consultant applications with full submitted data.
 
 import { legalNameColumn } from "@/lib/connect/legalName";
+import { doctorColumns } from "@/lib/connect/doctors";
 import { NextRequest, NextResponse } from "next/server";
 import { connectAdminAuthorized } from "@/app/api/admin/_auth";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
@@ -21,7 +22,7 @@ export async function GET(req: NextRequest) {
       "id, user_id, display_name, gender, photo_url, status, bio, expertise_tags, " +
       "languages, rate_per_min, currency_code, availability_note, availability_windows,session_types, rate_per_min_audio, rate_per_min_video, " +
       "contact_email, contact_phone, website_url, social_links, " +
-      "payout_info, digital_signature, verification_docs, created_at" + legalNameColumn()
+      "role_category, payout_info, digital_signature, verification_docs, created_at" + legalNameColumn() + doctorColumns()
     )
     .eq("status", "pending")
     .order("created_at", { ascending: true });
@@ -33,6 +34,8 @@ export async function GET(req: NextRequest) {
 
   type ConsultantRow = {
     id: string; user_id: string; display_name: string; legal_name?: string | null; gender: string | null;
+    role_category?: string | null; medical_system?: string | null; qualification?: string | null;
+    licence_number?: string | null; licensing_authority?: string | null; licence_country?: string | null;
     photo_url: string | null; status: string; bio: string | null;
     expertise_tags: string[] | null; languages: string[] | null;
     rate_per_min: number; currency_code: string;

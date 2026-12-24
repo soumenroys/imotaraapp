@@ -16,6 +16,9 @@ import {
   FileText, Ban, ChevronDown, ChevronUp, Shield,
 } from "lucide-react";
 import ConsultantCard from "@/components/connect/ConsultantCard";
+import DoctorGate from "@/components/connect/DoctorGate";
+import { doctorsEnabled, DOCTOR_EXPERTISE } from "@/lib/connect/doctors";
+import { DOCTOR_USER_NOTE } from "@/lib/connect/doctorUserTerms";
 import FamilyTab from "@/components/connect/FamilyTab";
 import { getImotaraProfile } from "@/lib/imotara/profile";
 import { callsEnabled } from "@/lib/connect/callsEnabled";
@@ -56,6 +59,9 @@ interface Consultant {
   sessions_completed: number;
   balance_minutes?: number;
   preferred_lang?: string;
+  /** #310 doctors only. */
+  licence_country?: string | null;
+  cross_border?: boolean;
 }
 
 interface Session {
@@ -177,6 +183,7 @@ function BrowseTab() {
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [filter, setFilter] = useState({ gender: "", online: false, tag: "", category: "", lang: "" });
+  const isDoctorView = doctorsEnabled() && filter.category === "doctor";
   const [sort, setSort] = useState<"rating" | "price_asc" | "price_desc" | "sessions">("rating");
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
   const [favLoading, setFavLoading] = useState<string | null>(null);
@@ -247,6 +254,14 @@ function BrowseTab() {
     finally { setFavLoading(null); }
   }
 
+  // #310: every doctor session passes the doctor note (+ one-time agreement) first.
+  const [doctorGate, setDoctorGate] = useState<{ c: Consultant; go: () => void } | null>(null);
+  function throughDoctorGate(consultantId: string, go: () => void) {
+    const c = consultants.find((x) => x.id === consultantId);
+    if (c?.role_category === "doctor") setDoctorGate({ c, go });
+    else go();
+  }
+
   function handleTalkNow(consultantId: string, mode?: "audio" | "video") {
     if (!isLoggedIn) { setShowSignIn(true); return; }
     if (navigatingRef.current) return;
@@ -301,6 +316,15 @@ function BrowseTab() {
   return (
     <>
     {showSignIn && <SignInModal onClose={() => setShowSignIn(false)} redirectTo="/connect" />}
+    {doctorGate && (
+      <DoctorGate
+        doctorName={doctorGate.c.display_name}
+        licenceCountry={doctorGate.c.licence_country}
+        crossBorder={doctorGate.c.cross_border}
+        onClose={() => setDoctorGate(null)}
+        onContinue={() => { const go = doctorGate.go; setDoctorGate(null); go(); }}
+      />
+    )}
     <div>
       {isLoggedIn === false && (
         <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-violet-500/25 bg-violet-500/10 px-4 py-3">
@@ -317,12 +341,19 @@ function BrowseTab() {
         </div>
       )}
 
+      {isDoctorView ? (
+        <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-sky-500/20 bg-sky-500/10 px-4 py-3 text-sm text-sky-200">
+          <AlertCircle size={15} className="mt-0.5 shrink-0" />
+          <span>🩺 Doctors for your body. {DOCTOR_USER_NOTE}</span>
+        </div>
+      ) : (
       <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
         <AlertCircle size={15} className="mt-0.5 shrink-0" />
         <span>
           Companions provide peer wellness support only — not licensed therapy. For emergencies, use the help button inside any active session.
         </span>
       </div>
+      )}
 
       {/* Category chips */}
       <div className="mb-3 -mx-1">
@@ -334,6 +365,15 @@ function BrowseTab() {
           >
             All
           </button>
+          {doctorsEnabled() && (
+            <button
+              onClick={() => setFilter((f) => ({ ...f, category: f.category === "doctor" ? "" : "doctor", tag: "" }))}
+              className={`shrink-0 flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm whitespace-nowrap transition
+                ${isDoctorView ? "border-sky-500 bg-sky-500/20 text-sky-200" : "border-white/10 text-zinc-400 hover:border-white/20 cursor-pointer"}`}
+            >
+              <span>🩺</span><span>Doctors</span>
+            </button>
+          )}
           {ROLE_CATEGORIES.map((rc) => (
             <button
               key={rc.key}
@@ -372,7 +412,7 @@ function BrowseTab() {
           className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-zinc-300 outline-none focus:border-violet-500"
         >
           <option value="">All specialties</option>
-          {EXPERTISE_TAGS.map((t) => <option key={t} value={t}>{t}</option>)}
+          {(isDoctorView ? DOCTOR_EXPERTISE : EXPERTISE_TAGS).map((t) => <option key={t} value={t}>{t}</option>)}
         </select>
 
         <select
@@ -422,7 +462,13 @@ function BrowseTab() {
         // #108 (owner, 8 Nov 2026): with NO companions listed at all, "try adjusting
         // your filters" was untrue — nobody was there to find. Say so plainly, point
         // to the chat, and keep the door open for new companions.
-        noFiltersActive(filter) ? (
+        isDoctorView ? (
+          <div className="imotara-glass-card rounded-2xl px-6 py-12 text-center">
+            <p className="text-base font-medium text-zinc-200">No doctors are available right now.</p>
+            <p className="mx-auto mt-2 max-w-md text-sm text-zinc-400">We&apos;re welcoming doctors — please check back soon.</p>
+            <a href="/connect/register" className="mt-5 inline-block rounded-xl border border-white/15 px-5 py-2.5 text-sm font-semibold text-zinc-200 transition hover:bg-white/5">Join as a doctor</a>
+          </div>
+        ) : noFiltersActive(filter) ? (
           <div className="imotara-glass-card rounded-2xl px-6 py-12 text-center">
             <p className="text-base font-medium text-zinc-200">No companions are available right now.</p>
             <p className="mx-auto mt-2 max-w-md text-sm text-zinc-400">
@@ -452,8 +498,8 @@ function BrowseTab() {
                 isFavorite={favorites.has(c.id)}
                 favLoading={favLoading === c.id}
                 onToggleFavorite={(e) => toggleFavorite(c.id, e)}
-                onTalkNow={handleTalkNow}
-                onRequestMeeting={handleRequestMeeting}
+                onTalkNow={(id, m) => isLoggedIn ? throughDoctorGate(id, () => handleTalkNow(id, m)) : handleTalkNow(id, m)}
+                onRequestMeeting={(id) => isLoggedIn ? throughDoctorGate(id, () => handleRequestMeeting(id)) : handleRequestMeeting(id)}
               />
             ))}
           </div>

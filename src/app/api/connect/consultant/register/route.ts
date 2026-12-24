@@ -397,6 +397,17 @@ export async function POST(req: NextRequest) {
     await sendRegistrationEmails({
     display_name,
     legal_name: legalName,
+    doctor_lines: doctorFields
+      ? [
+          `Type:          🩺 DOCTOR (verbal guidance only)`,
+          `Medical system: ${doctorFields.medical_system}`,
+          `Qualification: ${doctorFields.qualification}`,
+          `Licence:       ${doctorFields.licence_number} · ${doctorFields.licensing_authority} · ${doctorFields.licence_country}`,
+          `               ⇒ check this number on the council/board's own register before approving`,
+        ]
+      : registration
+        ? [`Background:    ${[registration.qualification, registration.licence_number && `Reg. ${registration.licence_number} · ${registration.licensing_authority} · ${registration.licence_country}`].filter(Boolean).join(" · ")}`]
+        : undefined,
     applicant_email: applicantEmail,
     auth_email: user.email ?? "",
     currency_code,
@@ -428,6 +439,7 @@ async function sendRegistrationEmails(data: {
   display_name: string;
   legal_name?: string | null;
   applicant_email: string;
+  doctor_lines?: string[];
   auth_email: string;
   currency_code: string;
   rate_per_min: number;
@@ -449,6 +461,7 @@ async function sendRegistrationEmails(data: {
         ``,
         `Name shown:    ${data.display_name}`,
         ...(data.legal_name ? [`Full name (ID): ${data.legal_name}   (admin only — check against the ID document)`] : []),
+        ...(data.doctor_lines ?? []),
         `Auth email:    ${data.auth_email}`,
         `Contact email: ${data.applicant_email || "(not provided)"}`,
         data.family_only

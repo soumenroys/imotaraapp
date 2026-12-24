@@ -264,15 +264,21 @@ export async function POST(req: Request) {
                         .eq("razorpay_order_id", orderId)
                         .maybeSingle();
 
-                    if (recharge && recharge.status === "pending") {
-                        const { data: markedRows } = await supabase
-                            .from("connect_recharges")
-                            .update({ razorpay_payment_id: paymentId, status: "completed" })
-                            .eq("id", recharge.id)
-                            .eq("status", "pending")
-                            .select("id");
-                        if (markedRows && markedRows.length > 0) {
-                            console.log("[razorpay/webhook] Connect recharge auto-completed via webhook:", recharge.id);
+                    if (recharge) {
+                        // 🔴 A Connect order is NEVER a donation. Complete it if it is pending,
+                        // or "failed" (a retry on the same order, or a slow payment the 30-min
+                        // expiry marked failed) — the gateway says it was captured. Already
+                        // completed (the browser confirmed first) or refunded ⇒ nothing to do.
+                        if (recharge.status === "pending" || recharge.status === "failed") {
+                            const { data: markedRows } = await supabase
+                                .from("connect_recharges")
+                                .update({ razorpay_payment_id: paymentId, status: "completed", completed_at: new Date().toISOString() })
+                                .eq("id", recharge.id)
+                                .in("status", ["pending", "failed"])
+                                .select("id");
+                            if (markedRows && markedRows.length > 0) {
+                                console.log("[razorpay/webhook] Connect recharge auto-completed via webhook:", recharge.id);
+                            }
                         }
                     } else {
                         // Not a Connect recharge — log as donation. (The Imotara Wallet

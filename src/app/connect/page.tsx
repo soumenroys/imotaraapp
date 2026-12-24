@@ -184,6 +184,7 @@ function BrowseTab() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [filter, setFilter] = useState({ gender: "", online: false, tag: "", category: "", lang: "" });
   const isDoctorView = doctorsEnabled() && filter.category === "doctor";
+  const [doctorsVisible, setDoctorsVisible] = useState(false);
   const [sort, setSort] = useState<"rating" | "price_asc" | "price_desc" | "sessions">("rating");
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
   const [favLoading, setFavLoading] = useState<string | null>(null);
@@ -219,6 +220,8 @@ function BrowseTab() {
       const cData = await cRes.json();
       const fData = fRes ? await fRes.json() : null;
       if (cData.ok) {
+        // #310: the chip shows only where doctors can be seen (not US/Canada/unknown).
+        setDoctorsVisible(cData.doctors_visible === true);
         if (pageNum === 1) setConsultants(cData.consultants ?? []);
         else setConsultants((prev) => [...prev, ...(cData.consultants ?? [])]);
         setHasMore(pageNum < (cData.totalPages ?? 1));
@@ -365,7 +368,7 @@ function BrowseTab() {
           >
             All
           </button>
-          {doctorsEnabled() && (
+          {doctorsEnabled() && (doctorsVisible || isDoctorView) && (
             <button
               onClick={() => setFilter((f) => ({ ...f, category: f.category === "doctor" ? "" : "doctor", tag: "" }))}
               className={`shrink-0 flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm whitespace-nowrap transition

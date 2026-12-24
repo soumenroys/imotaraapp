@@ -111,6 +111,7 @@ export interface LinkRow {
 export type LinkState =
   | "waiting_for_elder"        // elder has not accepted yet
   | "waiting_for_approval"     // accepted, but the relative's profile or the elder is not admin-approved yet
+  | "not_approved"             // #309: Imotara did not approve one side (rejected / deleted) — was shown as "being checked" for ever
   | "live"
   | "declined"
   | "removed";
@@ -124,6 +125,8 @@ export function linkState(
   if (link.status === "removed") return "removed";
   if (link.status === "declined") return "declined";
   if (link.status === "pending") return "waiting_for_elder";
+  const NOT_APPROVED = ["rejected", "deleted", "removed"]; // suspended can be lifted ⇒ stays "being checked"
+  if (NOT_APPROVED.includes(relativeProfileStatus ?? "") || NOT_APPROVED.includes(elderStatus ?? "")) return "not_approved";
   return relativeProfileStatus === "approved" && elderStatus === "approved"
     ? "live"
     : "waiting_for_approval";

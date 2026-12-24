@@ -48,6 +48,9 @@ describe("linkState", () => {
     expect(linkState({ status: "accepted" }, "approved", "pending")).toBe("waiting_for_approval");
     expect(linkState({ status: "accepted" }, "approved", null)).toBe("waiting_for_approval");
     expect(linkState({ status: "accepted" }, "suspended", "approved")).toBe("waiting_for_approval");
+    // #309 review 25 Dec: a rejected side is said plainly, never "being checked" for ever
+    expect(linkState({ status: "accepted" }, "rejected", "approved")).toBe("not_approved");
+    expect(linkState({ status: "accepted" }, "approved", "rejected")).toBe("not_approved");
   });
   it("pending, declined and removed never become live", () => {
     expect(linkState({ status: "pending" }, "approved", "approved")).toBe("waiting_for_elder");

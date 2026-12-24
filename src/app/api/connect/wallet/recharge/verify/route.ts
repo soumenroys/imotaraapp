@@ -69,8 +69,11 @@ export async function POST(req: NextRequest) {
     // Idempotent — already processed
     return NextResponse.json({ ok: true, minutes_credited: recharge.minutes_credited });
   }
-  if (recharge.status !== "pending") {
-    // Recharge is in a terminal non-completable state (failed, expired, etc.)
+  // 🔴 A "failed" row can still be paid: the payment gateway lets the user retry on the
+  // SAME order after a failed attempt, and the 30-minute expiry marks slow (UPI) payments
+  // failed before they land. The signature above proves this order was paid, so it is
+  // completed — refusing it took the money and gave no minutes.
+  if (recharge.status !== "pending" && recharge.status !== "failed") {
     return NextResponse.json({ ok: false, error: "Recharge cannot be verified" }, { status: 409 });
   }
 
@@ -84,7 +87,7 @@ export async function POST(req: NextRequest) {
       completed_at: new Date().toISOString(),
     })
     .eq("id", recharge.id)
-    .eq("status", "pending")
+    .in("status", ["pending", "failed"])
     .select("id");
 
   if (updateError) {

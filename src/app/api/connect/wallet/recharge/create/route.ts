@@ -11,6 +11,8 @@ import { getConnectUser } from "@/lib/connect/auth";
 import { getTodaysCallCharges } from "@/lib/connect/callPricingServer";
 import { normalizeSessionMode, pricePerMin, parseCallRate } from "@/lib/connect/callPricing";
 import { callsEnabled } from "@/lib/connect/callsEnabled";
+import { applyDoctorRule, viewerCountryOf } from "@/lib/connect/doctors";
+import { getConnectScope, applyConsultantVisibility } from "@/lib/connect/scope";
 
 const RAZORPAY_KEY_ID     = process.env.RAZORPAY_KEY_ID     ?? "";
 const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET ?? "";
@@ -62,13 +64,18 @@ export async function POST(req: NextRequest) {
 
   const supabase = getSupabaseAdmin();
 
-  const { data: consultant } = await supabase
+  // The same visibility rules as booking (sessions POST): never sell minutes for a
+  // companion this caller could not book — an org's private companion, or a doctor
+  // the viewer's country may not see (#310) — or the minutes are stranded after payment.
+  let consultantQuery = supabase
     .from("connect_consultants")
     .select("id, rate_per_min, rate_per_min_audio, rate_per_min_video, session_types, currency_code, display_name")
     .eq("id", consultant_id)
     .eq("status", "approved")
-    .neq("visibility", "family_only") // #309: never sell minutes for someone only their family can reach
-    .single();
+    .neq("visibility", "family_only"); // #309: never sell minutes for someone only their family can reach
+  consultantQuery = applyConsultantVisibility(consultantQuery, await getConnectScope(req));
+  consultantQuery = applyDoctorRule(consultantQuery, viewerCountryOf(req.headers));
+  const { data: consultant } = await consultantQuery.maybeSingle();
 
   if (!consultant) {
     return NextResponse.json({ ok: false, error: "Consultant not found" }, { status: 404 });

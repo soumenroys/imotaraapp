@@ -457,17 +457,20 @@ export async function POST(req: NextRequest) {
   }
 
   if (consultantForPush?.expo_push_token) {
-    void fetch("https://exp.host/--/api/v2/push/send", {
+    // In after(): an unawaited send can be cut off once the reply goes out on Vercel,
+    // and then the companion never hears about the request.
+    const pushToken = consultantForPush.expo_push_token;
+    after(() => fetch("https://exp.host/--/api/v2/push/send", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({
-        to:    consultantForPush.expo_push_token,
+        to:    pushToken,
         sound: "default",
         title: "New Session Request",
         body:  `A client is requesting a ${type} session with you`,
         data:  { session_id: createdSession.id, type: "session_request" },
       }),
-    }).catch((e) => console.error("[sessions] push notification error:", e));
+    }).then(() => undefined).catch((e) => console.error("[sessions] push notification error:", e)));
   }
 
   return NextResponse.json({ ok: true, session: createdSession }, { status: 201 });

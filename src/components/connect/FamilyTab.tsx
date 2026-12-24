@@ -20,7 +20,7 @@ export function removeBalanceNote(amount: string): string {
   return `Your shared balance of ${amount} stays with Imotara after you remove them. Either of you can ask for a refund at ${BUSINESS.email}.`;
 }
 
-type LinkState = "waiting_for_elder" | "waiting_for_approval" | "live" | "declined" | "removed";
+type LinkState = "waiting_for_elder" | "waiting_for_approval" | "not_approved" | "live" | "declined" | "removed";
 interface FamilyLink {
   id: string;
   myRole: "elder" | "relative";
@@ -85,6 +85,7 @@ function stateText(l: FamilyLink): { text: string; cls: string } {
         ? { text: "Waiting for your answer", cls: "bg-amber-500/15 text-amber-300" }
         : { text: "Waiting for them to accept", cls: "bg-amber-500/15 text-amber-300" };
     case "waiting_for_approval": return { text: "Being checked by Imotara", cls: "bg-sky-500/15 text-sky-300" };
+    case "not_approved": return { text: "Not approved by Imotara — write to social@imotara.com", cls: "bg-zinc-500/15 text-zinc-400" };
     default: return { text: "Ended", cls: "bg-zinc-500/15 text-zinc-400" };
   }
 }
@@ -159,6 +160,7 @@ export default function FamilyTab({ callsOn = false, apiFetch, onOpenCall, payIn
   const [relation, setRelation] = useState<string>("son");
   const [codeOrEmail, setCodeOrEmail] = useState("");
   const [guardian, setGuardian] = useState(false);
+  const [guardianAccept, setGuardianAccept] = useState(false); // #309: a 13–17 elder accepting needs it too
   // schedule editor (one link at a time)
   const [editing, setEditing] = useState<string | null>(null);
   const [anyTime, setAnyTime] = useState(true);
@@ -209,7 +211,11 @@ export default function FamilyTab({ callsOn = false, apiFetch, onOpenCall, payIn
     }).then((r) => r.json()).catch(() => null);
     setBusy(null);
     if (!d?.ok) {
-      setError(d?.error ?? "Could not start. Please try again.");
+      // #309: where this screen cannot take money (iPhone app), say who can — no store
+      // rules are touched by naming the family, unlike pointing to another payment page.
+      setError(d?.needMoney && !canAddMoney
+        ? "The shared balance is too low for one minute. Ask your family member to add money to your shared balance."
+        : (d?.error ?? "Could not start. Please try again."));
       if (d?.needMoney && canAddMoney) { setTopUpFor(l.id); setTopUpAmount("200"); }
       return;
     }
@@ -347,7 +353,7 @@ export default function FamilyTab({ callsOn = false, apiFetch, onOpenCall, payIn
                 <b>{l.otherName}</b> <span className="text-zinc-400">says they are your {l.relationLabel.toLowerCase()}.</span>
               </p>
               <div className="flex gap-2">
-                <button disabled={busy !== null} onClick={() => run(`acc-${l.id}`, { action: "respond", linkId: l.id, accept: true }, "Accepted. Imotara checks new family members once — usually within a few days.")}
+                <button disabled={busy !== null} onClick={() => run(`acc-${l.id}`, { action: "respond", linkId: l.id, accept: true, guardianConsent: guardianAccept }, "Accepted. Imotara checks new family members once — usually within a few days.")}
                   className="rounded-lg bg-emerald-600/80 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-600 disabled:opacity-50">
                   {busy === `acc-${l.id}` ? "…" : "Accept"}
                 </button>
@@ -359,6 +365,10 @@ export default function FamilyTab({ callsOn = false, apiFetch, onOpenCall, payIn
             </div>
           ))}
           <p className="text-[11px] text-zinc-500">Accept only people you know. You can remove anyone later.</p>
+          <label className="flex items-start gap-2 text-[11px] text-zinc-400">
+            <input type="checkbox" checked={guardianAccept} onChange={(e) => setGuardianAccept(e.target.checked)} className="mt-0.5 accent-violet-500" />
+            I am under 18 and my parent or guardian agrees.
+          </label>
         </section>
       )}
 

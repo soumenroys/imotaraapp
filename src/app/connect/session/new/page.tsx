@@ -8,6 +8,7 @@ import {
   Calendar, Clock, ChevronDown, ChevronUp, Wallet, Globe,
 } from "lucide-react";
 import RechargeModal from "@/components/connect/RechargeModal";
+import DoctorGate from "@/components/connect/DoctorGate";
 import { getImotaraProfile } from "@/lib/imotara/profile";
 import type { CallPurchase } from "@/components/connect/RechargeModal";
 import { callsEnabled } from "@/lib/connect/callsEnabled";
@@ -197,6 +198,7 @@ function NewSessionInner() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileLoaded, callPricesLoaded]);
 
+  const [doctorGateArgs, setDoctorGateArgs] = useState<{ note: string; translationRequested: boolean } | null>(null);
   async function createSession(scheduledNote: string, translationRequested = translationEnabled) {
     if (creatingRef.current) return;
     creatingRef.current = true;
@@ -237,6 +239,14 @@ function NewSessionInner() {
         setLoading(false);
         creatingRef.current = false;
         router.replace(`/connect/session/${data.existing_session_id}`);
+        return;
+      }
+      // #310: the server asks for the one-time doctor agreement (old link, or a newer
+      // version) — show it here instead of a dead-end error, then book again.
+      if (!data.ok && data.code === "doctor_ack_required") {
+        setDoctorGateArgs({ note: scheduledNote, translationRequested });
+        setLoading(false);
+        creatingRef.current = false;
         return;
       }
       if (!data.ok) {
@@ -300,6 +310,14 @@ function NewSessionInner() {
     createSession(structured);
   }
 
+  const doctorGateModal = doctorGateArgs ? (
+    <DoctorGate
+      doctorName={companionName}
+      onClose={() => { setDoctorGateArgs(null); if (type === "instant") router.back(); }}
+      onContinue={() => { const a = doctorGateArgs; setDoctorGateArgs(null); createSession(a.note, a.translationRequested); }}
+    />
+  ) : null;
+
   // ── Recharge modal (shared between instant + scheduled) ────────────────────
   const rechargeModal = showRecharge && consultantId ? (
     <RechargeModal
@@ -319,6 +337,7 @@ function NewSessionInner() {
     return (
       <main className="flex min-h-[60vh] flex-col items-center justify-center px-6 text-center">
         {rechargeModal}
+        {doctorGateModal}
 
         {/* Translation opt-in modal for instant sessions */}
         {showTranslationModal && !showRecharge && (
@@ -374,6 +393,7 @@ function NewSessionInner() {
   return (
     <main className="mx-auto max-w-lg px-4 py-10 sm:px-6">
       {rechargeModal}
+        {doctorGateModal}
       <div className="mb-5">
         <p className="text-xs font-semibold uppercase tracking-widest text-zinc-500">Connect</p>
         <h1 className="mt-1 text-xl font-semibold text-zinc-50">Request a Meeting</h1>

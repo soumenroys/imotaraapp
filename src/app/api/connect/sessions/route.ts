@@ -169,7 +169,7 @@ export async function POST(req: NextRequest) {
     .eq("id", consultant_id)
     .eq("status", "approved");
   consultantQuery = applyConsultantVisibility(consultantQuery, scope);
-  // #310: a doctor can be booked only from the doctor's licensed country.
+  // #310: a doctor can be booked only by a viewer the list would show them to.
   consultantQuery = applyDoctorRule(consultantQuery, viewerCountryOf(req.headers));
   const { data: consultant } = await consultantQuery.maybeSingle();
 

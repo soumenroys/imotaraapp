@@ -1,18 +1,17 @@
 // #310 "Talk to a doctor" (owner 24 Dec 2026): verbal only, any medical system,
-// a user sees ONLY doctors licensed in the user's own country, US + Canada not
-// yet, and nothing at all while the switch is off.
+// cross-border allowed as general discussion (owner 23:12), US + Canada left out
+// on both sides, and nothing at all while the switch is off.
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import {
-  applyDoctorRule, doctorColumns, doctorCountryAllowed, doctorsEnabled,
-  validateDoctorFields, viewerCountryOf, viewerMaySeeDoctor,
+  applyDoctorRule, doctorColumns, doctorCountryAllowed, doctorsEnabled, isCrossBorder,
+  validateDoctorFields, viewerCountryOf, viewerMaySeeDoctor, viewerMaySeeDoctors,
 } from "@/lib/connect/doctors";
 
 type Call = [string, string, string?];
 function fakeQuery() {
   const calls: Call[] = [];
   const q = {
-    or(f: string) { calls.push(["or", f]); return q; },
     neq(c: string, v: string) { calls.push(["neq", c, v]); return q; },
   };
   return { q, calls };
@@ -36,12 +35,21 @@ describe("#310 doctors switch", () => {
     expect(doctorColumns()).toBe("");
   });
 
-  it("when on: doctors only from the viewer's own country", () => {
+  it("when on: every doctor, for a viewer in an allowed country (cross-border OK)", () => {
     vi.stubEnv("NEXT_PUBLIC_CONNECT_DOCTORS", "on");
     const { q, calls } = fakeQuery();
     applyDoctorRule(q, "IN");
-    expect(calls).toEqual([["or", "role_category.neq.doctor,licence_country.eq.IN"]]);
+    expect(calls).toEqual([]);
     expect(doctorColumns()).toContain("licence_country");
+  });
+
+  it("when on: no doctors for viewers in the US or Canada", () => {
+    vi.stubEnv("NEXT_PUBLIC_CONNECT_DOCTORS", "on");
+    for (const c of ["US", "CA"]) {
+      const { q, calls } = fakeQuery();
+      applyDoctorRule(q, c);
+      expect(calls).toEqual([["neq", "role_category", "doctor"]]);
+    }
   });
 
   it("when on but the viewer's country is unknown: no doctors (fail closed)", () => {
@@ -59,16 +67,21 @@ describe("#310 doctors switch", () => {
 });
 
 describe("#310 who may see a doctor", () => {
-  it("same country only", () => {
+  it("cross-border allowed, and marked as such", () => {
     expect(viewerMaySeeDoctor("IN", "IN")).toBe(true);
-    expect(viewerMaySeeDoctor("IN", "BD")).toBe(false);
+    expect(viewerMaySeeDoctor("IN", "BD")).toBe(true);
     expect(viewerMaySeeDoctor("IN", "")).toBe(false);
+    expect(isCrossBorder("IN", "BD")).toBe(true);
+    expect(isCrossBorder("IN", "in")).toBe(false);
   });
   it("US and Canada are not supported yet", () => {
     expect(doctorCountryAllowed("US")).toBe(false);
     expect(doctorCountryAllowed("ca")).toBe(false);
     expect(doctorCountryAllowed("GB")).toBe(true);
     expect(viewerMaySeeDoctor("US", "US")).toBe(false);
+    expect(viewerMaySeeDoctor("IN", "US")).toBe(false);
+    expect(viewerMaySeeDoctors("CA")).toBe(false);
+    expect(viewerMaySeeDoctors("GB")).toBe(true);
   });
 });
 

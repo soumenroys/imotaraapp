@@ -54,8 +54,8 @@ export async function GET(req: NextRequest) {
   if (lang)            query = query.contains("languages", [lang]);
   if (category)        query = query.eq("role_category", category);
 
-  // #310 doctors: hidden unless the doctor switch is on; then shown ONLY to a
-  // viewer in the country where the doctor is licensed. Unknown country ⇒ none.
+  // #310 doctors: hidden unless the doctor switch is on; never shown to a viewer
+  // in the US/Canada or whose country is unknown (src/lib/connect/doctors.ts).
   query = applyDoctorRule(query, viewerCountryOf(req.headers));
 
   // Public marketplace, plus this caller's own organisation's companions.

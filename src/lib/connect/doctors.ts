@@ -3,12 +3,16 @@
 // and the server alike. Owner decisions (24 Dec 2026):
 //   • VERBAL ONLY: chat / audio / video guidance. No prescriptions, no reports.
 //   • Any medical system (allopathic, homeopathic, Ayurvedic, …).
-//   • A user sees ONLY doctors licensed in the user's own country.
-//   • US + Canada left out at first (licences there are per state / province).
+//   • Cross-border allowed (owner 24 Dec 23:12): any user may talk to a doctor
+//     from any country, as GENERAL HEALTH DISCUSSION — no diagnosis, no
+//     prescription, follow your local doctor. The doctor's licence country is
+//     always shown and the user agrees to these limits once.
+//   • US + Canada left out on BOTH sides (licences there are per state /
+//     province): no doctors licensed there, no doctors shown to users there.
 //   • Same platform cut as companions (admin may change it at approval).
 // Off (the default) ⇒ nothing changes anywhere: no Doctor option, no doctors
 // listed, the API refuses doctor sign-ups. Turn on only after the owner OKs
-// the doctor terms (and docs/sql/connect_v48_doctors.sql has run).
+// the doctor terms (and docs/sql/connect_v53_doctors.sql has run).
 
 export function doctorsEnabled(): boolean {
   return process.env.NEXT_PUBLIC_CONNECT_DOCTORS === "on";
@@ -51,15 +55,21 @@ export function doctorCountryAllowed(licenceCountry: unknown): boolean {
   return !(DOCTOR_EXCLUDED_COUNTRIES as readonly string[]).includes(c);
 }
 
-/**
- * May this viewer see / book this doctor? Only when the viewer is in the
- * country where the doctor is licensed. Unknown viewer country ⇒ no (fail closed).
- */
+/** May a viewer in this country see doctors at all? Unknown, US or Canada ⇒ no (fail closed). */
+export function viewerMaySeeDoctors(viewerCountry: unknown): boolean {
+  return doctorCountryAllowed(viewerCountry);
+}
+
+/** May this viewer see / book this doctor? Any allowed doctor, for any allowed viewer. */
 export function viewerMaySeeDoctor(licenceCountry: unknown, viewerCountry: unknown): boolean {
+  return doctorCountryAllowed(licenceCountry) && viewerMaySeeDoctors(viewerCountry);
+}
+
+/** Is this a cross-border talk (doctor licensed in another country)? Shown to the user. */
+export function isCrossBorder(licenceCountry: unknown, viewerCountry: unknown): boolean {
   const d = normCountry(licenceCountry);
   const v = normCountry(viewerCountry);
-  if (!doctorCountryAllowed(d) || !v) return false;
-  return d === v;
+  return !!d && !!v && d !== v;
 }
 
 export type DoctorFields = {
@@ -114,18 +124,15 @@ export function viewerCountryOf(headers: Headers): string {
 
 /**
  * THE doctor visibility rule for every query on connect_consultants that a
- * user reaches (list, profile, booking): switch off or unknown country ⇒ no
- * doctors; otherwise doctors only from the viewer's own licence country.
- * Excluded countries (US/CA) can never hold a doctor row (DB check), so they
- * need no extra filter here.
+ * user reaches (list, profile, booking): switch off, unknown country, or a
+ * viewer in the US/Canada ⇒ no doctors; otherwise every approved doctor.
+ * Doctors licensed in the US/CA can never exist (sign-up check + DB check).
  */
-export function applyDoctorRule<Q extends { or(filters: string): Q; neq(column: string, value: string): Q }>(
+export function applyDoctorRule<Q extends { neq(column: string, value: string): Q }>(
   query: Q,
   viewerCountry: string,
 ): Q {
-  if (doctorsEnabled() && /^[A-Z]{2}$/.test(viewerCountry)) {
-    return query.or(`role_category.neq.${DOCTOR_ROLE},licence_country.eq.${viewerCountry}`);
-  }
+  if (doctorsEnabled() && viewerMaySeeDoctors(viewerCountry)) return query;
   return query.neq("role_category", DOCTOR_ROLE);
 }
 

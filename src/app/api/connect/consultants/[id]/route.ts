@@ -39,7 +39,7 @@ export async function GET(
   query = applyConsultantVisibility(query, scope);
 
   // #310: the same doctor rule as the list — a direct link must not show a
-  // doctor to someone outside the doctor's licensed country (same 404).
+  // doctor to a viewer the list would hide them from (same 404).
   query = applyDoctorRule(query, viewerCountryOf(req.headers));
 
   // maybeSingle(), not single(): a consultant the caller may not see is simply

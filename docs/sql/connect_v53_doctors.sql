@@ -1,15 +1,17 @@
 -- connect_v53_doctors.sql
 -- #310 "Talk to a doctor" (owner 24 Dec 2026): doctors of any medical system
 -- join Connect as role_category = 'doctor'. Verbal guidance only (no
--- prescriptions). A user sees only doctors licensed in the user's own country;
--- US + Canada not yet (per-state / per-province licences).
+-- prescriptions). Cross-border talk allowed as general health discussion; the
+-- doctor's licence country is always shown. US + Canada not yet, on either
+-- side (per-state / per-province licences).
 --
 -- Adds four nullable columns to connect_consultants. Existing companions are
 -- untouched (all four stay NULL). connect_consultants is written only by our
 -- server (service role) — anon/authenticated have no grants on it since
 -- connect_consultants_column_disclosure_fix.sql — so no new grants are needed.
--- The public directory (/api/connect/consultants) selects named columns; the
--- licence number is NOT among them.
+-- The public directory (/api/connect/consultants) shows a doctor's system,
+-- registration number, licensing authority and country (registration numbers
+-- are public in the councils' own registers; showing them lets users check).
 -- Safe to re-run.
 
 begin;
@@ -44,7 +46,7 @@ create index if not exists idx_connect_consultants_doctor_country
 comment on column public.connect_consultants.medical_system is
   '#310 doctors only: allopathic | homeopathic | ayurvedic | unani | siddha | naturopathy | other';
 comment on column public.connect_consultants.licence_country is
-  '#310 doctors only: ISO country of the licence; users see the doctor only from this country';
+  '#310 doctors only: ISO country of the licence (shown to users; US/CA not allowed)';
 
 commit;
 

@@ -68,3 +68,33 @@ describe("the call's video boxes", () => {
     expect(src).toMatch(/ref=\{localBoxRef\}\s*className=\{`[^`]*"hidden"\}`\}/);
   });
 });
+
+/**
+ * #309, found in the 24 Dec 2026 platform test: the family call pages had no
+ * call headers (and were reached by a move inside the site), so every family
+ * audio/video call stayed on "Getting the call ready…" / "Camera or microphone
+ * could not be used".
+ */
+describe("family call pages (#309)", async () => {
+  const list = (await (nextConfig as { headers: () => Promise<H[]> }).headers()) as H[];
+  const id = "0b2e8ac3-35d6-46ec-8842-f66f7ca41e30";
+  it.each([`/connect/family/call/${id}`, `/embed/family/call/${id}`])("%s may use camera + microphone and reach the calling service", (p) => {
+    expect(pick(list, p, "Permissions-Policy")).toContain("camera=(self)");
+    expect(pick(list, p, "Permissions-Policy")).toContain("microphone=(self)");
+    const csp = pick(list, p, "Content-Security-Policy");
+    for (const h of ["https://*.skype.com", "wss://*.communication.microsoft.com", "https://*.communication.azure.com"]) expect(csp).toContain(h);
+    expect(csp).not.toContain("events.data.microsoft.com");
+  });
+  it.each(["/connect/family", "/embed/family"])("%s (the list) keeps the strict headers", (p) => {
+    expect(pick(list, p, "Permissions-Policy")).toContain("camera=()");
+    expect(pick(list, p, "Content-Security-Policy")).not.toContain("skype.com");
+  });
+  it("a call is opened with a full page load, and the call view reloads once if it was not", async () => {
+    const { readFileSync } = await import("node:fs");
+    expect(readFileSync("src/components/connect/FamilyTab.tsx", "utf8")).toMatch(/window\.location\.assign\(`\/connect\/family\/call\//);
+    expect(readFileSync("src/app/embed/family/page.tsx", "utf8")).toMatch(/window\.location\.assign\(`\/embed\/family\/call\//);
+    const v = readFileSync("src/components/connect/FamilyCallView.tsx", "utf8");
+    expect(v).toContain('performance.getEntriesByType("navigation")');
+    expect(v).toMatch(/if \(!callMode \|\| callMode === "chat"\) return;/);
+  });
+});

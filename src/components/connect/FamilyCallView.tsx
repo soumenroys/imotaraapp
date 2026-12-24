@@ -84,7 +84,21 @@ export default function FamilyCallView({ id, apiFetch = plainFetch, onBack, onCa
   // Phone permission first (app only): null = not asked yet.
   const [mediaOk, setMediaOk] = useState<boolean | null>(null);
   const callMode = call?.mode;
+  // Audio/video need this page's OWN headers (camera + the calling service,
+  // next.config.ts). Arriving by a move inside the site keeps the previous
+  // page's strict headers, so the call cannot start — reload once, as the
+  // Connect session page does (#281). Found in the 24 Dec 2026 #309 test.
+  const reloadingRef = useRef(false);
   useEffect(() => {
+    if (!callMode || callMode === "chat") return;
+    try {
+      const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+      const loadedAt = nav ? new URL(nav.name).pathname : null;
+      if (loadedAt && loadedAt !== window.location.pathname) { reloadingRef.current = true; window.location.reload(); }
+    } catch { /* no navigation timing: leave the page as it is */ }
+  }, [callMode]);
+  useEffect(() => {
+    if (reloadingRef.current) return;
     if (!active || !mediaReady || callMode === "chat" || !callMode || mediaOk !== null) return;
     let stop = false;
     void mediaReady(callMode).then((ok) => { if (!stop) setMediaOk(ok); });

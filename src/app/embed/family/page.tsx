@@ -8,7 +8,7 @@
 // ?pay=0 (the iPhone app, owner 24 Dec): no "Add money" — the shared balance is
 // added from Android or the website; calls and chat still use it.
 import { Suspense, useCallback, useEffect, useRef } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import FamilyTab, { type FamilyOrder, type PaidOrder } from "@/components/connect/FamilyTab";
 import { tellApp, useAppToken } from "@/lib/connect/useAppToken";
 import { callsEnabled } from "@/lib/connect/callsEnabled";
@@ -19,7 +19,6 @@ export default function EmbeddedFamilyPage() {
 }
 
 function EmbeddedFamily() {
-  const router = useRouter();
   const canAddMoney = useSearchParams().get("pay") !== "0";
   const { hasToken, apiFetch, onAppMessage } = useAppToken();
   const pending = useRef<{ resolve(p: PaidOrder): void; reject(e: Error): void } | null>(null);
@@ -48,7 +47,7 @@ function EmbeddedFamily() {
         apiFetch={apiFetch}
         payInApp={payInApp}
         canAddMoney={canAddMoney}
-        onOpenCall={(id) => router.push(`/embed/family/call/${id}${canAddMoney ? "" : "?pay=0"}`)}
+        onOpenCall={(id) => window.location.assign(`/embed/family/call/${id}${canAddMoney ? "" : "?pay=0"}`)}
         onRegister={() => tellApp({ type: "register" })}
       />
     </main>

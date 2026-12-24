@@ -192,6 +192,23 @@ const nextConfig: NextConfig = {
           { key: "Cache-Control", value: "no-store" },
         ],
       },
+      // #309 family calls (website + in-app) — the same rules. Missing until
+      // the 24 Dec 2026 test: every family audio/video call failed to connect.
+      {
+        source: "/connect/family/call/:id",
+        headers: [
+          { key: "Content-Security-Policy", value: CALL_PAGE_CSP },
+          { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=()" },
+        ],
+      },
+      {
+        source: "/embed/family/call/:id",
+        headers: [
+          { key: "Content-Security-Policy", value: CALL_PAGE_CSP },
+          { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=()" },
+          { key: "Cache-Control", value: "no-store" },
+        ],
+      },
     ];
   },
 

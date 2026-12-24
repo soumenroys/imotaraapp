@@ -4,7 +4,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, Copy, Check, RefreshCw, UserPlus, X, MessageCircle, Phone, Video } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { openSignIn } from "@/lib/auth/signInOptions";
 import { FAMILY_RELATIONS, RELATION_LABEL, formatFamilyCode } from "@/lib/connect/familyRelations";
 
@@ -101,9 +100,10 @@ export default function FamilyTab({ callsOn = false, apiFetch, onOpenCall, payIn
    *  shared, so it is added from Android or the website; calls still use it. */
   canAddMoney?: boolean;
 }) {
-  const router = useRouter();
   const doFetch = apiFetch ?? plainFetch;
-  const openCall = (callId: string) => (onOpenCall ? onOpenCall(callId) : router.push(`/connect/family/call/${callId}`));
+  // A full page load, not router.push: the call page needs its own headers
+  // (camera + the calling service) — a move inside the site keeps these.
+  const openCall = (callId: string) => (onOpenCall ? onOpenCall(callId) : window.location.assign(`/connect/family/call/${callId}`));
   const [data, setData] = useState<FamilyData | null>(null);
   const [openCalls, setOpenCalls] = useState<OpenCall[]>([]);
   const [signedOut, setSignedOut] = useState(false);

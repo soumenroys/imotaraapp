@@ -8,6 +8,7 @@ import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectScope, applyConsultantVisibility } from "@/lib/connect/scope";
 import { callsEnabled } from "@/lib/connect/callsEnabled";
 import { parseCallRate } from "@/lib/connect/callPricing";
+import { applyDoctorRule, doctorColumns, viewerCountryOf } from "@/lib/connect/doctors";
 
 const MAX_PAGE_LIMIT = 50;
 const DEFAULT_LIMIT  = 20;
@@ -36,7 +37,10 @@ export async function GET(req: NextRequest) {
     .select(
       "id, display_name, gender, photo_url, bio, expertise_tags, languages, role_category, session_types, " +
       "rate_per_min, currency_code, rate_per_min_inr, availability_note, availability_windows, " +
-      "is_online, is_busy, rating_avg, rating_count, sessions_completed, preferred_lang",
+      "is_online, is_busy, rating_avg, rating_count, sessions_completed, preferred_lang" +
+      // #310: the doctor columns exist only after connect_v53 — ask for them only while
+      // the doctor switch is on, so the directory never breaks before that SQL runs.
+      doctorColumns(),
       { count: "exact" }
     )
     .eq("status", "approved")
@@ -49,6 +53,10 @@ export async function GET(req: NextRequest) {
   if (tag)             query = query.contains("expertise_tags", [tag]);
   if (lang)            query = query.contains("languages", [lang]);
   if (category)        query = query.eq("role_category", category);
+
+  // #310 doctors: hidden unless the doctor switch is on; then shown ONLY to a
+  // viewer in the country where the doctor is licensed. Unknown country ⇒ none.
+  query = applyDoctorRule(query, viewerCountryOf(req.headers));
 
   // Public marketplace, plus this caller's own organisation's companions.
   // See src/lib/connect/scope.ts — the single visibility rule.

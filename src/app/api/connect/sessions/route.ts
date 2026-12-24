@@ -8,6 +8,7 @@ import { NextRequest, NextResponse, after } from "next/server";
 import { getConsultantFeeRate, lockedRateFromPurchases } from "@/lib/connect/money";
 import { normalizeSessionMode, normalizeCallFeeRate, pricePerMin, creditPerMinute, parseCallRate } from "@/lib/connect/callPricing";
 import { getTodaysCallCharges, lockedCallCharge } from "@/lib/connect/callPricingServer";
+import { applyDoctorRule, viewerCountryOf } from "@/lib/connect/doctors";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
 import { getConnectScope, applyConsultantVisibility } from "@/lib/connect/scope";
@@ -168,6 +169,8 @@ export async function POST(req: NextRequest) {
     .eq("id", consultant_id)
     .eq("status", "approved");
   consultantQuery = applyConsultantVisibility(consultantQuery, scope);
+  // #310: a doctor can be booked only from the doctor's licensed country.
+  consultantQuery = applyDoctorRule(consultantQuery, viewerCountryOf(req.headers));
   const { data: consultant } = await consultantQuery.maybeSingle();
 
   if (!consultant) {

@@ -13,6 +13,7 @@ import { bookableSessionTypes } from "@/lib/connect/callsEnabled";
 import { parseCallRate } from "@/lib/connect/callPricing";
 import { isActiveConsultantStatus } from "@/lib/connect/currentConsultant";
 import { registrationHistoryFor, historyLines } from "@/lib/connect/registrationHistory";
+import { doctorsEnabled, DOCTOR_ROLE, validateDoctorFields, type DoctorFields } from "@/lib/connect/doctors";
 
 const SUPPORTED_CURRENCIES = ["INR", "USD", "EUR", "GBP", "AED", "SGD", "AUD"];
 const VALID_ROLE_CATEGORIES = [
@@ -70,9 +71,22 @@ export async function POST(req: NextRequest) {
   if (!["male", "female"].includes(gender)) {
     return NextResponse.json({ ok: false, error: "gender must be male or female" }, { status: 400 });
   }
-  const normalizedCategory = role_category && VALID_ROLE_CATEGORIES.includes(role_category)
-    ? role_category
-    : "wellness_companion";
+  // #310 doctors: only when the doctor switch is on, never family-only, and with
+  // all licence fields (verbal guidance only — see src/lib/connect/doctors.ts).
+  let doctorFields: DoctorFields | null = null;
+  if (role_category === DOCTOR_ROLE) {
+    if (!doctorsEnabled() || familyOnly) {
+      return NextResponse.json({ ok: false, error: "Doctor sign-up is not open yet" }, { status: 400 });
+    }
+    const v = validateDoctorFields(body as Record<string, unknown>);
+    if (!v.ok) return NextResponse.json({ ok: false, error: v.error }, { status: 400 });
+    doctorFields = v.fields;
+  }
+  const normalizedCategory = doctorFields
+    ? DOCTOR_ROLE
+    : role_category && VALID_ROLE_CATEGORIES.includes(role_category)
+      ? role_category
+      : "wellness_companion";
   if (!bio?.trim() || bio.length > 500) {
     return NextResponse.json({ ok: false, error: "bio is required (max 500 chars)" }, { status: 400 });
   }
@@ -337,6 +351,7 @@ export async function POST(req: NextRequest) {
       preferred_lang:       (typeof preferred_lang === "string" && ["en","hi","bn","mr","ta","te","gu","pa","kn","ml","or","ur","ar","he","ru","zh","ja","es","fr","de","pt","id"].includes(preferred_lang.trim())) ? preferred_lang.trim() : "en",
       status:               "pending",
       ...(familyOnly ? { visibility: "family_only" } : {}),
+      ...(doctorFields ?? {}),
     })
     .select("id, status")
     .single();

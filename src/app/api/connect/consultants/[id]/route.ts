@@ -15,6 +15,7 @@ import { getConnectScope, applyConsultantVisibility } from "@/lib/connect/scope"
 import { callsEnabled } from "@/lib/connect/callsEnabled";
 import { getTodaysCallCharges } from "@/lib/connect/callPricingServer";
 import { pricePerMin } from "@/lib/connect/callPricing";
+import { applyDoctorRule, doctorColumns, viewerCountryOf } from "@/lib/connect/doctors";
 
 export async function GET(
   req: NextRequest,
@@ -29,12 +30,17 @@ export async function GET(
     .select(
       "id, display_name, gender, photo_url, bio, expertise_tags, languages, session_types, " +
       "rate_per_min, currency_code, availability_note, availability_windows, " +
-      "is_online, is_busy, rating_avg, rating_count, sessions_completed"
+      "is_online, is_busy, rating_avg, rating_count, sessions_completed, role_category" +
+      doctorColumns()
     )
     .eq("id", id)
     .eq("status", "approved");
 
   query = applyConsultantVisibility(query, scope);
+
+  // #310: the same doctor rule as the list — a direct link must not show a
+  // doctor to someone outside the doctor's licensed country (same 404).
+  query = applyDoctorRule(query, viewerCountryOf(req.headers));
 
   // maybeSingle(), not single(): a consultant the caller may not see is simply
   // absent, which is the answer we want anyway — and single() would turn that

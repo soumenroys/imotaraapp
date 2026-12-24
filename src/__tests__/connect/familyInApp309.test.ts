@@ -91,3 +91,11 @@ describe("the ring push", () => {
     expect(ring).not.toMatch(/title: ".*(Azure|Expo|Razorpay)/);
   });
 });
+
+describe("the person who was called sees their own side (24 Dec test)", () => {
+  it("'Not now' / missed calls are worded for the one who was called", () => {
+    const v = read("src/components/connect/FamilyCallView.tsx");
+    expect(v).toMatch(/END_TEXT_INCOMING[\s\S]*declined: "You chose not now\./);
+    expect(v).toMatch(/call\.incoming && END_TEXT_INCOMING\[call\.endReason\]/);
+  });
+});

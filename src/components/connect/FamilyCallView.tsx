@@ -29,6 +29,12 @@ const END_TEXT: Record<string, string> = {
   left: "The call ended because nobody was connected.",
   link_not_live: "This family connection is not active now.",
 };
+// The person who was called sees their own side of it (24 Dec test: the one
+// who pressed "Not now" was told "They could not answer now").
+const END_TEXT_INCOMING: Record<string, string> = {
+  declined: "You chose not now. You can call them back from the Family tab.",
+  no_answer: "You missed this call. You can call them back from the Family tab.",
+};
 
 type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
 const plainFetch: Fetcher = (u, i) => fetch(u, i);
@@ -221,7 +227,7 @@ export default function FamilyCallView({ id, apiFetch = plainFetch, onBack, onCa
 
       {active && call.mode !== "chat" && mediaReady && mediaOk === false && (
         <p className="mb-4 rounded-2xl border border-white/10 bg-white/5 p-4 text-center text-sm text-zinc-300">
-          The phone did not allow the {call.mode === "video" ? "microphone and camera" : "microphone"}. You can still chat below.
+          This device did not allow the {call.mode === "video" ? "microphone and camera" : "microphone"}. You can still chat below.
         </p>
       )}
       {active && call.mode !== "chat" && (!mediaReady || mediaOk === true) && (
@@ -267,7 +273,7 @@ export default function FamilyCallView({ id, apiFetch = plainFetch, onBack, onCa
         <div className="imotara-glass-card mt-4 space-y-3 rounded-2xl p-6 text-center">
           <p className="text-sm text-zinc-200">{call.endReason === "balance" && !canAddMoney
             ? "The shared balance ran out. Your family member can add money to it."
-            : (call.endReason && END_TEXT[call.endReason]) || "This conversation has ended."}</p>
+            : (call.endReason && ((call.incoming && END_TEXT_INCOMING[call.endReason]) || END_TEXT[call.endReason])) || "This conversation has ended."}</p>
           {call.billedSeconds > 0 && (
             <p className="text-xs text-zinc-400">
               {Math.ceil(call.billedSeconds / 60)} min · {rupees(call.chargedPaise)} from your shared balance

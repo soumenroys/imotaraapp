@@ -1,6 +1,7 @@
 import Link from "next/link";
 import PageShell from "@/components/imotara/PageShell";
 import { brandTitle } from "@/lib/seo/brandTitle";
+import { doctorsEnabled } from "@/lib/connect/doctors";
 
 export const metadata = {
   alternates: { canonical: "https://www.imotara.com/terms" },
@@ -159,6 +160,24 @@ export default function TermsPage() {
         </p>
       </section>
 
+      {/* 6b) Doctors on Connect — owner OK 24 Dec 2026 (#310). Shown only while
+          the doctor switch is on, so the terms never describe what is not live. */}
+      {doctorsEnabled() && (
+        <section className="mt-6 imotara-glass-soft rounded-2xl p-6 shadow-md backdrop-blur-md">
+          <h2 className="text-xl font-medium text-zinc-50">6b) Doctors on Imotara Connect</h2>
+          <p className="mt-3 text-sm leading-7 text-zinc-300">
+            Imotara Connect may list independent licensed doctors for a{" "}
+            <strong>general health discussion</strong> by chat, audio or video.
+            They do not diagnose, prescribe medicine or issue reports, and a
+            doctor may be licensed in a different country from yours. Each doctor
+            is responsible for the guidance they give. Imotara is not a
+            healthcare provider and does not supervise or guarantee that
+            guidance. Always follow your own doctor for treatment, and in an
+            emergency call your local emergency number.
+          </p>
+        </section>
+      )}
+
       {/* 7) Liability */}
       <section className="mt-6 imotara-glass-soft rounded-2xl p-6 shadow-md backdrop-blur-md">
         <h2 className="text-xl font-medium text-zinc-50">7) Liability</h2>
@@ -209,7 +228,7 @@ export default function TermsPage() {
           continued use means you accept the updated terms.
         </p>
         <p className="mt-2 text-xs text-zinc-400">
-          Effective date: Oct 13, 2026 • Last updated: Oct 13, 2026
+          Effective date: Oct 13, 2026 • Last updated: {doctorsEnabled() ? "Dec 24, 2026" : "Oct 13, 2026"}
         </p>
       </section>
 

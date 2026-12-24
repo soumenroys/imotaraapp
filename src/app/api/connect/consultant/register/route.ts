@@ -4,6 +4,7 @@
 // Body: { display_name, gender, role_category?, photo_url?, bio, expertise_tags, languages,
 //         rate_per_min, currency_code, availability_note?, coc_agreed, family_only? }
 
+import { legalNameEnabled, validateLegalName, normalizeLegalName } from "@/lib/connect/legalName";
 import { NextRequest, NextResponse, after } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
@@ -59,8 +60,16 @@ export async function POST(req: NextRequest) {
     display_name, gender, role_category, contact_email, contact_phone, website_url, social_links,
     photo_url, bio, expertise_tags, languages, session_types,
     rate_per_min, rate_per_min_audio, rate_per_min_video, currency_code, availability_note, availability_windows,
-    verification_docs, payout_info, coc_agreed, digital_signature, preferred_lang,
+    verification_docs, payout_info, coc_agreed, digital_signature, preferred_lang, legal_name,
   } = body;
+
+  // Owner 24 Dec: real name for verification (admin only); display_name is the public name.
+  let legalName: string | null = null;
+  if (legalNameEnabled()) {
+    const err = validateLegalName(legal_name);
+    if (err) return NextResponse.json({ ok: false, error: err }, { status: 400 });
+    legalName = normalizeLegalName(legal_name);
+  }
 
   if (!display_name?.trim()) {
     return NextResponse.json({ ok: false, error: "display_name is required" }, { status: 400 });
@@ -336,6 +345,7 @@ export async function POST(req: NextRequest) {
     .insert({
       user_id:              user.id,
       display_name:         display_name.trim(),
+      ...(legalName ? { legal_name: legalName } : {}),
       gender,
       role_category:        normalizedCategory,
       contact_email:        contact_email?.trim() ?? null,
@@ -386,6 +396,7 @@ export async function POST(req: NextRequest) {
     }]).catch(() => ({} as Record<string, never>));
     await sendRegistrationEmails({
     display_name,
+    legal_name: legalName,
     applicant_email: applicantEmail,
     auth_email: user.email ?? "",
     currency_code,
@@ -415,6 +426,7 @@ function makeTransporter() {
 
 async function sendRegistrationEmails(data: {
   display_name: string;
+  legal_name?: string | null;
   applicant_email: string;
   auth_email: string;
   currency_code: string;
@@ -435,7 +447,8 @@ async function sendRegistrationEmails(data: {
       text: [
         `A ${repeat ? "repeat" : "new"} companion application on Imotara Connect.`,
         ``,
-        `Name:          ${data.display_name}`,
+        `Name shown:    ${data.display_name}`,
+        ...(data.legal_name ? [`Full name (ID): ${data.legal_name}   (admin only — check against the ID document)`] : []),
         `Auth email:    ${data.auth_email}`,
         `Contact email: ${data.applicant_email || "(not provided)"}`,
         data.family_only

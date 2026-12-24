@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { callsEnabled } from "@/lib/connect/callsEnabled";
 import { parseCallRate } from "@/lib/connect/callPricing";
+import { legalNameEnabled, validateLegalName } from "@/lib/connect/legalName";
 import { doctorsEnabled, DOCTOR_ROLE, MEDICAL_SYSTEMS, MEDICAL_SYSTEM_LABEL, DOCTOR_LICENCE_COUNTRIES, DOCTOR_EXPERTISE, REGISTRATION_COUNTRIES, validateDoctorFields, validateProfessionalRegistration, type MedicalSystem } from "@/lib/connect/doctors";
 import { DOCTOR_CODE, DOCTOR_DISCLAIMER, DOCTOR_AGREE_CODE, DOCTOR_AGREE_DISCLAIMER, DOCTOR_AGREE_GUIDANCE_ONLY } from "@/lib/connect/doctorTerms";
 
@@ -212,6 +213,11 @@ export default function RegisterConsultantPage() {
 
   // Step 1 — Basic info
   const [displayName, setDisplayName]   = useState("");
+  // Owner 24 Dec: real name (admin only) + the name people see, which starts as
+  // the real name until the person types their own (a nickname).
+  const askLegalName = legalNameEnabled();
+  const [legalName, setLegalName] = useState("");
+  const [displayNameEdited, setDisplayNameEdited] = useState(false);
   const [gender, setGender]             = useState<"male"|"female"|"">("");
   const [roleCategory, setRoleCategory] = useState("wellness_companion");
   // #310 doctors (only when the doctor switch is on)
@@ -398,8 +404,9 @@ export default function RegisterConsultantPage() {
   // ── Validation ─────────────────────────────────────────────────────────────
   function validateStep(s: number): string {
     if (s === 1) {
-      if (!displayName.trim()) return "Display name is required.";
-      if (!/^[A-Za-zÀ-ɏ\s'\-\.]{2,60}$/.test(displayName.trim()))
+      if (askLegalName) { const e = validateLegalName(legalName); if (e) return e; }
+      if (!displayName.trim()) return askLegalName ? "Enter the name people will see." : "Display name is required.";
+      if (!(askLegalName ? /^[\p{L}\p{M}\s'’\-\.]{2,60}$/u : /^[A-Za-zÀ-ɏ\s'\-\.]{2,60}$/).test(displayName.trim()))
         return "Display name may only contain letters, spaces, hyphens, and apostrophes (2–60 characters).";
       if (!gender) return "Please select your gender.";
       if (!contactEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail))
@@ -508,6 +515,7 @@ export default function RegisterConsultantPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           display_name:        displayName.trim(),
+          ...(askLegalName ? { legal_name: legalName.trim() } : {}),
           gender,
           role_category:       roleCategory,
           contact_email:       contactEmail.trim(),
@@ -705,11 +713,28 @@ export default function RegisterConsultantPage() {
               </div>
             </div>
 
-            {/* Display name */}
+            {/* Real name (admin only) — owner 24 Dec */}
+            {askLegalName && (
+              <div>
+                <label htmlFor="reg-legal-name" className="mb-1.5 block text-xs font-medium uppercase tracking-widest text-zinc-500">Full name (as on your ID) *</label>
+                <input id="reg-legal-name" value={legalName} maxLength={100} autoComplete="name"
+                  onChange={e => { const v = e.target.value; setLegalName(v); if (!displayNameEdited) setDisplayName(v); }}
+                  placeholder="Your full name, as on the ID you upload"
+                  className="w-full rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 outline-none focus:border-violet-500" />
+                <p className="mt-1 text-[11px] text-zinc-500">🔒 Only the Imotara team sees this, to check your ID. People using Imotara never see it.</p>
+              </div>
+            )}
+
+            {/* Display name — the name people see */}
             <div>
-              <label htmlFor="reg-display-name" className="mb-1.5 block text-xs font-medium uppercase tracking-widest text-zinc-500">Display Name *</label>
-              <input id="reg-display-name" value={displayName} onChange={e => setDisplayName(e.target.value)} placeholder="Your name or alias"
+              <label htmlFor="reg-display-name" className="mb-1.5 block text-xs font-medium uppercase tracking-widest text-zinc-500">{askLegalName ? "Name people see *" : "Display Name *"}</label>
+              <input id="reg-display-name" value={displayName} maxLength={60}
+                onChange={e => { setDisplayName(e.target.value); setDisplayNameEdited(true); }}
+                placeholder={askLegalName ? "Your name, or a nickname" : "Your name or alias"}
                 className="w-full rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 outline-none focus:border-violet-500" />
+              {askLegalName && (
+                <p className="mt-1 text-[11px] text-zinc-500">Filled in from your full name. To stay private, delete it and type a nickname. This is the only name people see.</p>
+              )}
             </div>
 
             {/* Gender */}
@@ -1509,6 +1534,9 @@ export default function RegisterConsultantPage() {
                 )}
                 <div>
                   <p className="font-medium text-zinc-100">{displayName}</p>
+                  {askLegalName && legalName.trim() && legalName.trim() !== displayName.trim() && (
+                    <p className="text-xs text-zinc-500">Full name (Imotara team only): {legalName.trim()}</p>
+                  )}
                   <p className="text-xs text-zinc-500 capitalize">{gender}</p>
                   <p className="text-xs text-violet-400">{isDoctor ? "Doctor" : (ROLE_CATEGORIES.find(r => r.key === roleCategory)?.label ?? roleCategory)}</p>
                 </div>

@@ -3247,7 +3247,7 @@ type ConnectTab = "pending" | "all" | "family" | "payouts" | "sessions";
 const CONNECT_TABS = ["pending", "all", "family", "payouts", "sessions"] as const;
 
 interface ConnectConsultant {
-  id: string; display_name: string; gender: string | null; status: string;
+  id: string; display_name: string; legal_name?: string | null; gender: string | null; status: string;
   photo_url: string | null;
   rate_per_min: number; currency_code: string; is_online: boolean;
   rating_avg: number; sessions_completed: number; bio: string | null;
@@ -3678,6 +3678,9 @@ function ConnectSection({ token }: { token: string }) {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="font-medium text-zinc-100">{c.display_name}</p>
+                    {c.legal_name && c.legal_name !== c.display_name && (
+                      <span className="text-xs text-zinc-400" title="Full name as on the ID — admin only, never shown to users">(ID: {c.legal_name})</span>
+                    )}
                     <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${STATUS_COLORS[c.status] ?? "bg-zinc-700/40 text-zinc-400"}`}>
                       {c.status}
                     </span>

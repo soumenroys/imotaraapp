@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { callsEnabled } from "@/lib/connect/callsEnabled";
 import { parseCallRate } from "@/lib/connect/callPricing";
+import { doctorsEnabled, DOCTOR_ROLE, MEDICAL_SYSTEMS, MEDICAL_SYSTEM_LABEL, DOCTOR_LICENCE_COUNTRIES, validateDoctorFields, type MedicalSystem } from "@/lib/connect/doctors";
+import { DOCTOR_CODE, DOCTOR_DISCLAIMER, DOCTOR_AGREE_CODE, DOCTOR_AGREE_DISCLAIMER, DOCTOR_AGREE_GUIDANCE_ONLY } from "@/lib/connect/doctorTerms";
 
 const callsOn = callsEnabled();
 
@@ -157,6 +159,20 @@ const DOC_FIELDS = [
   { key: "eligibility",   label: "Eligibility Proof *",   hint: "Psychology/counselling degree, wellness coaching cert, mental health first-aid cert, or any relevant qualification. Peer support: upload a signed declaration." },
 ] as const;
 
+// #310 doctors: the eligibility document is their medical registration / licence.
+const DOCTOR_ELIGIBILITY = {
+  label: "Medical Registration / Licence *",
+  hint: "Your registration certificate or licence from the council or board named above. The number on it must match the number you entered.",
+};
+function docFieldsFor(isDoctor: boolean) {
+  return DOC_FIELDS.map((d) => (isDoctor && d.key === "eligibility" ? { ...d, ...DOCTOR_ELIGIBILITY } : d));
+}
+
+// #310: country names for the doctor licence picker.
+function countryName(code: string): string {
+  try { return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code; } catch { return code; }
+}
+
 // #309 — the family relations (shared with the server).
 const FAMILY_RELATION_OPTIONS: ReadonlyArray<readonly [string, string]> =
   FAMILY_RELATIONS.map((r) => [r, RELATION_LABEL[r]] as const);
@@ -198,8 +214,14 @@ export default function RegisterConsultantPage() {
   const [displayName, setDisplayName]   = useState("");
   const [gender, setGender]             = useState<"male"|"female"|"">("");
   const [roleCategory, setRoleCategory] = useState("wellness_companion");
+  // #310 doctors (only when the doctor switch is on)
+  const [medicalSystem, setMedicalSystem]           = useState<MedicalSystem | "">("");
+  const [licenceNumber, setLicenceNumber]           = useState("");
+  const [licensingAuthority, setLicensingAuthority] = useState("");
+  const [licenceCountry, setLicenceCountry]         = useState("");
   // #309 family (owner 24 Dec): "Only my family can see me" + optional family member to add now.
   const [familyOnly, setFamilyOnly]         = useState(false);
+  const isDoctor = doctorsEnabled() && !familyOnly && roleCategory === DOCTOR_ROLE;
   const [famRelation, setFamRelation]       = useState<string>("son");
   const [famCodeOrEmail, setFamCodeOrEmail] = useState("");
   const [famNote, setFamNote]               = useState("");
@@ -381,6 +403,14 @@ export default function RegisterConsultantPage() {
         return "Enter a valid phone number (7–15 digits).";
       if (!familyOnly && expertiseTags.length === 0) return "Select at least one expertise area.";
       if (languages.length === 0) return "Select at least one language.";
+      if (isDoctor) {
+        const v = validateDoctorFields({
+          medical_system: medicalSystem, licence_number: licenceNumber,
+          licensing_authority: licensingAuthority, licence_country: licenceCountry,
+          doctor_terms_agreed: true, // agreed on step 4
+        });
+        if (!v.ok) return v.error;
+      }
       if (!familyOnly && sessionTypes.length === 0) return "Select at least one session type (Chat, Audio, or Video).";
       if (famCodeOrEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(famCodeOrEmail.trim()) &&
           !/^[A-HJ-NP-Z2-9]{8}$/.test(famCodeOrEmail.trim().toUpperCase().replace(/[\s-]/g, "")))
@@ -404,7 +434,7 @@ export default function RegisterConsultantPage() {
     if (s === 3) {
       const required = ["selfie","photo_id","address_proof","age_proof","eligibility"] as const;
       for (const k of required) {
-        if (!docs[k]) return `Please upload your ${DOC_FIELDS.find(d => d.key === k)?.label.replace(" *","") ?? k}.`;
+        if (!docs[k]) return `Please upload your ${docFieldsFor(isDoctor).find(d => d.key === k)?.label.replace(" *","") ?? k}.`;
       }
       if (familyOnly) return "";
       if (payoutMethod === "upi" && !upiId.trim())
@@ -424,7 +454,9 @@ export default function RegisterConsultantPage() {
         : "You must confirm you are 18 years or older.";
       if (!agreeCoc)       return "You must agree to the Code of Conduct.";
       if (!agreeDisclaimer)return "You must accept the platform disclaimer.";
-      if (!agreePeer)      return "You must acknowledge the peer-support nature of this platform.";
+      if (!agreePeer)      return isDoctor
+        ? "Please confirm you will give general health guidance only (no prescriptions)."
+        : "You must acknowledge the peer-support nature of this platform.";
       if (!familyOnly && !agreeTax) return "You must accept responsibility for tax obligations.";
     }
     if (s === 5) {
@@ -485,6 +517,13 @@ export default function RegisterConsultantPage() {
           coc_agreed:          true,
           digital_signature:   digitalSignature.trim(),
           ...(familyOnly ? { family_only: true } : {}),
+          ...(isDoctor ? {
+            medical_system:      medicalSystem,
+            licence_number:      licenceNumber.trim(),
+            licensing_authority: licensingAuthority.trim(),
+            licence_country:     licenceCountry,
+            doctor_terms_agreed: agreePeer,
+          } : {}),
         }),
         credentials: "include",
       });
@@ -540,7 +579,7 @@ export default function RegisterConsultantPage() {
     <main className="mx-auto max-w-lg px-4 py-8 sm:px-6">
       <div className="mb-6">
         <p className="text-xs font-semibold uppercase tracking-widest text-zinc-400">Apply</p>
-        <h1 className="mt-1 text-2xl font-semibold text-zinc-50">Become a Wellness Companion</h1>
+        <h1 className="mt-1 text-2xl font-semibold text-zinc-50">{isDoctor ? "Join as a Doctor" : "Become a Wellness Companion"}</h1>
         {authChecked && isLoggedIn ? (
           <>
             <p className="mt-1 text-xs text-zinc-500">Step {step} of {TOTAL_STEPS}</p>
@@ -697,8 +736,65 @@ export default function RegisterConsultantPage() {
                     </button>
                   );
                 })}
+                {doctorsEnabled() && (
+                  <button
+                    type="button"
+                    onClick={() => setRoleCategory(DOCTOR_ROLE)}
+                    className={`relative flex flex-col items-start gap-0.5 rounded-xl border p-3 text-start transition cursor-pointer
+                      ${roleCategory === DOCTOR_ROLE ? "border-violet-500 bg-violet-500/15" : "border-white/10 hover:border-white/20"}`}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-base">🩺</span>
+                      <span className={`text-sm font-medium ${roleCategory === DOCTOR_ROLE ? "text-violet-300" : "text-zinc-300"}`}>Doctor</span>
+                    </div>
+                    <p className="text-[10px] text-zinc-500 leading-tight">Licensed doctor of any medical system: general health guidance, no prescriptions</p>
+                  </button>
+                )}
               </div>
             </div>)}
+
+            {/* #310 Doctor details */}
+            {isDoctor && (
+              <div className="space-y-3 rounded-xl border border-violet-500/30 bg-violet-500/5 p-4">
+                <p className="text-sm font-semibold text-violet-200">Your medical licence</p>
+                <p className="text-[11px] leading-relaxed text-zinc-400">
+                  On Imotara you give general health guidance by chat, audio or video: no diagnosis and no prescriptions.
+                  People may reach you from many countries. Doctors licensed in the US or Canada can&apos;t join yet.
+                </p>
+                <div>
+                  <label htmlFor="reg-med-system" className="mb-1.5 block text-xs font-medium uppercase tracking-widest text-zinc-500">Medical system *</label>
+                  <select id="reg-med-system" value={medicalSystem} onChange={e => setMedicalSystem(e.target.value as MedicalSystem)}
+                    className="w-full rounded-xl border border-white/15 bg-zinc-900 px-4 py-2.5 text-sm text-zinc-100 outline-none focus:border-violet-500">
+                    <option value="">Choose…</option>
+                    {MEDICAL_SYSTEMS.map(m => <option key={m} value={m}>{MEDICAL_SYSTEM_LABEL[m]}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="reg-licence-country" className="mb-1.5 block text-xs font-medium uppercase tracking-widest text-zinc-500">Country of your licence *</label>
+                  <select id="reg-licence-country" value={licenceCountry} onChange={e => setLicenceCountry(e.target.value)}
+                    className="w-full rounded-xl border border-white/15 bg-zinc-900 px-4 py-2.5 text-sm text-zinc-100 outline-none focus:border-violet-500">
+                    <option value="">Choose…</option>
+                    {[...DOCTOR_LICENCE_COUNTRIES].sort((a, b) => countryName(a).localeCompare(countryName(b))).map(c => (
+                      <option key={c} value={c}>{countryName(c)}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="reg-licensing-authority" className="mb-1.5 block text-xs font-medium uppercase tracking-widest text-zinc-500">Council or board that registered you *</label>
+                  <input id="reg-licensing-authority" type="text" value={licensingAuthority} maxLength={160}
+                    onChange={e => setLicensingAuthority(e.target.value)}
+                    placeholder="e.g. National Medical Commission, a State Medical Council, NCH, NCISM, GMC"
+                    className="w-full rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 outline-none focus:border-violet-500" />
+                </div>
+                <div>
+                  <label htmlFor="reg-licence-number" className="mb-1.5 block text-xs font-medium uppercase tracking-widest text-zinc-500">Registration / licence number *</label>
+                  <input id="reg-licence-number" type="text" value={licenceNumber} maxLength={60}
+                    onChange={e => setLicenceNumber(e.target.value)}
+                    placeholder="As printed on your certificate (shown to users so they can check it)"
+                    className="w-full rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 outline-none focus:border-violet-500" />
+                </div>
+              </div>
+            )}
 
             {/* Contact email */}
             <div>
@@ -1064,7 +1160,7 @@ export default function RegisterConsultantPage() {
             </div>
 
             {/* Document upload fields */}
-            {DOC_FIELDS.map(({ key, label, hint }) => (
+            {docFieldsFor(isDoctor).map(({ key, label, hint }) => (
               <div key={key}>
                 <label className="mb-1.5 block text-xs font-medium uppercase tracking-widest text-zinc-500">{label}</label>
                 <p className="mb-2 text-[11px] text-zinc-600 leading-relaxed">{hint}</p>
@@ -1239,6 +1335,12 @@ export default function RegisterConsultantPage() {
 
             {/* Code of Conduct */}
             <div className="rounded-xl border border-white/10 bg-white/3 p-4 text-xs text-zinc-300 leading-relaxed space-y-3 max-h-72 overflow-y-auto">
+              {isDoctor ? (<>
+              <p className="font-semibold text-zinc-100 text-sm">Code of Conduct for Doctors</p>
+              {DOCTOR_CODE.map((c, i) => (
+                <p key={c.title}><strong className="text-zinc-200">{i + 1}. {c.title}.</strong> {c.text}</p>
+              ))}
+              </>) : (<>
               <p className="font-semibold text-zinc-100 text-sm">Code of Conduct for Wellness Companions</p>
 
               <p><strong className="text-zinc-200">1. Peer Support Only.</strong> I am a peer wellness companion offering emotional support based on lived experience. I am NOT a licensed therapist, psychologist, psychiatrist, counsellor, or any regulated mental health professional unless I have declared and verified such credentials with Imotara. I will not represent or imply myself as a professional.</p>
@@ -1262,14 +1364,18 @@ export default function RegisterConsultantPage() {
               <p><strong className="text-zinc-200">10. Platform Authority.</strong> Imotara reserves the right to suspend, restrict, or permanently terminate my account at any time, for any violation of these terms, at its sole discretion, with or without prior notice, without liability to me.</p>
 
               <p><strong className="text-zinc-200">11. Governing Law & Dispute Resolution.</strong> These terms are governed exclusively by the laws of India. Any dispute arising from this agreement shall first be attempted through good-faith mediation. If unresolved within 30 days, it shall be submitted to binding arbitration under the Arbitration and Conciliation Act, 1996 (India), seated in Kolkata, West Bengal, India. The language of arbitration shall be English.</p>
+              </>)}
             </div>
 
             {/* Platform Disclaimer */}
             <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-4 text-xs text-zinc-300 leading-relaxed space-y-3 max-h-56 overflow-y-auto">
               <div className="flex items-center gap-2">
                 <AlertTriangle size={14} className="shrink-0 text-amber-400" />
-                <p className="font-semibold text-amber-200 text-sm">Platform Disclaimer & Limitation of Liability</p>
+                <p className="font-semibold text-amber-200 text-sm">{isDoctor ? "Doctor Platform Disclaimer" : "Platform Disclaimer & Limitation of Liability"}</p>
               </div>
+              {isDoctor ? DOCTOR_DISCLAIMER.map(d => (
+                <p key={d.title}><strong className="text-zinc-200">{d.title}.</strong> {d.text}</p>
+              )) : (<>
 
               <p><strong className="text-zinc-200">Non-Medical Service.</strong> Imotara Connect is a technology platform facilitating peer-to-peer emotional wellness conversations. It is NOT a healthcare provider, medical service, mental health clinic, hospital, psychological service, or regulated therapeutic service. It is NOT regulated as a healthcare entity in any jurisdiction. Sessions on Imotara Connect do not constitute professional therapy, counselling, psychotherapy, clinical treatment, or any regulated health service.</p>
 
@@ -1284,6 +1390,7 @@ export default function RegisterConsultantPage() {
               <p><strong className="text-zinc-200">Emergency Situations.</strong> Neither Imotara nor its companions are equipped to handle psychiatric or medical emergencies. In any crisis situation, users and companions must contact local emergency services immediately.</p>
 
               <p><strong className="text-zinc-200">Governing Law.</strong> This disclaimer and the platform&apos;s terms of service are governed by the laws of India, including the Information Technology Act 2000 (as amended), the Indian Contract Act 1872, and applicable consumer protection legislation.</p>
+              </>)}
             </div>
 
             {/* Consent checkboxes */}
@@ -1294,9 +1401,9 @@ export default function RegisterConsultantPage() {
                 { state: agreeAdult,     set: setAgreeAdult,      text: familyOnly
                     ? "I confirm that I am 18 years of age or older — or that I am 13 to 17 years old and my parent or guardian has agreed that I use Imotara Connect with my family."
                     : "I confirm that I am 18 years of age or older. I understand that minors are not permitted to register as companions." },
-                { state: agreeCoc,       set: setAgreeCoc,        text: "I have read, understood, and agree to abide by the Imotara Wellness Companion Code of Conduct in its entirety." },
-                { state: agreeDisclaimer,set: setAgreeDisclaimer, text: "I have read and accept the Platform Disclaimer and Limitation of Liability, and agree that Imotara bears no responsibility for outcomes of sessions I conduct." },
-                { state: agreePeer,      set: setAgreePeer,       text: "I understand and acknowledge that Imotara Connect is a peer support platform only — not a medical, clinical, or therapeutic service — and I will clearly communicate this to users during sessions." },
+                { state: agreeCoc,       set: setAgreeCoc,        text: isDoctor ? DOCTOR_AGREE_CODE : "I have read, understood, and agree to abide by the Imotara Wellness Companion Code of Conduct in its entirety." },
+                { state: agreeDisclaimer,set: setAgreeDisclaimer, text: isDoctor ? DOCTOR_AGREE_DISCLAIMER : "I have read and accept the Platform Disclaimer and Limitation of Liability, and agree that Imotara bears no responsibility for outcomes of sessions I conduct." },
+                { state: agreePeer,      set: setAgreePeer,       text: isDoctor ? DOCTOR_AGREE_GUIDANCE_ONLY : "I understand and acknowledge that Imotara Connect is a peer support platform only — not a medical, clinical, or therapeutic service — and I will clearly communicate this to users during sessions." },
                 ...(familyOnly ? [] : [
                 { state: agreeTax,       set: setAgreeTax,        text: "I accept full responsibility for declaring and paying all applicable taxes on earnings received through Imotara in my jurisdiction, and indemnify Imotara against any tax-related claims." },
                 ]),
@@ -1333,9 +1440,13 @@ export default function RegisterConsultantPage() {
                 <div>
                   <p className="font-medium text-zinc-100">{displayName}</p>
                   <p className="text-xs text-zinc-500 capitalize">{gender}</p>
-                  <p className="text-xs text-violet-400">{ROLE_CATEGORIES.find(r => r.key === roleCategory)?.label ?? roleCategory}</p>
+                  <p className="text-xs text-violet-400">{isDoctor ? "Doctor" : (ROLE_CATEGORIES.find(r => r.key === roleCategory)?.label ?? roleCategory)}</p>
                 </div>
               </div>
+              {isDoctor && medicalSystem && (<>
+                <ReviewRow label="Medical system" value={MEDICAL_SYSTEM_LABEL[medicalSystem]} />
+                <ReviewRow label="Licence" value={`${licenceNumber.trim()} · ${licensingAuthority.trim()} · ${countryName(licenceCountry)}`} />
+              </>)}
               <ReviewRow label="Contact Email" value={contactEmail} />
               <ReviewRow label="Contact Phone" value={`${countryCode} ${contactPhone}`} />
               {websiteUrl && <ReviewRow label="Website" value={websiteUrl} />}
@@ -1376,7 +1487,7 @@ export default function RegisterConsultantPage() {
             {/* ── Documents & Payout ── */}
             <div className="rounded-xl border border-white/10 bg-white/3 p-4 space-y-3">
               <p className="text-[11px] font-semibold uppercase tracking-widest text-zinc-500">Documents & Payout</p>
-              {DOC_FIELDS.map(f => {
+              {docFieldsFor(isDoctor).map(f => {
                 const doc = docs[f.key];
                 return (
                   <ReviewRow key={f.key}
@@ -1401,7 +1512,7 @@ export default function RegisterConsultantPage() {
                 { ok: agreeAdult,      label: "18+ age confirmation" },
                 { ok: agreeCoc,        label: "Code of Conduct agreed" },
                 { ok: agreeDisclaimer, label: "Platform Disclaimer accepted" },
-                { ok: agreePeer,       label: "Peer-support nature acknowledged" },
+                { ok: agreePeer,       label: isDoctor ? "General guidance only, no prescriptions" : "Peer-support nature acknowledged" },
                 { ok: agreeTax,        label: "Tax responsibility accepted" },
               ].map((item, i) => (
                 <div key={i} className="flex items-center gap-2">

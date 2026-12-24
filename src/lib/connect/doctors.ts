@@ -3,7 +3,7 @@
 // and the server alike. Owner decisions (24 Dec 2026):
 //   • VERBAL ONLY: chat / audio / video guidance. No prescriptions, no reports.
 //   • Any medical system (allopathic, homeopathic, Ayurvedic, …).
-//   • Cross-border allowed (owner 24 Dec 23:12): any user may talk to a doctor
+//   • Cross-border allowed (owner 24 Dec 23:08): any user may talk to a doctor
 //     from any country, as GENERAL HEALTH DISCUSSION — no diagnosis, no
 //     prescription, follow your local doctor. The doctor's licence country is
 //     always shown and the user agrees to these limits once.
@@ -140,3 +140,18 @@ export function applyDoctorRule<Q extends { neq(column: string, value: string): 
 export function doctorColumns(): string {
   return doctorsEnabled() ? ", medical_system, licence_number, licensing_authority, licence_country" : "";
 }
+
+/**
+ * Countries a doctor may pick as their licence country (ISO codes; names come
+ * from Intl.DisplayNames in the browser). US + Canada deliberately absent.
+ */
+export const DOCTOR_LICENCE_COUNTRIES: readonly string[] = [
+  "IN", "BD", "NP", "LK", "PK", "BT", "MV", "AF",
+  "AE", "SA", "QA", "KW", "BH", "OM", "JO", "LB", "IL", "TR", "EG", "MA",
+  "GB", "IE", "DE", "FR", "NL", "BE", "LU", "CH", "AT", "IT", "ES", "PT", "SE", "NO", "DK", "FI", "IS",
+  "PL", "CZ", "SK", "HU", "RO", "BG", "GR", "HR", "SI", "EE", "LV", "LT", "UA", "RU",
+  "SG", "MY", "ID", "TH", "VN", "PH", "MM", "KH", "JP", "KR", "CN", "HK", "TW",
+  "AU", "NZ", "FJ",
+  "ZA", "KE", "NG", "GH", "ET", "TZ", "UG", "RW", "MU",
+  "MX", "BR", "AR", "CL", "CO", "PE", "UY", "TT", "JM",
+];

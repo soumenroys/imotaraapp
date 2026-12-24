@@ -1,5 +1,5 @@
 // #310 "Talk to a doctor" (owner 24 Dec 2026): verbal only, any medical system,
-// cross-border allowed as general discussion (owner 23:12), US + Canada left out
+// cross-border allowed as general discussion (owner 23:08), US + Canada left out
 // on both sides, and nothing at all while the switch is off.
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { readFileSync } from "node:fs";

@@ -8,7 +8,18 @@ import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectScope, applyConsultantVisibility } from "@/lib/connect/scope";
 import { callsEnabled } from "@/lib/connect/callsEnabled";
 import { parseCallRate } from "@/lib/connect/callPricing";
-import { applyDoctorRule, doctorColumns, viewerCountryOf, isCrossBorder, DOCTOR_ROLE } from "@/lib/connect/doctors";
+import { applyDoctorRule, doctorColumns, viewerCountryOf, isCrossBorder, DOCTOR_ROLE, doctorsEnabled, viewerMaySeeDoctors } from "@/lib/connect/doctors";
+import { legalNameEnabled } from "@/lib/connect/legalName";
+
+// The app reads these to show the doctor sign-up option, the Doctors section and
+// the real-name field (it cannot read the website's switches itself).
+function appFlags(viewerCountry: string) {
+  return {
+    doctors_enabled: doctorsEnabled(),
+    doctors_visible: doctorsEnabled() && viewerMaySeeDoctors(viewerCountry),
+    real_name_enabled: legalNameEnabled(),
+  };
+}
 
 const MAX_PAGE_LIMIT = 50;
 const DEFAULT_LIMIT  = 20;
@@ -158,8 +169,8 @@ export async function GET(req: NextRequest) {
       balance_minutes: Math.max(0, Math.floor((creditedMap[c.id] ?? 0) - (usedMap[c.id] ?? 0))),
     }));
 
-    return NextResponse.json({ ok: true, consultants: enriched, page, limit, total, totalPages, calls_enabled: callsEnabled() });
+    return NextResponse.json({ ok: true, consultants: enriched, page, limit, total, totalPages, calls_enabled: callsEnabled(), ...appFlags(viewerCountryOf(req.headers)) });
   }
 
-  return NextResponse.json({ ok: true, consultants, page, limit, total, totalPages, calls_enabled: callsEnabled() });
+  return NextResponse.json({ ok: true, consultants, page, limit, total, totalPages, calls_enabled: callsEnabled(), ...appFlags(viewerCountryOf(req.headers)) });
 }

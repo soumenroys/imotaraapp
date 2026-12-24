@@ -103,3 +103,39 @@ describe("money left when a link is removed (owner 24 Dec: refund on request)", 
     expect(read("src/app/refunds/page.tsx")).toContain("your balance is refundable on request");
   });
 });
+
+describe("calling outside the relative's family time (owner 24 Dec: allow, with a gentle note)", () => {
+  const evenings = [{ days: ["monday","tuesday","wednesday","thursday","friday"], start: "18:00", end: "21:00", timezone: "Asia/Kolkata" }];
+  // 24 Dec 2026 is a Thursday
+  it("inside the window ⇒ no note", async () => {
+    const { outsideFamilyTime } = await import("@/components/connect/FamilyTab");
+    expect(outsideFamilyTime(evenings, new Date("2026-12-24T13:30:00Z"))).toBe(false); // 19:00 IST Thu
+  });
+  it("outside the window or on another day ⇒ note", async () => {
+    const { outsideFamilyTime } = await import("@/components/connect/FamilyTab");
+    expect(outsideFamilyTime(evenings, new Date("2026-12-24T06:30:00Z"))).toBe(true);  // 12:00 IST Thu
+    expect(outsideFamilyTime(evenings, new Date("2026-12-26T13:30:00Z"))).toBe(true);  // 19:00 IST Sat
+  });
+  it("read in the relative's own time zone", async () => {
+    const { outsideFamilyTime } = await import("@/components/connect/FamilyTab");
+    const london = [{ days: ["thursday"], start: "18:00", end: "21:00", timezone: "Europe/London" }];
+    expect(outsideFamilyTime(london, new Date("2026-12-24T19:00:00Z"))).toBe(false);
+    expect(outsideFamilyTime(london, new Date("2026-12-24T13:30:00Z"))).toBe(true);
+  });
+  it("overnight windows and 'any time'", async () => {
+    const { outsideFamilyTime } = await import("@/components/connect/FamilyTab");
+    const late = [{ days: ["thursday"], start: "22:00", end: "02:00", timezone: "Asia/Kolkata" }];
+    expect(outsideFamilyTime(late, new Date("2026-12-24T17:30:00Z"))).toBe(false); // 23:00 Thu
+    expect(outsideFamilyTime(late, new Date("2026-12-24T19:30:00Z"))).toBe(false); // 01:00 Fri
+    expect(outsideFamilyTime(late, new Date("2026-12-24T22:30:00Z"))).toBe(true);  // 04:00 Fri
+    expect(outsideFamilyTime(null)).toBe(false);
+    expect(outsideFamilyTime([])).toBe(false);
+  });
+  it("only the elder calling gets the note; it never blocks", async () => {
+    const { outsideNote } = await import("@/components/connect/FamilyTab");
+    expect(outsideNote("Rahul", "Mon–Fri 18:00–21:00")).toBe("This is outside Rahul's usual time for you (Mon–Fri 18:00–21:00). They may not answer. Nothing is charged unless they answer.");
+    const src = read("src/components/connect/FamilyTab.tsx");
+    expect(src).toContain('if (l.myRole === "elder" && outsideFamilyTime(l.familySchedule))');
+    expect(src).toContain(">Call anyway</button>");
+  });
+});

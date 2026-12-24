@@ -8,7 +8,10 @@ import { openSignIn } from "@/lib/auth/signInOptions";
 import { FAMILY_RELATIONS, RELATION_LABEL, formatFamilyCode } from "@/lib/connect/familyRelations";
 import { BUSINESS } from "@/lib/imotara/businessIdentity";
 
-type Win = { days: string[]; start: string; end: string; timezone?: string };
+type Win = { days: string[]; start: string; end: string; timezone?: string; months?: string[] };
+export function outsideNote(name: string, when: string): string {
+  return `This is outside ${name}'s usual time for you (${when}). They may not answer. Nothing is charged unless they answer.`;
+}
 /** Owner 24 Dec: money left when a link is removed is refunded on request (as the Refunds page says). */
 export function removeBalanceNote(amount: string): string {
   return `Your shared balance of ${amount} stays with Imotara after you remove them. Either of you can ask for a refund at ${BUSINESS.email}.`;
@@ -42,6 +45,30 @@ const DAY_SHORT: Record<string, string> = {
 
 const rupees = (paise: number) => `₹${(paise / 100).toFixed(2).replace(/\.00$/, "")}`;
 
+/**
+ * Owner 24 Dec: true when `now` is outside every window of the relative's family time
+ * (each window read in its own time zone). No schedule ⇒ never outside.
+ * The call still goes through — the caller only sees a gentle note first.
+ */
+export function outsideFamilyTime(w: Win[] | null, now: Date = new Date()): boolean {
+  if (!w || w.length === 0) return false;
+  return !w.some((x) => {
+    let parts: Intl.DateTimeFormatPart[];
+    try {
+      parts = new Intl.DateTimeFormat("en-US", { timeZone: x.timezone || undefined, weekday: "long", month: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(now);
+    } catch { return true; } // unknown time zone: never block or nag
+    const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+    const day = get("weekday").toLowerCase();
+    const month = get("month").toLowerCase();
+    const hm = `${get("hour").padStart(2, "0")}:${get("minute").padStart(2, "0")}`;
+    if (x.months && x.months.length && !x.months.map((m) => m.toLowerCase()).includes(month)) return false;
+    const days = x.days.map((d) => d.toLowerCase());
+    if (x.start <= x.end) return days.includes(day) && hm >= x.start && hm < x.end;
+    // overnight (e.g. 22:00–02:00): after start on a listed day, or before end on the day after one
+    const prev = DAYS[(DAYS.indexOf(day as (typeof DAYS)[number]) + 6) % 7];
+    return (days.includes(day) && hm >= x.start) || (days.includes(prev) && hm < x.end);
+  });
+}
 export function scheduleLabel(w: Win[] | null): string {
   if (!w || w.length === 0) return "Any time";
   return w.map((x) => `${x.days.map((d) => DAY_SHORT[d.toLowerCase()] ?? d).join(", ")} ${x.start}–${x.end}`).join(" · ");
@@ -161,7 +188,15 @@ export default function FamilyTab({ callsOn = false, apiFetch, onOpenCall, payIn
     return () => clearInterval(t);
   }, [signedOut, doFetch]);
 
+  // Owner 24 Dec: outside the relative's family time ⇒ a gentle note first, never a block.
+  const [askOutside, setAskOutside] = useState<{ linkId: string; mode: "chat" | "audio" | "video" } | null>(null);
+  function tryTalk(l: FamilyLink, mode: "chat" | "audio" | "video") {
+    if (l.myRole === "elder" && outsideFamilyTime(l.familySchedule)) { setAskOutside({ linkId: l.id, mode }); return; }
+    void talk(l, mode);
+  }
+
   async function talk(l: FamilyLink, mode: "chat" | "audio" | "video") {
+    setAskOutside(null);
     setBusy(`talk-${l.id}`); setError(""); setInfo("");
     const d = await doFetch("/api/connect/family/calls", {
       method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
@@ -347,20 +382,30 @@ export default function FamilyTab({ callsOn = false, apiFetch, onOpenCall, payIn
               )}
               {l.state === "live" && (
                 <div className="flex flex-wrap gap-2">
-                  <button disabled={busy !== null} onClick={() => talk(l, "chat")}
+                  <button disabled={busy !== null} onClick={() => tryTalk(l, "chat")}
                     className="flex items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50">
                     <MessageCircle size={13} /> Chat
                   </button>
                   {callsOn && (<>
-                    <button disabled={busy !== null} onClick={() => talk(l, "audio")}
+                    <button disabled={busy !== null} onClick={() => tryTalk(l, "audio")}
                       className="flex items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50">
                       <Phone size={13} /> Audio call
                     </button>
-                    <button disabled={busy !== null} onClick={() => talk(l, "video")}
+                    <button disabled={busy !== null} onClick={() => tryTalk(l, "video")}
                       className="flex items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50">
                       <Video size={13} /> Video call
                     </button>
                   </>)}
+                </div>
+              )}
+              {l.state === "live" && askOutside?.linkId === l.id && (
+                <div role="alert" className="space-y-2 rounded-lg border border-amber-400/30 bg-amber-400/10 p-3 text-xs text-amber-100">
+                  <p>{outsideNote(l.otherName, scheduleLabel(l.familySchedule))}</p>
+                  <div className="flex gap-2">
+                    <button disabled={busy !== null} onClick={() => talk(l, askOutside.mode)}
+                      className="rounded-lg bg-violet-600 px-3 py-1.5 font-semibold text-white hover:bg-violet-500 disabled:opacity-50">Call anyway</button>
+                    <button onClick={() => setAskOutside(null)} className="rounded-lg border border-white/15 px-3 py-1.5 text-zinc-300 hover:bg-white/5">Not now</button>
+                  </div>
                 </div>
               )}
               {canAddMoney && topUpFor === l.id && (

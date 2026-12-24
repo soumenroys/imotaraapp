@@ -79,7 +79,7 @@ Imotara is not therapy, not a doctor, and not a crisis service, and it says so i
 
 - Apps for iOS, Android and Android TV, and a website.
 - Replies: written by our service providers, with a live backup; simpler on-phone replies when there is no connection or the daily limit is reached.
-- Current version: 1.8.0 on web; the Android and iOS apps update to 1.8.0 as each store releases it.
+- Current version: 1.8.1 on web; the Android and iOS apps update to 1.8.1 as each store releases it.
 - Speech: HD voices in all 22 languages, routed to the nearest region.
 
 ## Where to read more

@@ -5,7 +5,8 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import {
   applyDoctorRule, doctorColumns, doctorCountryAllowed, doctorsEnabled, isCrossBorder,
-  validateDoctorFields, viewerCountryOf, viewerMaySeeDoctor, viewerMaySeeDoctors,
+  validateDoctorFields, validateProfessionalRegistration, viewerCountryOf, viewerMaySeeDoctor, viewerMaySeeDoctors,
+  DOCTOR_EXPERTISE,
 } from "@/lib/connect/doctors";
 
 type Call = [string, string, string?];
@@ -18,7 +19,7 @@ function fakeQuery() {
 }
 
 const good = {
-  medical_system: "homeopathic", licence_number: "WB-12345",
+  medical_system: "homeopathic", qualification: "BHMS", licence_number: "WB-12345",
   licensing_authority: "West Bengal Council of Homoeopathic Medicine",
   licence_country: "in", doctor_terms_agreed: true,
 };
@@ -95,6 +96,7 @@ describe("#310 doctor sign-up fields", () => {
   });
   it("refuses missing licence details, US/Canada, and no agreement to 'guidance only'", () => {
     expect(validateDoctorFields({ ...good, medical_system: "surgery" }).ok).toBe(false);
+    expect(validateDoctorFields({ ...good, qualification: "" }).ok).toBe(false);
     expect(validateDoctorFields({ ...good, licence_number: " " }).ok).toBe(false);
     expect(validateDoctorFields({ ...good, licensing_authority: "" }).ok).toBe(false);
     expect(validateDoctorFields({ ...good, licence_country: "US" }).ok).toBe(false);
@@ -118,5 +120,26 @@ describe("#310 every user-facing companion query applies the doctor rule", () =>
   it("the directory asks for doctor columns only through doctorColumns()", () => {
     const src = readFileSync("src/app/api/connect/consultants/route.ts", "utf8");
     expect(src).not.toMatch(/"[^"]*licence_country[^"]*"/);
+  });
+});
+
+describe("#310 shared forms (owner 24 Dec): optional registration for counsellors/therapists", () => {
+  it("empty is fine and stores nothing", () => {
+    const r = validateProfessionalRegistration({});
+    expect(r).toEqual({ ok: true, fields: { qualification: null, licence_number: null, licensing_authority: null, licence_country: null } });
+  });
+  it("qualification alone is fine", () => {
+    const r = validateProfessionalRegistration({ qualification: "M.Phil Clinical Psychology" });
+    expect(r.ok && r.fields.qualification).toBe("M.Phil Clinical Psychology");
+  });
+  it("a registration needs number + body + country together (US allowed for companions)", () => {
+    expect(validateProfessionalRegistration({ licence_number: "A123" }).ok).toBe(false);
+    expect(validateProfessionalRegistration({ licence_number: "A123", licensing_authority: "RCI" }).ok).toBe(false);
+    const r = validateProfessionalRegistration({ licence_number: "A123", licensing_authority: "RCI", licence_country: "us" });
+    expect(r.ok && r.fields.licence_country).toBe("US");
+  });
+  it("doctors get health topics, not the companions' emotional topics", () => {
+    expect(DOCTOR_EXPERTISE).toContain("General Health");
+    expect(DOCTOR_EXPERTISE).not.toContain("Loneliness");
   });
 });

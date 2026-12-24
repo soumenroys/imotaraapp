@@ -13,7 +13,7 @@ import { bookableSessionTypes } from "@/lib/connect/callsEnabled";
 import { parseCallRate } from "@/lib/connect/callPricing";
 import { isActiveConsultantStatus } from "@/lib/connect/currentConsultant";
 import { registrationHistoryFor, historyLines } from "@/lib/connect/registrationHistory";
-import { doctorsEnabled, DOCTOR_ROLE, validateDoctorFields, type DoctorFields } from "@/lib/connect/doctors";
+import { doctorsEnabled, DOCTOR_ROLE, validateDoctorFields, validateProfessionalRegistration, type DoctorFields, type ProfessionalRegistration } from "@/lib/connect/doctors";
 
 const SUPPORTED_CURRENCIES = ["INR", "USD", "EUR", "GBP", "AED", "SGD", "AUD"];
 const VALID_ROLE_CATEGORIES = [
@@ -81,6 +81,14 @@ export async function POST(req: NextRequest) {
     const v = validateDoctorFields(body as Record<string, unknown>);
     if (!v.ok) return NextResponse.json({ ok: false, error: v.error }, { status: 400 });
     doctorFields = v.fields;
+  }
+  // Optional professional registration for counsellors / therapists / psychologists.
+  // Its columns come with connect_v53, so it is read only while the doctor switch is on.
+  let registration: ProfessionalRegistration | null = null;
+  if (!doctorFields && !familyOnly && doctorsEnabled()) {
+    const r = validateProfessionalRegistration(body as Record<string, unknown>);
+    if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: 400 });
+    if (r.fields.qualification || r.fields.licence_number) registration = r.fields;
   }
   const normalizedCategory = doctorFields
     ? DOCTOR_ROLE
@@ -352,6 +360,7 @@ export async function POST(req: NextRequest) {
       status:               "pending",
       ...(familyOnly ? { visibility: "family_only" } : {}),
       ...(doctorFields ?? {}),
+      ...(registration ?? {}),
     })
     .select("id, status")
     .single();

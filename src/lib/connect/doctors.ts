@@ -74,6 +74,7 @@ export function isCrossBorder(licenceCountry: unknown, viewerCountry: unknown): 
 
 export type DoctorFields = {
   medical_system: MedicalSystem;
+  qualification: string;
   licence_number: string;
   licensing_authority: string;
   licence_country: string;
@@ -86,6 +87,10 @@ export function validateDoctorFields(
   const system = body.medical_system;
   if (typeof system !== "string" || !(MEDICAL_SYSTEMS as readonly string[]).includes(system)) {
     return { ok: false, error: "Please choose your medical system" };
+  }
+  const qual = typeof body.qualification === "string" ? body.qualification.trim() : "";
+  if (qual.length < 2 || qual.length > 120) {
+    return { ok: false, error: "Please enter your medical qualification (e.g. MBBS, BHMS, BAMS)" };
   }
   const num = typeof body.licence_number === "string" ? body.licence_number.trim() : "";
   if (num.length < 2 || num.length > 60) {
@@ -109,6 +114,7 @@ export function validateDoctorFields(
     ok: true,
     fields: {
       medical_system: system as MedicalSystem,
+      qualification: qual,
       licence_number: num,
       licensing_authority: auth,
       licence_country: country,
@@ -138,7 +144,7 @@ export function applyDoctorRule<Q extends { neq(column: string, value: string): 
 
 /** Extra columns to select for doctors — only while the switch is on (they exist only after connect_v53). */
 export function doctorColumns(): string {
-  return doctorsEnabled() ? ", medical_system, licence_number, licensing_authority, licence_country" : "";
+  return doctorsEnabled() ? ", medical_system, qualification, licence_number, licensing_authority, licence_country" : "";
 }
 
 /**
@@ -155,3 +161,56 @@ export const DOCTOR_LICENCE_COUNTRIES: readonly string[] = [
   "ZA", "KE", "NG", "GH", "ET", "TZ", "UG", "RW", "MU",
   "MX", "BR", "AR", "CL", "CO", "PE", "UY", "TT", "JM",
 ];
+
+/**
+ * Health topics a doctor picks instead of the companions' emotional topics
+ * (owner 24 Dec: the forms share what fits; topics differ).
+ */
+export const DOCTOR_EXPERTISE: readonly string[] = [
+  "General Health", "Elder Care", "Women's Health", "Child Health",
+  "Diabetes", "Blood Pressure & Heart", "Joint & Back Pain", "Skin & Hair",
+  "Digestion", "Sleep", "Nutrition & Lifestyle", "Breathing & Allergies",
+];
+
+export type ProfessionalRegistration = {
+  qualification: string | null;
+  licence_number: string | null;
+  licensing_authority: string | null;
+  licence_country: string | null;
+};
+
+/**
+ * OPTIONAL professional registration for counsellors / therapists /
+ * psychologists (non-doctors): qualification alone is fine; a registration
+ * needs number + body + country together. Empty ⇒ all null.
+ */
+export function validateProfessionalRegistration(
+  body: Record<string, unknown>,
+): { ok: true; fields: ProfessionalRegistration } | { ok: false; error: string } {
+  const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  const qual = str(body.qualification);
+  const num = str(body.licence_number);
+  const auth = str(body.licensing_authority);
+  const country = normCountry(body.licence_country);
+  if (qual && (qual.length < 2 || qual.length > 120)) {
+    return { ok: false, error: "Qualification must be 2 to 120 characters" };
+  }
+  const anyReg = !!(num || auth || country);
+  if (anyReg) {
+    if (num.length < 2 || num.length > 60) return { ok: false, error: "Please enter your registration number" };
+    if (auth.length < 2 || auth.length > 160) return { ok: false, error: "Please enter the body that registered you" };
+    if (!/^[A-Z]{2}$/.test(country)) return { ok: false, error: "Please choose the country of your registration" };
+  }
+  return {
+    ok: true,
+    fields: {
+      qualification: qual || null,
+      licence_number: anyReg ? num : null,
+      licensing_authority: anyReg ? auth : null,
+      licence_country: anyReg ? country : null,
+    },
+  };
+}
+
+/** Registration countries for companions: every doctor country plus the US and Canada. */
+export const REGISTRATION_COUNTRIES: readonly string[] = [...DOCTOR_LICENCE_COUNTRIES, ...DOCTOR_EXCLUDED_COUNTRIES];

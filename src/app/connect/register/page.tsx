@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { callsEnabled } from "@/lib/connect/callsEnabled";
 import { parseCallRate } from "@/lib/connect/callPricing";
-import { doctorsEnabled, DOCTOR_ROLE, MEDICAL_SYSTEMS, MEDICAL_SYSTEM_LABEL, DOCTOR_LICENCE_COUNTRIES, validateDoctorFields, type MedicalSystem } from "@/lib/connect/doctors";
+import { doctorsEnabled, DOCTOR_ROLE, MEDICAL_SYSTEMS, MEDICAL_SYSTEM_LABEL, DOCTOR_LICENCE_COUNTRIES, DOCTOR_EXPERTISE, REGISTRATION_COUNTRIES, validateDoctorFields, validateProfessionalRegistration, type MedicalSystem } from "@/lib/connect/doctors";
 import { DOCTOR_CODE, DOCTOR_DISCLAIMER, DOCTOR_AGREE_CODE, DOCTOR_AGREE_DISCLAIMER, DOCTOR_AGREE_GUIDANCE_ONLY } from "@/lib/connect/doctorTerms";
 
 const callsOn = callsEnabled();
@@ -216,12 +216,18 @@ export default function RegisterConsultantPage() {
   const [roleCategory, setRoleCategory] = useState("wellness_companion");
   // #310 doctors (only when the doctor switch is on)
   const [medicalSystem, setMedicalSystem]           = useState<MedicalSystem | "">("");
+  const [qualification, setQualification]           = useState("");
   const [licenceNumber, setLicenceNumber]           = useState("");
   const [licensingAuthority, setLicensingAuthority] = useState("");
   const [licenceCountry, setLicenceCountry]         = useState("");
   // #309 family (owner 24 Dec): "Only my family can see me" + optional family member to add now.
   const [familyOnly, setFamilyOnly]         = useState(false);
   const isDoctor = doctorsEnabled() && !familyOnly && roleCategory === DOCTOR_ROLE;
+  // Optional qualification / registration for every non-doctor role, shown as background only (needs the same SQL as doctors).
+  const offersRegistration = doctorsEnabled() && !familyOnly && roleCategory !== DOCTOR_ROLE;
+  const expertiseOptions: readonly string[] = isDoctor ? DOCTOR_EXPERTISE : EXPERTISE_OPTIONS;
+  // The app asks for this; the website did not, so every website sign-up was saved as English.
+  const [preferredLang, setPreferredLang] = useState("en");
   const [famRelation, setFamRelation]       = useState<string>("son");
   const [famCodeOrEmail, setFamCodeOrEmail] = useState("");
   const [famNote, setFamNote]               = useState("");
@@ -405,11 +411,18 @@ export default function RegisterConsultantPage() {
       if (languages.length === 0) return "Select at least one language.";
       if (isDoctor) {
         const v = validateDoctorFields({
-          medical_system: medicalSystem, licence_number: licenceNumber,
+          medical_system: medicalSystem, qualification, licence_number: licenceNumber,
           licensing_authority: licensingAuthority, licence_country: licenceCountry,
           doctor_terms_agreed: true, // agreed on step 4
         });
         if (!v.ok) return v.error;
+      }
+      if (offersRegistration) {
+        const r = validateProfessionalRegistration({
+          qualification, licence_number: licenceNumber,
+          licensing_authority: licensingAuthority, licence_country: licenceCountry,
+        });
+        if (!r.ok) return r.error;
       }
       if (!familyOnly && sessionTypes.length === 0) return "Select at least one session type (Chat, Audio, or Video).";
       if (famCodeOrEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(famCodeOrEmail.trim()) &&
@@ -517,8 +530,16 @@ export default function RegisterConsultantPage() {
           coc_agreed:          true,
           digital_signature:   digitalSignature.trim(),
           ...(familyOnly ? { family_only: true } : {}),
+          preferred_lang:      preferredLang,
+          ...(offersRegistration ? {
+            qualification:       qualification.trim(),
+            licence_number:      licenceNumber.trim(),
+            licensing_authority: licensingAuthority.trim(),
+            licence_country:     licenceCountry,
+          } : {}),
           ...(isDoctor ? {
             medical_system:      medicalSystem,
+            qualification:       qualification.trim(),
             licence_number:      licenceNumber.trim(),
             licensing_authority: licensingAuthority.trim(),
             licence_country:     licenceCountry,
@@ -719,7 +740,7 @@ export default function RegisterConsultantPage() {
                       key={rc.key}
                       type="button"
                       disabled={locked}
-                      onClick={() => !locked && setRoleCategory(rc.key)}
+                      onClick={() => { if (locked) return; setRoleCategory(rc.key); setExpertiseTags(t => t.filter(x => (EXPERTISE_OPTIONS as readonly string[]).includes(x))); }}
                       className={`relative flex flex-col items-start gap-0.5 rounded-xl border p-3 text-start transition
                         ${active ? "border-violet-500 bg-violet-500/15" : locked ? "border-white/5 opacity-50 cursor-not-allowed" : "border-white/10 hover:border-white/20 cursor-pointer"}`}
                     >
@@ -739,7 +760,7 @@ export default function RegisterConsultantPage() {
                 {doctorsEnabled() && (
                   <button
                     type="button"
-                    onClick={() => setRoleCategory(DOCTOR_ROLE)}
+                    onClick={() => { setRoleCategory(DOCTOR_ROLE); setExpertiseTags(t => t.filter(x => DOCTOR_EXPERTISE.includes(x))); }}
                     className={`relative flex flex-col items-start gap-0.5 rounded-xl border p-3 text-start transition cursor-pointer
                       ${roleCategory === DOCTOR_ROLE ? "border-violet-500 bg-violet-500/15" : "border-white/10 hover:border-white/20"}`}
                   >
@@ -780,6 +801,13 @@ export default function RegisterConsultantPage() {
                   </select>
                 </div>
                 <div>
+                  <label htmlFor="reg-qualification" className="mb-1.5 block text-xs font-medium uppercase tracking-widest text-zinc-500">Medical qualification *</label>
+                  <input id="reg-qualification" type="text" value={qualification} maxLength={120}
+                    onChange={e => setQualification(e.target.value)}
+                    placeholder="e.g. MBBS, MD (Medicine) · BHMS · BAMS"
+                    className="w-full rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 outline-none focus:border-violet-500" />
+                </div>
+                <div>
                   <label htmlFor="reg-licensing-authority" className="mb-1.5 block text-xs font-medium uppercase tracking-widest text-zinc-500">Council or board that registered you *</label>
                   <input id="reg-licensing-authority" type="text" value={licensingAuthority} maxLength={160}
                     onChange={e => setLicensingAuthority(e.target.value)}
@@ -792,6 +820,38 @@ export default function RegisterConsultantPage() {
                     onChange={e => setLicenceNumber(e.target.value)}
                     placeholder="As printed on your certificate (shown to users so they can check it)"
                     className="w-full rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 outline-none focus:border-violet-500" />
+                </div>
+              </div>
+            )}
+
+            {/* Optional qualification / registration — background only, the person still joins as a peer */}
+            {offersRegistration && (
+              <div className="space-y-3 rounded-xl border border-white/10 bg-white/3 p-4">
+                <p className="text-sm font-semibold text-zinc-200">Professional registration <span className="font-normal text-zinc-500">(optional)</span></p>
+                <p className="text-[11px] leading-relaxed text-zinc-400">
+                  Have a qualification or professional registration (for example in psychology or counselling)? Add it so people can see your background.
+                  On Imotara you still take part as a peer companion, not as a therapist or counsellor. Imotara checks it before approval. Leave empty if you have none.
+                </p>
+                <input id="reg-comp-qualification" type="text" value={qualification} maxLength={120}
+                  onChange={e => setQualification(e.target.value)} aria-label="Qualification"
+                  placeholder="Qualification, e.g. M.Phil Clinical Psychology, MA Counselling"
+                  className="w-full rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 outline-none focus:border-violet-500" />
+                <input id="reg-comp-authority" type="text" value={licensingAuthority} maxLength={160}
+                  onChange={e => setLicensingAuthority(e.target.value)} aria-label="Registering body"
+                  placeholder="Registering body, e.g. Rehabilitation Council of India (RCI), HCPC, BACP"
+                  className="w-full rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 outline-none focus:border-violet-500" />
+                <div className="flex gap-2">
+                  <input id="reg-comp-number" type="text" value={licenceNumber} maxLength={60}
+                    onChange={e => setLicenceNumber(e.target.value)} aria-label="Registration number"
+                    placeholder="Registration number"
+                    className="min-w-0 flex-1 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 outline-none focus:border-violet-500" />
+                  <select id="reg-comp-country" value={licenceCountry} onChange={e => setLicenceCountry(e.target.value)} aria-label="Country of registration"
+                    className="w-40 rounded-xl border border-white/15 bg-zinc-900 px-3 py-2.5 text-sm text-zinc-100 outline-none focus:border-violet-500">
+                    <option value="">Country…</option>
+                    {[...REGISTRATION_COUNTRIES].sort((a, b) => countryName(a).localeCompare(countryName(b))).map(c => (
+                      <option key={c} value={c}>{countryName(c)}</option>
+                    ))}
+                  </select>
                 </div>
               </div>
             )}
@@ -927,7 +987,7 @@ export default function RegisterConsultantPage() {
                 Expertise Areas * <span className="text-zinc-600 normal-case">(select all that apply)</span>
               </label>
               <div className="flex flex-wrap gap-2">
-                {EXPERTISE_OPTIONS.map(tag => (
+                {expertiseOptions.map(tag => (
                   <button key={tag} type="button"
                     onClick={() => setExpertiseTags(p => p.includes(tag) ? p.filter(t => t !== tag) : [...p, tag])}
                     className={`rounded-full border px-3 py-1 text-xs transition ${expertiseTags.includes(tag) ? "border-violet-500 bg-violet-500/20 text-violet-300" : "border-white/10 text-zinc-400 hover:border-white/20"}`}>
@@ -951,6 +1011,16 @@ export default function RegisterConsultantPage() {
                   </button>
                 ))}
               </div>
+            </div>
+
+            {/* Primary session language (the app already asks this) */}
+            <div>
+              <label htmlFor="reg-pref-lang" className="mb-1.5 block text-xs font-medium uppercase tracking-widest text-zinc-500">Primary session language *</label>
+              <p className="mb-2 text-[11px] text-zinc-600 leading-relaxed">The language you prefer for sessions. People who speak a different language can turn on translation.</p>
+              <select id="reg-pref-lang" value={preferredLang} onChange={e => setPreferredLang(e.target.value)}
+                className="w-full rounded-xl border border-white/15 bg-zinc-900 px-4 py-2.5 text-sm text-zinc-100 outline-none focus:border-violet-500">
+                {LANGUAGE_OPTIONS.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}
+              </select>
             </div>
 
             {/* Session types */}
@@ -1445,8 +1515,14 @@ export default function RegisterConsultantPage() {
               </div>
               {isDoctor && medicalSystem && (<>
                 <ReviewRow label="Medical system" value={MEDICAL_SYSTEM_LABEL[medicalSystem]} />
+                <ReviewRow label="Qualification" value={qualification.trim()} />
                 <ReviewRow label="Licence" value={`${licenceNumber.trim()} · ${licensingAuthority.trim()} · ${countryName(licenceCountry)}`} />
               </>)}
+              {offersRegistration && qualification.trim() && <ReviewRow label="Qualification" value={qualification.trim()} />}
+              {offersRegistration && licenceNumber.trim() && (
+                <ReviewRow label="Registration" value={`${licenceNumber.trim()} · ${licensingAuthority.trim()} · ${countryName(licenceCountry)}`} />
+              )}
+              <ReviewRow label="Session language" value={LANGUAGE_OPTIONS.find(l => l.code === preferredLang)?.label ?? preferredLang} />
               <ReviewRow label="Contact Email" value={contactEmail} />
               <ReviewRow label="Contact Phone" value={`${countryCode} ${contactPhone}`} />
               {websiteUrl && <ReviewRow label="Website" value={websiteUrl} />}

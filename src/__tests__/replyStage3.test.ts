@@ -249,3 +249,23 @@ describe("25 Dec paid test — statements that must NOT get a question mark", ()
     } finally { process.env = prev; }
   });
 });
+
+describe("ja: 'それとも…。' is the second half of a question (25 Dec paid test, every run)", () => {
+  it.each([
+    ["なんか頭がぼーっとしてた感じ？それとも気が散ることが多かった。", "なんか頭がぼーっとしてた感じ？それとも気が散ることが多かった？"],
+    ["今、何か言いたい気持ちある？それとも、ただこの気持ちのままでいたい。", "今、何か言いたい気持ちある？それとも、ただこの気持ちのままでいたい？"],
+    ["疲れてる？それとも何もやる気が出なくて空っぽな感じ。", "疲れてる？それとも何もやる気が出なくて空っぽな感じ？"],
+    ["ぶっちゃけ今、どうしたい気分。", "ぶっちゃけ今、どうしたい気分？"],
+  ])("%s", (inp, out) => {
+    stub(ON);
+    expect(fixQuestionMarks(inp, "ja")).toBe(out);
+  });
+  it("statements stay statements", () => {
+    stub(ON);
+    for (const s of ["今は無理して関わらなくていいと思うよ。", "ちょっと楽になったって聞けてホッとしたよ。", "それはそうなるよね。"]) expect(fixQuestionMarks(s, "ja")).toBe(s);
+  });
+  it("not before Japanese is on the tested list", () => {
+    stub(LIVE);
+    expect(fixQuestionMarks("疲れてる？それとも眠い感じ。", "ja")).toBe("疲れてる？それとも眠い感じ。");
+  });
+});

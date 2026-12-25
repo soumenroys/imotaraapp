@@ -241,6 +241,9 @@ export function fixQuestionMarks(text: string, lang: string | null | undefined):
     // 25 Dec review: a sentence-final "…বলবে একটু।" / "তোমার কী মনে হয়।" is a question too — unless it sits in a
     // relative clause ("যা মনে হচ্ছে, সেটা বলবে।").
     if (code(lang) === "bn" && BN_ASK_END.test(sentence) && !BN_RELATIVE.test(sentence)) return body + "?";
+    // 25 Dec ja paid test: "それとも…。" — the "or …?" half of a question — ended with '。' in every run (11 times). A
+    // sentence that opens with それとも is always a question, whatever else it holds (何も, なんか …).
+    if (l === "ja" && /^それとも/u.test(sentence)) return body + Q;
     if (sentence.length < minLen || !t.is.test(sentence) || t.not.test(sentence)) return whole;
     // Spanish opens a question with '¿' too (only where the sentence has none yet — the test above asks for the
     // question word at the start, so that is where it goes).

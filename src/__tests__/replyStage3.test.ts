@@ -216,3 +216,28 @@ describe("prompt lines", () => {
     }
   });
 });
+
+describe("25 Dec paid test — statements that must NOT get a question mark", () => {
+  const env = { IMOTARA_REPLY_NATURAL2: "on", IMOTARA_REPLY_QUALITY_LANGS: "all" } as const;
+  it.each([
+    ["zh", "你心里是不是有点凉，明明是最好的朋友，却连句生日快乐都没说，这种落差感真的挺难受的。"],
+    ["zh", "现在可以先不用逼自己做决定，等心里不那么堵了，再看要不要理她。"],
+    ["zh", "其实，有时候人陷在这种“是不是我本来就不那么重要”里，会越来越自我怀疑。"],
+    ["ru", "Она уехала в чужую страну, не зная, увидит ли их снова, хотя ей было страшно."],
+    ["ru", "Наверное, сейчас кажется — а важны ли вы вообще кому-то, особенно после 8 лет дружбы."],
+    ["he", "מה שעשו לו היה אמיתי; מה שבחר לעשות אחר כך היה שלו."],
+  ])("%s: %s", (lang, line) => {
+    const prev = { ...process.env };
+    Object.assign(process.env, env);
+    try { expect(fixFinalReply(line, lang, ["..."], false, env as any)).toBe(line); } finally { process.env = prev; }
+  });
+  it("real questions still get one", () => {
+    const prev = { ...process.env };
+    Object.assign(process.env, env);
+    try {
+      expect(fixFinalReply("要不要先休息一下。", "zh", ["..."], false, env as any)).toBe("要不要先休息一下？");
+      expect(fixFinalReply("Хочешь ли ты об этом поговорить.", "ru", ["..."], false, env as any)).toBe("Хочешь ли ты об этом поговорить?");
+      expect(fixFinalReply("מה שלומך היום.", "he", ["..."], false, env as any)).toBe("מה שלומך היום?");
+    } finally { process.env = prev; }
+  });
+});

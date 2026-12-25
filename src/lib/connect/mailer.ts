@@ -442,16 +442,48 @@ export async function sendSessionAcceptedEmail(data: {
   userName?:      string | null;
   consultantName: string;
   sessionId:      string;
+  /** #331: a booked session the companion just started at its time. */
+  started?:       boolean;
 }) {
   const greet   = data.userName ? `Hi ${data.userName},` : "Hi,";
-  const subject = `Imotara Connect — ${data.consultantName} accepted your session request`;
+  const subject = data.started
+    ? `Imotara Connect — ${data.consultantName} has started your booked session`
+    : `Imotara Connect — ${data.consultantName} accepted your session request`;
   const text = [
     greet,
     ``,
-    `Great news! ${data.consultantName} has accepted your session request.`,
+    data.started
+      ? `${data.consultantName} has started your booked session.`
+      : `Great news! ${data.consultantName} has accepted your session request.`,
     ``,
     `Your session is now active. Head to Imotara Connect to start chatting:`,
     `${CONNECT_URL}`,
+    ``,
+    `  Session ref: ${data.sessionId}`,
+    footer(),
+  ].join("\n");
+
+  await send(data.userEmail, subject, text);
+}
+
+/** #331: the companion confirmed a booking. Nothing starts until its time. */
+export async function sendSessionConfirmedEmail(data: {
+  userEmail:      string;
+  consultantName: string;
+  sessionId:      string;
+  when:           string;
+}) {
+  const subject = `Imotara Connect — ${data.consultantName} confirmed your session${data.when ? ` for ${data.when}` : ""}`;
+  const text = [
+    "Hi,",
+    ``,
+    `${data.consultantName} has confirmed your booked session${data.when ? ` for ${data.when}` : ""}.`,
+    ``,
+    `Nothing is charged until the session starts. At that time, open Imotara Connect —`,
+    `your companion will start the session and you can join from Sessions:`,
+    `${CONNECT_URL}`,
+    ``,
+    `If you can no longer make it, you can cancel the booking in Sessions.`,
     ``,
     `  Session ref: ${data.sessionId}`,
     footer(),

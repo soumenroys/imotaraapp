@@ -21,6 +21,7 @@ import TranslationToggleModal from "@/components/connect/TranslationToggleModal"
 import Modal from "@/components/ui/Modal";
 import { DOCTOR_ROLE } from "@/lib/connect/doctors";
 import { DOCTOR_USER_NOTE } from "@/lib/connect/doctorUserTerms";
+import { formatWhen } from "@/lib/connect/scheduled";
 
 const supabase = createBrowserClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -53,6 +54,10 @@ interface SessionData extends NotesFields {
   base_rate_per_min: number | null;
   user_timezone: string;
   consultant_timezone: string;
+  /** #331 bookings. */
+  type?: string | null;
+  scheduled_at?: string | null;
+  confirmed_at?: string | null;
   translation_enabled: boolean;
   user_lang: string | null;
   consultant_lang: string | null;
@@ -67,6 +72,10 @@ interface SessionData extends NotesFields {
     rate_per_min: number;
     role_category?: string | null;
   } | null;
+}
+
+function localTz(): string | undefined {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return undefined; }
 }
 
 const CURRENCY_SYMBOLS: Record<string, string> = {
@@ -772,7 +781,9 @@ export default function SessionChatPage() {
             {isMine ? (consultant?.display_name ?? "Companion") : "The person you're supporting"}
           </p>
           <p className={`text-xs ${isActive ? "text-emerald-400" : "text-zinc-500"}`}>
-            {isActive ? "Session active" : isPending ? "Waiting for companion…" : session.status}
+            {isActive ? "Session active"
+              : isPending && session.type === "scheduled" && session.confirmed_at ? "Booking confirmed"
+              : isPending ? "Waiting for companion…" : session.status}
           </p>
         </div>
 
@@ -934,7 +945,16 @@ export default function SessionChatPage() {
       {/* Status banners */}
       {isPending && (
         <div className="shrink-0 border-b border-amber-500/20 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-300 text-center">
-          Waiting for the companion to accept your session request…
+          {/* #331: a booking waits for its time, not for an instant answer */}
+          {session.type === "scheduled" && session.scheduled_at
+            ? session.confirmed_at
+              ? isMine
+                ? `Confirmed for ${formatWhen(session.scheduled_at, localTz())}. Your companion will start the session then — nothing is charged before that.`
+                : `Confirmed for ${formatWhen(session.scheduled_at, localTz())}. Start it from Connect › your dashboard at that time.`
+              : isMine
+                ? `Booking requested for ${formatWhen(session.scheduled_at, localTz())}. Waiting for the companion to confirm…`
+                : `Booking requested for ${formatWhen(session.scheduled_at, localTz())}. Confirm it from your dashboard.`
+            : "Waiting for the companion to accept your session request…"}
         </div>
       )}
       {/* #281: the audio/video call (no recording; End Session ends it) */}

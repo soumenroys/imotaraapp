@@ -16,6 +16,9 @@ import { getConnectScope, applyConsultantVisibility } from "@/lib/connect/scope"
 import { sendSessionRequestEmail } from "@/lib/connect/mailer";
 import { callsEnabled } from "@/lib/connect/callsEnabled";
 
+/** #331: upcoming scheduled bookings one user may hold at once. */
+const MAX_UPCOMING_BOOKINGS = 3;
+
 export async function GET(req: NextRequest) {
   const user = await getConnectUser(req);
   if (!user) {
@@ -26,7 +29,7 @@ export async function GET(req: NextRequest) {
   const { data, error } = await supabase
     .from("connect_sessions")
     .select(
-      "id, user_id, consultant_id, type, status, scheduled_note, scheduled_at, scheduled_duration_min, " +
+      "id, user_id, consultant_id, type, status, scheduled_note, scheduled_at, scheduled_duration_min, confirmed_at, " +
       "started_at, ended_at, minutes_used, amount_charged, currency_code, rate_per_min, base_rate_per_min, " +
       "translation_enabled, user_lang, consultant_lang, " +
       "rating, review_text, review_submitted_at, created_at, " +
@@ -124,39 +127,60 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Prevent duplicate open sessions with the same consultant
-  const { data: existing } = await supabase
-    .from("connect_sessions")
-    .select("id, status")
-    .eq("user_id", user.id)
-    .eq("consultant_id", consultant_id)
-    .in("status", ["pending", "active"])
-    .maybeSingle();
+  // #331: only an INSTANT request or a running session blocks other sessions.
+  // A scheduled booking waits for its time and must not lock the user out of
+  // talking to anyone until then (the DB index agrees, v55).
+  if (type === "instant") {
+    // Prevent duplicate open sessions with the same consultant
+    const { data: existing } = await supabase
+      .from("connect_sessions")
+      .select("id, status")
+      .eq("user_id", user.id)
+      .eq("consultant_id", consultant_id)
+      .or("status.eq.active,and(status.eq.pending,type.eq.instant)")
+      .limit(1)
+      .maybeSingle();
 
-  if (existing) {
-    return NextResponse.json({
-      ok: false,
-      error: "You already have an open session with this companion.",
-      existing_session_id: existing.id,
-      redirect: true,
-    }, { status: 409 });
-  }
+    if (existing) {
+      return NextResponse.json({
+        ok: false,
+        error: "You already have an open session with this companion.",
+        existing_session_id: existing.id,
+        redirect: true,
+      }, { status: 409 });
+    }
 
-  // Prevent concurrent sessions with any OTHER consultant (one active session at a time)
-  const { data: anyOtherActive } = await supabase
-    .from("connect_sessions")
-    .select("id")
-    .eq("user_id", user.id)
-    .neq("consultant_id", consultant_id)
-    .in("status", ["pending", "active"])
-    .maybeSingle();
+    // Prevent concurrent sessions with any OTHER consultant (one active session at a time)
+    const { data: anyOtherActive } = await supabase
+      .from("connect_sessions")
+      .select("id")
+      .eq("user_id", user.id)
+      .neq("consultant_id", consultant_id)
+      .or("status.eq.active,and(status.eq.pending,type.eq.instant)")
+      .limit(1)
+      .maybeSingle();
 
-  if (anyOtherActive) {
-    return NextResponse.json({
-      ok: false,
-      error: "You already have an active session with another companion. Please end it before starting a new one.",
-      existing_session_id: anyOtherActive.id,
-    }, { status: 409 });
+    if (anyOtherActive) {
+      return NextResponse.json({
+        ok: false,
+        error: "You already have an active session with another companion. Please end it before starting a new one.",
+        existing_session_id: anyOtherActive.id,
+      }, { status: 409 });
+    }
+  } else {
+    // A few upcoming bookings at a time is plenty; stops a flood of requests.
+    const { count: upcoming } = await supabase
+      .from("connect_sessions")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id)
+      .eq("type", "scheduled")
+      .eq("status", "pending");
+    if ((upcoming ?? 0) >= MAX_UPCOMING_BOOKINGS) {
+      return NextResponse.json({
+        ok: false,
+        error: `You already have ${MAX_UPCOMING_BOOKINGS} upcoming bookings. Please wait for one to finish or cancel one first.`,
+      }, { status: 409 });
+    }
   }
 
   // Verify consultant is approved AND visible to this caller.
@@ -197,7 +221,8 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  if (consultant.is_busy) {
+  // A companion in a session now can still be booked for later (#331).
+  if (type === "instant" && consultant.is_busy) {
     return NextResponse.json(
       { ok: false, error: "This companion is currently in a session. Please try again shortly." },
       { status: 409 }

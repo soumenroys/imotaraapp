@@ -51,7 +51,7 @@ function makeSupabaseMock(fromQueue: Record<string, Resp[]>, rpcQueue: Resp[] = 
       const response = queue?.shift() ?? { data: null, error: null };
       const builder: Record<string, unknown> = {};
       const chain = () => builder;
-      for (const m of ["select", "eq", "neq", "in", "not", "gte", "lt", "order", "limit", "insert", "update"]) {
+      for (const m of ["select", "eq", "neq", "in", "not", "gte", "lt", "or", "order", "limit", "insert", "update"]) {
         builder[m] = chain;
       }
       builder.single = () => Promise.resolve(response);

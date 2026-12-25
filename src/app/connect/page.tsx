@@ -22,6 +22,7 @@ import { DOCTOR_USER_NOTE } from "@/lib/connect/doctorUserTerms";
 import FamilyTab from "@/components/connect/FamilyTab";
 import { getImotaraProfile } from "@/lib/imotara/profile";
 import { callsEnabled } from "@/lib/connect/callsEnabled";
+import UpcomingBookings from "@/components/connect/UpcomingBookings";
 
 type Tab = "browse" | "sessions" | "family" | "wallet" | "dashboard";
 
@@ -71,6 +72,9 @@ interface Session {
   status: string;
   scheduled_note: string | null;
   scheduled_at: string | null;
+  scheduled_duration_min?: number | null;
+  /** #331: set once the companion confirmed a booking (status stays pending). */
+  confirmed_at?: string | null;
   started_at: string | null;
   ended_at: string | null;
   minutes_used: number;
@@ -91,6 +95,8 @@ interface ConsultantSession {
   status: string;
   scheduled_note: string | null;
   scheduled_at: string | null;
+  scheduled_duration_min?: number | null;
+  confirmed_at?: string | null;
   started_at: string | null;
   ended_at: string | null;
   minutes_used: number;
@@ -113,6 +119,7 @@ const CURRENCY_SYMBOLS: Record<string, string> = {
 
 const STATUS_BADGES: Record<string, { label: string; cls: string }> = {
   pending:   { label: "Pending",   cls: "bg-amber-500/20 text-amber-300"     },
+  confirmed: { label: "Confirmed", cls: "bg-sky-500/20 text-sky-300"         },
   accepted:  { label: "Accepted",  cls: "bg-blue-500/20 text-blue-300"       },
   active:    { label: "Active",    cls: "bg-emerald-500/20 text-emerald-300" },
   completed: { label: "Completed", cls: "bg-zinc-600/40 text-zinc-400"       },
@@ -676,7 +683,8 @@ function SessionsTab() {
   return (
     <div className="space-y-3">
       {sessions.map((s) => {
-        const badge = STATUS_BADGES[s.status] ?? { label: s.status, cls: "bg-zinc-600/40 text-zinc-400" };
+        const isConfirmedBooking = s.status === "pending" && s.type === "scheduled" && !!s.confirmed_at;
+        const badge = STATUS_BADGES[isConfirmedBooking ? "confirmed" : s.status] ?? { label: s.status, cls: "bg-zinc-600/40 text-zinc-400" };
         const consultant = s.connect_consultants;
         const canCancel = s.status === "pending";
         const isCompleted = s.status === "completed";
@@ -1186,7 +1194,11 @@ function DashboardTab() {
         } else {
           // Status moved to active (accepted) or remained pending — update in place
           setIncomingSessions((prev) =>
-            prev.map((s) => s.id === updated.id ? { ...s, status: updated.status as ConsultantSession["status"] } : s)
+            prev.map((s) => s.id === updated.id ? {
+              ...s,
+              status: updated.status as ConsultantSession["status"],
+              ...(updated.confirmed_at !== undefined && { confirmed_at: updated.confirmed_at }),
+            } : s)
           );
         }
       })
@@ -1207,7 +1219,7 @@ function DashboardTab() {
     finally { setHistoryLoading(false); }
   }
 
-  async function handleAction(sessionId: string, action: "accept" | "decline") {
+  async function handleAction(sessionId: string, action: "accept" | "confirm" | "start" | "decline") {
     setActionLoading(sessionId);
     try {
       const res = await fetch(`/api/connect/sessions/${sessionId}`, {
@@ -1215,19 +1227,22 @@ function DashboardTab() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action,
-          ...(action === "accept" && { consultant_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+          ...(action !== "decline" && { consultant_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
         }),
         credentials: "include",
       });
       const d = await res.json();
       if (d.ok) {
-        if (action === "accept") {
+        if (action === "accept" || action === "start") {
           router.push(`/connect/session/${sessionId}`);
+        } else if (action === "confirm") {
+          // #331: stays in the list, now under "Upcoming bookings".
+          setIncomingSessions((prev) => prev.map((s) => s.id === sessionId ? { ...s, confirmed_at: d.confirmed_at ?? new Date().toISOString() } : s));
         } else {
           setIncomingSessions((prev) => prev.filter((s) => s.id !== sessionId));
         }
       } else {
-        alert(`Could not ${action} session. Please try again.`);
+        alert(typeof d.error === "string" ? d.error : `Could not ${action} session. Please try again.`);
       }
     } catch { alert("Network error — please try again."); }
     finally { setActionLoading(null); }
@@ -1418,7 +1433,11 @@ function DashboardTab() {
   }
 
   const sym = CURRENCY_SYMBOLS[earnings?.earned_currency ?? "INR"] ?? "₹";
-  const pending = incomingSessions.filter((s) => s.status === "pending");
+  // #331: a confirmed booking waits under "Upcoming bookings", not as a request.
+  const isUpcoming = (s: ConsultantSession) => s.status === "pending" && s.type === "scheduled" && !!s.confirmed_at;
+  const pending  = incomingSessions.filter((s) => s.status === "pending" && !isUpcoming(s));
+  const upcoming = incomingSessions.filter(isUpcoming)
+    .sort((a, b) => Date.parse(a.scheduled_at ?? "") - Date.parse(b.scheduled_at ?? ""));
   const active  = incomingSessions.filter((s) => s.status === "active");
 
   function secondsUntilExpiry(createdAt: string) {
@@ -1682,7 +1701,7 @@ function DashboardTab() {
                         <span className="rounded-full bg-sky-500/20 px-2 py-0.5 text-xs font-medium text-sky-300">
                           {s.mode === "video" ? "🎥 Video call" : s.mode === "audio" ? "📞 Audio call" : "💬 Chat"}
                         </span>
-                        {secs <= 60 && (
+                        {s.type === "instant" && secs <= 60 && (
                           <span className="rounded-full bg-rose-500/20 px-2 py-0.5 text-xs font-medium text-rose-400">
                             Expires in {secs}s
                           </span>
@@ -1701,12 +1720,13 @@ function DashboardTab() {
                   )}
                   <div className="flex gap-2">
                     <button
-                      onClick={() => handleAction(s.id, "accept")}
+                      onClick={() => handleAction(s.id, s.type === "scheduled" ? "confirm" : "accept")}
                       disabled={actionLoading !== null}
                       className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-600/80 py-2 text-xs font-semibold text-white transition hover:bg-emerald-600 disabled:opacity-50"
                     >
                       {actionLoading === s.id ? <Loader2 size={12} className="animate-spin" /> : null}
-                      {s.mode === "video" ? "Accept video call" : s.mode === "audio" ? "Accept audio call" : <>Accept &amp; Chat</>}
+                      {s.type === "scheduled" ? "Confirm booking"
+                        : s.mode === "video" ? "Accept video call" : s.mode === "audio" ? "Accept audio call" : <>Accept &amp; Chat</>}
                     </button>
                     <button
                       onClick={() => handleAction(s.id, "decline")}
@@ -1723,7 +1743,21 @@ function DashboardTab() {
         </div>
       )}
 
-      {pending.length === 0 && active.length === 0 && profile.status === "approved" && (
+      {/* #331: confirmed bookings — Start opens 10 min before the time */}
+      {upcoming.length > 0 && (
+        <UpcomingBookings
+          sessions={upcoming}
+          busy={actionLoading !== null}
+          loadingId={actionLoading}
+          hasActive={active.length > 0}
+          onStart={(id) => handleAction(id, "start")}
+          onCancel={(id) => {
+            if (confirm("Cancel this booked session? The client will be told.")) handleAction(id, "decline");
+          }}
+        />
+      )}
+
+      {pending.length === 0 && active.length === 0 && upcoming.length === 0 && profile.status === "approved" && (
         <div className="imotara-glass-card rounded-xl p-5 text-center">
           <p className="text-sm text-zinc-500">No incoming requests right now.</p>
           <p className="mt-1 text-xs text-zinc-600">Make sure you&apos;re online to receive requests.</p>

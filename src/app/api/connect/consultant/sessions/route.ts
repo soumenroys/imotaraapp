@@ -3,7 +3,8 @@
 // Returns sessions assigned to the authenticated consultant.
 // Query params: ?status=pending|active|history|all (default: pending+active)
 // history → completed+declined+cancelled (last 50)
-// Auto-expires pending sessions older than 5 minutes on every call.
+// Auto-expires pending INSTANT requests older than 5 minutes on every call;
+// scheduled bookings expire by their meeting time (#331, lib/connect/scheduled.ts).
 
 import { NextRequest, NextResponse, after } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
@@ -13,6 +14,7 @@ import { creditConsultantDurably } from "@/lib/connect/creditConsultant";
 import { splitForSession, getSessionPriceTerms } from "@/lib/connect/money";
 import { sendCompletionEmails } from "@/lib/connect/completionEmails";
 import { currentConsultant } from "@/lib/connect/currentConsultant";
+import { expireScheduledBookings, notifyExpiredBookings } from "@/lib/connect/scheduled";
 
 export async function GET(req: NextRequest) {
   const user = await getConnectUser(req);
@@ -36,13 +38,21 @@ export async function GET(req: NextRequest) {
   if (statusParam !== "history") {
     const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
 
-    // Auto-expire pending sessions with no response for 5+ minutes.
+    // Auto-expire pending INSTANT requests with no response for 5+ minutes.
+    // 🔴 #331: this used to cancel scheduled requests too — a booking for
+    // tomorrow vanished 5 minutes after it was made.
     await supabase
       .from("connect_sessions")
-      .update({ status: "cancelled" })
+      .update({ status: "cancelled", ended_at: new Date().toISOString() })
       .eq("consultant_id", consultant.id)
       .eq("status", "pending")
+      .eq("type", "instant")
       .lt("created_at", fiveMinutesAgo);
+
+    // Scheduled bookings whose time has gone (unconfirmed after the time,
+    // confirmed but never started after the window).
+    const lapsed = await expireScheduledBookings(supabase, { consultantId: consultant.id });
+    if (lapsed.length > 0) after(() => notifyExpiredBookings(supabase, lapsed));
 
     // Auto-complete active sessions whose client has disconnected (no billing tick for 5+ min).
     // last_tick_at is set by the tick endpoint; null means the session went active but never
@@ -50,12 +60,14 @@ export async function GET(req: NextRequest) {
     // Only auto-complete sessions that have stalled after ticking, OR instant sessions that
     // never received a tick. Scheduled sessions that were just accepted (status=active, no
     // tick yet) must NOT be killed — the actual meeting may not start for hours.
+    // #331: no longer possible — a scheduled session becomes active only when the
+    // companion presses Start at the meeting time, so both types tick at once.
     const { data: staleSessions } = await supabase
       .from("connect_sessions")
       .select("id, user_id, consultant_id, minutes_used, rate_per_min, amount_charged, translation_enabled, user_lang, consultant_lang, currency_code, started_at")
       .eq("consultant_id", consultant.id)
       .eq("status", "active")
-      .or(`last_tick_at.lt.${fiveMinutesAgo},and(last_tick_at.is.null,started_at.lt.${fiveMinutesAgo},type.eq.instant)`);
+      .or(`last_tick_at.lt.${fiveMinutesAgo},and(last_tick_at.is.null,started_at.lt.${fiveMinutesAgo})`);
 
     if (staleSessions && staleSessions.length > 0) {
       const now = new Date().toISOString();
@@ -159,7 +171,7 @@ export async function GET(req: NextRequest) {
   const { data, error } = await supabase
     .from("connect_sessions")
     .select(
-      "id, user_id, type, status, scheduled_note, scheduled_at, started_at, ended_at, " +
+      "id, user_id, type, status, scheduled_note, scheduled_at, scheduled_duration_min, confirmed_at, started_at, ended_at, " +
       "minutes_used, rate_per_min, amount_charged, consultant_credited, rating, review_text, created_at, " +
       "translation_enabled, user_lang, consultant_lang, currency_code, mode"
     )

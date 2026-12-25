@@ -1,7 +1,10 @@
 // GET   /api/connect/sessions/[id]
 // PATCH /api/connect/sessions/[id]
 // Auth required. Session participants read or update session status.
-// PATCH body: { action: "accept" | "decline" | "complete" | "cancel" }
+// PATCH body: { action: "accept" | "confirm" | "start" | "decline" | "complete" | "cancel" | "userEnd" }
+// #331 scheduled bookings: "confirm" = companion says yes (nothing starts),
+// "start" = companion starts it at the meeting time. An older app's "accept"
+// on a booking confirms it early, or starts it inside the start window.
 // On "complete": credits the consultant their share of minutes_used (per-companion platform fee, money.ts).
 
 export const maxDuration = 30;
@@ -16,6 +19,68 @@ import { sendSessionAcceptedEmail } from "@/lib/connect/mailer";
 import { sendCompletionEmails } from "@/lib/connect/completionEmails";
 import { finishSessionNotes, getNotesPricing } from "@/lib/connect/sessionNotes";
 import { notesAgreed, notesEstimateInr } from "@/lib/connect/notesPricing";
+import { sendSessionConfirmedEmail } from "@/lib/connect/mailer";
+import { startState, formatWhen, START_EARLY_MIN } from "@/lib/connect/scheduled";
+
+/** A safe IANA time-zone name from the request, or null. */
+function cleanTz(raw: unknown): string | null {
+  const v = typeof raw === "string" ? raw : "";
+  return v.length > 0 && v.length <= 64 && /^[A-Za-z0-9/_+\-]{1,64}$/.test(v) ? v : null;
+}
+
+/**
+ * #331: the companion says yes to a booking. Only confirmed_at (and the
+ * companion's time zone) change — the session stays pending, nothing is
+ * billed and the companion is not marked busy. Idempotent.
+ */
+async function confirmBooking(
+  supabase: ReturnType<typeof getSupabaseAdmin>,
+  session: { id: string; user_id: string; scheduled_at: string | null; confirmed_at: string | null; user_timezone?: string | null },
+  consultantName: string | null,
+  ctz: string | null,
+): Promise<{ ok: true; at: string } | { ok: false; res: NextResponse }> {
+  if (session.confirmed_at) return { ok: true, at: session.confirmed_at };
+  const at = new Date().toISOString();
+  const { data: rows, error } = await supabase
+    .from("connect_sessions")
+    .update({ confirmed_at: at, consultant_timezone: ctz ?? "Asia/Kolkata" })
+    .eq("id", session.id)
+    .eq("status", "pending")
+    .is("confirmed_at", null)
+    .select("id");
+  if (error) {
+    console.error("[sessions/confirm] update failed:", error.message, "session:", session.id);
+    return { ok: false, res: NextResponse.json({ ok: false, error: "Could not confirm the booking. Please try again." }, { status: 500 }) };
+  }
+  if (!rows || rows.length === 0) {
+    return { ok: false, res: NextResponse.json({ ok: false, error: "Session status has changed — cannot confirm" }, { status: 409 }) };
+  }
+  const name = consultantName ?? "Your companion";
+  const whenUser = session.scheduled_at ? formatWhen(session.scheduled_at, session.user_timezone) : "";
+  after(() => supabase.auth.admin.getUserById(session.user_id).then(({ data: u }) => {
+    const jobs: Promise<unknown>[] = [];
+    const email = u?.user?.email;
+    if (email) {
+      jobs.push(sendSessionConfirmedEmail({ userEmail: email, consultantName: name, sessionId: session.id, when: whenUser })
+        .catch((e) => console.error("[sessions/confirm] email error:", e)));
+    }
+    const token = u?.user?.user_metadata?.expo_connect_push_token as string | undefined;
+    if (token) {
+      jobs.push(fetch("https://exp.host/--/api/v2/push/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({
+          to: token, sound: "default",
+          title: "Booking confirmed",
+          body: `${name} confirmed your session for ${whenUser}.`,
+          data: { session_id: session.id, type: "session_confirmed" },
+        }),
+      }).catch((e) => console.error("[sessions/confirm] push error:", e)));
+    }
+    return Promise.all(jobs);
+  }).catch((e) => console.error("[sessions/confirm] notify error:", e)));
+  return { ok: true, at };
+}
 
 export async function GET(
   req: NextRequest,
@@ -32,7 +97,7 @@ export async function GET(
   const { data: sessionRaw, error } = await supabase
     .from("connect_sessions")
     .select(
-      "id, user_id, consultant_id, type, status, scheduled_note, scheduled_at, scheduled_duration_min, " +
+      "id, user_id, consultant_id, type, status, scheduled_note, scheduled_at, scheduled_duration_min, confirmed_at, " +
       "started_at, ended_at, minutes_used, amount_charged, currency_code, rate_per_min, base_rate_per_min, " +
       "translation_enabled, user_lang, consultant_lang, " +
       "rating, review_text, review_submitted_at, created_at, last_tick_at, " +
@@ -147,11 +212,13 @@ async function handleSetNotes(userId: string, sessionId: string, body: { on?: un
   return NextResponse.json({ ok: true, notes_user_ok: rows[0].notes_user_ok, notes_companion_ok: rows[0].notes_companion_ok, notes_on: notesAgreed(rows[0]) });
 }
 
-const VALID_ACTIONS = ["accept", "decline", "complete", "cancel", "userEnd"] as const;
+const VALID_ACTIONS = ["accept", "confirm", "start", "decline", "complete", "cancel", "userEnd"] as const;
 type Action = typeof VALID_ACTIONS[number];
 
 const TRANSITIONS: Record<Action, { from: string[]; to: string; consultantOnly?: boolean; userOnly?: boolean }> = {
   accept:   { from: ["pending"],  to: "active",    consultantOnly: true },
+  confirm:  { from: ["pending"],  to: "pending",   consultantOnly: true }, // #331 (handled below)
+  start:    { from: ["pending"],  to: "active",    consultantOnly: true }, // #331 scheduled only
   decline:  { from: ["pending"],  to: "declined",  consultantOnly: true },
   complete: { from: ["active"],   to: "completed", consultantOnly: true },
   cancel:   { from: ["pending"],  to: "cancelled", userOnly: true },
@@ -281,8 +348,8 @@ export async function PATCH(
     return handleSetNotes(user.id, id, body);
   }
 
-  const action: Action | undefined = body?.action;
-  if (!action || !VALID_ACTIONS.includes(action)) {
+  const requested: Action | undefined = body?.action;
+  if (!requested || !VALID_ACTIONS.includes(requested)) {
     return NextResponse.json({ ok: false, error: "action must be one of: " + VALID_ACTIONS.join(", ") + ", toggle_translation" }, { status: 400 });
   }
 
@@ -290,7 +357,7 @@ export async function PATCH(
 
   const { data: session } = await supabase
     .from("connect_sessions")
-    .select("id, user_id, consultant_id, status, minutes_used, rate_per_min, currency_code")
+    .select("id, user_id, consultant_id, type, status, minutes_used, rate_per_min, currency_code, scheduled_at, scheduled_duration_min, confirmed_at, user_timezone")
     .eq("id", id)
     .single();
 
@@ -312,7 +379,8 @@ export async function PATCH(
     return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
   }
 
-  if (action === "accept" && consultant?.is_busy) {
+  const startsNow = requested === "accept" || requested === "start";
+  if (startsNow && consultant?.is_busy && !(session.type === "scheduled" && requested === "accept" && startState(session) === "too_early")) {
     return NextResponse.json(
       { ok: false, error: "Cannot accept: already in an active session." },
       { status: 409 }
@@ -321,33 +389,71 @@ export async function PATCH(
 
   // Re-check consultant status at accept time — they may have been suspended between
   // the session request being made and the moment they tap Accept.
-  if (action === "accept" && consultant?.status !== "approved") {
+  if ((startsNow || requested === "confirm") && consultant?.status !== "approved") {
     return NextResponse.json(
       { ok: false, error: "Account suspended — cannot accept new sessions." },
       { status: 403 }
     );
   }
 
-  const transition = TRANSITIONS[action];
-  if (!transition.from.includes(session.status)) {
+  const transition0 = TRANSITIONS[requested];
+  if (!transition0.from.includes(session.status)) {
     return NextResponse.json(
-      { ok: false, error: `Cannot ${action} a session in status "${session.status}"` },
+      { ok: false, error: `Cannot ${requested} a session in status "${session.status}"` },
       { status: 409 }
     );
   }
-  if (transition.consultantOnly && !isConsultant) {
+  if (transition0.consultantOnly && !isConsultant) {
     return NextResponse.json({ ok: false, error: "Only the consultant can perform this action" }, { status: 403 });
   }
-  if (transition.userOnly && !isUser) {
+  if (transition0.userOnly && !isUser) {
     return NextResponse.json({ ok: false, error: "Only the session requester can perform this action" }, { status: 403 });
   }
 
+  // ── #331 scheduled bookings ────────────────────────────────────────────
+  let action: Action = requested;
+  if (requested === "confirm" || requested === "start") {
+    if (session.type !== "scheduled") {
+      return NextResponse.json({ ok: false, error: "Only a booked session can be confirmed or started." }, { status: 400 });
+    }
+  }
+  if (session.type === "scheduled" && (requested === "accept" || requested === "confirm" || requested === "start")) {
+    const ctz = cleanTz(body?.consultant_timezone);
+    const when = (iso: string) => formatWhen(iso, ctz ?? undefined);
+    const state = startState(session);
+    if (state === "missed") {
+      return NextResponse.json({ ok: false, code: "scheduled_missed", error: "This booking's time has passed." }, { status: 409 });
+    }
+    // Saying yes early: record it, start nothing. An older app sends "accept"
+    // and treats ok:true as "session running", so it gets ok:false with a
+    // message it shows as is (its list removes the card; it comes back on refresh).
+    if (requested === "confirm" || (requested === "accept" && state === "too_early")) {
+      const confirmed = await confirmBooking(supabase, session, consultant?.display_name ?? null, ctz);
+      if (!confirmed.ok) return confirmed.res;
+      const at = session.scheduled_at as string;
+      const message = `Confirmed for ${when(at)}. You can start it from ${START_EARLY_MIN} minutes before.`;
+      if (requested === "accept") {
+        return NextResponse.json({ ok: false, code: "scheduled_confirmed", confirmed_at: confirmed.at, error: message }, { status: 409 });
+      }
+      return NextResponse.json({ ok: true, status: "pending", confirmed_at: confirmed.at, message });
+    }
+    if (requested === "start" && state === "too_early") {
+      const opens = new Date(Date.parse(session.scheduled_at as string) - START_EARLY_MIN * 60_000).toISOString();
+      return NextResponse.json(
+        { ok: false, code: "scheduled_too_early", error: `You can start this session from ${when(opens)}.` },
+        { status: 409 },
+      );
+    }
+    // Inside the window: "accept" and "start" both start it now.
+    action = "start";
+  }
+
+  const transition = TRANSITIONS[action];
   const updatePayload: Record<string, unknown> = { status: transition.to };
-  if (action === "accept") {
+  if (action === "accept" || action === "start") {
     updatePayload.started_at = new Date().toISOString();
-    const rawCtz = typeof body?.consultant_timezone === "string" ? body.consultant_timezone : "";
-    updatePayload.consultant_timezone = rawCtz.length > 0 && rawCtz.length <= 64
-      && /^[A-Za-z0-9/_+\-]{1,64}$/.test(rawCtz) ? rawCtz : "Asia/Kolkata";
+    updatePayload.consultant_timezone = cleanTz(body?.consultant_timezone) ?? "Asia/Kolkata";
+    if (action === "start" && !session.confirmed_at) updatePayload.confirmed_at = updatePayload.started_at;
   }
   if (action === "complete" || action === "decline" || action === "cancel" || action === "userEnd") { updatePayload.ended_at = new Date().toISOString(); }
 
@@ -368,7 +474,9 @@ export async function PATCH(
     // different session already made this consultant active.
     if (error.code === "23505") {
       return NextResponse.json(
-        { ok: false, error: "Companion is already in another active session." },
+        { ok: false, error: action === "start"
+            ? "Could not start: one of you is in another session right now."
+            : "Companion is already in another active session." },
         { status: 409 }
       );
     }
@@ -388,7 +496,8 @@ export async function PATCH(
 
   // Set consultant is_busy=true on accept, clear on complete/decline/cancel
   if (consultant) {
-    if (action === "accept") {
+    if (action === "accept" || action === "start") {
+      const startedBooking = action === "start";
       const { error: busyErr } = await supabase.from("connect_consultants").update({ is_busy: true }).eq("id", consultant.id);
       if (busyErr) console.error("[sessions/accept] WARN: is_busy=true write failed — consultant may appear available to other users:", busyErr.message, "consultant:", consultant.id);
 
@@ -404,7 +513,7 @@ export async function PATCH(
 
         if (userEmail) {
           jobs.push(sendSessionAcceptedEmail({
-            userEmail, consultantName, sessionId: id,
+            userEmail, consultantName, sessionId: id, started: startedBooking,
           }).catch((e) => console.error("[sessions/accept] email error:", e)));
         }
 
@@ -415,8 +524,10 @@ export async function PATCH(
             body: JSON.stringify({
               to:    userPushToken,
               sound: "default",
-              title: "Session Accepted!",
-              body:  `${consultantName} has accepted your request. Join now.`,
+              title: startedBooking ? "Your session is starting" : "Session Accepted!",
+              body:  startedBooking
+                ? `${consultantName} has started your booked session. Join now.`
+                : `${consultantName} has accepted your request. Join now.`,
               data:  { session_id: id, type: "session_accepted" },
             }),
           }).catch((e) => console.error("[sessions/accept] push error:", e)));
@@ -443,8 +554,10 @@ export async function PATCH(
           body: JSON.stringify({
             to:    pushToken,
             sound: "default",
-            title: "Session Request Declined",
-            body:  "The companion is unavailable right now. Try another or check back later.",
+            title: session.confirmed_at ? "Booked session cancelled" : "Session Request Declined",
+            body:  session.confirmed_at
+              ? "Your companion had to cancel the booked session. Nothing was charged. You can book another time."
+              : "The companion is unavailable right now. Try another or check back later.",
             data:  { session_id: id, type: "session_declined" },
           }),
         });

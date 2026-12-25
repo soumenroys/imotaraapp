@@ -27,7 +27,8 @@ import { join } from "node:path";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 const orphans = read("src/app/api/cron/connect-orphans/route.ts");
-const scheduled = read("src/app/api/cron/connect-scheduled/route.ts");
+// #331: the scheduled sweep moved into a shared helper (both crons call it).
+const scheduled = read("src/lib/connect/scheduled.ts");
 
 describe("something expires an unanswered instant request", () => {
   it("🔴 the orphans cron looks at pending instant sessions, not only active ones", () => {
@@ -68,9 +69,10 @@ describe("something expires an unanswered instant request", () => {
     expect(instantMinutes).toBeGreaterThan(5);   // not so eager it races a real accept
     expect(instantMinutes).toBeLessThanOrEqual(60);
 
-    const scheduledHours = scheduled.match(/Date\.now\(\)\s*-\s*(\d+)\s*\*\s*60\s*\*\s*60\s*\*\s*1000/);
-    expect(scheduledHours).toBeTruthy();
-    expect(instantMinutes).toBeLessThan(Number(scheduledHours![1]) * 60);
+    // #331: a booking lapses by its own meeting time (unconfirmed: once the
+    // time passed; confirmed: once the start window closed), never by age.
+    expect(scheduled).toMatch(/\.lt\("scheduled_at",\s*nowIso\)/);
+    expect(scheduled).not.toMatch(/created_at/);
   });
 });
 

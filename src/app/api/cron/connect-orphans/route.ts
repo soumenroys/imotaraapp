@@ -30,6 +30,7 @@ import { creditConsultantDurably } from "@/lib/connect/creditConsultant";
 import { splitForSession, getSessionPriceTerms } from "@/lib/connect/money";
 import { markCronFired } from "@/lib/cron/heartbeat";
 import { sendCompletionEmails } from "@/lib/connect/completionEmails";
+import { expireScheduledBookings, notifyExpiredBookings } from "@/lib/connect/scheduled";
 import { CALL_COLS as FAMILY_CALL_COLS, expireIfUnanswered, type FamilyCall } from "@/lib/connect/familyCalls";
 
 const CRON_SECRET = process.env.CRON_SECRET ?? "";
@@ -61,15 +62,15 @@ export async function GET(req: NextRequest) {
   }
 
   // For sessions that never received a tick:
-  // - Skip scheduled sessions — started_at is set at accept time, but the actual call
-  //   may not begin for hours. A scheduled session with no tick is legitimately waiting;
-  //   killing it prematurely would end a session the consultant accepted in advance.
-  // - Kill instant sessions where started_at is set but no tick arrived in > 15 minutes
-  //   — the client crashed after session start. Instant sessions tick immediately.
+  // - Kill sessions (instant or scheduled — #331: scheduled ones now start at the
+  //   meeting time) where started_at is set but no tick arrived in > 15 minutes
+  //   — the client crashed after session start.
   // - Also require started_at > 15 min ago to avoid false positives on brand-new sessions.
   const trueOrphans = (orphans ?? []).filter((s) => {
     if (s.last_tick_at) return true; // already filtered by cutoff above — had ticks but went silent
-    return s.type === "instant" && s.started_at != null && new Date(s.started_at).getTime() < Date.now() - 15 * 60 * 1000;
+    // #331: a scheduled session now starts only at the meeting time (Start), so it
+    // ticks at once like an instant one — no more "accepted hours early" case.
+    return s.started_at != null && new Date(s.started_at).getTime() < Date.now() - 15 * 60 * 1000;
   });
 
   /**
@@ -323,5 +324,9 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  return NextResponse.json({ ok: true, completed, cancelled, callsEnded, familyEnded });
+  // ── 5. #331 scheduled bookings whose time has gone ──────────────────────
+  const scheduledExpired = await expireScheduledBookings(supabase);
+  if (scheduledExpired.length > 0) after(() => notifyExpiredBookings(supabase, scheduledExpired));
+
+  return NextResponse.json({ ok: true, completed, cancelled, callsEnded, familyEnded, scheduledExpired: scheduledExpired.length });
 }

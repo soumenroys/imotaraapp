@@ -1473,6 +1473,7 @@ export async function POST(req: Request) {
       userTurnCount,
       assistantTexts,
       lastHasEmotion,
+      depth: arc.depth,
     });
     const prompt = [
       scriptMirrorInstruction, // FIRST: script mirror takes highest precedence when active

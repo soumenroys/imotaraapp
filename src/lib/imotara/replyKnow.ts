@@ -205,6 +205,30 @@ export function expressLine(lang: string, tone: Tone | null, assistantTexts: rea
   return `SHOW THE FEELING IN YOUR WORDS (your voice reads them aloud): open with a short, real reaction to what they just said, ${how} — for example "${a}" or "${b}", or your own like it; never a reaction you already used in this chat. No emoji, no stretched letters, no "lol" or "hmm".`;
 }
 
+// ── 5. Stage 2 (owner 25 Dec): the other Indian languages — no phrase lists ──────────────────────────
+// Hand-made phrase lists in nine more scripts would be slow to check and easy to get wrong. So for these languages
+// the model itself names the moment (it reads the language well) and the line lists every move; the get-to-know
+// question is paced by turn (every other message, from the 3rd); the reaction is the model's own, in that language.
+export const STAGE2_LANGS: ReadonlySet<string> = new Set(["mr", "pa", "gu", "or", "ta", "te", "kn", "ml", "ur"]);
+const MOMENT_NAMES: Readonly<Record<Moment, string>> = {
+  flooded: "panicking or overwhelmed right now",
+  self_label: "calling themselves stupid, useless, not good enough, or not important to anyone",
+  anger: "angry at someone",
+  comparison: "comparing themselves with others",
+  others_pressure: "under pressure from family or people close to them",
+  exhausted_effort: "tried hard and it still didn't work",
+  stuck_focus: "cannot focus",
+  asks_what_to_do: "asking what to do",
+  relief: "feeling a bit better",
+};
+export const MOVE_GUIDE_LINE =
+  "COUNSELLOR'S MOVE: first see which ONE of these fits their last message, then use only that move (if none fits, just answer warmly): " +
+  (Object.keys(MOMENT_NAMES) as Moment[]).map((m) => `${MOMENT_NAMES[m]} → ${MOVE[m].replace(/^[^—]*— /, "")}`).join(" · ");
+export const KNOW_GUIDE_LINE =
+  "GET TO KNOW THEM: if it fits naturally AFTER you have answered, your one question may gently ask ONE thing you have NOT asked yet in this chat — what has helped them before in a time like this, whether there is someone they can talk to, what matters most to them in this, or how they are sleeping — in your own everyday words, like a friend who cares. Skip it if they are panicking, asked what to do, or feel better.";
+export const EXPRESS_GUIDE_LINE =
+  "SHOW THE FEELING IN YOUR WORDS (your voice reads them aloud): open with a short, natural spoken reaction in this language that fits their mood — soft and sorry when they are low, glad when they feel better, a little laugh only if they joked — the kind a friend says aloud, different from any reaction you already used in this chat. No emoji, no stretched letters.";
+
 // ── Assembly ──────────────────────────────────────────────────────────────────────────────────────
 export type KnowCtx = {
   lang: string;
@@ -216,9 +240,22 @@ export type KnowCtx = {
   assistantTexts: readonly string[];
   /** latest message carries an emotional signal (old list OR moodPhrase) */
   lastHasEmotion: boolean;
+  /** conversation depth (detectEmotionalArc) — stage-2 languages have no phrase lists, so depth counts too */
+  depth?: "light" | "moderate" | "deep";
 };
+function stage2Lines(c: KnowCtx, env: Env): string {
+  const emotional = c.lastHasEmotion || (c.depth !== undefined && c.depth !== "light");
+  const lines: string[] = [];
+  // a reaction on alternate turns only (no pool here to rotate), and only when there is a feeling to react to
+  if (isExpressOn(env) && (emotional || LIGHT_SIGNAL.test(c.lastUserMsg)) && c.userTurnCount % 2 === 1) lines.push(EXPRESS_GUIDE_LINE);
+  if (c.isLightCasual) return lines.join("\n");
+  if (isMoveOn(env) && emotional) lines.push(MOVE_GUIDE_LINE);
+  if (isKnowOn(env) && emotional && c.userTurnCount >= 3 && c.userTurnCount % 2 === 1) lines.push(KNOW_GUIDE_LINE);
+  return lines.join("\n");
+}
 export function knowFinalLines(c: KnowCtx, env: Env = process.env): string {
   if (c.isCrisisAdjacent || c.isClosureIntent) return "";
+  if (STAGE2_LANGS.has(code(c.lang))) return stage2Lines(c, env);
   const lines: string[] = [];
   if (isExpressOn(env)) lines.push(expressLine(c.lang, toneOf(c), c.assistantTexts, c.userTurnCount));
   if (c.isLightCasual) return lines.filter(Boolean).join("\n");

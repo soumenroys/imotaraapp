@@ -229,6 +229,16 @@ export type Round2Ctx = {
 const INTIMATE: Readonly<Record<string, { re: RegExp; fix: string }>> = {
   bn: { re: /(?<![\u0980-\u09FF])(?:তুই|তোর|তোকে|তোরা|তোদের)(?![\u0980-\u09FF])/u, fix: "তুই (তুই / তোর / তোকে / বল / কর / দে) — that was a mistake; this reply uses তুমি only (তুমি / তোমার / তোমাকে / বলো / করো / দাও)" },
   hi: { re: /(?<![\u0900-\u097F])(?:तू|तेरा|तेरी|तेरे|तुझे|तुझसे|तुझको)(?![\u0900-\u097F])/u, fix: "तू (तू / तेरा / तुझे / बता / कर) — that was a mistake; this reply uses तुम only (तुम / तुम्हारा / तुम्हें / बताओ / करो)" },
+  // stage 2 (25 Dec): the very intimate "you" of each language, when the default is more polite (addressLevel DEFAULT).
+  // Urdu left out: تو also means "then".
+  mr: { re: /(?<![\u0900-\u097F])(?:तू|तुला|तुझा|तुझी|तुझे|तुझ्या)(?![\u0900-\u097F])/u, fix: "तू (तू / तुला / तुझा) — that was a mistake; this reply uses तुम्ही only (तुम्ही / तुम्हाला / तुमचा)" },
+  pa: { re: /(?<![\u0A00-\u0A7F])(?:ਤੂੰ|ਤੈਨੂੰ|ਤੇਰਾ|ਤੇਰੀ|ਤੇਰੇ)(?![\u0A00-\u0A7F])/u, fix: "ਤੂੰ (ਤੂੰ / ਤੈਨੂੰ / ਤੇਰਾ) — that was a mistake; this reply uses ਤੁਸੀਂ only (ਤੁਸੀਂ / ਤੁਹਾਨੂੰ / ਤੁਹਾਡਾ)" },
+  gu: { re: /(?<![\u0A80-\u0AFF])(?:તું|તને|તારો|તારી|તારું|તારા)(?![\u0A80-\u0AFF])/u, fix: "તું (તું / તને / તારું) — that was a mistake; this reply uses તમે only (તમે / તમને / તમારું)" },
+  or: { re: /(?<![\u0B00-\u0B7F])(?:ତୁ|ତୋର|ତତେ|ତୋତେ)(?![\u0B00-\u0B7F])/u, fix: "ତୁ (ତୁ / ତୋର / ତତେ) — that was a mistake; this reply uses ତୁମେ only (ତୁମେ / ତୁମର / ତୁମକୁ)" },
+  ta: { re: /(?<![\u0B80-\u0BFF])(?:நீ|உனக்கு|உன்னை|உன்)(?![\u0B80-\u0BFF])/u, fix: "நீ (நீ / உனக்கு / உன்) — that was a mistake; this reply uses நீங்க only (நீங்க / உங்களுக்கு / உங்க)" },
+  te: { re: /(?<![\u0C00-\u0C7F])(?:నువ్వు|నీకు|నిన్ను)(?![\u0C00-\u0C7F])/u, fix: "నువ్వు (నువ్వు / నీకు / నిన్ను) — that was a mistake; this reply uses మీరు only (మీరు / మీకు / మిమ్మల్ని)" },
+  kn: { re: /(?<![\u0C80-\u0CFF])(?:ನೀನು|ನಿನಗೆ|ನಿನ್ನ|ನಿನ್ನನ್ನು)(?![\u0C80-\u0CFF])/u, fix: "ನೀನು (ನೀನು / ನಿನಗೆ / ನಿನ್ನ) — that was a mistake; this reply uses ನೀವು only (ನೀವು / ನಿಮಗೆ / ನಿಮ್ಮ)" },
+  ml: { re: /(?<![\u0D00-\u0D7F])(?:നീ|നിനക്ക്|നിന്നെ|നിന്റെ)(?![\u0D00-\u0D7F])/u, fix: "നീ (നീ / നിനക്ക് / നിന്റെ) — that was a mistake; this reply uses നിങ്ങൾ only (നിങ്ങൾ / നിങ്ങൾക്ക് / നിങ്ങളുടെ)" },
 };
 export function intimateSlipLine(lang: string | null | undefined, assistantTexts: readonly string[], userTexts: readonly string[]): string {
   const x = INTIMATE[code(lang)];

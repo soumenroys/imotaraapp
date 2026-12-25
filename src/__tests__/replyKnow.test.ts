@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import {
-  moodPhrase, momentOf, moveLine, knowTopicFor, knowLine, knowFinalLines, toneOf, expressLine, type KnowCtx,
+  moodPhrase, momentOf, moveLine, knowTopicFor, knowLine, knowFinalLines, toneOf, expressLine, MOVE_GUIDE_LINE, type KnowCtx,
 } from "@/lib/imotara/replyKnow";
 
 const ALL_ON = { IMOTARA_REPLY_MOOD: "on", IMOTARA_REPLY_MOVE: "on", IMOTARA_REPLY_KNOW: "on", IMOTARA_REPLY_EXPRESS: "on" };
@@ -178,5 +178,34 @@ describe("round 3 — fixes after the 25 Dec live test", () => {
   });
   it("no reaction opener when they ask what to do", () => {
     expect(toneOf({ lastUserMsg: "ok I'll try that. what should I do tonight?", lastHasEmotion: false })).toBeNull();
+  });
+});
+
+describe("stage 2 — other Indian languages (no phrase lists)", () => {
+  const ta: KnowCtx = { ...base, lang: "ta", lastUserMsg: "எனக்கு ரொம்ப கஷ்டமா இருக்கு", lastHasEmotion: false, depth: "moderate", userTurnCount: 3 };
+  it("all off ⇒ empty", () => expect(knowFinalLines(ta, {})).toBe(""));
+  it("emotional (by depth) ⇒ move guide + know guide on odd turns + feeling line", () => {
+    const out = knowFinalLines(ta, ALL_ON);
+    expect(out).toContain("COUNSELLOR'S MOVE: first see which ONE");
+    expect(out).toContain("GET TO KNOW THEM");
+    expect(out).toContain("SHOW THE FEELING");
+  });
+  it("even turn ⇒ no get-to-know and no reaction (not every reply)", () => {
+    const out = knowFinalLines({ ...ta, userTurnCount: 4 }, ALL_ON);
+    expect(out).toContain("COUNSELLOR'S MOVE");
+    expect(out).not.toContain("GET TO KNOW");
+    expect(out).not.toContain("SHOW THE FEELING");
+  });
+  it("light, no feeling ⇒ nothing; crisis / goodbye ⇒ nothing", () => {
+    expect(knowFinalLines({ ...ta, depth: "light" }, ALL_ON)).toBe("");
+    expect(knowFinalLines({ ...ta, isCrisisAdjacent: true }, ALL_ON)).toBe("");
+    expect(knowFinalLines({ ...ta, isClosureIntent: true }, ALL_ON)).toBe("");
+  });
+  it("move guide covers every moment and keeps the en/bn/hi moves", () => {
+    expect(MOVE_GUIDE_LINE).toMatch(/angry at someone → let the anger be okay/);
+    expect(MOVE_GUIDE_LINE).toMatch(/panicking or overwhelmed right now → REGULATE FIRST/);
+  });
+  it("foreign languages untouched (stage 3 later)", () => {
+    expect(knowFinalLines({ ...ta, lang: "fr" }, ALL_ON)).toBe("");
   });
 });

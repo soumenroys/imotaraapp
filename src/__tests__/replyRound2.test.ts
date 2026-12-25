@@ -242,3 +242,14 @@ describe("round 2 — our own slip to তুই / तू is named (25 Dec live t
     expect(usedCrutches(["घबराहट आना भी लाज़मी है"], "hi").length).toBe(1);
   });
 });
+
+describe("stage 2 — slip to the intimate 'you' in other Indian languages", () => {
+  it("named when the user never used it; Urdu not checked", async () => {
+    const { intimateSlipLine } = await import("@/lib/imotara/replyRound2");
+    expect(intimateSlipLine("ta", ["நீ கவலைப்படாதே"], ["எனக்கு கஷ்டமா இருக்கு"])).toMatch(/நீங்க only/);
+    expect(intimateSlipLine("ta", ["நீங்க கவலைப்படாதீங்க"], ["கஷ்டம்"])).toBe("");
+    expect(intimateSlipLine("mr", ["तू काळजी करू नकोस"], ["मला त्रास होतोय"])).toMatch(/तुम्ही only/);
+    expect(intimateSlipLine("ml", ["നീ വിഷമിക്കേണ്ട"], ["നീ എന്ത് പറയുന്നു?"])).toBe("");
+    expect(intimateSlipLine("ur", ["تو پھر کیا ہوا"], ["ہاں"])).toBe("");
+  });
+});

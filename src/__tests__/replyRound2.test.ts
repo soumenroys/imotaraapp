@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   round2FinalLines, isLongReplyR2, withoutQuotes, storyOnceLine, freshShapeLine, natural2Line,
-  HONEST_NOW_LINE, LIGHT_LENGTH_LINE, INTERESTS_LINE, toldCheckedStoryText, fixQuestionMarks, usedCrutches, type Round2Ctx,
+  HONEST_NOW_LINE, LIGHT_LENGTH_LINE, INTERESTS_LINE, toldCheckedStoryText, fixQuestionMarks, fixFinalReply, usedCrutches, type Round2Ctx,
 } from "@/lib/imotara/replyRound2";
 import { shortTurnDue, longRunLength } from "@/lib/imotara/replyRhythm";
 import { addressLevelFor } from "@/lib/imotara/addressLevel";
@@ -180,10 +180,15 @@ describe("round 2 — a plain question ends with '?' (in code)", () => {
   it("other languages untouched (stage 2 later)", () => {
     expect(fixQuestionMarks("Comment ça va.", "fr")).toBe("Comment ça va.");
   });
-  it("route: both reply paths, only with the switch, never on a crisis reply", () => {
+  it("route: both reply paths, only with the switch, never on a crisis reply — and (stage 2, 25 Dec) only for a tested language", () => {
     const ROUTE_SRC = fs.readFileSync(path.join(process.cwd(), "src/app/api/chat-reply/route.ts"), "utf8");
-    expect(ROUTE_SRC).toContain('if (isNatural2On() && !isCrisisAdjacent) finalText = fixQuestionMarks(finalText, resolvedLang || "en");');
-    expect(ROUTE_SRC).toContain('if (isNatural2On() && !isCrisisAdjacent) finalStreamed = fixQuestionMarks(finalStreamed, resolvedLang || "en");');
+    expect(ROUTE_SRC).toContain('finalText = fixFinalReply(finalText, resolvedLang || "en", userTextsAll, isCrisisAdjacent);');
+    expect(ROUTE_SRC).toContain('finalStreamed = fixFinalReply(finalStreamed, resolvedLang || "en", userTextsAll, isCrisisAdjacent);');
+    const on = { IMOTARA_REPLY_NATURAL2: "on" };
+    expect(fixFinalReply("Kaise ho. कैसे हो.", "hi", [], false, on)).toBe("Kaise ho. कैसे हो?");
+    expect(fixFinalReply("कैसे हो.", "hi", [], true, on)).toBe("कैसे हो.");
+    expect(fixFinalReply("कैसे हो.", "hi", [], false, {})).toBe("कैसे हो.");
+    expect(fixFinalReply("இப்போ எப்படி இருக்கு.", "ta", [], false, on)).toBe("இப்போ எப்படி இருக்கு.");
   });
 });
 
@@ -286,7 +291,7 @@ describe("Bengali phrasing fixes (owner 25 Dec: fix the leftovers first)", () =>
     expect(s).not.toContain("'মাথা খারাপ' as an answer to 'মাথাটাই ভালো না'");
     expect(s).toContain("এই ক'দিন ধরে");
     expect(natural2Line("hi")).toContain("कल तक");
-    expect(natural2Line("ta")).toBe("");
+    expect(natural2Line("fr")).toBe(""); // stage 2 (ta …) has its own list now — reached only when listed
   });
 });
 
@@ -301,9 +306,11 @@ describe("our own তোকে / तुझे is repaired in the same reply (25 
     expect(fixIntimatePronouns("you", "en", [])).toBe("you");
   });
   it("route applies it on both paths, behind the en/bn/hi NATURAL2 gate, not on crisis", () => {
-    const ROUTE_SRC = fs.readFileSync(path.join(process.cwd(), "src/app/api/chat-reply/route.ts"), "utf8");
-    expect(ROUTE_SRC).toContain('if (rqNatural2 && !isCrisisAdjacent) finalStreamed = fixIntimatePronouns(finalStreamed, resolvedLang || "en", userTextsAll);');
-    expect(ROUTE_SRC).toContain('if (rqNatural2 && !isCrisisAdjacent) finalText = fixIntimatePronouns(finalText, resolvedLang || "en", userTextsAll);');
+    const on = { IMOTARA_REPLY_NATURAL2: "on" };
+    expect(fixFinalReply("তোকে বলি", "bn", [], false, on)).toBe("তোমাকে বলি");
+    expect(fixFinalReply("তোকে বলি", "bn", [], true, on)).toBe("তোকে বলি");
+    expect(fixFinalReply("তোকে বলি", "bn", [], false, {})).toBe("তোকে বলি");
+    expect(fixFinalReply("तुला काय वाटतं", "mr", [], false, on)).toBe("तुला काय वाटतं"); // not listed yet
   });
 });
 
@@ -319,6 +326,6 @@ describe("leftovers for English and Hindi (owner 25 Dec: all three languages)", 
     expect(natural2Line("hi")).toContain("मौका दिया");
   });
   it("a language with no list still gets nothing", () => {
-    expect(natural2Line("ta")).toBe("");
+    expect(natural2Line("fr")).toBe("");
   });
 });

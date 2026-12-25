@@ -48,7 +48,7 @@ describe("round 3 — mood phrases (the old single-word list missed all 25 stres
   for (const t of no) it(`no mood: ${t}`, () => expect(moodPhrase(t)).toBe(false));
   it("route: MOOD off ⇒ exactly the old test", () => {
     const route = fs.readFileSync(path.join(process.cwd(), "src/app/api/chat-reply/route.ts"), "utf8");
-    expect(route).toContain("const lastHasEmotion = EMOTIONAL_SIGNAL_RE.test(lastUserMsg) || (replyQualityLangOk(resolvedLang) && isMoodOn() && moodPhrase(lastUserMsg));");
+    expect(route).toContain("const lastHasEmotion = EMOTIONAL_SIGNAL_RE.test(lastUserMsg) || (replyQualityLangOk(resolvedLang) && isMoodOn() && moodPhrase(lastUserMsg, resolvedLang));");
   });
 });
 
@@ -224,7 +224,7 @@ describe("no story in a hard moment (blind review 25 Dec)", () => {
     expect(noStoryMoment("अब उससे बात करने का भी मन नहीं कर रहा", "deep")).toBe(true);
     expect(noStoryMoment("I like the hills more than the beach", "light")).toBe(false);
     const route = fs.readFileSync(path.join(process.cwd(), "src/app/api/chat-reply/route.ts"), "utf8");
-    expect(route).toContain("const storyHardMoment = replyQualityLangOk(resolvedLang) && isMoveOn() && (noStoryMoment(String(lastUserText), arc.depth) || (!!prevUserText && noStoryMoment(String(prevUserText))));");
+    expect(route).toContain("const storyHardMoment = replyQualityLangOk(resolvedLang) && isMoveOn() && (noStoryMoment(String(lastUserText), arc.depth, resolvedLang) || (!!prevUserText && noStoryMoment(String(prevUserText), undefined, resolvedLang)));");
   });
 });
 

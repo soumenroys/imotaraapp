@@ -29,7 +29,7 @@ import { isSpokenOpeningOn, spokenStage, spokenLengthInstruction, spokenOpeningN
 import { isReplyFinishOn, replyFinishFinalCheck } from "@/lib/imotara/replyFinish";
 import { isReplyRhythmOn, shortTurnDue, SHORT_TURN_LENGTH, SHORT_TURN_NOTE } from "@/lib/imotara/replyRhythm";
 import { isMoodOn, isMoveOn, knowFinalLines, moodPhrase, noStoryMoment } from "@/lib/imotara/replyKnow";
-import { replyQualityLangOk, fixIntimatePronouns, fixQuestionMarks, isLightLengthOn, isLongReplyR2, isNatural2On, isStoryOnceOn, round2FinalLines, toldCheckedStoryText, withoutQuotes } from "@/lib/imotara/replyRound2";
+import { replyQualityLangOk, fixFinalReply, isLightLengthOn, isLongReplyR2, isNatural2On, isStoryOnceOn, round2FinalLines, toldCheckedStoryText, withoutQuotes } from "@/lib/imotara/replyRound2";
 import { isNaturalBengaliOn, NATURAL_BN_INSTRUCTION, applyNaturalBengali } from "@/lib/imotara/naturalBengali";
 import { isNaturalSpeechOn, naturalSpeechInstruction, naturalSpeechFinalCheck, NATURAL_GREETING_LINE, storiesOffFor, noStoryLine } from "@/lib/imotara/naturalSpeech";
 import { storyNamesLine, storyFinalCheck } from "@/lib/imotara/storyNames";
@@ -1065,7 +1065,7 @@ export async function POST(req: Request) {
     // 25 Dec blind review: a plain fact right after a hard moment ('and that same day she posted with others') got a story — so the
     // turn after a hard moment counts too.
     const prevUserText = allMessages.filter((m) => m?.role === "user").slice(-2, -1)[0]?.content ?? "";
-    const storyHardMoment = replyQualityLangOk(resolvedLang) && isMoveOn() && (noStoryMoment(String(lastUserText), arc.depth) || (!!prevUserText && noStoryMoment(String(prevUserText))));
+    const storyHardMoment = replyQualityLangOk(resolvedLang) && isMoveOn() && (noStoryMoment(String(lastUserText), arc.depth, resolvedLang) || (!!prevUserText && noStoryMoment(String(prevUserText), undefined, resolvedLang)));
     const verifiedStories = storiesOff || storyHardMoment ? [] : (spokenOpening || shortTurn) && verifiedStoriesPicked ? [] : verifiedStoriesPicked;
     // Owner 18 Dec 2026: correct names when a checked story is told in Bengali/Hindi (storyNames.ts). Same switch.
     // Owner 18 Dec 2026: when the person's language has its own checked version of EVERY offered story
@@ -1456,7 +1456,7 @@ export async function POST(req: Request) {
     // Owner 25 Dec 2026 round 3 (replyKnow.ts): the mood signal also knows everyday phrases ("I can't focus",
     // "মন বসছে না", "टेंशन") under IMOTARA_REPLY_MOOD; off ⇒ exactly the old single-word test.
     const userTextsAll = allMessages.filter((m) => m?.role === "user").map((m) => String(m?.content ?? ""));
-    const lastHasEmotion = EMOTIONAL_SIGNAL_RE.test(lastUserMsg) || (replyQualityLangOk(resolvedLang) && isMoodOn() && moodPhrase(lastUserMsg));
+    const lastHasEmotion = EMOTIONAL_SIGNAL_RE.test(lastUserMsg) || (replyQualityLangOk(resolvedLang) && isMoodOn() && moodPhrase(lastUserMsg, resolvedLang));
     const round2Tail = round2FinalLines({
       lang: resolvedLang || "en",
       isCrisisAdjacent,
@@ -4151,8 +4151,7 @@ export async function POST(req: Request) {
           // #197: repair a script slip (rare); sent with the same replace message as a clean ending.
           const repairedStream = await repairScriptSlips(finalStreamed, { lastUserMsg, crisis: isCrisisAdjacent, romanizedInput: isRomanInput });
           if (repairedStream) finalStreamed = repairedStream;
-          if (isNatural2On() && !isCrisisAdjacent) finalStreamed = fixQuestionMarks(finalStreamed, resolvedLang || "en");
-          if (rqNatural2 && !isCrisisAdjacent) finalStreamed = fixIntimatePronouns(finalStreamed, resolvedLang || "en", userTextsAll);
+          finalStreamed = fixFinalReply(finalStreamed, resolvedLang || "en", userTextsAll, isCrisisAdjacent);
           if (finalStreamed !== streamed) controller.enqueue(encoder.encode(`data: ${JSON.stringify({ replace: finalStreamed })}\n\n`));
           controller.enqueue(encoder.encode("data: [DONE]\n\n"));
           controller.close();
@@ -4258,8 +4257,7 @@ export async function POST(req: Request) {
       const repairedFinal = await repairScriptSlips(finalText, { lastUserMsg, crisis: isCrisisAdjacent, romanizedInput: isRomanInput });
       if (repairedFinal) finalText = repairedFinal;
       // Owner 25 Dec 2026 (replyRound2, IMOTARA_REPLY_NATURAL2): a plain question ends with "?" (bn/hi often had "।").
-      if (isNatural2On() && !isCrisisAdjacent) finalText = fixQuestionMarks(finalText, resolvedLang || "en");
-      if (rqNatural2 && !isCrisisAdjacent) finalText = fixIntimatePronouns(finalText, resolvedLang || "en", userTextsAll);
+      finalText = fixFinalReply(finalText, resolvedLang || "en", userTextsAll, isCrisisAdjacent);
     }
 
     // #228: record what this reply used — after it is sent, never on its path.

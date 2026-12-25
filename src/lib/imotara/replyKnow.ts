@@ -16,6 +16,7 @@
 // Every part has its own switch, OFF by default; never on a crisis turn (the safety rules own those).
 
 import { replyQualityLangOk } from "@/lib/imotara/replyRound2";
+import { S2_MOOD } from "@/lib/imotara/replyStage2Data";
 
 type Env = Record<string, string | undefined>;
 const on = (env: Env, k: string) => String(env[k] ?? "").trim().toLowerCase() === "on";
@@ -43,10 +44,14 @@ const MOOD_PHRASES = list([
   "मन नहीं लग", "मन उदास", "अच्छा नहीं लग", "टेंशन", "तनाव", "दबाव", "प्रेशर", "डर लग", "नींद नहीं", "होशियार (?:ही )?नहीं",
   "कुछ (?:भी )?याद नहीं", "मुझसे (?:बहुत )?आगे", "सिलेबस[^।?!]{0,20}नहीं", "पूरा नहीं (?:हुआ|हो)", "पीछे रह", "अकेलापन", "अकेली", "थकी", "घबरा", "रो (?:रहा|रही)", "परेशान", "बेचैन", "चिढ़", "तक नहीं किया", "मन नहीं कर रहा", "भूल (?:गई|गया)", "नज़रअंदाज़",
 ]);
-/** True when the text carries an emotional signal the old single-word list misses. */
-export function moodPhrase(text: string): boolean {
+/** True when the text carries an emotional signal the old single-word list misses. Stage-2 languages (mr … ml)
+ * have their own list, used ONLY for that language — Marathi shares the Devanagari script with Hindi, so a shared
+ * list would have changed Hindi too. */
+export function moodPhrase(text: string, lang?: string | null): boolean {
   const t = String(text ?? "");
   if (MOOD_PHRASES.test(t)) return true;
+  const s2 = lang && replyQualityLangOk(lang) ? S2_MOOD[code(lang)] : undefined; // gated here too (defence in depth)
+  if (s2 && s2.test(t)) return true;
   // a hard moment ("my parents keep asking about my marks") is an emotional message too
   const m = momentOf(t);
   return m !== null && m !== "relief" && m !== "asks_what_to_do";
@@ -212,12 +217,12 @@ export function expressLine(lang: string, tone: Tone | null, assistantTexts: rea
 // not to be bitter") told to an angry, hurt user. In these moments the move is the point, not a story.
 const STORY_FREE: ReadonlySet<Moment> = new Set<Moment>(["flooded", "self_label", "anger", "others_pressure", "exhausted_effort", "asks_what_to_do"]);
 /** True when no story should be offered for this reply (a hard moment, or the latest message carries stress or hurt). */
-export function noStoryMoment(lastUserMsg: string, _depth?: "light" | "moderate" | "deep"): boolean {
+export function noStoryMoment(lastUserMsg: string, _depth?: "light" | "moderate" | "deep", lang?: string | null): boolean {
   const m = momentOf(lastUserMsg);
   if (m && STORY_FREE.has(m)) return true;
   // 2nd blind review: a Jataka / Prahlad story still came on "exams next week, half the syllabus left" — any
   // message that carries stress or hurt gets the move, not a story. Stories stay for light and curious chat.
-  return moodPhrase(lastUserMsg);
+  return moodPhrase(lastUserMsg, lang);
 }
 
 // ── 5. Stage 2 (owner 25 Dec): the other Indian languages — no phrase lists ──────────────────────────

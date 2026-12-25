@@ -100,6 +100,16 @@ export const DEFAULT_LEVEL: Readonly<Record<string, string>> = {
     id: "kamu", es: "tú", fr: "vous", de: "du", ru: "вы", zh: "您",
 };
 
+import { replyQualityLangOk } from "@/lib/imotara/replyRound2";
+import { S2_VERB_HINT } from "@/lib/imotara/replyStage2Data";
+
+// Owner 25 Dec 2026: Urdu starts with آپ (not تم) — only once Urdu is in the tested list (IMOTARA_REPLY_QUALITY_LANGS);
+// until then Urdu keeps exactly what it has today.
+const R2_DEFAULT: Readonly<Record<string, string>> = { ur: "آپ" };
+function defaultLevel(lang: string): string | undefined {
+    return (R2_DEFAULT[lang] && replyQualityLangOk(lang) ? R2_DEFAULT[lang] : undefined) ?? DEFAULT_LEVEL[lang];
+}
+
 const code = (lang: string | null | undefined) => String(lang ?? "").trim().toLowerCase().split("-")[0];
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -147,7 +157,7 @@ export function addressLevelFor(
 ): { level: string; from: "person" | "companion" | "default" } | null {
     if (!LEVELS[code(lang)]) return null;
     const order = LEVELS[code(lang)]!.map((l) => l.name);
-    const defAt = order.indexOf(DEFAULT_LEVEL[code(lang)] ?? "");
+    const defAt = order.indexOf(defaultLevel(code(lang)) ?? "");
     const latestFirst = [...messages].reverse();
     for (const m of latestFirst) {
         if (m.role !== "user" || typeof m.content !== "string") continue;
@@ -160,7 +170,7 @@ export function addressLevelFor(
         if (lv && opts.noIntimateSlip && defAt >= 0 && order.indexOf(lv) < defAt) break;
         if (lv) return { level: lv, from: "companion" };
     }
-    const d = DEFAULT_LEVEL[code(lang)];
+    const d = defaultLevel(code(lang));
     return d ? { level: d, from: "default" } : null;
 }
 
@@ -176,6 +186,7 @@ const VERB_HINT: Readonly<Record<string, string>> = {
 // Round 2 only (owner's test 25 Dec 2026: Hindi तुम chat ended "अब ज़रा सोच" — the तू verb, no pronoun).
 const VERB_HINT_R2: Readonly<Record<string, string>> = {
     "तुम": "Hindi verbs for तुम: सोचो, बताओ, करो, देखो, चाहो — never the तू forms सोच, बता, कर, देख",
+    ...S2_VERB_HINT, // stage 2 — reached only with noIntimateSlip, i.e. a language in IMOTARA_REPLY_QUALITY_LANGS
     "তুমি": "Bengali verbs for তুমি: বলো, ভাবো, করো, দেখো, পারো, যাও, নাও, খাও, এসো — never the তুই forms বল, ভাব, কর, দেখ, পারিস, যা, নে, খা, আয়, and never 'না রে' / 'হ্যাঁ রে' (also when saying goodbye)",
 };
 

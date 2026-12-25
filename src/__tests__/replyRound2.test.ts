@@ -269,3 +269,22 @@ describe("blind-review fixes (25 Dec)", () => {
     expect(usedCrutches(["Okay. You said you were tired."], "en").some((x) => x.includes("repeating"))).toBe(true);
   });
 });
+
+describe("Bengali phrasing fixes (owner 25 Dec: fix the leftovers first)", () => {
+  it("a sentence-final 'বলবে একটু' / 'কী মনে হয়' gets '?'", () => {
+    expect(fixQuestionMarks("আজ ঠিক কী ভেবে এমন লাগল, বলবে একটু।", "bn")).toBe("আজ ঠিক কী ভেবে এমন লাগল, বলবে একটু?");
+    expect(fixQuestionMarks("কোহলির খেলা দেখে তোমার কী মনে হয়।", "bn")).toBe("কোহলির খেলা দেখে তোমার কী মনে হয়?");
+    expect(fixQuestionMarks("সত্যি বলতে, আমার তো মনে হয় তুমি পারবে।", "bn")).toBe("সত্যি বলতে, আমার তো মনে হয় তুমি পারবে।");
+    // statements stay
+    expect(fixQuestionMarks("তুমি পারবে।", "bn")).toBe("তুমি পারবে।");
+    expect(fixQuestionMarks("যা মনে হচ্ছে, সেটা বলবে।", "bn")).toBe("যা মনে হচ্ছে, সেটা বলবে।");
+    expect(fixQuestionMarks("কী মনে হয় জানো, তুমি খুব চেষ্টা করছ।", "bn")).toBe("কী মনে হয় জানো, তুমি খুব চেষ্টা করছ।");
+  });
+  it("the natural line names the reviewed wrong phrases and the time-frame rule", () => {
+    const s = natural2Line("bn");
+    expect(s).toContain("'মাথা খারাপ' as an answer to 'মাথাটাই ভালো না'");
+    expect(s).toContain("এই ক'দিন ধরে");
+    expect(natural2Line("hi")).toContain("कल तक");
+    expect(natural2Line("ta")).toBe("");
+  });
+});

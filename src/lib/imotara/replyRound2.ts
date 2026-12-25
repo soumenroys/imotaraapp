@@ -144,12 +144,17 @@ export const INTERESTS_LINE = [
 // ── 6. Natural speech, round 2 ────────────────────────────────────────────────────────────────────────
 /** Wrong or word-for-word forms from the 25 Dec baseline — only the WRONG forms are listed. */
 export const UNNATURAL_R2: Readonly<Record<string, string>> = {
-  bn: "'নিজের জন্য একটু নরম হওয়া' (English 'be gentle with yourself' translated), 'শুধু নির্ভর করে কিছু দেখে ঘুমিয়ে পড়া', 'ছোট্ট নিঃশ্বাস নেওয়াটাই দরকার', 'তোমার মস্তিষ্কও তো মানুষ' (say: মাথারও তো বিশ্রাম লাগে), 'আমি তোমার অনুভূতিগুলোকে সম্মান করি' (therapy English — say: তোমার যা লাগছে, সেটা ঠিকই লাগছে), 'তুমি কি এটা সম্পর্কে কথা বলতে চাও?' (say: বলবে একটু, কী হয়েছিল?), 'সেটা শুনে আমি অত্যন্ত দুঃখিত' (say: ইশ, শুনে খারাপ লাগল), bookish 'উদ্বেগ / পরিকল্পনা / মানসিক চাপ অনুভব করছ' (say: টেনশন হচ্ছে? / প্ল্যান / চাপ লাগছে), dialect '-তেছ' forms ('দিতেছ', 'করতেছ' — say দিচ্ছ, করছ), and a তুমি verb must end like তুমি ('তুমি চাইছ', never 'তুমি … চাইছে' — that is the he/she form)",
+  bn: "'নিজের জন্য একটু নরম হওয়া' (English 'be gentle with yourself' translated), 'শুধু নির্ভর করে কিছু দেখে ঘুমিয়ে পড়া', 'ছোট্ট নিঃশ্বাস নেওয়াটাই দরকার', 'তোমার মস্তিষ্কও তো মানুষ' (say: মাথারও তো বিশ্রাম লাগে), 'আমি তোমার অনুভূতিগুলোকে সম্মান করি' (therapy English — say: তোমার যা লাগছে, সেটা ঠিকই লাগছে), 'তুমি কি এটা সম্পর্কে কথা বলতে চাও?' (say: বলবে একটু, কী হয়েছিল?), 'সেটা শুনে আমি অত্যন্ত দুঃখিত' (say: ইশ, শুনে খারাপ লাগল), bookish 'উদ্বেগ / পরিকল্পনা / মানসিক চাপ অনুভব করছ' (say: টেনশন হচ্ছে? / প্ল্যান / চাপ লাগছে), dialect '-তেছ' forms ('দিতেছ', 'করতেছ' — say দিচ্ছ, করছ), and a তুমি verb must end like তুমি ('তুমি চাইছ', never 'তুমি … চাইছে' — that is the he/she form). Found by two native reviews on 25 Dec — never write these: 'মাথা খারাপ' as an answer to 'মাথাটাই ভালো না' (they mean 'not clever'; মাথা খারাপ means crazy or angry), 'এটা তোমার ওপর দোষ না' (say: এতে তোমার দোষ নেই), 'গা জ্বালা করে উঠছে' for hurt (that is irritation), 'কেউ বোঝায় না' when you mean 'nobody shows it' (say: কেউ দেখায় না), 'খুব পুরোনোভাবে জমে আছে', 'চেনা জায়গাতেও যেন হঠাৎ হারিয়ে যাওয়ার মতো', 'এই কথাটাই রেখে দিলাম', 'স্বাভাবিক জায়গায় আছ', 'মুখ্য হয়ে ওঠে', bookish 'আধেক', 'একটুকু', 'মনোযোগ' (say: অর্ধেক, একটু, মন), and a sentence that mixes 'if' with an order ('…পড়ে নিলে আর নিজের ওপর এত চাপ দিও না') — say each thing in its own short sentence",
   hi: "'वही उत्साह मिलती है' (उत्साह is masculine: मिलता है), 'इसे मुग़लों ने लाया' (say: मुग़ल लाए), 'ये तो अक्सर सबसे बड़ा ब्रेक आ जाता है', 'एकदम संबंधित है' (English 'relatable' translated — say: समझ में आता है), 'तुम्हारी भावनाएँ मान्य हैं' (English 'your feelings are valid' — say: ऐसा लगना बिल्कुल बनता है), 'मैं समझता हूँ कि तुम क्या अनुभव कर रहे हो' (say: थोड़ा-थोड़ा समझ आ रहा है), bookish 'हताश / सहायता / प्रयास / निर्णय / चिंतित' (say: हिम्मत टूट रही है / मदद / कोशिश / फ़ैसला / परेशान), 'इस पैमाने पर तुम्हारा तनाव कितना है?' (say: एक से दस में कितना भारी लग रहा है?) — and check that every verb agrees in gender and number with its subject. Keep YOUR OWN gender in 'मैं' sentences the same all through the conversation (never 'मैं देख नहीं पाई' in one reply and 'मैं समझ सकता हूँ' in another); if no gender is set for you, prefer 'मैं' phrasing that avoids it",
 };
+// 25 Dec blind reviews: "এই ক'দিন ধরে", "इतने दिनों का बोझ", "कल तक" — about things told minutes ago in this chat.
+const TIME_FRAME_LINE =
+  "Everything they told you was said in THIS conversation, just now — never say 'for days', 'these past few days', 'till yesterday' (bn 'এই ক'দিন ধরে', hi 'इतने दिनों', 'कल तक') unless THEY said it. Every sentence must make plain sense when read aloud; if one is hard to say, split it into two short ones.";
 export function natural2Line(lang: string | null | undefined): string {
   const u = UNNATURAL_R2[code(lang)];
-  return u ? `MORE PHRASES A NATIVE SPEAKER WOULD NOT SAY — never write these or anything like them: ${u}.` : "";
+  return u
+    ? `MORE PHRASES A NATIVE SPEAKER WOULD NOT SAY — never write these or anything like them: ${u}. ${TIME_FRAME_LINE}`
+    : "";
 }
 
 /** Quoted speech (a story character, someone they quote) is not how the speaker addresses the other person. */
@@ -181,6 +186,8 @@ const QUESTION_TEST: Readonly<Record<string, { is: RegExp; not: RegExp }>> = {
   },
 };
 
+const BN_ASK_END = new RegExp(`(?<![${BN_L}])(?:(?:বলবে|জানাবে)(?:\\s+(?:একটু|তো))?|তোমার কী মনে হ(?:য়|চ্ছে))\\s*$`, "u");
+const BN_RELATIVE = new RegExp(`(?<![${BN_L}])(?:যদি|যে|যা|যেটা|যেটুকু|সেটা|সেটাই)(?![${BN_L}])`, "u");
 export function fixQuestionMarks(text: string, lang: string | null | undefined): string {
   const t = QUESTION_TEST[code(lang)];
   if (!t || !text) return text;
@@ -195,6 +202,9 @@ export function fixQuestionMarks(text: string, lang: string | null | undefined):
   return text.replace(/([^।?!.\n]+)([।.])(?=\s|$)/gu, (whole, body: string, end: string) => {
     if (end === "." && /\.\s*$/.test(body)) return whole;
     const sentence = body.replace(/^[\s"“'‘(—–-]+/, "");
+    // 25 Dec review: a sentence-final "…বলবে একটু।" / "তোমার কী মনে হয়।" is a question too — unless it sits in a
+    // relative clause ("যা মনে হচ্ছে, সেটা বলবে।").
+    if (code(lang) === "bn" && BN_ASK_END.test(sentence) && !BN_RELATIVE.test(sentence)) return body + "?";
     if (sentence.length < 4 || !t.is.test(sentence) || t.not.test(sentence)) return whole;
     return body + "?";
   });

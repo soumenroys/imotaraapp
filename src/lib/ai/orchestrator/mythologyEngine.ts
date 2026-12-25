@@ -653,7 +653,7 @@ export function verifiedStoriesFor(
     //   distinct  — identity keys of a story; the offered stories are all DIFFERENT
     //               (Nachiketa is in all four feelings; with a 5-story pool the two
     //               picks for a feeling could even be the same story).
-    opts: { wholeWord?: boolean; keepCount?: boolean; distinct?: (text: string) => readonly string[]; mix?: boolean; bereaved?: boolean } = {},
+    opts: { wholeWord?: boolean; keepCount?: boolean; distinct?: (text: string) => readonly string[]; mix?: boolean; bereaved?: boolean; noDeath?: boolean } = {},
 ): { theme: string; text: string }[] | null {
     // ✅ 26 Oct 2026: EVERY language now gets its own tradition's CHECKED pool.
     // Until then only English + the Indian languages did; Arabic, Urdu, Chinese,
@@ -672,9 +672,13 @@ export function verifiedStoriesFor(
             const esc = u.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
             return new RegExp(`(^|[^\\p{L}\\p{N}])${esc}(?![\\p{L}\\p{N}])`, "u").test(lt);
         };
-        let pool = pools[signal].filter((t) => !used.some((u) => hit(t, u)));
-        if (opts.keepCount && pool.length < Math.min(2, pools[signal].length))
-            pool = [...pool, ...pools[signal].filter((t) => !pool.includes(t))].slice(0, Math.min(2, pools[signal].length));
+        // noDeath (owner 25 Dec 2026, storyFit.ts, IMOTARA_REPLY_STORY_FIT): a story about a DEATH only for grief —
+        // Kisa Gotami's dead child and Achilles mourning Patroclus were told for a forgotten birthday.
+        const base = opts.noDeath && !opts.bereaved ? pools[signal].filter((t) => !isBereavementStory(t)) : pools[signal];
+        if (base.length === 0) return;
+        let pool = base.filter((t) => !used.some((u) => hit(t, u)));
+        if (opts.keepCount && pool.length < Math.min(2, base.length))
+            pool = [...pool, ...base.filter((t) => !pool.includes(t))].slice(0, Math.min(2, base.length));
         // bereaved (owner 18 Dec, natural-speech switch): grief over a death gets the stories ABOUT a death —
         // the "sad" group also holds humiliation and loneliness (Telugu grief was handed Draupadi in the court).
         if (opts.bereaved && signal === "sad") {

@@ -28,7 +28,8 @@ import { isReplyVarietyOn, loadVarietyRecord, saveReplyUsage, type VarietyDb } f
 import { isSpokenOpeningOn, spokenStage, spokenLengthInstruction, spokenOpeningNote, type SpokenStage } from "@/lib/imotara/spokenOpening";
 import { isReplyFinishOn, replyFinishFinalCheck } from "@/lib/imotara/replyFinish";
 import { isReplyRhythmOn, shortTurnDue, SHORT_TURN_LENGTH, SHORT_TURN_NOTE } from "@/lib/imotara/replyRhythm";
-import { isMoodOn, isMoveOn, knowFinalLines, moodPhrase, noStoryMoment } from "@/lib/imotara/replyKnow";
+import { isMoodOn, isMoveOn, knowFinalLines, momentOf, moodPhrase, noStoryMoment } from "@/lib/imotara/replyKnow";
+import { QUOTE_FIT_FREQUENCY, STORY_FIT_HEADER, STORY_FIT_LINE, storyFitOk } from "@/lib/imotara/storyFit";
 import { replyQualityLangOk, fixFinalReply, isLightLengthOn, isLongReplyR2, isNatural2On, isStoryOnceOn, round2FinalLines, toldCheckedStoryText, withoutQuotes } from "@/lib/imotara/replyRound2";
 import { isNaturalBengaliOn, NATURAL_BN_INSTRUCTION, applyNaturalBengali } from "@/lib/imotara/naturalBengali";
 import { isNaturalSpeechOn, naturalSpeechInstruction, naturalSpeechFinalCheck, NATURAL_GREETING_LINE, storiesOffFor, noStoryLine } from "@/lib/imotara/naturalSpeech";
@@ -1032,7 +1033,11 @@ export async function POST(req: Request) {
     const varietyRecord = varietyOn ? await varietyLoad : null;
     // Owner 18 Dec 2026 (Preview 18): grief over a death ⇒ the stories about a death first (bereavement.ts).
     const storyBereaved = isNaturalSpeechOn() && isBereaved(allMessages);
-    const verifiedStoriesPicked = varietyOn
+    // Owner 25 Dec 2026 (storyFit.ts, IMOTARA_REPLY_STORY_FIT): stop forcing stories — off ⇒ exactly as before.
+    const storyFit = storyFitOk(resolvedLang);
+    // storyFit: feeling a bit better / thanks is no moment for a story either (5 of 21 test stories came there).
+    const storyRelief = storyFit && momentOf(String(lastUserText)) === "relief";
+    const verifiedStoriesPicked = storyRelief ? [] : varietyOn
       // #228 (owner A, 3 Dec): ONE story per conversation — once told, none is offered
       // (the prompt's own rule "the ONLY stories you may tell are the checked ones below"
       // then means none). Otherwise: this chat's stories (any script) + this person's last
@@ -1043,10 +1048,10 @@ export async function POST(req: Request) {
           ? []
           : verifiedStoriesFor(resolvedLang || "en", String(lastUserText).length * 31 + allMessages.length,
               varietyStoryKeys(varietyRecord, assistantTexts),
-              { wholeWord: true, keepCount: true, distinct: checkedStoryIdentity, mix: isNaturalSpeechOn(), bereaved: storyBereaved }))
+              { wholeWord: true, keepCount: true, distinct: checkedStoryIdentity, mix: isNaturalSpeechOn(), bereaved: storyBereaved, noDeath: storyFit }))
       : verifiedStoriesFor(resolvedLang || "en", String(lastUserText).length * 31 + allMessages.length, usedFigures,
           // Owner 18 Dec 2026: the owner's tradition mix (storyCultureFor) — same natural-speech switch.
-          { mix: isNaturalSpeechOn(), bereaved: storyBereaved });
+          { mix: isNaturalSpeechOn(), bereaved: storyBereaved, noDeath: storyFit });
     // #229 (owner A, 5 Dec): early in a SPOKEN conversation — short replies, no story yet.
     // OFF unless IMOTARA_SPOKEN_OPENING=on; never on a crisis turn or a goodbye.
     // Owner 20 Dec 2026 (TV): IMOTARA_REPLY_FINISH — fuller spoken opening + a finished, natural ending.
@@ -3809,7 +3814,7 @@ export async function POST(req: Request) {
       lengthInstruction,
       isLightCasual ? "" : "IMPORTANT: Your reply MUST reference at least one concrete detail from the conversation — this includes earlier turns, not just the most recent message. If the user shared something specific (a name, an event, a relationship, a feeling) in any prior turn, weave it into your reply to show you remember.",
       includeExtendedTherapeuticGuidance ? [
-        "MYTHOLOGY AND WISDOM STORIES (use generously — they make replies memorable, warm, and deeply human):",
+        storyFit ? STORY_FIT_HEADER : "MYTHOLOGY AND WISDOM STORIES (use generously — they make replies memorable, warm, and deeply human):",
         "STANDARD EMOTIONAL USE: Include mythology when both conditions are met:",
         `  1. The user has shared ${mythArcText}.`,
         `  2. The conversation has had at least ${storyConfig.mythMinTurns} user turns.`,
@@ -3820,7 +3825,7 @@ export async function POST(req: Request) {
         // chars). 36% of new people never send a 2nd message. The first reply is for them.
         isFirstUserTurn
           ? "FIRST MESSAGE RULE: This is the user's very first message in this conversation. Do NOT tell a story, myth, parable or anecdote in this reply — be fully present with exactly what they said. Stories can come later in the conversation. Only exception: they explicitly ask for advice or what to do."
-          : "ENCOURAGEMENT EXCEPTION: Even in lighter or moderately emotional moments, a brief uplifting story or anecdote can warm the conversation and plant a seed of hope. Use it like a friend who says 'oh, that reminds me of something...'",
+          : storyFit ? "" : "ENCOURAGEMENT EXCEPTION: Even in lighter or moderately emotional moments, a brief uplifting story or anecdote can warm the conversation and plant a seed of hope. Use it like a friend who says 'oh, that reminds me of something...'",
         // #194 (owner, 28 Nov 2026): only 3–7% come back on a 2nd day — the first reply gives
         // them nothing to come back to. One gentle open thread, first message only; never in a
         // crisis or on a goodbye (and casual openers never reach this block).
@@ -3896,7 +3901,7 @@ export async function POST(req: Request) {
         "HOW: Weave it naturally — 'A line I keep coming back to...' / 'Marcus Aurelius once wrote...' / 'There's a quote from Rumi that feels true here...' / 'Einstein put it beautifully:'",
         "FORMAT: Quote in quotation marks, followed by attribution — '\"[quote]\" — [Author]'.",
         "LANGUAGE: Translate or find an equivalent quote in the user's language if they write in Hindi, Arabic, French, etc. Attribute the author by name.",
-        `FREQUENCY: Roughly ${storyConfig.quoteFrequency} ${quoteArcText} turns. Never on the same turn as a mythology story. Never forced.`,
+        storyFit ? QUOTE_FIT_FREQUENCY : `FREQUENCY: Roughly ${storyConfig.quoteFrequency} ${quoteArcText} turns. Never on the same turn as a mythology story. Never forced.`,
         "NEVER USE when: the user is in crisis, light casual chat, greetings, direct factual questions, or when the user simply mentions their language/culture/ethnicity — a user saying 'I'm Bengali' or 'I speak Tamil' is NOT an invitation to quote Tagore or Thiruvalluvar.",
         "ACCURACY: Only use quotes you are certain are real, correctly worded, and correctly attributed. If uncertain, paraphrase the idea in your own words instead — do NOT invent a quote and attach a famous name to it.",
         "TONE: Like a friend who genuinely remembers a line — not a quotation database. Keep it short and connected to what they said.",
@@ -3942,6 +3947,7 @@ export async function POST(req: Request) {
       isNaturalSpeechOn() && verifiedStories && verifiedStories.length > 0
         ? (storiesInLang ? nativeStoryFinalCheck(resolvedLang || "en") : storyFinalCheck(resolvedLang))
         : "",
+      storyFit && verifiedStories && verifiedStories.length > 0 ? STORY_FIT_LINE : "",
       isNaturalSpeechOn() ? naturalSpeechFinalCheck(resolvedLang || "en") : "",
       // Owner 18 Dec 2026 (Preview 21): তুমি in one reply, তুই in the next — the "you" is now decided in code.
       isNaturalSpeechOn() ? addressLevelLine(resolvedLang || "en", addressMsgs, { noIntimateSlip: rqNatural2 }) : "",

@@ -253,3 +253,19 @@ describe("stage 2 — slip to the intimate 'you' in other Indian languages", () 
     expect(intimateSlipLine("ur", ["تو پھر کیا ہوا"], ["ہاں"])).toBe("");
   });
 });
+
+describe("blind-review fixes (25 Dec)", () => {
+  it("Hindi: the user's own gender is named when their words show it", async () => {
+    const { userGenderLine } = await import("@/lib/imotara/replyRound2");
+    expect(userGenderLine("hi", ["शायद मैं किसी के लिए उतनी ज़रूरी हूँ ही नहीं"])).toMatch(/FEMININE/);
+    expect(userGenderLine("hi", ["ठीक है, कोशिश करूँगा।"])).toMatch(/MASCULINE/);
+    expect(userGenderLine("hi", ["मैं थक गई हूँ"])).toMatch(/FEMININE/);
+    expect(userGenderLine("hi", ["आज बहुत टेंशन है"])).toBe("");
+    expect(userGenderLine("bn", ["আমি ক্লান্ত"])).toBe("");
+  });
+  it("echo openers become fillers to rotate away from", () => {
+    expect(usedCrutches(["তুমি বললে—জানি না, কী করব।"], "bn")).toContain("তুমি বললে… / তুমি লিখলে… (repeating their words back)");
+    expect(usedCrutches(["तुम्हारा ये पूछना कि क्या करूँ"], "hi").some((x) => x.includes("repeating"))).toBe(true);
+    expect(usedCrutches(["Okay. You said you were tired."], "en").some((x) => x.includes("repeating"))).toBe(true);
+  });
+});

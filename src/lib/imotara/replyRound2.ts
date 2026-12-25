@@ -93,9 +93,9 @@ const GENERAL_TRUTH: Readonly<Record<string, string>> = {
 /** The filler openers, found in this chat's earlier replies (25 Dec test: Hindi 'कभी-कभी' 9× in 24 replies even
  * with the general rule — so the ones ALREADY used are named for this reply). Wrong forms only, never a "right" one. */
 const CRUTCH: Readonly<Record<string, readonly [RegExp, string][]>> = {
-  en: [[/\bsometimes\b/i, "Sometimes"], [/\b(?:completely|totally|perfectly|so|very|really) (?:normal|natural|understandable)\b/i, "It's completely normal / natural"], [/\b(?:many|a lot of) people\b/i, "Many people"], [/there['’]s something (?:about|really)/i, "There's something about"]],
-  bn: [[/কখনও কখনও|কখনো কখনো/u, "কখনও কখনও"], [/মাঝে মাঝে|মাঝেমধ্যে/u, "মাঝে মাঝে"], [/স্বাভাবিক/u, "…স্বাভাবিক (normal)"], [/অনেকেরই|সবারই/u, "অনেকেরই / সবারই এমন হয়"]],
-  hi: [[/कभी-कभी|कभी कभी|कभी–कभी/u, "कभी-कभी"], [/कई बार/u, "कई बार"], [/नॉर्मल|नैचुरल|स्वाभाविक|लाज़मी|लाजमी/u, "नॉर्मल / नैचुरल / स्वाभाविक / लाज़मी है"], [/बहुत लोगों|अकेले नहीं हो/u, "बहुत लोगों के साथ / तुम अकेले नहीं हो"]],
+  en: [[/\bsometimes\b/i, "Sometimes"], [/\b(?:completely|totally|perfectly|so|very|really) (?:normal|natural|understandable)\b/i, "It's completely normal / natural"], [/\b(?:many|a lot of) people\b/i, "Many people"], [/there['’]s something (?:about|really)/i, "There's something about"], [/(?:^|[.!?]\s+)(?:you said|when you say|so you['’]re saying)\b/i, "repeating their words back ('You said…')"]],
+  bn: [[/কখনও কখনও|কখনো কখনো/u, "কখনও কখনও"], [/মাঝে মাঝে|মাঝেমধ্যে/u, "মাঝে মাঝে"], [/স্বাভাবিক/u, "…স্বাভাবিক (normal)"], [/অনেকেরই|সবারই/u, "অনেকেরই / সবারই এমন হয়"], [/তুমি (?:যে(?:ভাবে)? )?(?:বললে|লিখলে|বলেছিলে|জানতে চেয়েছ)/u, "তুমি বললে… / তুমি লিখলে… (repeating their words back)"]],
+  hi: [[/कभी-कभी|कभी कभी|कभी–कभी/u, "कभी-कभी"], [/कई बार/u, "कई बार"], [/नॉर्मल|नैचुरल|स्वाभाविक|लाज़मी|लाजमी/u, "नॉर्मल / नैचुरल / स्वाभाविक / लाज़मी है"], [/बहुत लोगों|अकेले नहीं हो/u, "बहुत लोगों के साथ / तुम अकेले नहीं हो"], [/तुमने (?:जो )?(?:कहा|बताया|लिखा)|तुम्हारा ये (?:कहना|पूछना)/u, "तुमने कहा… / तुम्हारा ये पूछना… (repeating their words back)"]],
 };
 export function usedCrutches(assistantTexts: readonly string[], lang: string | null | undefined): string[] {
   const list = CRUTCH[code(lang)];
@@ -144,7 +144,7 @@ export const INTERESTS_LINE = [
 // ── 6. Natural speech, round 2 ────────────────────────────────────────────────────────────────────────
 /** Wrong or word-for-word forms from the 25 Dec baseline — only the WRONG forms are listed. */
 export const UNNATURAL_R2: Readonly<Record<string, string>> = {
-  bn: "'নিজের জন্য একটু নরম হওয়া' (English 'be gentle with yourself' translated), 'শুধু নির্ভর করে কিছু দেখে ঘুমিয়ে পড়া', 'ছোট্ট নিঃশ্বাস নেওয়াটাই দরকার', 'তোমার মস্তিষ্কও তো মানুষ' (say: মাথারও তো বিশ্রাম লাগে), 'আমি তোমার অনুভূতিগুলোকে সম্মান করি' (therapy English — say: তোমার যা লাগছে, সেটা ঠিকই লাগছে), 'তুমি কি এটা সম্পর্কে কথা বলতে চাও?' (say: বলবে একটু, কী হয়েছিল?), 'সেটা শুনে আমি অত্যন্ত দুঃখিত' (say: ইশ, শুনে খারাপ লাগল), bookish 'উদ্বেগ / পরিকল্পনা / মানসিক চাপ অনুভব করছ' (say: টেনশন হচ্ছে? / প্ল্যান / চাপ লাগছে)",
+  bn: "'নিজের জন্য একটু নরম হওয়া' (English 'be gentle with yourself' translated), 'শুধু নির্ভর করে কিছু দেখে ঘুমিয়ে পড়া', 'ছোট্ট নিঃশ্বাস নেওয়াটাই দরকার', 'তোমার মস্তিষ্কও তো মানুষ' (say: মাথারও তো বিশ্রাম লাগে), 'আমি তোমার অনুভূতিগুলোকে সম্মান করি' (therapy English — say: তোমার যা লাগছে, সেটা ঠিকই লাগছে), 'তুমি কি এটা সম্পর্কে কথা বলতে চাও?' (say: বলবে একটু, কী হয়েছিল?), 'সেটা শুনে আমি অত্যন্ত দুঃখিত' (say: ইশ, শুনে খারাপ লাগল), bookish 'উদ্বেগ / পরিকল্পনা / মানসিক চাপ অনুভব করছ' (say: টেনশন হচ্ছে? / প্ল্যান / চাপ লাগছে), dialect '-তেছ' forms ('দিতেছ', 'করতেছ' — say দিচ্ছ, করছ), and a তুমি verb must end like তুমি ('তুমি চাইছ', never 'তুমি … চাইছে' — that is the he/she form)",
   hi: "'वही उत्साह मिलती है' (उत्साह is masculine: मिलता है), 'इसे मुग़लों ने लाया' (say: मुग़ल लाए), 'ये तो अक्सर सबसे बड़ा ब्रेक आ जाता है', 'एकदम संबंधित है' (English 'relatable' translated — say: समझ में आता है), 'तुम्हारी भावनाएँ मान्य हैं' (English 'your feelings are valid' — say: ऐसा लगना बिल्कुल बनता है), 'मैं समझता हूँ कि तुम क्या अनुभव कर रहे हो' (say: थोड़ा-थोड़ा समझ आ रहा है), bookish 'हताश / सहायता / प्रयास / निर्णय / चिंतित' (say: हिम्मत टूट रही है / मदद / कोशिश / फ़ैसला / परेशान), 'इस पैमाने पर तुम्हारा तनाव कितना है?' (say: एक से दस में कितना भारी लग रहा है?) — and check that every verb agrees in gender and number with its subject. Keep YOUR OWN gender in 'मैं' sentences the same all through the conversation (never 'मैं देख नहीं पाई' in one reply and 'मैं समझ सकता हूँ' in another); if no gender is set for you, prefer 'मैं' phrasing that avoids it",
 };
 export function natural2Line(lang: string | null | undefined): string {
@@ -249,6 +249,19 @@ export function intimateSlipLine(lang: string | null | undefined, assistantTexts
   return `YOUR LAST REPLY SLIPPED INTO ${x.fix}.`;
 }
 
+// 25 Dec blind review: a woman wrote "शायद मैं किसी के लिए उतनी ज़रूरी हूँ ही नहीं" and was answered "हल्का महसूस कर
+// रहे हो" (masculine). When her/his own words show the gender, say it plainly; otherwise nothing (the model avoids it).
+const HI_SELF_F = /(?:रही|सकती|चाहती|पाती|लगती|करती|होती|जाती) (?:हूँ|हूं)|(?:थकी|अकेली|उतनी|इतनी)[^।?!]{0,15}(?:हूँ|हूं)|ूँगी|ूंगी|मैं[^।?!]{0,30}(?:गई|गयी|थी)(?![\u0900-\u097F])/u;
+const HI_SELF_M = /(?:रहा|सकता|चाहता|पाता|लगता|करता|होता|जाता) (?:हूँ|हूं)|(?:थका|अकेला|उतना|इतना)[^।?!]{0,15}(?:हूँ|हूं)|ूँगा|ूंगा|मैं[^।?!]{0,30}(?:गया|था)(?![\u0900-\u097F])/u;
+export function userGenderLine(lang: string | null | undefined, userTexts: readonly string[]): string {
+  if (code(lang) !== "hi") return "";
+  let f = 0, m = 0;
+  for (const u of userTexts) { const t = withoutQuotes(u); if (HI_SELF_F.test(t)) f++; if (HI_SELF_M.test(t)) m++; }
+  if (f > m) return "THE PERSON WRITES ABOUT HERSELF IN THE FEMININE — every word about her agrees (तुम चाहती हो, कर रही हो, थकी हुई हो, ठीक महसूस कर रही हो); never a masculine form for her.";
+  if (m > f) return "THE PERSON WRITES ABOUT HIMSELF IN THE MASCULINE — every word about him agrees (तुम चाहते हो, कर रहे हो, थके हुए हो); never a feminine form for him.";
+  return "";
+}
+
 export function round2FinalLines(c: Round2Ctx, env: Env = process.env): string {
   if (c.isCrisisAdjacent) return "";
   const lines: string[] = [];
@@ -262,6 +275,8 @@ export function round2FinalLines(c: Round2Ctx, env: Env = process.env): string {
     const n = natural2Line(c.lang); if (n) lines.push(n);
     const slip = intimateSlipLine(c.lang, c.assistantTexts ?? [], c.userTexts ?? []);
     if (slip) lines.push(slip);
+    const g = userGenderLine(c.lang, c.userTexts ?? []);
+    if (g) lines.push(g);
   }
   return lines.join("\n");
 }

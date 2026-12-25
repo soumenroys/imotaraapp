@@ -122,7 +122,7 @@ describe("no stories in the five weakest languages (owner decision A, 18 Dec)", 
     });
     it("route: behind the same switch; the checked-story list is emptied; the line sits at the end", () => {
         expect(ROUTE).toContain("const storiesOff = isNaturalSpeechOn() && storiesOffFor(resolvedLang);");
-        expect(ROUTE).toContain("const verifiedStories = storiesOff ? [] : (spokenOpening || shortTurn) && verifiedStoriesPicked ? [] : verifiedStoriesPicked;");
+        expect(ROUTE).toContain("const verifiedStories = storiesOff || storyHardMoment ? [] : (spokenOpening || shortTurn) && verifiedStoriesPicked ? [] : verifiedStoriesPicked;");
         const i = ROUTE.indexOf('storiesOff ? noStoryLine(resolvedLang) : "",');
         const j = ROUTE.indexOf('"Now write " + effectiveCompanionName');
         expect(i).toBeGreaterThan(0);

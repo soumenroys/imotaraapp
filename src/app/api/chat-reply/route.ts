@@ -28,7 +28,7 @@ import { isReplyVarietyOn, loadVarietyRecord, saveReplyUsage, type VarietyDb } f
 import { isSpokenOpeningOn, spokenStage, spokenLengthInstruction, spokenOpeningNote, type SpokenStage } from "@/lib/imotara/spokenOpening";
 import { isReplyFinishOn, replyFinishFinalCheck } from "@/lib/imotara/replyFinish";
 import { isReplyRhythmOn, shortTurnDue, SHORT_TURN_LENGTH, SHORT_TURN_NOTE } from "@/lib/imotara/replyRhythm";
-import { isMoodOn, knowFinalLines, moodPhrase } from "@/lib/imotara/replyKnow";
+import { isMoodOn, isMoveOn, knowFinalLines, moodPhrase, noStoryMoment } from "@/lib/imotara/replyKnow";
 import { fixQuestionMarks, isLightLengthOn, isLongReplyR2, isNatural2On, isStoryOnceOn, round2FinalLines, toldCheckedStoryText, withoutQuotes } from "@/lib/imotara/replyRound2";
 import { isNaturalBengaliOn, NATURAL_BN_INSTRUCTION, applyNaturalBengali } from "@/lib/imotara/naturalBengali";
 import { isNaturalSpeechOn, naturalSpeechInstruction, naturalSpeechFinalCheck, NATURAL_GREETING_LINE, storiesOffFor, noStoryLine } from "@/lib/imotara/naturalSpeech";
@@ -1060,7 +1060,10 @@ export async function POST(req: Request) {
     // An empty checked list = "tell none" (the prompt allows ONLY the checked stories).
     // Owner 18 Dec 2026 (naturalSpeech.ts): no stories in Tamil, Kannada, Gujarati, Malayalam, Odia — same switch.
     const storiesOff = isNaturalSpeechOn() && storiesOffFor(resolvedLang);
-    const verifiedStories = storiesOff ? [] : (spokenOpening || shortTurn) && verifiedStoriesPicked ? [] : verifiedStoriesPicked;
+    // Owner 25 Dec 2026 round 3 (replyKnow, IMOTARA_REPLY_MOVE): no story in a hard moment — blind review found
+    // myths dropped into anger / self-blame (e.g. "he chose not to be bitter" to an angry user).
+    const storyHardMoment = isMoveOn() && noStoryMoment(String(lastUserText), arc.depth);
+    const verifiedStories = storiesOff || storyHardMoment ? [] : (spokenOpening || shortTurn) && verifiedStoriesPicked ? [] : verifiedStoriesPicked;
     // Owner 18 Dec 2026: correct names when a checked story is told in Bengali/Hindi (storyNames.ts). Same switch.
     // Owner 18 Dec 2026: when the person's language has its own checked version of EVERY offered story
     // (storyTexts/), hand over that text instead of the English one — names and facts already right.

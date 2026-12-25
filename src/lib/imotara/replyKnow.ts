@@ -205,6 +205,17 @@ export function expressLine(lang: string, tone: Tone | null, assistantTexts: rea
   return `SHOW THE FEELING IN YOUR WORDS (your voice reads them aloud): open with a short, real reaction to what they just said, ${how} — for example "${a}" or "${b}", or your own like it; never a reaction you already used in this chat. No emoji, no stretched letters, no "lol" or "hmm".`;
 }
 
+// ── 4b. No story in a hard moment ─────────────────────────────────────────────────────────────────
+// 25 Dec blind review: 6 myths/stories landed in distress moments and only 1 fitted — e.g. Nachiketa ("he chose
+// not to be bitter") told to an angry, hurt user. In these moments the move is the point, not a story.
+const STORY_FREE: ReadonlySet<Moment> = new Set<Moment>(["flooded", "self_label", "anger", "others_pressure", "exhausted_effort", "asks_what_to_do"]);
+/** True when no story should be offered for this reply (hard moment, or a deep chat whose latest line carries hurt). */
+export function noStoryMoment(lastUserMsg: string, depth: "light" | "moderate" | "deep"): boolean {
+  const m = momentOf(lastUserMsg);
+  if (m && STORY_FREE.has(m)) return true;
+  return depth === "deep" && moodPhrase(lastUserMsg);
+}
+
 // ── 5. Stage 2 (owner 25 Dec): the other Indian languages — no phrase lists ──────────────────────────
 // Hand-made phrase lists in nine more scripts would be slow to check and easy to get wrong. So for these languages
 // the model itself names the moment (it reads the language well) and the line lists every move; the get-to-know

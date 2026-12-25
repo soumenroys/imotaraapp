@@ -92,7 +92,7 @@ describe("wired into /api/chat-reply", () => {
 
   it("a short turn offers no checked story (empty list = tell none)", () => {
     // 18 Dec 2026: the five no-story languages (naturalSpeech.ts) come first; a short turn still offers none.
-    expect(route).toContain("const verifiedStories = storiesOff ? [] : (spokenOpening || shortTurn) && verifiedStoriesPicked ? [] : verifiedStoriesPicked;");
+    expect(route).toContain("const verifiedStories = storiesOff || storyHardMoment ? [] : (spokenOpening || shortTurn) && verifiedStoriesPicked ? [] : verifiedStoriesPicked;");
   });
 
   it("the note sits after the safety reminder, the length line replaces the normal one", () => {

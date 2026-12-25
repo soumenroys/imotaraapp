@@ -209,3 +209,16 @@ describe("stage 2 — other Indian languages (no phrase lists)", () => {
     expect(knowFinalLines({ ...ta, lang: "fr" }, ALL_ON)).toBe("");
   });
 });
+
+describe("no story in a hard moment (blind review 25 Dec)", () => {
+  it("anger / self-blame / exhausted / what-to-do ⇒ no story; light chat keeps stories", async () => {
+    const { noStoryMoment } = await import("@/lib/imotara/replyKnow");
+    expect(noStoryMoment("সত্যি খুব রাগ হচ্ছে", "moderate")).toBe(true);
+    expect(noStoryMoment("हयतो", "light")).toBe(false);
+    expect(noStoryMoment("হয়তো আমি কারও কাছেই অতটা জরুরি নই", "deep")).toBe(true);
+    expect(noStoryMoment("अब उससे बात करने का भी मन नहीं कर रहा", "deep")).toBe(true);
+    expect(noStoryMoment("I like the hills more than the beach", "light")).toBe(false);
+    const route = fs.readFileSync(path.join(process.cwd(), "src/app/api/chat-reply/route.ts"), "utf8");
+    expect(route).toContain("const storyHardMoment = isMoveOn() && noStoryMoment(String(lastUserText), arc.depth);");
+  });
+});

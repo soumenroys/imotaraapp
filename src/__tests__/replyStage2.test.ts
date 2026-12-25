@@ -2,7 +2,7 @@
 // IMOTARA_REPLY_QUALITY_LANGS — then: "?" only where a sentence is plainly a question, our own intimate "you" fixed,
 // the person's gender named, everyday mood words, and Urdu starting with آپ.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fixFinalReply, fixQuestionMarks, intimateSlipLine, natural2Line, round2FinalLines, usedCrutches, userGenderLine, freshShapeLine } from "@/lib/imotara/replyRound2";
+import { fixFinalReply, fixQuestionMarks, intimateSlipLine, natural2Line, round2FinalLines, usedCrutches, userGenderLine, freshShapeLine, fixTeluguSpelling } from "@/lib/imotara/replyRound2";
 import { moodPhrase, noStoryMoment } from "@/lib/imotara/replyKnow";
 import { addressLevelLine } from "@/lib/imotara/addressLevel";
 
@@ -152,5 +152,31 @@ describe("prompt lines", () => {
       const says = [...natural2Line(l).matchAll(/say: ([^)]*)\)/gu)].map((m) => m[1]).join(" | ");
       expect(says, l).not.toMatch(re);
     }
+  });
+});
+
+describe("te spelling (25 Dec review of 39 Telugu test replies)", () => {
+  const on = () => { vi.stubEnv("IMOTARA_REPLY_NATURAL2", "on"); vi.stubEnv("IMOTARA_REPLY_QUALITY_LANGS", "te"); };
+  it.each([
+    ["ఎం జరుగుతోంది మీకు?", "ఏం జరుగుతోంది మీకు?"],
+    ["మీరు దైర్యంగా ముందుకొచ్చారు.", "మీరు ధైర్యంగా ముందుకొచ్చారు."],
+    ["మాట్లడుకోవాలంటే చెప్పండి.", "మాట్లాడుకోవాలంటే చెప్పండి."],
+    ["మళ్లీ అదే జరుగితే అలసటగా ఉంటుంది.", "మళ్లీ అదే జరిగితే అలసటగా ఉంటుంది."],
+    ["ఎంతగా అలోచించి చెప్పినా.", "ఎంతగా ఆలోచించి చెప్పినా."],
+    ["ఇప్పు మీకు ఏం కావాలో చెప్పండి.", "ఇప్పుడు మీకు ఏం కావాలో చెప్పండి."],
+    ["ఏదైనా చెప్పాలనిపిస్తే చెప్పండి, నేను వినిపిస్తా.", "ఏదైనా చెప్పాలనిపిస్తే చెప్పండి, నేను వింటా."],
+    ["మిమ్మల్ని నువ్వు బలవంతంగా తిప్పుకోకండి.", "మిమ్మల్ని మీరు బలవంతంగా తిప్పుకోకండి."],
+  ])("%s", (a, b) => { on(); expect(fixTeluguSpelling(a, "te", ["అమ్మతో మళ్ళీ గొడవ అయింది"])).toBe(b); });
+  it("the reflexive pair follows the person's own level (నీతో ⇒ నువ్వు)", () => {
+    on();
+    expect(fixTeluguSpelling("మీకు నువ్వు గుర్తు చేయ్.", "te", ["నీతో మాట్లాడాక బెటర్ అనిపించింది"])).toBe("నీకు నువ్వు గుర్తు చేయ్.");
+  });
+  it("correct words and quotes stay; other languages untouched; off before Telugu is listed", () => {
+    on();
+    for (const t of ["ఏం జరిగింది?", "ఇప్పుడు చెప్పండి.", "నేను వింటాను.", "ఎంత బాగుంది"]) expect(fixTeluguSpelling(t, "te", [])).toBe(t);
+    expect(fixTeluguSpelling("'ఎం చేయాలి' అని అడిగారు.", "te", [])).toBe("'ఎం చేయాలి' అని అడిగారు.");
+    expect(fixTeluguSpelling("ఎం", "kn", [])).toBe("ఎం");
+    vi.stubEnv("IMOTARA_REPLY_QUALITY_LANGS", "en,bn,hi");
+    expect(fixTeluguSpelling("ఎం జరిగింది?", "te", [])).toBe("ఎం జరిగింది?");
   });
 });

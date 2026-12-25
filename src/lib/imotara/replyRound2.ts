@@ -292,7 +292,8 @@ const INTIMATE: Readonly<Record<string, { re: RegExp; fix: string; user?: RegExp
   gu: { re: /(?<![\u0A80-\u0AFF])(?:તું|તને|તારો|તારી|તારું|તારા)(?![\u0A80-\u0AFF])/u, fix: "તું (તું / તને / તારું) — that was a mistake; this reply uses તમે only (તમે / તમને / તમારું)" },
   or: { re: /(?<![\u0B00-\u0B7F])(?:ତୁ|ତୋର|ତତେ|ତୋତେ)(?![\u0B00-\u0B7F])/u, fix: "ତୁ (ତୁ / ତୋର / ତତେ) — that was a mistake; this reply uses ତୁମେ only (ତୁମେ / ତୁମର / ତୁମକୁ)" },
   ta: { re: /(?<![\u0B80-\u0BFF])(?:நீ|உனக்கு|உன்னை|உன்)(?![\u0B80-\u0BFF])/u, fix: "நீ (நீ / உனக்கு / உன்) — that was a mistake; this reply uses நீங்க only (நீங்க / உங்களுக்கு / உங்க)" },
-  te: { re: /(?<![\u0C00-\u0C7F])(?:నువ్వు|నీకు|నిన్ను)(?![\u0C00-\u0C7F])/u, fix: "నువ్వు (నువ్వు / నీకు / నిన్ను) — that was a mistake; this reply uses మీరు only (మీరు / మీకు / మిమ్మల్ని)" },
+  // user: 25 Dec Telugu review — "నీతో మాట్లాడాక…" is the informal level too (నీతో / నీ వల్ల / నీలా / నీ దగ్గర / నువ్వే).
+  te: { re: /(?<![\u0C00-\u0C7F])(?:నువ్వు|నీకు|నిన్ను)(?![\u0C00-\u0C7F])/u, user: /(?<![\u0C00-\u0C7F])(?:నువ్వు|నువ్వే|నీకు|నిన్ను|నీతో|నీవల్ల|నీలా|నీ)(?![\u0C00-\u0C7F])/u, fix: "నువ్వు (నువ్వు / నీకు / నిన్ను) — that was a mistake; this reply uses మీరు only (మీరు / మీకు / మిమ్మల్ని)" },
   kn: { re: /(?<![\u0C80-\u0CFF])(?:ನೀನು|ನಿನಗೆ|ನಿನ್ನ|ನಿನ್ನನ್ನು)(?![\u0C80-\u0CFF])/u, fix: "ನೀನು (ನೀನು / ನಿನಗೆ / ನಿನ್ನ) — that was a mistake; this reply uses ನೀವು only (ನೀವು / ನಿಮಗೆ / ನಿಮ್ಮ)" },
   ml: { re: /(?<![\u0D00-\u0D7F])(?:നീ|നിനക്ക്|നിന്നെ|നിന്റെ)(?![\u0D00-\u0D7F])/u, fix: "നീ (നീ / നിനക്ക് / നിന്റെ) — that was a mistake; this reply uses നിങ്ങൾ only (നിങ്ങൾ / നിങ്ങൾക്ക് / നിങ്ങളുടെ)" },
 };
@@ -376,12 +377,50 @@ export function fixIntimatePronouns(text: string, lang: string | null | undefine
   }).join("");
 }
 
+// 25 Dec Telugu review (39 test replies): the same misspellings came back again and again — fixed in code, only
+// where the right word is certain (ఎం→ఏం, దైర్యం→ధైర్యం, మాట్లడ→మాట్లాడ, జరుగితే→జరిగితే, అలోచ→ఆలోచ, a cut
+// "ఇప్పు"→ఇప్పుడు), "నేను వినిపిస్తా" ("I'll make you hear") → "నేను వింటా" ("I'll listen"), and a reflexive
+// pair that mixes మీరు and నువ్వు ("మిమ్మల్ని నువ్వు") made one level — the level the person uses. Quotes stay.
+const TE_L = "\\u0C00-\\u0C7F";
+const teW = (w: string) => new RegExp(`(?<![${TE_L}])${w}(?![${TE_L}])`, "gu");
+const TE_SPELL: readonly [RegExp, string][] = [
+  [teW("ఎం"), "ఏం"],
+  [new RegExp(`(?<![${TE_L}])దైర్య`, "gu"), "ధైర్య"],
+  [new RegExp(`(?<![${TE_L}])మాట్లడ`, "gu"), "మాట్లాడ"],
+  [teW("జరుగితే"), "జరిగితే"],
+  [new RegExp(`(?<![${TE_L}])అలోచ`, "gu"), "ఆలోచ"],
+  [teW("ఇప్పు"), "ఇప్పుడు"],
+  [/(?<![\u0C00-\u0C7F])నేను(\s+)వినిపిస్తా(ను)?(?![\u0C00-\u0C7F])/gu, "నేను$1వింటా$2"],
+];
+const TE_REFLEXIVE_MEERU: readonly [RegExp, string][] = [
+  [/(?<![\u0C00-\u0C7F])మిమ్మల్ని(\s+)నువ్వు(?![\u0C00-\u0C7F])/gu, "మిమ్మల్ని$1మీరు"],
+  [/(?<![\u0C00-\u0C7F])మీకు(\s+)నువ్వు(?![\u0C00-\u0C7F])/gu, "మీకు$1మీరు"],
+  [/(?<![\u0C00-\u0C7F])నిన్ను(\s+)మీరు(?![\u0C00-\u0C7F])/gu, "మిమ్మల్ని$1మీరు"],
+];
+const TE_REFLEXIVE_NUVVU: readonly [RegExp, string][] = [
+  [/(?<![\u0C00-\u0C7F])మిమ్మల్ని(\s+)నువ్వు(?![\u0C00-\u0C7F])/gu, "నిన్ను$1నువ్వు"],
+  [/(?<![\u0C00-\u0C7F])మీకు(\s+)నువ్వు(?![\u0C00-\u0C7F])/gu, "నీకు$1నువ్వు"],
+  [/(?<![\u0C00-\u0C7F])నిన్ను(\s+)మీరు(?![\u0C00-\u0C7F])/gu, "నిన్ను$1నువ్వు"],
+];
+export function fixTeluguSpelling(text: string, lang: string | null | undefined, userTexts: readonly string[]): string {
+  if (code(lang) !== "te" || !text || !replyQualityLangOk(lang)) return text;
+  const x = INTIMATE.te;
+  const nuvvu = !!x && userTexts.some((u) => (x.user ?? x.re).test(withoutQuotes(u)));
+  const fixes = [...TE_SPELL, ...(nuvvu ? TE_REFLEXIVE_NUVVU : TE_REFLEXIVE_MEERU)];
+  return text.split(/([‘“"«「『'][^’”"»」』']{0,400}[’”"»」』'])/u).map((part, i) => {
+    if (i % 2 === 1) return part;
+    let out = part;
+    for (const [re, to] of fixes) out = out.replace(re, to);
+    return out;
+  }).join("");
+}
+
 /** The route's last touch on the finished reply text (both the streamed and the plain path). Only for a language
  * in IMOTARA_REPLY_QUALITY_LANGS — 25 Dec: the "?" fix ran for EVERY language (it only had en/bn/hi rules, so it
  * changed nothing elsewhere); with stage-2 rules added it must not reach a language before it is tested. */
 export function fixFinalReply(text: string, lang: string | null | undefined, userTexts: readonly string[], isCrisisAdjacent: boolean, env: Env = process.env): string {
   if (isCrisisAdjacent || !isNatural2On(env) || !replyQualityLangOk(lang, env)) return text;
-  return fixIntimatePronouns(fixQuestionMarks(text, lang), lang, userTexts);
+  return fixTeluguSpelling(fixIntimatePronouns(fixQuestionMarks(text, lang), lang, userTexts), lang, userTexts);
 }
 
 export function round2FinalLines(c: Round2Ctx, env: Env = process.env): string {

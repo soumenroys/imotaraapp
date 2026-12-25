@@ -87,7 +87,7 @@ describe("wired into /api/chat-reply", () => {
   const route = fs.readFileSync(path.join(process.cwd(), "src/app/api/chat-reply/route.ts"), "utf8");
 
   it("never on crisis, goodbye, light chat or the spoken opening", () => {
-    expect(route).toMatch(/const shortTurn = isReplyRhythmOn\(\) && !spokenOpening && !isCrisisAdjacent && !isClosureIntent && !isLightCasual\s*[\s\S]{0,120}?&& shortTurnDue\(assistantTexts, String\(lastUserText\)\.slice\(0, 200\), \.\.\.\(isLightLengthOn\(\) \? \[isLongReplyR2\] : \[\]\)\);/);
+    expect(route).toMatch(/const shortTurn = isReplyRhythmOn\(\) && !spokenOpening && !isCrisisAdjacent && !isClosureIntent && !isLightCasual\s*[\s\S]{0,120}?&& shortTurnDue\(assistantTexts, String\(lastUserText\)\.slice\(0, 200\), \.\.\.\(replyQualityLangOk\(resolvedLang\) && isLightLengthOn\(\) \? \[isLongReplyR2\] : \[\]\)\);/);
   });
 
   it("a short turn offers no checked story (empty list = tell none)", () => {

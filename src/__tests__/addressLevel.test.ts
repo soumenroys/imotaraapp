@@ -91,8 +91,8 @@ describe("the owner's case: one 'you' all through the conversation", () => {
     });
     it("route: in the final check, behind the natural-speech switch", () => {
         // 25 Dec 2026 (replyRound2): with IMOTARA_REPLY_NATURAL2 on, quoted speech is removed first; off ⇒ allMessages as before.
-        expect(ROUTE).toMatch(/const addressMsgs = isNatural2On\(\)\s*\? allMessages\.map\([\s\S]{0,120}?\)\s*: allMessages;/);
-        expect(ROUTE).toContain('isNaturalSpeechOn() ? addressLevelLine(resolvedLang || "en", addressMsgs, { noIntimateSlip: isNatural2On() }) : "",');
+        expect(ROUTE).toMatch(/const rqNatural2 = replyQualityLangOk\(resolvedLang\) && isNatural2On\(\);\s*const addressMsgs = rqNatural2\s*\? allMessages\.map\([\s\S]{0,120}?\)\s*: allMessages;/);
+        expect(ROUTE).toContain('isNaturalSpeechOn() ? addressLevelLine(resolvedLang || "en", addressMsgs, { noIntimateSlip: rqNatural2 }) : "",');
     });
     it("round 2: one slip to তুই by the companion does not lock the chat (person never used it)", () => {
         // 25 Dec 2026 test: reply 2 slipped to তুই, the next 6 followed it ("that is what you have called them").

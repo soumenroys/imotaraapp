@@ -119,8 +119,8 @@ describe("round 2 — wiring in the route", () => {
     expect(route.slice(i, route.indexOf('"Now write " +')).length).toBeLessThan(80);
   });
   it("address fix and new length bar are behind their own switches", () => {
-    expect(route).toMatch(/const addressMsgs = isNatural2On\(\)\s*\n\s*\? allMessages\.map/);
-    expect(route).toContain("...(isLightLengthOn() ? [isLongReplyR2] : [])");
+    expect(route).toMatch(/const addressMsgs = rqNatural2\s*\n\s*\? allMessages\.map/);
+    expect(route).toContain("...(replyQualityLangOk(resolvedLang) && isLightLengthOn() ? [isLongReplyR2] : [])");
   });
   it("no line ever names a back-end vendor or says 'AI'", () => {
     const all = [HONEST_NOW_LINE, storyOnceLine("hi"), freshShapeLine("en"), LIGHT_LENGTH_LINE, INTERESTS_LINE, natural2Line("bn"), natural2Line("hi")].join("\n");
@@ -150,7 +150,7 @@ describe("round 2 — a checked story already told (any language)", () => {
   });
   it("route: only with the story-once switch, OR'd into the one-story-per-chat check", () => {
     const ROUTE_SRC = fs.readFileSync(path.join(process.cwd(), "src/app/api/chat-reply/route.ts"), "utf8");
-    expect(ROUTE_SRC).toMatch(/storyAlreadyToldThisChat\(assistantTexts\) \|\| usedFigures\.length > 0[\s\S]{0,160}\|\| \(isStoryOnceOn\(\) && toldCheckedStoryText\(assistantTexts, resolvedLang \|\| "en"\)\)/);
+    expect(ROUTE_SRC).toMatch(/storyAlreadyToldThisChat\(assistantTexts\) \|\| usedFigures\.length > 0[\s\S]{0,160}\|\| \(replyQualityLangOk\(resolvedLang\) && isStoryOnceOn\(\) && toldCheckedStoryText\(assistantTexts, resolvedLang \|\| "en"\)\)/);
   });
 });
 

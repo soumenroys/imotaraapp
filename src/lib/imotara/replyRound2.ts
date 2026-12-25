@@ -93,9 +93,9 @@ const GENERAL_TRUTH: Readonly<Record<string, string>> = {
 /** The filler openers, found in this chat's earlier replies (25 Dec test: Hindi 'कभी-कभी' 9× in 24 replies even
  * with the general rule — so the ones ALREADY used are named for this reply). Wrong forms only, never a "right" one. */
 const CRUTCH: Readonly<Record<string, readonly [RegExp, string][]>> = {
-  en: [[/\bsometimes\b/i, "Sometimes"], [/\b(?:completely|totally|perfectly|so|very|really) (?:normal|natural|understandable)\b/i, "It's completely normal / natural"], [/\b(?:many|a lot of) people\b/i, "Many people"], [/there['’]s something (?:about|really)/i, "There's something about"], [/(?:^|[.!?]\s+)(?:you said|when you say|so you['’]re saying)\b/i, "repeating their words back ('You said…')"]],
-  bn: [[/কখনও কখনও|কখনো কখনো/u, "কখনও কখনও"], [/মাঝে মাঝে|মাঝেমধ্যে/u, "মাঝে মাঝে"], [/স্বাভাবিক/u, "…স্বাভাবিক (normal)"], [/অনেকেরই|সবারই/u, "অনেকেরই / সবারই এমন হয়"], [/তুমি (?:যে(?:ভাবে)? )?(?:বললে|লিখলে|বলেছিলে|জানতে চেয়েছ)/u, "তুমি বললে… / তুমি লিখলে… (repeating their words back)"]],
-  hi: [[/कभी-कभी|कभी कभी|कभी–कभी/u, "कभी-कभी"], [/कई बार/u, "कई बार"], [/नॉर्मल|नैचुरल|स्वाभाविक|लाज़मी|लाजमी/u, "नॉर्मल / नैचुरल / स्वाभाविक / लाज़मी है"], [/बहुत लोगों|अकेले नहीं हो/u, "बहुत लोगों के साथ / तुम अकेले नहीं हो"], [/तुमने (?:जो )?(?:कहा|बताया|लिखा)|तुम्हारा ये (?:कहना|पूछना)/u, "तुमने कहा… / तुम्हारा ये पूछना… (repeating their words back)"]],
+  en: [[/\bsometimes\b/i, "Sometimes"], [/\b(?:completely|totally|perfectly|so|very|really) (?:normal|natural|understandable)\b/i, "It's completely normal / natural"], [/\b(?:many|a lot of) people\b/i, "Many people"], [/there['’]s something (?:about|really)/i, "There's something about"], [/(?:^|[.!?]\s+)(?:you said|when you say|so you['’]re saying)\b/i, "repeating their words back ('You said…')"], [/\bhonestly\b|\bto be honest\b/i, "Honestly"]],
+  bn: [[/কখনও কখনও|কখনো কখনো/u, "কখনও কখনও"], [/মাঝে মাঝে|মাঝেমধ্যে/u, "মাঝে মাঝে"], [/স্বাভাবিক/u, "…স্বাভাবিক (normal)"], [/অনেকেরই|সবারই/u, "অনেকেরই / সবারই এমন হয়"], [/সত্যি (?:বলতে|কথা বলতে|বলছি)/u, "সত্যি বলতে"], [/তুমি (?:যে(?:ভাবে)? )?(?:বললে|লিখলে|বলেছিলে|জানতে চেয়েছ)/u, "তুমি বললে… / তুমি লিখলে… (repeating their words back)"]],
+  hi: [[/कभी-कभी|कभी कभी|कभी–कभी/u, "कभी-कभी"], [/कई बार/u, "कई बार"], [/नॉर्मल|नैचुरल|स्वाभाविक|लाज़मी|लाजमी/u, "नॉर्मल / नैचुरल / स्वाभाविक / लाज़मी है"], [/बहुत लोगों|अकेले नहीं हो/u, "बहुत लोगों के साथ / तुम अकेले नहीं हो"], [/सच (?:बताऊँ|बताऊं|कहूँ|कहूं|बोलूँ|बोलूं|में)/u, "सच बताऊँ / सच कहूँ / सच में"], [/तुमने (?:जो )?(?:कहा|बताया|लिखा)|तुम्हारा ये (?:कहना|पूछना)/u, "तुमने कहा… / तुम्हारा ये पूछना… (repeating their words back)"]],
 };
 export function usedCrutches(assistantTexts: readonly string[], lang: string | null | undefined): string[] {
   const list = CRUTCH[code(lang)];
@@ -262,8 +262,17 @@ export function userGenderLine(lang: string | null | undefined, userTexts: reado
   return "";
 }
 
+// Owner 25 Dec 2026: the new reply behaviour is tested (two blind reviews) only in en / bn / hi. The switches are
+// global, so a language list limits it — every other language stays exactly as before until it is tested.
+// IMOTARA_REPLY_QUALITY_LANGS = "en,bn,hi" (default) · a comma list · "all".
+export function replyQualityLangOk(lang: string | null | undefined, env: Env = process.env): boolean {
+  const raw = String(env.IMOTARA_REPLY_QUALITY_LANGS ?? "").trim().toLowerCase() || "en,bn,hi";
+  if (raw === "all") return true;
+  return raw.split(",").map((x) => x.trim()).includes(code(lang) || "en");
+}
+
 export function round2FinalLines(c: Round2Ctx, env: Env = process.env): string {
-  if (c.isCrisisAdjacent) return "";
+  if (c.isCrisisAdjacent || !replyQualityLangOk(c.lang, env)) return "";
   const lines: string[] = [];
   if (isHonestNowOn(env)) lines.push(HONEST_NOW_LINE);
   if (isStoryOnceOn(env) && c.noStoryOffered && !c.isClosureIntent) lines.push(storyOnceLine(c.lang));

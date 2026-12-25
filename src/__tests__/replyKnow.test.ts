@@ -48,7 +48,7 @@ describe("round 3 — mood phrases (the old single-word list missed all 25 stres
   for (const t of no) it(`no mood: ${t}`, () => expect(moodPhrase(t)).toBe(false));
   it("route: MOOD off ⇒ exactly the old test", () => {
     const route = fs.readFileSync(path.join(process.cwd(), "src/app/api/chat-reply/route.ts"), "utf8");
-    expect(route).toContain("const lastHasEmotion = EMOTIONAL_SIGNAL_RE.test(lastUserMsg) || (isMoodOn() && moodPhrase(lastUserMsg));");
+    expect(route).toContain("const lastHasEmotion = EMOTIONAL_SIGNAL_RE.test(lastUserMsg) || (replyQualityLangOk(resolvedLang) && isMoodOn() && moodPhrase(lastUserMsg));");
   });
 });
 
@@ -182,31 +182,35 @@ describe("round 3 — fixes after the 25 Dec live test", () => {
 });
 
 describe("stage 2 — other Indian languages (no phrase lists)", () => {
+  const S2 = { ...ALL_ON, IMOTARA_REPLY_QUALITY_LANGS: "en,bn,hi,ta" };
   const ta: KnowCtx = { ...base, lang: "ta", lastUserMsg: "எனக்கு ரொம்ப கஷ்டமா இருக்கு", lastHasEmotion: false, depth: "moderate", userTurnCount: 3 };
   it("all off ⇒ empty", () => expect(knowFinalLines(ta, {})).toBe(""));
   it("emotional (by depth) ⇒ move guide + know guide on odd turns + feeling line", () => {
-    const out = knowFinalLines(ta, ALL_ON);
+    const out = knowFinalLines(ta, S2);
     expect(out).toContain("COUNSELLOR'S MOVE: first see which ONE");
     expect(out).toContain("GET TO KNOW THEM");
     expect(out).toContain("SHOW THE FEELING");
   });
   it("even turn ⇒ no get-to-know and no reaction (not every reply)", () => {
-    const out = knowFinalLines({ ...ta, userTurnCount: 4 }, ALL_ON);
+    const out = knowFinalLines({ ...ta, userTurnCount: 4 }, S2);
     expect(out).toContain("COUNSELLOR'S MOVE");
     expect(out).not.toContain("GET TO KNOW");
     expect(out).not.toContain("SHOW THE FEELING");
   });
   it("light, no feeling ⇒ nothing; crisis / goodbye ⇒ nothing", () => {
-    expect(knowFinalLines({ ...ta, depth: "light" }, ALL_ON)).toBe("");
-    expect(knowFinalLines({ ...ta, isCrisisAdjacent: true }, ALL_ON)).toBe("");
-    expect(knowFinalLines({ ...ta, isClosureIntent: true }, ALL_ON)).toBe("");
+    expect(knowFinalLines({ ...ta, depth: "light" }, S2)).toBe("");
+    expect(knowFinalLines({ ...ta, isCrisisAdjacent: true }, S2)).toBe("");
+    expect(knowFinalLines({ ...ta, isClosureIntent: true }, S2)).toBe("");
   });
   it("move guide covers every moment and keeps the en/bn/hi moves", () => {
     expect(MOVE_GUIDE_LINE).toMatch(/angry at someone → let the anger be okay/);
     expect(MOVE_GUIDE_LINE).toMatch(/panicking or overwhelmed right now → REGULATE FIRST/);
   });
+  it("default language list (en,bn,hi) ⇒ Tamil untouched", () => {
+    expect(knowFinalLines(ta, ALL_ON)).toBe("");
+  });
   it("foreign languages untouched (stage 3 later)", () => {
-    expect(knowFinalLines({ ...ta, lang: "fr" }, ALL_ON)).toBe("");
+    expect(knowFinalLines({ ...ta, lang: "fr" }, S2)).toBe("");
   });
 });
 
@@ -214,11 +218,12 @@ describe("no story in a hard moment (blind review 25 Dec)", () => {
   it("anger / self-blame / exhausted / what-to-do ⇒ no story; light chat keeps stories", async () => {
     const { noStoryMoment } = await import("@/lib/imotara/replyKnow");
     expect(noStoryMoment("সত্যি খুব রাগ হচ্ছে", "moderate")).toBe(true);
-    expect(noStoryMoment("हयतो", "light")).toBe(false);
+    expect(noStoryMoment("tell me about the hills", "light")).toBe(false);
+    expect(noStoryMoment("my exams start next week and I haven't finished half the syllabus", "moderate")).toBe(true);
     expect(noStoryMoment("হয়তো আমি কারও কাছেই অতটা জরুরি নই", "deep")).toBe(true);
     expect(noStoryMoment("अब उससे बात करने का भी मन नहीं कर रहा", "deep")).toBe(true);
     expect(noStoryMoment("I like the hills more than the beach", "light")).toBe(false);
     const route = fs.readFileSync(path.join(process.cwd(), "src/app/api/chat-reply/route.ts"), "utf8");
-    expect(route).toContain("const storyHardMoment = isMoveOn() && noStoryMoment(String(lastUserText), arc.depth);");
+    expect(route).toContain("const storyHardMoment = replyQualityLangOk(resolvedLang) && isMoveOn() && noStoryMoment(String(lastUserText), arc.depth);");
   });
 });

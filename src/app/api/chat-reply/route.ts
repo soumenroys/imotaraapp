@@ -29,7 +29,7 @@ import { isSpokenOpeningOn, spokenStage, spokenLengthInstruction, spokenOpeningN
 import { isReplyFinishOn, replyFinishFinalCheck } from "@/lib/imotara/replyFinish";
 import { isReplyRhythmOn, shortTurnDue, SHORT_TURN_LENGTH, SHORT_TURN_NOTE } from "@/lib/imotara/replyRhythm";
 import { isMoodOn, isMoveOn, knowFinalLines, moodPhrase, noStoryMoment } from "@/lib/imotara/replyKnow";
-import { fixQuestionMarks, isLightLengthOn, isLongReplyR2, isNatural2On, isStoryOnceOn, round2FinalLines, toldCheckedStoryText, withoutQuotes } from "@/lib/imotara/replyRound2";
+import { replyQualityLangOk, fixQuestionMarks, isLightLengthOn, isLongReplyR2, isNatural2On, isStoryOnceOn, round2FinalLines, toldCheckedStoryText, withoutQuotes } from "@/lib/imotara/replyRound2";
 import { isNaturalBengaliOn, NATURAL_BN_INSTRUCTION, applyNaturalBengali } from "@/lib/imotara/naturalBengali";
 import { isNaturalSpeechOn, naturalSpeechInstruction, naturalSpeechFinalCheck, NATURAL_GREETING_LINE, storiesOffFor, noStoryLine } from "@/lib/imotara/naturalSpeech";
 import { storyNamesLine, storyFinalCheck } from "@/lib/imotara/storyNames";
@@ -1039,7 +1039,7 @@ export async function POST(req: Request) {
       // 30 days left out; whole names; never fewer offered; all different.
       ? (storyAlreadyToldThisChat(assistantTexts) || usedFigures.length > 0
           // Owner 25 Dec 2026 (replyRound2): the name markers miss many checked stories outside English — own switch.
-          || (isStoryOnceOn() && toldCheckedStoryText(assistantTexts, resolvedLang || "en"))
+          || (replyQualityLangOk(resolvedLang) && isStoryOnceOn() && toldCheckedStoryText(assistantTexts, resolvedLang || "en"))
           ? []
           : verifiedStoriesFor(resolvedLang || "en", String(lastUserText).length * 31 + allMessages.length,
               varietyStoryKeys(varietyRecord, assistantTexts),
@@ -1056,13 +1056,13 @@ export async function POST(req: Request) {
     // IMOTARA_REPLY_RHYTHM=on; never on a crisis turn, a goodbye, light chat or the spoken opening.
     const shortTurn = isReplyRhythmOn() && !spokenOpening && !isCrisisAdjacent && !isClosureIntent && !isLightCasual
       // Owner 25 Dec 2026 (replyRound2.ts): 3+ sentences / 300+ chars counts as long — own switch.
-      && shortTurnDue(assistantTexts, String(lastUserText).slice(0, 200), ...(isLightLengthOn() ? [isLongReplyR2] : []));
+      && shortTurnDue(assistantTexts, String(lastUserText).slice(0, 200), ...(replyQualityLangOk(resolvedLang) && isLightLengthOn() ? [isLongReplyR2] : []));
     // An empty checked list = "tell none" (the prompt allows ONLY the checked stories).
     // Owner 18 Dec 2026 (naturalSpeech.ts): no stories in Tamil, Kannada, Gujarati, Malayalam, Odia — same switch.
     const storiesOff = isNaturalSpeechOn() && storiesOffFor(resolvedLang);
     // Owner 25 Dec 2026 round 3 (replyKnow, IMOTARA_REPLY_MOVE): no story in a hard moment — blind review found
     // myths dropped into anger / self-blame (e.g. "he chose not to be bitter" to an angry user).
-    const storyHardMoment = isMoveOn() && noStoryMoment(String(lastUserText), arc.depth);
+    const storyHardMoment = replyQualityLangOk(resolvedLang) && isMoveOn() && noStoryMoment(String(lastUserText), arc.depth);
     const verifiedStories = storiesOff || storyHardMoment ? [] : (spokenOpening || shortTurn) && verifiedStoriesPicked ? [] : verifiedStoriesPicked;
     // Owner 18 Dec 2026: correct names when a checked story is told in Bengali/Hindi (storyNames.ts). Same switch.
     // Owner 18 Dec 2026: when the person's language has its own checked version of EVERY offered story
@@ -1446,12 +1446,13 @@ export async function POST(req: Request) {
     // Placed in the final check, after replyFinishFinalCheck and just before "Now write".
     // Owner 25 Dec 2026 (replyRound2.ts, IMOTARA_REPLY_NATURAL2): a quoted story line ("‘তুই ওদের মতো…’") is not how
     // we address them, and one slip of our own to তুই must not lock the chat (addressLevel noIntimateSlip).
-    const addressMsgs = isNatural2On()
+    const rqNatural2 = replyQualityLangOk(resolvedLang) && isNatural2On();
+    const addressMsgs = rqNatural2
       ? allMessages.map((m) => (typeof m?.content === "string" ? { ...m, content: withoutQuotes(m.content) } : m))
       : allMessages;
     // Owner 25 Dec 2026 round 3 (replyKnow.ts): the mood signal also knows everyday phrases ("I can't focus",
     // "মন বসছে না", "टेंशन") under IMOTARA_REPLY_MOOD; off ⇒ exactly the old single-word test.
-    const lastHasEmotion = EMOTIONAL_SIGNAL_RE.test(lastUserMsg) || (isMoodOn() && moodPhrase(lastUserMsg));
+    const lastHasEmotion = EMOTIONAL_SIGNAL_RE.test(lastUserMsg) || (replyQualityLangOk(resolvedLang) && isMoodOn() && moodPhrase(lastUserMsg));
     const round2Tail = round2FinalLines({
       lang: resolvedLang || "en",
       isCrisisAdjacent,
@@ -3939,7 +3940,7 @@ export async function POST(req: Request) {
         : "",
       isNaturalSpeechOn() ? naturalSpeechFinalCheck(resolvedLang || "en") : "",
       // Owner 18 Dec 2026 (Preview 21): তুমি in one reply, তুই in the next — the "you" is now decided in code.
-      isNaturalSpeechOn() ? addressLevelLine(resolvedLang || "en", addressMsgs, { noIntimateSlip: isNatural2On() }) : "",
+      isNaturalSpeechOn() ? addressLevelLine(resolvedLang || "en", addressMsgs, { noIntimateSlip: rqNatural2 }) : "",
       storiesOff ? noStoryLine(resolvedLang) : "",
       replyFinish ? replyFinishFinalCheck(resolvedLang || "en") : "",
       round2Tail,

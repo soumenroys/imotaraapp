@@ -15,6 +15,8 @@
 // line in the FINAL CHECK works. So code names the moment and the one move that fits it; the model writes it.
 // Every part has its own switch, OFF by default; never on a crisis turn (the safety rules own those).
 
+import { replyQualityLangOk } from "@/lib/imotara/replyRound2";
+
 type Env = Record<string, string | undefined>;
 const on = (env: Env, k: string) => String(env[k] ?? "").trim().toLowerCase() === "on";
 export const isMoodOn = (env: Env = process.env) => on(env, "IMOTARA_REPLY_MOOD");
@@ -209,11 +211,13 @@ export function expressLine(lang: string, tone: Tone | null, assistantTexts: rea
 // 25 Dec blind review: 6 myths/stories landed in distress moments and only 1 fitted — e.g. Nachiketa ("he chose
 // not to be bitter") told to an angry, hurt user. In these moments the move is the point, not a story.
 const STORY_FREE: ReadonlySet<Moment> = new Set<Moment>(["flooded", "self_label", "anger", "others_pressure", "exhausted_effort", "asks_what_to_do"]);
-/** True when no story should be offered for this reply (hard moment, or a deep chat whose latest line carries hurt). */
-export function noStoryMoment(lastUserMsg: string, depth: "light" | "moderate" | "deep"): boolean {
+/** True when no story should be offered for this reply (a hard moment, or the latest message carries stress or hurt). */
+export function noStoryMoment(lastUserMsg: string, _depth?: "light" | "moderate" | "deep"): boolean {
   const m = momentOf(lastUserMsg);
   if (m && STORY_FREE.has(m)) return true;
-  return depth === "deep" && moodPhrase(lastUserMsg);
+  // 2nd blind review: a Jataka / Prahlad story still came on "exams next week, half the syllabus left" — any
+  // message that carries stress or hurt gets the move, not a story. Stories stay for light and curious chat.
+  return moodPhrase(lastUserMsg);
 }
 
 // ── 5. Stage 2 (owner 25 Dec): the other Indian languages — no phrase lists ──────────────────────────
@@ -265,7 +269,7 @@ function stage2Lines(c: KnowCtx, env: Env): string {
   return lines.join("\n");
 }
 export function knowFinalLines(c: KnowCtx, env: Env = process.env): string {
-  if (c.isCrisisAdjacent || c.isClosureIntent) return "";
+  if (c.isCrisisAdjacent || c.isClosureIntent || !replyQualityLangOk(c.lang, env)) return "";
   if (STAGE2_LANGS.has(code(c.lang))) return stage2Lines(c, env);
   const lines: string[] = [];
   if (isExpressOn(env)) lines.push(expressLine(c.lang, toneOf(c), c.assistantTexts, c.userTurnCount));

@@ -190,9 +190,9 @@ describe("round 2 — a plain question ends with '?' (in code)", () => {
 describe("round 2 — the filler words already used in this chat are named", () => {
   it("25 Dec: Hindi 'कभी-कभी' 9× in 24 replies ⇒ once used, the next reply is told not to repeat it", () => {
     const earlier = ["कभी-कभी ऐसा दिन भी आ जाता है।", "ये बिल्कुल नॉर्मल है।"];
-    expect(usedCrutches(earlier, "hi")).toEqual(["कभी-कभी", "बिल्कुल नॉर्मल / स्वाभाविक है"]);
+    expect(usedCrutches(earlier, "hi")).toEqual(["कभी-कभी", "नॉर्मल / नैचुरल / स्वाभाविक / लाज़मी है"]);
     const s = round2FinalLines({ ...base, lang: "hi", assistantTexts: earlier }, ALL_ON);
-    expect(s).toContain("You ALREADY used 'कभी-कभी', 'बिल्कुल नॉर्मल / स्वाभाविक है'");
+    expect(s).toContain("You ALREADY used 'कभी-कभी', 'नॉर्मल / नैचुरल / स्वाभाविक / लाज़मी है'");
     expect(usedCrutches(["Sometimes it helps."], "en")).toEqual(["Sometimes"]);
     expect(usedCrutches(["মাঝে মাঝে এমন হয়।"], "bn")).toEqual(["মাঝে মাঝে"]);
   });
@@ -216,5 +216,29 @@ describe("round 2 — a stray '.' in a Hindi / Bengali reply that uses '।'", (
     expect(fixQuestionMarks("डॉ. शर्मा से बात करो।", "hi")).toBe("डॉ. शर्मा से बात करो।");
     expect(fixQuestionMarks("ঠিক আছে. ভালো থেকো", "bn")).toBe("ঠিক আছে. ভালো থেকো"); // no '।' in the reply ⇒ its own style, left
     expect(fixQuestionMarks("Kohli played well. ঠিক আছে।", "bn")).toBe("Kohli played well. ঠিক আছে।");
+  });
+});
+
+describe("round 2 — our own slip to তুই / तू is named (25 Dec live test)", () => {
+  it("bn: last reply in তুই, user never ⇒ line", async () => {
+    const { intimateSlipLine } = await import("@/lib/imotara/replyRound2");
+    expect(intimateSlipLine("bn", ["তুমি ঠিক আছো?", "তুই এমন অবহেলায় মনখারাপ করছিস"], ["আমার মন খারাপ"])).toMatch(/SLIPPED INTO তুই/);
+    expect(intimateSlipLine("bn", ["তুই কেমন আছিস?"], ["তুই কি জানিস?"])).toBe("");
+    expect(intimateSlipLine("bn", ["তুমি কেমন আছো?"], ["ভালো"])).toBe("");
+    expect(intimateSlipLine("hi", ["अब तू आराम कर"], ["थक गया हूँ"])).toMatch(/SLIPPED INTO तू/);
+    expect(intimateSlipLine("en", ["thou"], [])).toBe("");
+    // a quoted line in a story is not our "you"
+    expect(intimateSlipLine("bn", ["মা বলেছিল, ‘তুই পারবি।’ তুমি পারবে।"], ["হুম"])).toBe("");
+  });
+  it("only with NATURAL2 on, and the route passes the user's texts", async () => {
+    const base2 = { lang: "bn", isCrisisAdjacent: false, isClosureIntent: false, noStoryOffered: false, isLightChat: false, isLightCasual: false, lastHasEmotion: true, depth: "deep" as const, userTurnCount: 5, assistantTexts: ["তোর কষ্ট বুঝি"], userTexts: ["কষ্ট হচ্ছে"] };
+    expect(round2FinalLines(base2, {})).toBe("");
+    expect(round2FinalLines(base2, { IMOTARA_REPLY_NATURAL2: "on" })).toMatch(/SLIPPED/);
+    const ROUTE_SRC = fs.readFileSync(path.join(process.cwd(), "src/app/api/chat-reply/route.ts"), "utf8");
+    expect(ROUTE_SRC).toContain('userTexts: allMessages.filter((m) => m?.role === "user")');
+  });
+  it("'স্বাভাবিক' in any form is a filler to rotate away from", () => {
+    expect(usedCrutches(["রাগ হওয়াটাই তো স্বাভাবিক"], "bn").length).toBe(1);
+    expect(usedCrutches(["घबराहट आना भी लाज़मी है"], "hi").length).toBe(1);
   });
 });

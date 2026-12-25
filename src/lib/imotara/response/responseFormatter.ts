@@ -242,6 +242,9 @@ function removeLeadingInterjection(s: string): string {
   for (let i = 0; i < 2; i++) {
     const next = out.replace(rx, "").trim();
     if (next === out) break;
+    // 25 Dec 2026: the interjection was part of the sentence ("Oh no, I can see why…", "Oh, that's so
+    // discouraging") — removing it left "no, I can see why…" / "that's so discouraging". Keep it then.
+    if (/^\p{Ll}/u.test(next)) break;
     out = next;
   }
 

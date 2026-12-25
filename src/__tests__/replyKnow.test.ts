@@ -170,3 +170,13 @@ describe("round 3 — route wiring", () => {
     expect(route.slice(i, route.indexOf('"Now write " +')).length).toBeLessThan(40);
   });
 });
+
+describe("round 3 — fixes after the 25 Dec live test", () => {
+  it("'what helped before' in other words is seen as asked (it was asked twice)", () => {
+    expect(knowTopicFor(["Has anything helped you get started on tough days before, even a little?", "ok", "fine"], 5)).toBe("support_people");
+    expect(knowTopicFor(["वैसे, जब पहले मन नहीं लगा था या ऐसे ही पीछे फील किया था, तब किसी एक चीज़ ने थोड़ा भी मदद की थी क्या?", "ठीक", "हाँ"], 5)).toBe("support_people");
+  });
+  it("no reaction opener when they ask what to do", () => {
+    expect(toneOf({ lastUserMsg: "ok I'll try that. what should I do tonight?", lastHasEmotion: false })).toBeNull();
+  });
+});

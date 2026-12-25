@@ -108,7 +108,8 @@ export type KnowTopic = "helped_before" | "support_people" | "sleep_body" | "wha
 const KNOW: Readonly<Record<KnowTopic, { ask: string; asked: RegExp }>> = {
   helped_before: {
     ask: "what has helped them before in a time like this (their own strengths and ways that worked)",
-    asked: list(["helped (?:you )?(?:before|last time)", "worked for you before", "what helps you", "আগে[^।?!]{0,30}(?:কাজে|সাহায্য|কী করে)", "पहले[^।?!]{0,30}(?:मदद|काम आया|क्या कर)", "कैसे संभाला"]),
+    asked: list(["helped[^.?!]{0,50}(?:before|last time)", "worked for you", "what (?:usually )?helps", "(?:anything|something) (?:that )?(?:has )?helped",
+      "আগে[^।?!]{0,100}(?:কাজে|সাহায্য|কী কর|সামলে)", "কাজে লেগেছিল", "पहले[^।?!]{0,100}(?:मदद|काम आया|क्या कर|संभाल)", "काम आया हो", "कैसे संभाला"]),
   },
   support_people: {
     ask: "whether there is someone they can talk to or lean on (a friend, a sibling, someone at home)",
@@ -174,6 +175,7 @@ export function toneOf(c: { lastUserMsg: string; lastHasEmotion: boolean }): Ton
   const m = momentOf(c.lastUserMsg);
   if (m === "relief") return "relief";
   if (m === "flooded") return null; // regulate first — calm, not a reaction
+  if (m === "asks_what_to_do") return null; // 25 Dec test: "what should I do tonight?" got a stale "Ugh, that stings"
   if (c.lastHasEmotion || m) return "heavy";
   if (LIGHT_SIGNAL.test(String(c.lastUserMsg ?? ""))) return "light";
   return null; // plain or factual — no forced reaction

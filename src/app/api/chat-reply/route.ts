@@ -1458,6 +1458,7 @@ export async function POST(req: Request) {
       isLightCasual,
       lastHasEmotion,
       depth: arc.depth,
+      userTexts: allMessages.filter((m) => m?.role === "user").map((m) => String(m?.content ?? "")),
       userTurnCount,
       assistantTexts,
     });

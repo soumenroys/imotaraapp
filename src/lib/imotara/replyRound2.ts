@@ -93,9 +93,9 @@ const GENERAL_TRUTH: Readonly<Record<string, string>> = {
 /** The filler openers, found in this chat's earlier replies (25 Dec test: Hindi 'कभी-कभी' 9× in 24 replies even
  * with the general rule — so the ones ALREADY used are named for this reply). Wrong forms only, never a "right" one. */
 const CRUTCH: Readonly<Record<string, readonly [RegExp, string][]>> = {
-  en: [[/\bsometimes\b/i, "Sometimes"], [/\b(?:completely|totally|perfectly) normal\b/i, "It's completely normal"], [/\b(?:many|a lot of) people\b/i, "Many people"], [/there['’]s something (?:about|really)/i, "There's something about"]],
-  bn: [[/কখনও কখনও|কখনো কখনো/u, "কখনও কখনও"], [/মাঝে মাঝে|মাঝেমধ্যে/u, "মাঝে মাঝে"], [/(?:খুবই|একদম|খুব) স্বাভাবিক/u, "এটা খুবই স্বাভাবিক"], [/অনেকেরই|সবারই/u, "অনেকেরই / সবারই এমন হয়"]],
-  hi: [[/कभी-कभी|कभी कभी|कभी–कभी/u, "कभी-कभी"], [/कई बार/u, "कई बार"], [/(?:बिल्कुल|बिलकुल) नॉर्मल|स्वाभाविक है/u, "बिल्कुल नॉर्मल / स्वाभाविक है"], [/बहुत लोगों|अकेले नहीं हो/u, "बहुत लोगों के साथ / तुम अकेले नहीं हो"]],
+  en: [[/\bsometimes\b/i, "Sometimes"], [/\b(?:completely|totally|perfectly|so|very|really) (?:normal|natural|understandable)\b/i, "It's completely normal / natural"], [/\b(?:many|a lot of) people\b/i, "Many people"], [/there['’]s something (?:about|really)/i, "There's something about"]],
+  bn: [[/কখনও কখনও|কখনো কখনো/u, "কখনও কখনও"], [/মাঝে মাঝে|মাঝেমধ্যে/u, "মাঝে মাঝে"], [/স্বাভাবিক/u, "…স্বাভাবিক (normal)"], [/অনেকেরই|সবারই/u, "অনেকেরই / সবারই এমন হয়"]],
+  hi: [[/कभी-कभी|कभी कभी|कभी–कभी/u, "कभी-कभी"], [/कई बार/u, "कई बार"], [/नॉर्मल|नैचुरल|स्वाभाविक|लाज़मी|लाजमी/u, "नॉर्मल / नैचुरल / स्वाभाविक / लाज़मी है"], [/बहुत लोगों|अकेले नहीं हो/u, "बहुत लोगों के साथ / तुम अकेले नहीं हो"]],
 };
 export function usedCrutches(assistantTexts: readonly string[], lang: string | null | undefined): string[] {
   const list = CRUTCH[code(lang)];
@@ -216,11 +216,29 @@ export type Round2Ctx = {
   /** Conversation depth (detectEmotionalArc). */
   depth: "light" | "moderate" | "deep";
   userTurnCount: number;
+  /** The user's own messages (to tell a slip of OUR "you" from theirs). */
+  userTexts?: readonly string[];
   /** This chat's earlier replies (for the filler words already used). */
   assistantTexts?: readonly string[];
 };
 
 /** Every round-2 line that applies to this reply, in a fixed order; "" when none (⇒ prompt unchanged). */
+// 25 Dec round-3 test: in a hurt chat the companion itself slipped from তুমি to তুই (তুই/তোর/দে) at turn 6 and stayed
+// there — the user never wrote তুই. The address line says তুমি, but a reply already in তুই pulls the next one along.
+// So when OUR last reply used the intimate form and the user never did, say so plainly, right before "Now write".
+const INTIMATE: Readonly<Record<string, { re: RegExp; fix: string }>> = {
+  bn: { re: /(?<![\u0980-\u09FF])(?:তুই|তোর|তোকে|তোরা|তোদের)(?![\u0980-\u09FF])/u, fix: "তুই (তুই / তোর / তোকে / বল / কর / দে) — that was a mistake; this reply uses তুমি only (তুমি / তোমার / তোমাকে / বলো / করো / দাও)" },
+  hi: { re: /(?<![\u0900-\u097F])(?:तू|तेरा|तेरी|तेरे|तुझे|तुझसे|तुझको)(?![\u0900-\u097F])/u, fix: "तू (तू / तेरा / तुझे / बता / कर) — that was a mistake; this reply uses तुम only (तुम / तुम्हारा / तुम्हें / बताओ / करो)" },
+};
+export function intimateSlipLine(lang: string | null | undefined, assistantTexts: readonly string[], userTexts: readonly string[]): string {
+  const x = INTIMATE[code(lang)];
+  if (!x) return "";
+  const last = withoutQuotes(assistantTexts[assistantTexts.length - 1] ?? "");
+  if (!x.re.test(last)) return "";
+  if (userTexts.some((u) => x.re.test(withoutQuotes(u)))) return ""; // they use it themselves — mirroring is right
+  return `YOUR LAST REPLY SLIPPED INTO ${x.fix}.`;
+}
+
 export function round2FinalLines(c: Round2Ctx, env: Env = process.env): string {
   if (c.isCrisisAdjacent) return "";
   const lines: string[] = [];
@@ -230,6 +248,10 @@ export function round2FinalLines(c: Round2Ctx, env: Env = process.env): string {
   if (isFreshShapeOn(env) && !c.isClosureIntent && !c.isLightCasual && c.userTurnCount >= 2) lines.push(freshShapeLine(c.lang, usedCrutches(c.assistantTexts ?? [], c.lang)));
   if (isLightLengthOn(env) && c.isLightChat && !c.isLightCasual && !c.isClosureIntent) lines.push(LIGHT_LENGTH_LINE);
   if (isInterestsOn(env) && !c.isClosureIntent && !c.lastHasEmotion && c.depth !== "deep" && c.userTurnCount >= 2) lines.push(INTERESTS_LINE);
-  if (isNatural2On(env)) { const n = natural2Line(c.lang); if (n) lines.push(n); }
+  if (isNatural2On(env)) {
+    const n = natural2Line(c.lang); if (n) lines.push(n);
+    const slip = intimateSlipLine(c.lang, c.assistantTexts ?? [], c.userTexts ?? []);
+    if (slip) lines.push(slip);
+  }
   return lines.join("\n");
 }

@@ -22,6 +22,7 @@ import ConsentGateMount from "@/components/legal/ConsentGateMount";
 import GoogleAnalytics from "@/components/analytics/GoogleAnalytics";
 import VisitTally from "@/components/analytics/VisitTally";
 import PageTransition from "@/components/imotara/PageTransition";
+import FamilyRing from "@/components/connect/FamilyRing";
 
 const inter = Inter({ subsets: ["latin"] });
 const siteUrl = (() => {
@@ -436,6 +437,8 @@ export default function RootLayout({
         <FirstVisitBanner />
         {/* #134: the one sign-in panel every "Sign in" button opens */}
         <SignInPanel />
+        {/* owner 25 Dec: a family call rings on every page, not only the Family tab */}
+        <FamilyRing />
         {/* #135: a guest's history in this browser joins the account on sign-in */}
         <GuestHistoryClaim />
         <OnboardingTour />

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Loader2, Copy, Check, RefreshCw, UserPlus, X, MessageCircle, Phone, Video } from "lucide-react";
 import { openSignIn } from "@/lib/auth/signInOptions";
 import { FAMILY_RELATIONS, RELATION_LABEL, formatFamilyCode } from "@/lib/connect/familyRelations";
+import { setFamilyTabOpen } from "@/lib/connect/familyRingState";
 import { BUSINESS } from "@/lib/imotara/businessIdentity";
 
 type Win = { days: string[]; start: string; end: string; timezone?: string; months?: string[] };
@@ -187,6 +188,9 @@ export default function FamilyTab({ callsOn = false, apiFetch, onOpenCall, payIn
   }, [doFetch]);
 
   useEffect(() => { void load(); }, [load]);
+
+  // The site-wide ring (FamilyRing) stays quiet while this tab shows calls itself.
+  useEffect(() => { setFamilyTabOpen(true); return () => setFamilyTabOpen(false); }, []);
 
   // Incoming / open family calls — checked every 10 s while this tab is open.
   useEffect(() => {

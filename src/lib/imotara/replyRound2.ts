@@ -24,6 +24,7 @@
 // reminder, the therapeutic tool and its order are untouched — these lines only shape surface, length,
 // honesty and curiosity. Placed at the very end (a mid-prompt rule is drowned — trap 18 Dec #266).
 
+import { arabicDialect, AR_DIALECT_LINE } from "@/lib/imotara/arDialect";
 import { storyTextRows } from "@/lib/imotara/storyTexts";
 type Env = Record<string, string | undefined>;
 import { S2_CRUTCH, S2_GENDER, S2_GENERAL_TRUTH, S2_INTIMATE, S2_PRONOUN_FIX, S2_QUESTION, S2_UNNATURAL } from "@/lib/imotara/replyStage2Data";
@@ -35,6 +36,7 @@ const code = (lang: string | null | undefined) => String(lang ?? "").trim().toLo
  * only reaches them through gated paths anyway). */
 const s3Off = (lang: string | null | undefined) => S3_LANGS.has(code(lang)) && !replyQualityLangOk(lang);
 
+export const isArDialectOn = (env: Env = process.env) => on(env, "IMOTARA_REPLY_AR_DIALECT");
 export const isHonestNowOn = (env: Env = process.env) => on(env, "IMOTARA_REPLY_HONEST_NOW");
 export const isStoryOnceOn = (env: Env = process.env) => on(env, "IMOTARA_REPLY_STORY_ONCE");
 export const isFreshShapeOn = (env: Env = process.env) => on(env, "IMOTARA_REPLY_FRESH");
@@ -470,6 +472,10 @@ export function round2FinalLines(c: Round2Ctx, env: Env = process.env): string {
     if (slip) lines.push(slip);
     const g = userGenderLine(c.lang, c.userTexts ?? []);
     if (g) lines.push(g);
+    if (code(c.lang) === "ar" && isArDialectOn(env)) {
+      const d = arabicDialect((c.userTexts ?? []).map((u) => withoutQuotes(u)));
+      if (d) lines.push(AR_DIALECT_LINE[d]);
+    }
   }
   return lines.join("\n");
 }

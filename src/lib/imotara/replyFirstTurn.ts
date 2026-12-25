@@ -36,6 +36,8 @@ export const FIRST_TURN_FINAL_LINE =
   "SHORT MESSAGE: if it says what happened or how they feel, reply to THAT (1–2 warm sentences + one gentle question about it) — never only a greeting.";
 
 // The languages where words about "you" show gender. bn, ta, te, kn, ml, or, zh, ja, id, de (2nd person) hide it.
+// NOT ar / he: every "you" verb there shows gender, so "neutral" came out as slash forms (25 Dec test: את/ה מרגיש/ה,
+// even after she wrote אני אוהבת) — they keep the old mid-prompt rule + the gender line once her words show it.
 // Each example: a neutral way to say "you must be tired", the commonest slip.
 const NEUTRAL_EXAMPLE: Readonly<Record<string, string>> = {
   hi: "'ये सच में थका देने वाला होगा' — not 'तुम थक गए होगे / थक गई होगी'",
@@ -47,8 +49,6 @@ const NEUTRAL_EXAMPLE: Readonly<Record<string, string>> = {
   es: "'debe ser agotador' — not 'debes estar cansado/cansada'",
   pt: "'deve estar sendo cansativo pra você' — not 'você deve estar cansado/cansada'",
   ru: "'тебе, наверное, очень тяжело' — not 'ты, наверное, устал/устала'",
-  ar: "'أكيد الموضوع متعب' — not 'أكيد تعبان/تعبانة'",
-  he: "'זה בטח מתיש' — not 'אתה בטח עייף / את בטח עייפה'",
 };
 /** Final-check line when neither the profile nor the person's own words show their gender ("" if the language hides it). */
 export function genderNeutralLine(lang: string | null | undefined): string {

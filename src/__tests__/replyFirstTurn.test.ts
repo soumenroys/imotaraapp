@@ -28,10 +28,10 @@ describe("the lines", () => {
     expect(CASUAL_CHAT_RULE_FIXED).not.toMatch(/there is no situation yet/);
     expect(FIRST_TURN_FINAL_LINE).toMatch(/never only a greeting/);
   });
-  it.each(["hi", "mr", "pa", "ur", "gu", "fr", "es", "pt", "ru", "ar", "he"])("%s has a neutral example", (l) => {
+  it.each(["hi", "mr", "pa", "ur", "gu", "fr", "es", "pt", "ru"])("%s has a neutral example", (l) => {
     expect(genderNeutralLine(l)).toMatch(/^THEIR GENDER IS NOT KNOWN YET/);
   });
-  it.each(["en", "bn", "ta", "te", "kn", "ml", "or", "zh", "ja", "id", "de"])("%s hides gender in 'you' ⇒ no line", (l) => {
+  it.each(["en", "bn", "ta", "te", "kn", "ml", "or", "zh", "ja", "id", "de", "ar", "he"])("%s: no line (hides gender, or ar/he where neutral = slash forms)", (l) => {
     expect(genderNeutralLine(l)).toBe("");
   });
 });

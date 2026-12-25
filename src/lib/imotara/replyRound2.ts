@@ -129,7 +129,7 @@ export function freshShapeLine(lang: string | null | undefined, alreadyUsed: rea
     ...(code(lang) === "ur" ? ["- In Urdu a question ends with '؟'."] : []),
     ...(s3 && code(lang) === "ar" ? ["- In Arabic a question ends with '؟'."] : []),
     ...(s3 && code(lang) === "zh" ? ["- In Chinese a question ends with the full-width '？' (a statement with '。')."] : []),
-    ...(s3 && code(lang) === "ja" ? ["- In Japanese a casual question ends with the full-width '？' (a polite …か。 is fine)."] : []),
+    ...(s3 && code(lang) === "ja" ? ["- In Japanese a casual question ends with the full-width '？' (a polite …か。 is fine). A yes/no question often has no question word (少しは眠れた？ / 何か食べた？ / 話せそう？), so only the '？' shows it is one: written with '。' it reads as a claim about them."] : []),
     ...(s3 && code(lang) === "es" ? ["- In Spanish a question also opens with '¿', around the asking part only ('Y tú, ¿qué piensas?')."] : []),
     ...(code(lang) === "bn" ? ["- In Bengali a yes/no question often has no question word, so only the '?' shows it is one: written with '।' ('…কিছু করতে ইচ্ছে করছে।') it reads as a claim about them."] : []),
   ].join("\n");

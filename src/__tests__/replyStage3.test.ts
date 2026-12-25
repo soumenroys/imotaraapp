@@ -179,6 +179,10 @@ describe("prompt lines", () => {
     expect(freshShapeLine("ar")).toContain("'؟'");
     expect(freshShapeLine("zh")).toContain("'？'");
     expect(freshShapeLine("ja")).toContain("'？'");
+    // 25 Dec review: casual yes/no questions with no question word ended with '。' (…タイミングあった。 / …進めた。) —
+    // examples are deliberately not those test sentences.
+    expect(freshShapeLine("ja")).toMatch(/yes\/no question often has no question word/);
+    expect(freshShapeLine("ja")).not.toMatch(/タイミングあった|進めた/);
     expect(freshShapeLine("es")).toContain("'¿'");
     expect(freshShapeLine("fr")).not.toContain("'¿'");
   });

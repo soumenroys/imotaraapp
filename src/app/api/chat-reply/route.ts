@@ -20,6 +20,7 @@ import type { ImotaraAIResponse } from "@/lib/imotara/aiClient";
 import { getClientIp, checkPersistentIpRateLimit } from "@/lib/imotara/ipRateLimit";
 import { isRomanizedInput } from "@/lib/imotara/scriptDetection";
 import { repairScriptSlips } from "@/lib/imotara/scriptSlipRepair";
+import { repairGenderSlips } from "@/lib/imotara/genderSlipRepair";
 import { isClosureMessage } from "@/lib/imotara/closureIntent";
 import { isCrisisTier2, LONELY_WANTS_COMPANY_REGEX, straightApostrophes } from "@/lib/emotion/keywordMaps";
 import { verifiedStoriesFor } from "@/lib/ai/orchestrator/mythologyEngine";
@@ -4172,6 +4173,9 @@ export async function POST(req: Request) {
           // #197: repair a script slip (rare); sent with the same replace message as a clean ending.
           const repairedStream = await repairScriptSlips(finalStreamed, { lastUserMsg, crisis: isCrisisAdjacent, romanizedInput: isRomanInput });
           if (repairedStream) finalStreamed = repairedStream;
+          // Owner 25 Dec 2026 (#307, IMOTARA_REPLY_GENDER_REPAIR): pt/es/fr, gender unknown ⇒ masculine "you" words made neutral.
+          const genderStream = await repairGenderSlips(finalStreamed, { lang: resolvedLang, crisis: isCrisisAdjacent, userGender: ug, userTexts: userTextsAll });
+          if (genderStream) finalStreamed = genderStream;
           finalStreamed = fixFinalReply(finalStreamed, resolvedLang || "en", userTextsAll, isCrisisAdjacent);
           if (finalStreamed !== streamed) controller.enqueue(encoder.encode(`data: ${JSON.stringify({ replace: finalStreamed })}\n\n`));
           controller.enqueue(encoder.encode("data: [DONE]\n\n"));
@@ -4277,6 +4281,9 @@ export async function POST(req: Request) {
       // #197: repair a script slip (rare) — only the flagged words, or nothing at all.
       const repairedFinal = await repairScriptSlips(finalText, { lastUserMsg, crisis: isCrisisAdjacent, romanizedInput: isRomanInput });
       if (repairedFinal) finalText = repairedFinal;
+      // Owner 25 Dec 2026 (#307, IMOTARA_REPLY_GENDER_REPAIR): pt/es/fr, gender unknown ⇒ masculine "you" words made neutral.
+      const genderFinal = await repairGenderSlips(finalText, { lang: resolvedLang, crisis: isCrisisAdjacent, userGender: ug, userTexts: userTextsAll });
+      if (genderFinal) finalText = genderFinal;
       // Owner 25 Dec 2026 (replyRound2, IMOTARA_REPLY_NATURAL2): a plain question ends with "?" (bn/hi often had "।").
       finalText = fixFinalReply(finalText, resolvedLang || "en", userTextsAll, isCrisisAdjacent);
     }

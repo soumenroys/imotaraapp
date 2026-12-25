@@ -205,7 +205,8 @@ describe("round 2 — the filler words already used in this chat are named", () 
   });
   it("route passes this chat's replies", () => {
     const ROUTE_SRC = fs.readFileSync(path.join(process.cwd(), "src/app/api/chat-reply/route.ts"), "utf8");
-    expect(ROUTE_SRC).toMatch(/userTurnCount,\s*assistantTexts,\s*\}\);\s*const prompt = \[/);
+    const r2 = ROUTE_SRC.slice(ROUTE_SRC.indexOf("const round2Tail = round2FinalLines({"));
+    expect(r2).toMatch(/^const round2Tail = round2FinalLines\(\{[^}]*userTurnCount,\s*assistantTexts,\s*\}\);/);
   });
 });
 

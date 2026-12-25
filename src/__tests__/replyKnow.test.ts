@@ -1,0 +1,162 @@
+// Owner 25 Dec 2026 — reply quality round 3 (replyKnow.ts): mood phrases, the counsellor's move for the moment,
+// getting-to-know questions, and the feeling in the words. Every part behind its own switch, OFF by default.
+import { describe, expect, it } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+import {
+  moodPhrase, momentOf, moveLine, knowTopicFor, knowLine, knowFinalLines, toneOf, expressLine, type KnowCtx,
+} from "@/lib/imotara/replyKnow";
+
+const ALL_ON = { IMOTARA_REPLY_MOOD: "on", IMOTARA_REPLY_MOVE: "on", IMOTARA_REPLY_KNOW: "on", IMOTARA_REPLY_EXPRESS: "on" };
+const base: KnowCtx = {
+  lang: "en", lastUserMsg: "maybe I'm just not smart enough", isCrisisAdjacent: false, isClosureIntent: false,
+  isLightCasual: false, userTurnCount: 4, assistantTexts: ["That sounds tiring.", "Exams do that.", "Mm, okay."], lastHasEmotion: true,
+};
+
+describe("round 3 — switches and gates", () => {
+  it("all off ⇒ empty (prompt unchanged)", () => {
+    expect(knowFinalLines(base, {})).toBe("");
+    expect(knowFinalLines({ ...base, lang: "bn", lastUserMsg: "পড়তে মন বসছে না" }, {})).toBe("");
+  });
+  it("only 'on' is on", () => {
+    expect(knowFinalLines(base, { IMOTARA_REPLY_MOVE: "true", IMOTARA_REPLY_KNOW: "1" })).toBe("");
+  });
+  it("never on a crisis turn or a goodbye", () => {
+    expect(knowFinalLines({ ...base, isCrisisAdjacent: true }, ALL_ON)).toBe("");
+    expect(knowFinalLines({ ...base, isClosureIntent: true }, ALL_ON)).toBe("");
+  });
+  it("light casual chat: no move, no get-to-know — only a reaction when they joked", () => {
+    const light = { ...base, isLightCasual: true, lastHasEmotion: false, lastUserMsg: "haha my cat just knocked my tea over" };
+    const out = knowFinalLines(light, ALL_ON);
+    expect(out).toContain("SHOW THE FEELING");
+    expect(out).not.toContain("COUNSELLOR'S MOVE");
+    expect(out).not.toContain("GET TO KNOW");
+    expect(knowFinalLines({ ...light, lastUserMsg: "what's the capital of Peru" }, ALL_ON)).toBe("");
+  });
+});
+
+describe("round 3 — mood phrases (the old single-word list missed all 25 stress lines)", () => {
+  const yes = [
+    "I can't focus at all", "maybe I'm just not smart enough", "so much pressure from home", "I couldn't sleep",
+    "পড়তে মন বসছে না", "খুব টেনশন হচ্ছে", "কিছু মনে থাকছে না", "সবাই আমার থেকে অনেক এগিয়ে",
+    "पढ़ाई में मन नहीं लग रहा", "बहुत टेंशन है", "कुछ भी याद नहीं रहता", "मैं होशियार ही नहीं हूँ",
+  ];
+  for (const t of yes) it(`mood: ${t}`, () => expect(moodPhrase(t)).toBe(true));
+  const no = ["what's a good book to read", "আজ বাজারে গিয়েছিলাম", "कल मैच देखा"];
+  for (const t of no) it(`no mood: ${t}`, () => expect(moodPhrase(t)).toBe(false));
+  it("route: MOOD off ⇒ exactly the old test", () => {
+    const route = fs.readFileSync(path.join(process.cwd(), "src/app/api/chat-reply/route.ts"), "utf8");
+    expect(route).toContain("const lastHasEmotion = EMOTIONAL_SIGNAL_RE.test(lastUserMsg) || (isMoodOn() && moodPhrase(lastUserMsg));");
+  });
+});
+
+describe("round 3 — the moment", () => {
+  const cases: [string, string][] = [
+    ["I'm panicking, my heart is racing", "flooded"],
+    ["আর পারছি না, দম বন্ধ লাগছে", "flooded"],
+    ["maybe I'm just not smart enough", "self_label"],
+    ["আমার মাথাটাই ভালো না", "self_label"],
+    ["मैं होशियार ही नहीं हूँ", "self_label"],
+    ["everyone else seems so far ahead", "comparison"],
+    ["সবাই আমার থেকে অনেক এগিয়ে", "comparison"],
+    ["मम्मी-पापा बार-बार पूछते हैं", "others_pressure"],
+    ["I studied till 2 and still remember nothing", "exhausted_effort"],
+    ["কিছু মনে থাকছে না", "exhausted_effort"],
+    ["I can't focus", "stuck_focus"],
+    ["पढ़ाई में मन नहीं लग रहा", "stuck_focus"],
+    ["what should I do", "asks_what_to_do"],
+    ["এখন কী করব", "asks_what_to_do"],
+    ["that actually helps, feeling a bit lighter", "relief"],
+    ["এখন একটু হালকা লাগছে", "relief"],
+    ["अब थोड़ा हल्का लग रहा है", "relief"],
+  ];
+  for (const [t, m] of cases) it(`${m}: ${t}`, () => expect(momentOf(t)).toBe(m));
+  it("a negated relief is not relief", () => {
+    expect(momentOf("I don't feel better at all")).not.toBe("relief");
+    expect(momentOf("না, হালকা লাগছে না")).not.toBe("relief");
+  });
+  it("nothing ⇒ null ⇒ no line", () => {
+    expect(momentOf("tell me about cricket")).toBeNull();
+    expect(moveLine(null)).toBe("");
+  });
+  it("a move is added only with MOVE on", () => {
+    expect(knowFinalLines(base, { IMOTARA_REPLY_MOVE: "on" })).toContain("friend");
+  });
+});
+
+describe("round 3 — getting to know them", () => {
+  it("not before the 3rd message", () => {
+    expect(knowTopicFor([], 2)).toBeNull();
+  });
+  it("first topic is what helped before; then the next not yet asked", () => {
+    expect(knowTopicFor(["a", "b"], 3)).toBe("helped_before");
+    expect(knowTopicFor(["What helped you before when exams got like this?", "ok", "fine"], 5)).toBe("support_people");
+  });
+  it("never two replies in a row", () => {
+    expect(knowTopicFor(["fine", "Is there someone you can talk to about this?"], 5)).toBeNull();
+  });
+  it("bn / hi asked forms are seen", () => {
+    expect(knowTopicFor(["আগে এমন হলে কী করে সামলেছিলে?", "ঠিক"], 4)).toBe("support_people");
+    expect(knowTopicFor(["पहले ऐसा लगा था तब क्या करते थे?", "ठीक"], 4)).toBe("support_people");
+  });
+  it("not while flooded, not when they asked for a plan, not on relief", () => {
+    const env = { IMOTARA_REPLY_KNOW: "on" };
+    expect(knowFinalLines({ ...base, lastUserMsg: "I'm panicking" }, env)).toBe("");
+    expect(knowFinalLines({ ...base, lastUserMsg: "what should I do" }, env)).toBe("");
+    expect(knowFinalLines({ ...base, lastUserMsg: "that helps, feeling lighter" }, env)).toBe("");
+    expect(knowFinalLines(base, env)).toContain("GET TO KNOW THEM");
+  });
+  it("no emotion ⇒ no get-to-know question", () => {
+    expect(knowFinalLines({ ...base, lastHasEmotion: false, lastUserMsg: "ok" }, { IMOTARA_REPLY_KNOW: "on" })).toBe("");
+  });
+  it("knowLine(null) is empty", () => expect(knowLine(null)).toBe(""));
+});
+
+describe("round 3 — feeling in the words", () => {
+  it("tone: relief / heavy / light / none; flooded gets none (calm, not a reaction)", () => {
+    expect(toneOf({ lastUserMsg: "that helps, feeling lighter", lastHasEmotion: false })).toBe("relief");
+    expect(toneOf({ lastUserMsg: "I'm so tired of this", lastHasEmotion: true })).toBe("heavy");
+    expect(toneOf({ lastUserMsg: "হা হা, দারুণ খবর! পাস করেছি", lastHasEmotion: false })).toBe("light");
+    expect(toneOf({ lastUserMsg: "I'm panicking", lastHasEmotion: true })).toBeNull();
+    expect(toneOf({ lastUserMsg: "what time is it in Paris", lastHasEmotion: false })).toBeNull();
+  });
+  it("only en/bn/hi for now", () => {
+    expect(expressLine("ta", "heavy", [], 3)).toBe("");
+    expect(expressLine("bn", "heavy", [], 3)).toContain("SHOW THE FEELING");
+  });
+  it("heavy never laughs", () => {
+    for (let n = 0; n < 6; n++) for (const l of ["en", "bn", "hi"]) {
+      const s = expressLine(l, "heavy", [], n);
+      expect(s).toMatch(/never laughing/);
+      expect(s).not.toMatch(/Ha!|হা হা|हाहा|वाह/);
+    }
+  });
+  it("examples rotate and skip ones already used", () => {
+    expect(expressLine("en", "heavy", [], 0)).not.toBe(expressLine("en", "heavy", [], 1));
+    const s = expressLine("en", "heavy", ["Oh no. That's hard.", "ok"], 0);
+    expect(s).not.toContain('"Oh no."');
+  });
+  it("not every reply: skipped right after a reply that opened with a reaction", () => {
+    expect(expressLine("bn", "heavy", ["ইশ, শুনে খারাপ লাগল।"], 3)).toBe("");
+  });
+  it("no TTS-unsafe items in the examples", () => {
+    for (let n = 0; n < 6; n++) for (const l of ["en", "bn", "hi"]) for (const t of ["light", "heavy", "relief"] as const) {
+      const ex = expressLine(l, t, [], n).match(/for example "([^"]+)" or "([^"]+)"/);
+      expect(ex).not.toBeNull();
+      for (const x of [ex![1], ex![2]]) {
+        expect(x).not.toMatch(/\p{Extended_Pictographic}|lol|hmm|oof|(.)\1\1|…/iu);
+      }
+    }
+  });
+});
+
+describe("round 3 — route wiring", () => {
+  const route = fs.readFileSync(path.join(process.cwd(), "src/app/api/chat-reply/route.ts"), "utf8");
+  it("computed before the prompt, placed right after round2Tail, just before 'Now write'", () => {
+    expect(route.indexOf("const knowTail = knowFinalLines({")).toBeGreaterThan(0);
+    expect(route.indexOf("const knowTail = knowFinalLines({")).toBeLessThan(route.indexOf("const prompt = ["));
+    const i = route.indexOf("      knowTail,\n");
+    expect(i).toBeGreaterThan(route.indexOf("      round2Tail,\n"));
+    expect(route.slice(i, route.indexOf('"Now write " +')).length).toBeLessThan(40);
+  });
+});

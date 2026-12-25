@@ -28,6 +28,7 @@ import { isReplyVarietyOn, loadVarietyRecord, saveReplyUsage, type VarietyDb } f
 import { isSpokenOpeningOn, spokenStage, spokenLengthInstruction, spokenOpeningNote, type SpokenStage } from "@/lib/imotara/spokenOpening";
 import { isReplyFinishOn, replyFinishFinalCheck } from "@/lib/imotara/replyFinish";
 import { isReplyRhythmOn, shortTurnDue, SHORT_TURN_LENGTH, SHORT_TURN_NOTE } from "@/lib/imotara/replyRhythm";
+import { isMoodOn, knowFinalLines, moodPhrase } from "@/lib/imotara/replyKnow";
 import { fixQuestionMarks, isLightLengthOn, isLongReplyR2, isNatural2On, isStoryOnceOn, round2FinalLines, toldCheckedStoryText, withoutQuotes } from "@/lib/imotara/replyRound2";
 import { isNaturalBengaliOn, NATURAL_BN_INSTRUCTION, applyNaturalBengali } from "@/lib/imotara/naturalBengali";
 import { isNaturalSpeechOn, naturalSpeechInstruction, naturalSpeechFinalCheck, NATURAL_GREETING_LINE, storiesOffFor, noStoryLine } from "@/lib/imotara/naturalSpeech";
@@ -1445,17 +1446,32 @@ export async function POST(req: Request) {
     const addressMsgs = isNatural2On()
       ? allMessages.map((m) => (typeof m?.content === "string" ? { ...m, content: withoutQuotes(m.content) } : m))
       : allMessages;
+    // Owner 25 Dec 2026 round 3 (replyKnow.ts): the mood signal also knows everyday phrases ("I can't focus",
+    // "মন বসছে না", "टेंशन") under IMOTARA_REPLY_MOOD; off ⇒ exactly the old single-word test.
+    const lastHasEmotion = EMOTIONAL_SIGNAL_RE.test(lastUserMsg) || (isMoodOn() && moodPhrase(lastUserMsg));
     const round2Tail = round2FinalLines({
       lang: resolvedLang || "en",
       isCrisisAdjacent,
       isClosureIntent,
       noStoryOffered: !(verifiedStories && verifiedStories.length > 0) && !storiesOff && !shortTurn,
-      isLightChat: arc.depth === "light" && !EMOTIONAL_SIGNAL_RE.test(lastUserMsg),
+      isLightChat: arc.depth === "light" && !lastHasEmotion,
       isLightCasual,
-      lastHasEmotion: EMOTIONAL_SIGNAL_RE.test(lastUserMsg),
+      lastHasEmotion,
       depth: arc.depth,
       userTurnCount,
       assistantTexts,
+    });
+    // Round 3: the counsellor's move for THIS moment, one getting-to-know question at the right time, and the
+    // feeling in the words (the bn/hi voices read tone from text). Switches MOVE / KNOW / EXPRESS, all OFF ⇒ "".
+    const knowTail = knowFinalLines({
+      lang: resolvedLang || "en",
+      lastUserMsg,
+      isCrisisAdjacent,
+      isClosureIntent,
+      isLightCasual,
+      userTurnCount,
+      assistantTexts,
+      lastHasEmotion,
     });
     const prompt = [
       scriptMirrorInstruction, // FIRST: script mirror takes highest precedence when active
@@ -3922,6 +3938,7 @@ export async function POST(req: Request) {
       storiesOff ? noStoryLine(resolvedLang) : "",
       replyFinish ? replyFinishFinalCheck(resolvedLang || "en") : "",
       round2Tail,
+      knowTail,
       "Now write " + effectiveCompanionName + "'s next reply — warm, specific to what the user said, and feels like a natural continuation. CRITICAL: Always finish your last sentence completely — never end mid-sentence or mid-word.",
     ]
       .filter(Boolean)

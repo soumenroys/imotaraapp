@@ -39,6 +39,8 @@ describe("round 3 — mood phrases (the old single-word list missed all 25 stres
   const yes = [
     "I can't focus at all", "maybe I'm just not smart enough", "so much pressure from home", "I couldn't sleep",
     "পড়তে মন বসছে না", "খুব টেনশন হচ্ছে", "কিছু মনে থাকছে না", "সবাই আমার থেকে অনেক এগিয়ে",
+    "my best friend didn't even wish me on my birthday", "I don't even feel like talking to her now",
+    "আমার বেস্ট ফ্রেন্ড আমার জন্মদিনে একবার উইশও করল না", "मेरी बेस्ट फ्रेंड ने मेरे बर्थडे पर विश तक नहीं किया",
     "पढ़ाई में मन नहीं लग रहा", "बहुत टेंशन है", "कुछ भी याद नहीं रहता", "मैं होशियार ही नहीं हूँ",
   ];
   for (const t of yes) it(`mood: ${t}`, () => expect(moodPhrase(t)).toBe(true));
@@ -66,6 +68,13 @@ describe("round 3 — the moment", () => {
     ["पढ़ाई में मन नहीं लग रहा", "stuck_focus"],
     ["what should I do", "asks_what_to_do"],
     ["এখন কী করব", "asks_what_to_do"],
+    ["we've been friends for 8 years. I'm honestly so angry", "anger"],
+    ["সত্যি খুব রাগ হচ্ছে", "anger"],
+    ["सच में बहुत गुस्सा आ रहा है", "anger"],
+    ["maybe I'm just not that important to anyone", "self_label"],
+    ["হয়তো আমি কারও কাছেই অতটা জরুরি নই", "self_label"],
+    ["शायद मैं किसी के लिए उतनी ज़रूरी हूँ ही नहीं", "self_label"],
+    ["ok. talking to you helped a bit, thanks", "relief"],
     ["that actually helps, feeling a bit lighter", "relief"],
     ["এখন একটু হালকা লাগছে", "relief"],
     ["अब थोड़ा हल्का लग रहा है", "relief"],
@@ -74,6 +83,7 @@ describe("round 3 — the moment", () => {
   it("a negated relief is not relief", () => {
     expect(momentOf("I don't feel better at all")).not.toBe("relief");
     expect(momentOf("না, হালকা লাগছে না")).not.toBe("relief");
+    expect(momentOf("nothing helped a bit")).not.toBe("relief");
   });
   it("nothing ⇒ null ⇒ no line", () => {
     expect(momentOf("tell me about cricket")).toBeNull();

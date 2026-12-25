@@ -32,14 +32,14 @@ const MOOD_PHRASES = list([
   "can'?t focus", "cannot focus", "can'?t concentrate", "not (?:smart|good|clever) enough", "can'?t sleep", "couldn'?t sleep",
   "(?:so much|too much|a lot of) pressure", "pressure", "tension", "tense", "nervous", "scared", "afraid", "failing", "failed",
   "give up", "no point", "nothing (?:works|helps)", "remember nothing", "everyone[^.?!]{0,25}(?:ahead|better)", "behind everyone", "haven'?t (?:finished|done|started|covered)",
-  "fed up", "sick of", "messed up", "can'?t do (?:this|it|anything)",
+  "fed up", "sick of", "messed up", "didn'?t even", "don'?t (?:even )?feel like", "forgot (?:my|me|about me)", "left out", "ignor(?:ed|ing) me", "can'?t do (?:this|it|anything)",
   // bn
   "মন বস(?:ছে|াতে পারছি) না", "মন খারাপ", "ভালো লাগছে না", "ভাল লাগছে না", "টেনশন", "চাপ", "ভয় (?:লাগছে|করছে)", "ঘুম (?:হচ্ছে|আসছে|হয়নি) না",
   "মাথা(?:টাই)? (?:ভালো|ভাল) না", "পারব না", "পারছি না", "কিছু মনে (?:নেই|থাকছে না)", "সবাই[^।?!]{0,20}এগিয়ে", "পিছিয়ে পড়", "একা লাগছে", "শেষ হয়নি", "শেষ হচ্ছে না",
-  "বিরক্ত", "অস্থির", "ঘাবড়ে",
+  "বিরক্ত", "অস্থির", "ঘাবড়ে", "ইচ্ছে করছে না", "পাত্তা দিল না", "ভুলে গেল", "উইশও করল না",
   // hi
   "मन नहीं लग", "मन उदास", "अच्छा नहीं लग", "टेंशन", "तनाव", "दबाव", "प्रेशर", "डर लग", "नींद नहीं", "होशियार (?:ही )?नहीं",
-  "कुछ (?:भी )?याद नहीं", "मुझसे (?:बहुत )?आगे", "सिलेबस[^।?!]{0,20}नहीं", "पूरा नहीं (?:हुआ|हो)", "पीछे रह", "अकेलापन", "अकेली", "थकी", "घबरा", "रो (?:रहा|रही)", "परेशान", "बेचैन", "चिढ़",
+  "कुछ (?:भी )?याद नहीं", "मुझसे (?:बहुत )?आगे", "सिलेबस[^।?!]{0,20}नहीं", "पूरा नहीं (?:हुआ|हो)", "पीछे रह", "अकेलापन", "अकेली", "थकी", "घबरा", "रो (?:रहा|रही)", "परेशान", "बेचैन", "चिढ़", "तक नहीं किया", "मन नहीं कर रहा", "भूल (?:गई|गया)", "नज़रअंदाज़",
 ]);
 /** True when the text carries an emotional signal the old single-word list misses. */
 export function moodPhrase(text: string): boolean {
@@ -51,13 +51,18 @@ export function moodPhrase(text: string): boolean {
 }
 
 // ── 2. The moment ⇒ the one counsellor's move that fits ─────────────────────────────────────────────
-export type Moment = "flooded" | "self_label" | "comparison" | "others_pressure" | "exhausted_effort" | "stuck_focus" | "asks_what_to_do" | "relief";
+export type Moment = "flooded" | "self_label" | "anger" | "comparison" | "others_pressure" | "exhausted_effort" | "stuck_focus" | "asks_what_to_do" | "relief";
 const MOMENTS: readonly [Moment, RegExp][] = [
   ["flooded", list(["panic", "can'?t breathe", "heart (?:is )?racing", "shaking", "falling apart", "can'?t (?:stop|handle) (?:it|this)",
     "দম বন্ধ", "বুক ধড়ফড়", "হাত-পা কাঁপ", "আর পারছি না", "সামলাতে পারছি না", "सांस नहीं", "साँस नहीं", "दिल (?:बहुत )?तेज़", "हाथ कांप", "और नहीं (?:सह|झेल)", "संभाल नहीं"])],
   ["self_label", list(["not (?:smart|good|clever) enough", "i'?m (?:so )?(?:stupid|useless|dumb|a failure|worthless|hopeless)",
     "মাথা(?:টাই)? (?:ভালো|ভাল) না", "আমি (?:একটা )?(?:বোকা|অপদার্থ|অকর্মা|ব্যর্থ)", "আমার দ্বারা (?:কিছু )?হবে না",
-    "होशियार (?:ही )?नहीं", "मैं (?:बहुत )?(?:बेवकूफ|नालायक|बेकार|नाकाम)", "मुझसे (?:कुछ )?नहीं होगा"])],
+    "होशियार (?:ही )?नहीं", "मैं (?:बहुत )?(?:बेवकूफ|नालायक|बेकार|नाकाम)", "मुझसे (?:कुछ )?नहीं होगा",
+    "not (?:that |very )?important to (?:anyone|anybody)", "(?:nobody|no one) (?:really )?cares about me",
+    "কারও কাছে(?:ই)?[^।?!]{0,15}(?:জরুরি|দামি|গুরুত্বপূর্ণ) নই", "আমাকে কেউ (?:পাত্তা|গুরুত্ব) দেয় না",
+    "किसी के लिए[^।?!]{0,15}(?:ज़रूरी|जरूरी|अहम)[^।?!]{0,10}नहीं", "मेरी (?:किसी को )?(?:परवाह|कद्र) नहीं"])],
+  ["anger", list(["(?:so|really|very|honestly) (?:so )?(?:angry|mad|pissed)", "furious", "i'?m angry", "makes me (?:so )?angry",
+    "রাগ (?:হচ্ছে|লাগছে|উঠছে)", "মেজাজ (?:খারাপ|গরম)", "গা জ্বলে", "गुस्सा (?:आ रहा|आता|है)", "दिमाग खराब", "ख़ून खौल|खून खौल"])],
   ["comparison", list(["everyone[^.?!]{0,25}(?:ahead|better)", "behind everyone", "others are (?:so )?(?:better|ahead)",
     "সবাই[^।?!]{0,20}এগিয়ে", "সবার থেকে পিছিয়ে", "सब[^।?!]{0,20}आगे", "सबसे पीछे"])],
   ["others_pressure", list(["parents (?:keep|always) (?:asking|saying|comparing)", "my (?:parents|family|boss) (?:expect|pressur)",
@@ -66,9 +71,9 @@ const MOMENTS: readonly [Moment, RegExp][] = [
     "রাত[^।?!]{0,15}পর্যন্ত পড়", "কিছু মনে (?:নেই|থাকছে না)", "रात[^।?!]{0,15}तक पढ़", "कुछ (?:भी )?याद नहीं"])],
   ["stuck_focus", list(["can'?t focus", "cannot focus", "can'?t concentrate", "মন বস(?:ছে|াতে পারছি) না", "মন লাগছে না", "मन नहीं लग"])],
   ["asks_what_to_do", list(["what should i do", "what do i do", "কী করব", "কি করব", "क्या करूँ", "क्या करूं"])],
-  ["relief", list(["(?:that|this|it) (?:actually |really )?help(?:s|ed)", "feel(?:ing)? (?:a bit |a little )?(?:better|lighter)", "হালকা লাগছে", "ভালো লাগছে এখন", "हल्का (?:लग|महसूस)", "अच्छा लग रहा"])],
+  ["relief", list(["(?:that|this|it|you|talking to you) (?:actually |really )?help(?:s|ed)", "helped (?:a )?(?:bit|little|lot)", "feel(?:ing)? (?:a bit |a little )?(?:better|lighter)", "হালকা লাগছে", "ভালো লাগছে এখন", "हल्का (?:लग|महसूस)", "अच्छा लग रहा", "সাহায্য হল", "मदद मिली"])],
 ];
-const NEGATION = /\b(?:not|don'?t|doesn'?t|didn'?t|never|no longer)\b|(?<![\p{L}\p{M}])(?:না|নয়|नहीं)(?![\p{L}\p{M}])/iu;
+const NEGATION = /\b(?:not|don'?t|doesn'?t|didn'?t|never|no longer|nothing)\b|(?<![\p{L}\p{M}])(?:না|নয়|नहीं)(?![\p{L}\p{M}])/iu;
 /** The moment the latest message shows (first match in the order above — flooding first), or null. */
 export function momentOf(text: string): Moment | null {
   const t = String(text ?? "");
@@ -84,6 +89,7 @@ export function momentOf(text: string): Moment | null {
 /** One move per moment — how a good counsellor/friend would answer it. Words for the model, never for the user. */
 const MOVE: Readonly<Record<Moment, string>> = {
   flooded: "they sound flooded right now — REGULATE FIRST: short, calm sentences, one simple grounding step (slow breath, feet on the floor, name what they can see). No insight, no questions about the past, no advice list.",
+  anger: "they are angry — let the anger be okay first (it shows that something mattered to them); reflect the hurt underneath it in their own words; do not calm them down, do not defend the other person, no advice yet.",
   self_label: "they are labelling themselves ('not smart enough', 'useless') — after one warm line, gently loosen the label with ONE of: ask what they would say to a close friend who said this about themselves; or point to evidence from what they told you (they kept trying); or separate the person from the moment ('tired', not 'stupid'). Do not argue or lecture.",
   comparison: "they compare themselves with others — acknowledge it, then bring the focus back to their own path: others show only the outside, and their own small next step is what counts. One question at most.",
   others_pressure: "pressure from people close to them — validate the weight first; then gently explore what they NEED from those people or what they wish they would ask instead. Never blame the family.",

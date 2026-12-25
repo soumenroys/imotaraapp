@@ -281,9 +281,9 @@ describe("Bengali phrasing fixes (owner 25 Dec: fix the leftovers first)", () =>
     expect(fixQuestionMarks("যা মনে হচ্ছে, সেটা বলবে।", "bn")).toBe("যা মনে হচ্ছে, সেটা বলবে।");
     expect(fixQuestionMarks("কী মনে হয় জানো, তুমি খুব চেষ্টা করছ।", "bn")).toBe("কী মনে হয় জানো, তুমি খুব চেষ্টা করছ।");
   });
-  it("the natural line names the reviewed wrong phrases and the time-frame rule", () => {
+  it("Bengali keeps the LIVE phrase list (25 Dec blind review 3: the longer list was not better) + the time-frame rule", () => {
     const s = natural2Line("bn");
-    expect(s).toContain("'মাথা খারাপ' as an answer to 'মাথাটাই ভালো না'");
+    expect(s).not.toContain("'মাথা খারাপ' as an answer to 'মাথাটাই ভালো না'");
     expect(s).toContain("এই ক'দিন ধরে");
     expect(natural2Line("hi")).toContain("कल तक");
     expect(natural2Line("ta")).toBe("");

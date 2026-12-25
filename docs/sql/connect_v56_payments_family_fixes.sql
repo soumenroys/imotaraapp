@@ -1,11 +1,11 @@
 -- connect_v56_payments_family_fixes.sql   (#332, owner OK 25 Dec 2026)
 -- Run AFTER connect_v55_scheduled_confirmed.sql. Safe to run twice.
 --
--- P7: a minute is billed only while the COMPANION is there too. The
---     companion's screen (and their own actions) stamp companion_seen_at;
+-- P7: a minute is billed only while the COMPANION is there too. Only the
+--     companion's screen ping (POST .../presence) stamps companion_seen_at;
 --     the user's billing tick bills nothing while it is older than 3 min and
 --     ends the session after 10 min (src/lib/connect/companionPresence.ts).
---     Without this column the server bills exactly as before.
+--     Never stamped (older app builds) or no column ⇒ billed exactly as before.
 -- P12b: a companion's earnings could be added to their wallet TWICE (two
 --     settlement runs, or a run racing the first attempt, or a lost
 --     "settled" write). connect_settle_earning() marks the ledger row

@@ -81,7 +81,9 @@ describe("acceptGenderRepair — only the listed sentences may change", () => {
   it("the instruction lists the sentences and forbids slash and feminine forms", () => {
     const { system, user } = genderRepairInstruction(orig, s, "pt");
     expect(user).toContain(s[0]);
-    expect(system).toMatch(/Never a slash or bracket form/);
+    expect(system).toMatch(/Never a slash, bracket or dot form/);
+    expect(system).toMatch(/do not copy them/);
+    expect(system).toMatch(/Keep it personal/);
     expect(system).toMatch(/never the feminine either/);
   });
 });
@@ -113,5 +115,33 @@ describe("Hebrew: 'אני אוהבת' shows she is a woman", () => {
       expect(userGenderLine("he", ["אני אוהבת את העבודה שלי"])).toMatch(/HERSELF/);
       expect(userGenderLine("he", ["אני אוהב את העבודה שלי"])).toMatch(/HIMSELF/);
     } finally { if (prev === undefined) delete process.env.IMOTARA_REPLY_QUALITY_LANGS; else process.env.IMOTARA_REPLY_QUALITY_LANGS = prev; }
+  });
+});
+
+describe("examples are not the test sentences (a test must not grade a copied example)", () => {
+  it("none of the 25 Dec slip sentences appear in the instruction", () => {
+    const { system } = genderRepairInstruction("x", ["x"], "pt");
+    for (const w of ["dividido", "mexido", "chateado com ela", "magoado"]) expect(system).not.toContain(w);
+  });
+  it("the dot form counts as a slip", () => expect(findGenderSlips("Ça t'a déçu·e ?", "fr")).toHaveLength(1));
+});
+
+describe("25 Dec recheck — three slips the first version let through", () => {
+  it("found: a gap of words before the masculine word, 'haberte dejado', 'tu dois vraiment être'", () => {
+    expect(findGenderSlips("Poxa, brigar com a mãe de novo deve estar te deixando meio pra baixo ou talvez até frustrado, né?", "pt")).toHaveLength(1);
+    expect(findGenderSlips("Eso debe haberte dejado bastante tocado, ¿no?", "es")).toHaveLength(1);
+    expect(findGenderSlips("Encore une dispute... tu dois vraiment être épuisé ou à bout.", "fr")).toHaveLength(1);
+  });
+  it("refused: a rewrite that still holds a masculine word of the listed sentence", () => {
+    const o = "Poxa. Brigar com a mãe de novo deve estar te deixando meio cansado ou talvez até frustrado, né? Tô aqui.";
+    const s = findGenderSlips(o, "pt");
+    expect(acceptGenderRepair(o, "Poxa. Brigar com a mãe de novo deve estar te deixando meio pra baixo ou talvez até frustrado, né? Tô aqui.", s, "pt")).toBe(false);
+    expect(acceptGenderRepair(o, "Poxa. Brigar com a mãe de novo deve estar sendo meio cansativo ou talvez até frustrante, né? Tô aqui.", s, "pt")).toBe(true);
+  });
+  it("a masculine word about someone else in an unlisted sentence may stay", () => {
+    const o = "Seu pai ficou cansado depois de tudo. Você ficou chateado com isso tudo, né?";
+    const s = findGenderSlips(o, "pt");
+    expect(s).toEqual(["Você ficou chateado com isso tudo, né?"]);
+    expect(acceptGenderRepair(o, "Seu pai ficou cansado depois de tudo. Isso tudo mexeu muito com você, né?", s, "pt")).toBe(true);
   });
 });

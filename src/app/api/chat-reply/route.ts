@@ -19,6 +19,7 @@ import { callImotaraAI, streamImotaraAI } from "@/lib/imotara/aiClient";
 import type { ImotaraAIResponse } from "@/lib/imotara/aiClient";
 import { getClientIp, checkPersistentIpRateLimit } from "@/lib/imotara/ipRateLimit";
 import { isRomanizedInput } from "@/lib/imotara/scriptDetection";
+import { romanLangForEnglishApp, isRoman2On, ROMAN2_EXAMPLES, ROMAN2_LENGTH_LINE, roman2FinalCheck } from "@/lib/imotara/romanReply";
 import { repairScriptSlips } from "@/lib/imotara/scriptSlipRepair";
 import { repairGenderSlips } from "@/lib/imotara/genderSlipRepair";
 import { isClosureMessage } from "@/lib/imotara/closureIntent";
@@ -3978,7 +3979,12 @@ export async function POST(req: Request) {
 
     const maxTokens = replyTokenBudget(isClosureIntent, arc.depth, resolvedLang);
 
-    const isRomanInput = resolvedLang !== "en" && isRomanizedInput(lastUserMsg, resolvedLang);
+    // 25 Dec (IMOTARA_REPLY_ROMAN2): app set to English but the person types clear Banglish / Hinglish ⇒ answer in
+    // the same romanised language (baseline: English replies 6/6). Off ⇒ null ⇒ exactly as before.
+    const romanEnLang = !resolvedLang || resolvedLang === "en" ? romanLangForEnglishApp(String(lastUserMsg)) : null; // no lang sent = English too
+    const romanLang = romanEnLang ?? resolvedLang;
+    const roman2 = isRoman2On();
+    const isRomanInput = (resolvedLang !== "en" && isRomanizedInput(lastUserMsg, resolvedLang)) || !!romanEnLang;
 
     // For romanized Indic input, the full prompt causes the model to default to native
     // script or English. Use a focused prompt that shows explicit romanized examples.
@@ -4005,8 +4011,8 @@ export async function POST(req: Request) {
       zh: "e.g. 'wo mingbai ni, zhe hen nan' (NOT 我明白你; NOT 'I understand')",
       ja: "e.g. 'wakarimashita, sore wa tsurai ne' (NOT わかりました; NOT 'I understand')",
     };
-    const romanizedLangName = ROMANIZED_LANG_NAMES[resolvedLang] ?? resolvedLang.toUpperCase();
-    const romanizedExample = ROMANIZED_EXAMPLES[resolvedLang] ?? "";
+    const romanizedLangName = ROMANIZED_LANG_NAMES[romanLang] ?? romanLang.toUpperCase();
+    const romanizedExample = (roman2 ? ROMAN2_EXAMPLES[romanLang] : undefined) ?? ROMANIZED_EXAMPLES[romanLang] ?? "";
     const romanizedPrompt = isRomanInput
       ? [
           `You are ${effectiveCompanionName} — a warm, caring emotional companion.`,
@@ -4047,13 +4053,14 @@ export async function POST(req: Request) {
           arcDepthHint,
           contextAnchor,
           isLightCasual ? "" : "Reference a specific detail from what the user said.",
-          resolvedLang === "bn"
+          romanLang === "bn"
             ? "CONTEXT SYNTHESIS: When the user has shared multiple stressors across turns (e.g. job loss + new house + baby coming), weave them together naturally — show you hold the full picture, not just the last message."
             : "",
           "Do NOT reuse phrases or ideas from your previous replies. Each reply must feel fresh and specific to this moment in the conversation.",
           isClosureIntent || isLightCasual ? "" : "If the user asks 'what would you say' or 'how should I say it', give them real, specific words they could actually use — tailored to their exact situation, not generic advice.",
           conversationText ? `\nConversation so far:\n${conversationText}` : "",
-          "Keep it 1-2 sentences. Be human, warm, not generic. Always finish your last sentence completely.",
+          roman2 ? `${ROMAN2_LENGTH_LINE} Be human, warm, not generic.` : "Keep it 1-2 sentences. Be human, warm, not generic. Always finish your last sentence completely.",
+          roman2 && !isCrisisAdjacent ? roman2FinalCheck(romanizedLangName, romanLang, userTextsAll) : "",
           // Repeated near the end for recall — same technique used in the
           // main prompt (scriptMirrorInstruction/contextAnchor), needed
           // because a buried instruction alone proved unreliable in testing.
@@ -4092,7 +4099,7 @@ export async function POST(req: Request) {
     if (requestUrl.searchParams.get("stream") === "1" && !isClosureIntent) {
       const streamSystem = romanizedPrompt ?? mainPrompt;
       const streamMaxTokens = romanizedPrompt
-        ? Math.min(maxTokens, resolvedLang === "bn" ? 320 : 280)
+        ? Math.min(maxTokens, romanLang === "bn" ? 320 : 280)
         : maxTokens;
       const encoder = new TextEncoder();
 
@@ -4197,7 +4204,7 @@ export async function POST(req: Request) {
     let usageJson: { promptTokens: number; cachedTokens: number } | null = null;
     const ai: ImotaraAIResponse = await callImotaraAI("Reply now.", {
       system: romanizedPrompt ?? mainPrompt,
-      maxTokens: romanizedPrompt ? Math.min(maxTokens, resolvedLang === "bn" ? 320 : 280) : maxTokens,
+      maxTokens: romanizedPrompt ? Math.min(maxTokens, romanLang === "bn" ? 320 : 280) : maxTokens,
       temperature: replyTemperature,
       noQuestions: isClosureIntent,
       clientBudgetMs: clientBudgetFrom(req),

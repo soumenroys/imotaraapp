@@ -29,7 +29,7 @@ import { isSpokenOpeningOn, spokenStage, spokenLengthInstruction, spokenOpeningN
 import { isReplyFinishOn, replyFinishFinalCheck } from "@/lib/imotara/replyFinish";
 import { isReplyRhythmOn, shortTurnDue, SHORT_TURN_LENGTH, SHORT_TURN_NOTE } from "@/lib/imotara/replyRhythm";
 import { isMoodOn, isMoveOn, knowFinalLines, moodPhrase, noStoryMoment } from "@/lib/imotara/replyKnow";
-import { replyQualityLangOk, fixQuestionMarks, isLightLengthOn, isLongReplyR2, isNatural2On, isStoryOnceOn, round2FinalLines, toldCheckedStoryText, withoutQuotes } from "@/lib/imotara/replyRound2";
+import { replyQualityLangOk, fixIntimatePronouns, fixQuestionMarks, isLightLengthOn, isLongReplyR2, isNatural2On, isStoryOnceOn, round2FinalLines, toldCheckedStoryText, withoutQuotes } from "@/lib/imotara/replyRound2";
 import { isNaturalBengaliOn, NATURAL_BN_INSTRUCTION, applyNaturalBengali } from "@/lib/imotara/naturalBengali";
 import { isNaturalSpeechOn, naturalSpeechInstruction, naturalSpeechFinalCheck, NATURAL_GREETING_LINE, storiesOffFor, noStoryLine } from "@/lib/imotara/naturalSpeech";
 import { storyNamesLine, storyFinalCheck } from "@/lib/imotara/storyNames";
@@ -1452,6 +1452,7 @@ export async function POST(req: Request) {
       : allMessages;
     // Owner 25 Dec 2026 round 3 (replyKnow.ts): the mood signal also knows everyday phrases ("I can't focus",
     // "মন বসছে না", "टेंशन") under IMOTARA_REPLY_MOOD; off ⇒ exactly the old single-word test.
+    const userTextsAll = allMessages.filter((m) => m?.role === "user").map((m) => String(m?.content ?? ""));
     const lastHasEmotion = EMOTIONAL_SIGNAL_RE.test(lastUserMsg) || (replyQualityLangOk(resolvedLang) && isMoodOn() && moodPhrase(lastUserMsg));
     const round2Tail = round2FinalLines({
       lang: resolvedLang || "en",
@@ -1462,7 +1463,7 @@ export async function POST(req: Request) {
       isLightCasual,
       lastHasEmotion,
       depth: arc.depth,
-      userTexts: allMessages.filter((m) => m?.role === "user").map((m) => String(m?.content ?? "")),
+      userTexts: userTextsAll,
       userTurnCount,
       assistantTexts,
     });
@@ -4148,6 +4149,7 @@ export async function POST(req: Request) {
           const repairedStream = await repairScriptSlips(finalStreamed, { lastUserMsg, crisis: isCrisisAdjacent, romanizedInput: isRomanInput });
           if (repairedStream) finalStreamed = repairedStream;
           if (isNatural2On() && !isCrisisAdjacent) finalStreamed = fixQuestionMarks(finalStreamed, resolvedLang || "en");
+          if (rqNatural2 && !isCrisisAdjacent) finalStreamed = fixIntimatePronouns(finalStreamed, resolvedLang || "en", userTextsAll);
           if (finalStreamed !== streamed) controller.enqueue(encoder.encode(`data: ${JSON.stringify({ replace: finalStreamed })}\n\n`));
           controller.enqueue(encoder.encode("data: [DONE]\n\n"));
           controller.close();
@@ -4254,6 +4256,7 @@ export async function POST(req: Request) {
       if (repairedFinal) finalText = repairedFinal;
       // Owner 25 Dec 2026 (replyRound2, IMOTARA_REPLY_NATURAL2): a plain question ends with "?" (bn/hi often had "।").
       if (isNatural2On() && !isCrisisAdjacent) finalText = fixQuestionMarks(finalText, resolvedLang || "en");
+      if (rqNatural2 && !isCrisisAdjacent) finalText = fixIntimatePronouns(finalText, resolvedLang || "en", userTextsAll);
     }
 
     // #228: record what this reply used — after it is sent, never on its path.

@@ -235,7 +235,8 @@ describe("round 2 — our own slip to তুই / तू is named (25 Dec live t
     expect(round2FinalLines(base2, {})).toBe("");
     expect(round2FinalLines(base2, { IMOTARA_REPLY_NATURAL2: "on" })).toMatch(/SLIPPED/);
     const ROUTE_SRC = fs.readFileSync(path.join(process.cwd(), "src/app/api/chat-reply/route.ts"), "utf8");
-    expect(ROUTE_SRC).toContain('userTexts: allMessages.filter((m) => m?.role === "user")');
+    expect(ROUTE_SRC).toContain('const userTextsAll = allMessages.filter((m) => m?.role === "user")');
+    expect(ROUTE_SRC).toContain('userTexts: userTextsAll,');
   });
   it("'স্বাভাবিক' in any form is a filler to rotate away from", () => {
     expect(usedCrutches(["রাগ হওয়াটাই তো স্বাভাবিক"], "bn").length).toBe(1);
@@ -286,5 +287,22 @@ describe("Bengali phrasing fixes (owner 25 Dec: fix the leftovers first)", () =>
     expect(s).toContain("এই ক'দিন ধরে");
     expect(natural2Line("hi")).toContain("कल तक");
     expect(natural2Line("ta")).toBe("");
+  });
+});
+
+describe("our own তোকে / तुझे is repaired in the same reply (25 Dec bn retest)", () => {
+  it("object / possessive forms only; not when the user uses them; quotes untouched", async () => {
+    const { fixIntimatePronouns } = await import("@/lib/imotara/replyRound2");
+    expect(fixIntimatePronouns("তোকে একটা কথা বলি, তোর চেষ্টাটাই আসল।", "bn", ["মন বসছে না"])).toBe("তোমাকে একটা কথা বলি, তোমার চেষ্টাটাই আসল।");
+    expect(fixIntimatePronouns("তোকে একটা কথা বলি।", "bn", ["তুই বল তো"])).toBe("তোকে একটা কথা বলি।");
+    expect(fixIntimatePronouns("মা বলেছিল, ‘তোর হবে।’ তোকে বিশ্বাস করি।", "bn", ["হুম"])).toBe("মা বলেছিল, ‘তোর হবে।’ তোমাকে বিশ্বাস করি।");
+    expect(fixIntimatePronouns("तुझे पता है, तेरी मेहनत दिखती है।", "hi", ["थक गया"])).toBe("तुम्हें पता है, तुम्हारी मेहनत दिखती है।");
+    expect(fixIntimatePronouns("তোরণ", "bn", [])).toBe("তোরণ");
+    expect(fixIntimatePronouns("you", "en", [])).toBe("you");
+  });
+  it("route applies it on both paths, behind the en/bn/hi NATURAL2 gate, not on crisis", () => {
+    const ROUTE_SRC = fs.readFileSync(path.join(process.cwd(), "src/app/api/chat-reply/route.ts"), "utf8");
+    expect(ROUTE_SRC).toContain('if (rqNatural2 && !isCrisisAdjacent) finalStreamed = fixIntimatePronouns(finalStreamed, resolvedLang || "en", userTextsAll);');
+    expect(ROUTE_SRC).toContain('if (rqNatural2 && !isCrisisAdjacent) finalText = fixIntimatePronouns(finalText, resolvedLang || "en", userTextsAll);');
   });
 });

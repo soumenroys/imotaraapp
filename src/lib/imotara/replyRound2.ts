@@ -281,6 +281,39 @@ export function replyQualityLangOk(lang: string | null | undefined, env: Env = p
   return raw.split(",").map((x) => x.trim()).includes(code(lang) || "en");
 }
 
+// 25 Dec bn retest: "তোকে একটা কথা বলি" in a তুমি chat. The slip line fixes the NEXT reply; this fixes THIS one —
+// only object / possessive forms, which never change the verb (তোকে→তোমাকে, তোর→তোমার; तुझे→तुम्हें, तेरा→तुम्हारा),
+// and only when the person never used the intimate form themselves. Quoted lines are left alone.
+const PRONOUN_FIX: Readonly<Record<string, readonly [RegExp, string][]>> = {
+  bn: [
+    [/(?<![\u0980-\u09FF])তোকে(?![\u0980-\u09FF])/gu, "তোমাকে"],
+    [/(?<![\u0980-\u09FF])তোর(?![\u0980-\u09FF])/gu, "তোমার"],
+    [/(?<![\u0980-\u09FF])তোদের(?![\u0980-\u09FF])/gu, "তোমাদের"],
+  ],
+  hi: [
+    [/(?<![\u0900-\u097F])तुझे(?![\u0900-\u097F])/gu, "तुम्हें"],
+    [/(?<![\u0900-\u097F])तुझको(?![\u0900-\u097F])/gu, "तुमको"],
+    [/(?<![\u0900-\u097F])तुझसे(?![\u0900-\u097F])/gu, "तुमसे"],
+    [/(?<![\u0900-\u097F])तेरा(?![\u0900-\u097F])/gu, "तुम्हारा"],
+    [/(?<![\u0900-\u097F])तेरी(?![\u0900-\u097F])/gu, "तुम्हारी"],
+    [/(?<![\u0900-\u097F])तेरे(?![\u0900-\u097F])/gu, "तुम्हारे"],
+  ],
+};
+export function fixIntimatePronouns(text: string, lang: string | null | undefined, userTexts: readonly string[]): string {
+  const l = code(lang);
+  const fixes = PRONOUN_FIX[l];
+  const x = INTIMATE[l];
+  if (!fixes || !x || !text) return text;
+  if (userTexts.some((u) => x.re.test(withoutQuotes(u)))) return text; // they use it — mirroring is right
+  // keep quoted speech as it is
+  return text.split(/([‘“"«][^’”"»]{0,400}[’”"»])/u).map((part, i) => {
+    if (i % 2 === 1) return part;
+    let out = part;
+    for (const [re, to] of fixes) out = out.replace(re, to);
+    return out;
+  }).join("");
+}
+
 export function round2FinalLines(c: Round2Ctx, env: Env = process.env): string {
   if (c.isCrisisAdjacent || !replyQualityLangOk(c.lang, env)) return "";
   const lines: string[] = [];

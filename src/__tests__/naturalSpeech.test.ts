@@ -42,7 +42,7 @@ describe("switch", () => {
         const j = ROUTE.indexOf('"Now write " + effectiveCompanionName');
         expect(i).toBeGreaterThan(0);
         expect(j - i).toBeGreaterThan(0);
-        expect(j - i).toBeLessThan(450); // the address line ('you') and the no-story line sit between
+        expect(j - i).toBeLessThan(470); // the address line ('you') and the no-story line sit between (+ 'firstTail,' 25 Dec)
     });
 });
 
@@ -127,7 +127,7 @@ describe("no stories in the five weakest languages (owner decision A, 18 Dec)", 
         const j = ROUTE.indexOf('"Now write " + effectiveCompanionName');
         expect(i).toBeGreaterThan(0);
         expect(j - i).toBeGreaterThan(0);
-        expect(j - i).toBeLessThan(160); // room for the reply-finish final check (20 Dec), which also sits just before "Now write"
+        expect(j - i).toBeLessThan(180); // room for the reply-finish final check (20 Dec) + 'firstTail,' (25 Dec), which also sits just before "Now write"
     });
 });
 

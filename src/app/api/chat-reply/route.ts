@@ -30,7 +30,8 @@ import { isReplyFinishOn, replyFinishFinalCheck } from "@/lib/imotara/replyFinis
 import { isReplyRhythmOn, shortTurnDue, SHORT_TURN_LENGTH, SHORT_TURN_NOTE } from "@/lib/imotara/replyRhythm";
 import { isMoodOn, isMoveOn, knowFinalLines, momentOf, moodPhrase, noStoryMoment } from "@/lib/imotara/replyKnow";
 import { QUOTE_FIT_FREQUENCY, STORY_FIT_HEADER, STORY_FIT_LINE, storyFitOk } from "@/lib/imotara/storyFit";
-import { replyQualityLangOk, fixFinalReply, isLightLengthOn, isLongReplyR2, isNatural2On, isStoryOnceOn, round2FinalLines, toldCheckedStoryText, withoutQuotes } from "@/lib/imotara/replyRound2";
+import { CASUAL_CHAT_RULE_FIXED, FIRST_TURN_FINAL_LINE, firstTurnFixOk, genderNeutralLine, genderNeutralOk } from "@/lib/imotara/replyFirstTurn";
+import { replyQualityLangOk, userGenderLine, fixFinalReply, isLightLengthOn, isLongReplyR2, isNatural2On, isStoryOnceOn, round2FinalLines, toldCheckedStoryText, withoutQuotes } from "@/lib/imotara/replyRound2";
 import { isNaturalBengaliOn, NATURAL_BN_INSTRUCTION, applyNaturalBengali } from "@/lib/imotara/naturalBengali";
 import { isNaturalSpeechOn, naturalSpeechInstruction, naturalSpeechFinalCheck, NATURAL_GREETING_LINE, storiesOffFor, noStoryLine } from "@/lib/imotara/naturalSpeech";
 import { storyNamesLine, storyFinalCheck } from "@/lib/imotara/storyNames";
@@ -962,12 +963,19 @@ export async function POST(req: Request) {
     // Owner 18 Dec 2026: counted per language (wordCount.ts) — Chinese/Japanese have no spaces and
     // every message counted as 1–2 words, so it always got the one-sentence "hello" reply.
     const lastUserWordCount = countWords(lastUserMsg);
+    // Owner 25 Dec 2026 (replyFirstTurn.ts, IMOTARA_REPLY_FIRST_TURN): "fought with mom again" got a plain hello —
+    // the everyday mood phrases also end the casual mode. Off ⇒ exactly as before.
+    const firstTurnLang = typeof body?.lang === "string" ? body.lang.slice(0, 5).split("-")[0] : "";
+    const firstTurnFix = firstTurnFixOk(firstTurnLang);
     const isLightCasual =
       lastUserWordCount <= 5 &&
       arc.emotionalTurnCount === 0 &&
-      !EMOTIONAL_SIGNAL_RE.test(lastUserMsg);
+      !EMOTIONAL_SIGNAL_RE.test(lastUserMsg) &&
+      !(firstTurnFix && moodPhrase(lastUserMsg, firstTurnLang));
 
-    const casualChatRule = isLightCasual
+    const casualChatRule = isLightCasual && firstTurnFix
+      ? [CASUAL_CHAT_RULE_FIXED, ...(isNaturalSpeechOn() ? [NATURAL_GREETING_LINE] : [])].join("\n")
+      : isLightCasual
       ? [
           "CASUAL CHAT MODE: The user's message is a simple greeting or light opener — NOT an emotional signal.",
           "Respond warmly and conversationally, like a friend saying hello back.",
@@ -1488,6 +1496,12 @@ export async function POST(req: Request) {
       lastHasEmotion,
       depth: arc.depth,
     });
+    // Owner 25 Dec 2026 (replyFirstTurn.ts): short message ⇒ answer what happened; gender unknown ⇒ neutral words.
+    const firstTail = [
+      isLightCasual && firstTurnFix ? FIRST_TURN_FINAL_LINE : "",
+      genderNeutralOk(resolvedLang) && !isCrisisAdjacent && ug !== "female" && ug !== "male" && !userGenderLine(resolvedLang, userTextsAll)
+        ? genderNeutralLine(resolvedLang) : "",
+    ].filter(Boolean).join("\n");
     const prompt = [
       scriptMirrorInstruction, // FIRST: script mirror takes highest precedence when active
       [
@@ -3955,6 +3969,7 @@ export async function POST(req: Request) {
       replyFinish ? replyFinishFinalCheck(resolvedLang || "en") : "",
       round2Tail,
       knowTail,
+      firstTail,
       "Now write " + effectiveCompanionName + "'s next reply — warm, specific to what the user said, and feels like a natural continuation. CRITICAL: Always finish your last sentence completely — never end mid-sentence or mid-word.",
     ]
       .filter(Boolean)

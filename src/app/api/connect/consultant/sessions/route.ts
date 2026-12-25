@@ -14,7 +14,7 @@ import { creditConsultantDurably } from "@/lib/connect/creditConsultant";
 import { splitForSession, getSessionPriceTerms } from "@/lib/connect/money";
 import { sendCompletionEmails } from "@/lib/connect/completionEmails";
 import { currentConsultant } from "@/lib/connect/currentConsultant";
-import { expireScheduledBookings, notifyExpiredBookings } from "@/lib/connect/scheduled";
+import { expireScheduledBookings, notifyExpiredBookings, JOIN_GRACE_MIN } from "@/lib/connect/scheduled";
 
 export async function GET(req: NextRequest) {
   const user = await getConnectUser(req);
@@ -60,14 +60,17 @@ export async function GET(req: NextRequest) {
     // Only auto-complete sessions that have stalled after ticking, OR instant sessions that
     // never received a tick. Scheduled sessions that were just accepted (status=active, no
     // tick yet) must NOT be killed — the actual meeting may not start for hours.
-    // #331: no longer possible — a scheduled session becomes active only when the
-    // companion presses Start at the meeting time, so both types tick at once.
+    // #331 (review 25 Dec): only the USER's screen ticks, and the companion may
+    // Start a booking before the user is in the app — so a started booking with
+    // no tick is stale only JOIN_GRACE_MIN after BOTH Start and the booked time.
+    const graceAgo = new Date(Date.now() - JOIN_GRACE_MIN * 60 * 1000).toISOString();
     const { data: staleSessions } = await supabase
       .from("connect_sessions")
       .select("id, user_id, consultant_id, minutes_used, rate_per_min, amount_charged, translation_enabled, user_lang, consultant_lang, currency_code, started_at")
       .eq("consultant_id", consultant.id)
       .eq("status", "active")
-      .or(`last_tick_at.lt.${fiveMinutesAgo},and(last_tick_at.is.null,started_at.lt.${fiveMinutesAgo})`);
+      .or(`last_tick_at.lt.${fiveMinutesAgo},and(last_tick_at.is.null,started_at.lt.${fiveMinutesAgo},type.eq.instant),` +
+          `and(last_tick_at.is.null,type.eq.scheduled,started_at.lt.${graceAgo},scheduled_at.lt.${graceAgo})`);
 
     if (staleSessions && staleSessions.length > 0) {
       const now = new Date().toISOString();

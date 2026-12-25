@@ -30,7 +30,7 @@ import { creditConsultantDurably } from "@/lib/connect/creditConsultant";
 import { splitForSession, getSessionPriceTerms } from "@/lib/connect/money";
 import { markCronFired } from "@/lib/cron/heartbeat";
 import { sendCompletionEmails } from "@/lib/connect/completionEmails";
-import { expireScheduledBookings, notifyExpiredBookings } from "@/lib/connect/scheduled";
+import { expireScheduledBookings, notifyExpiredBookings, noTickDeadline } from "@/lib/connect/scheduled";
 import { CALL_COLS as FAMILY_CALL_COLS, expireIfUnanswered, type FamilyCall } from "@/lib/connect/familyCalls";
 
 const CRON_SECRET = process.env.CRON_SECRET ?? "";
@@ -52,7 +52,7 @@ export async function GET(req: NextRequest) {
 
   const { data: orphans, error } = await supabase
     .from("connect_sessions")
-    .select("id, user_id, consultant_id, minutes_used, rate_per_min, started_at, last_tick_at, type, currency_code")
+    .select("id, user_id, consultant_id, minutes_used, rate_per_min, started_at, last_tick_at, type, currency_code, scheduled_at")
     .eq("status", "active")
     .or(`last_tick_at.is.null,last_tick_at.lt.${cutoff}`);
 
@@ -61,16 +61,15 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "Internal error" }, { status: 500 });
   }
 
-  // For sessions that never received a tick:
-  // - Kill sessions (instant or scheduled — #331: scheduled ones now start at the
-  //   meeting time) where started_at is set but no tick arrived in > 15 minutes
-  //   — the client crashed after session start.
-  // - Also require started_at > 15 min ago to avoid false positives on brand-new sessions.
+  // For sessions that never received a tick (only the USER's screen ticks):
+  // - instant: started > 15 min ago ⇒ the client crashed after start.
+  // - scheduled (#331, review 25 Dec): the companion may Start before the user
+  //   is in the app — abandoned only JOIN_GRACE_MIN after the later of Start
+  //   and the booked time.
   const trueOrphans = (orphans ?? []).filter((s) => {
     if (s.last_tick_at) return true; // already filtered by cutoff above — had ticks but went silent
-    // #331: a scheduled session now starts only at the meeting time (Start), so it
-    // ticks at once like an instant one — no more "accepted hours early" case.
-    return s.started_at != null && new Date(s.started_at).getTime() < Date.now() - 15 * 60 * 1000;
+    const deadline = noTickDeadline(s, 15);
+    return deadline !== null && Date.now() > deadline;
   });
 
   /**
@@ -270,7 +269,14 @@ export async function GET(req: NextRequest) {
 
       // \U0001f511 A companion left flagged busy by a request that never began would be
       // invisible in the marketplace until they noticed and fixed it themselves.
-      await supabase.from("connect_consultants").update({ is_busy: false }).eq("id", request.consultant_id);
+      // Only when nothing of theirs is running (review 25 Dec: a companion in a
+      // started booking must not be marked free by an old instant request).
+      const { count: running } = await supabase
+        .from("connect_sessions").select("id", { count: "exact", head: true })
+        .eq("consultant_id", request.consultant_id).eq("status", "active");
+      if ((running ?? 0) === 0) {
+        await supabase.from("connect_consultants").update({ is_busy: false }).eq("id", request.consultant_id);
+      }
       cancelled++;
     }
   }

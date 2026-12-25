@@ -41,8 +41,31 @@ export function startState(row: ScheduledRow, now = Date.now()): StartState {
   const w = startWindow(row);
   if (!w) return "open";
   if (now < w.opensAt) return "too_early";
+  // A request nobody confirmed lapses at its booked time (not at the end).
+  if (!row.confirmed_at && row.scheduled_at && now > Date.parse(row.scheduled_at)) return "missed";
   if (now > w.closesAt) return "missed";
   return "open";
+}
+
+/**
+ * 🔴 Review 25 Dec: only the USER's screen sends billing ticks. A companion may
+ * press Start up to START_EARLY_MIN early while the user is not in the app yet,
+ * so a started booking with no tick is NOT abandoned until the user has had
+ * JOIN_GRACE_MIN after the later of (Start, booked time) to arrive.
+ */
+export const JOIN_GRACE_MIN = 20;
+
+/** The time after which a started session with NO tick yet counts as abandoned. */
+export function noTickDeadline(
+  row: { type?: string | null; started_at?: string | null; scheduled_at?: string | null },
+  instantGraceMin: number,
+): number | null {
+  if (!row.started_at) return null;
+  const started = Date.parse(row.started_at);
+  if (row.type !== "scheduled") return started + instantGraceMin * 60_000;
+  const at = row.scheduled_at ? Date.parse(row.scheduled_at) : NaN;
+  const from = Number.isNaN(at) ? started : Math.max(started, at);
+  return from + JOIN_GRACE_MIN * 60_000;
 }
 
 export function isScheduledRequest(row: ScheduledRow): boolean {
@@ -57,7 +80,7 @@ export function isConfirmedBooking(row: ScheduledRow): boolean {
 export function formatWhen(iso: string, timeZone?: string | null): string {
   const tz = timeZone && /^[A-Za-z0-9/_+\-]{1,64}$/.test(timeZone) ? timeZone : "Asia/Kolkata";
   const opts: Intl.DateTimeFormatOptions = {
-    weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: tz,
+    weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: tz, timeZoneName: "short",
   };
   try {
     return new Intl.DateTimeFormat("en-IN", opts).format(new Date(iso));

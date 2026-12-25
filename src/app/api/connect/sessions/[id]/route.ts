@@ -379,6 +379,12 @@ export async function PATCH(
     return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
   }
 
+  // Only the companion may accept/confirm/start — checked first so the client
+  // never learns the companion's busy/suspended state (review 25 Dec).
+  if (TRANSITIONS[requested].consultantOnly && !isConsultant) {
+    return NextResponse.json({ ok: false, error: "Only the consultant can perform this action" }, { status: 403 });
+  }
+
   const startsNow = requested === "accept" || requested === "start";
   if (startsNow && consultant?.is_busy && !(session.type === "scheduled" && requested === "accept" && startState(session) === "too_early")) {
     return NextResponse.json(
@@ -575,8 +581,10 @@ export async function PATCH(
           body: JSON.stringify({
             to:    pushToken,
             sound: "default",
-            title: "Session Request Cancelled",
-            body:  "The user has cancelled their session request.",
+            title: session.confirmed_at ? "Booked session cancelled" : "Session Request Cancelled",
+            body:  session.confirmed_at
+              ? "The client cancelled a booked session. Nothing was charged."
+              : "The user has cancelled their session request.",
             data:  { session_id: id, type: "session_cancelled" },
           }),
         });

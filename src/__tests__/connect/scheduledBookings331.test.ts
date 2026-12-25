@@ -15,6 +15,7 @@ import { join } from "node:path";
 import {
   startState, startWindow, durationMin, isConfirmedBooking, isScheduledRequest,
   expireScheduledBookings, formatWhen, START_EARLY_MIN, DEFAULT_DURATION_MIN,
+  noTickDeadline, JOIN_GRACE_MIN,
 } from "@/lib/connect/scheduled";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
@@ -53,6 +54,31 @@ describe("start window", () => {
     expect(formatWhen(new Date(T).toISOString(), "Asia/Kolkata")).toMatch(/6:00\s*pm/i);
     expect(formatWhen(new Date(T).toISOString(), "not a zone!")).toMatch(/6:00\s*pm/i);
     expect(formatWhen(new Date(T).toISOString(), "Europe/London")).toMatch(/12:30\s*pm/i);
+  });
+});
+
+describe("🔴 review 25 Dec: a started booking is not 'abandoned' before the user could join", () => {
+  // Only the USER's screen ticks; the companion may Start 10 min early.
+  it("scheduled: grace counts from the later of Start and the booked time", () => {
+    const at = new Date(T).toISOString();
+    const startedEarly = new Date(T - 10 * 60_000).toISOString();
+    expect(noTickDeadline({ type: "scheduled", started_at: startedEarly, scheduled_at: at }, 15)).toBe(T + JOIN_GRACE_MIN * 60_000);
+    const startedLate = new Date(T + 5 * 60_000).toISOString();
+    expect(noTickDeadline({ type: "scheduled", started_at: startedLate, scheduled_at: at }, 15)).toBe(T + 5 * 60_000 + JOIN_GRACE_MIN * 60_000);
+  });
+  it("instant: unchanged (started + its own grace)", () => {
+    expect(noTickDeadline({ type: "instant", started_at: new Date(T).toISOString() }, 15)).toBe(T + 15 * 60_000);
+  });
+  it("both stale paths use the grace for scheduled sessions", () => {
+    const list = read("src/app/api/connect/consultant/sessions/route.ts");
+    expect(list).toMatch(/and\(last_tick_at\.is\.null,started_at\.lt\.\$\{fiveMinutesAgo\},type\.eq\.instant\)/);
+    expect(list).toMatch(/type\.eq\.scheduled,started_at\.lt\.\$\{graceAgo\},scheduled_at\.lt\.\$\{graceAgo\}/);
+    expect(read("src/app/api/cron/connect-orphans/route.ts")).toMatch(/noTickDeadline\(s, 15\)/);
+  });
+  it("an unconfirmed request lapses at its booked time", () => {
+    const req = { type: "scheduled", status: "pending", scheduled_at: new Date(T).toISOString(), scheduled_duration_min: 30, confirmed_at: null };
+    expect(startState(req, T - 5 * 60_000)).toBe("open");
+    expect(startState(req, T + 60_000)).toBe("missed");
   });
 });
 

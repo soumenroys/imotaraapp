@@ -1062,7 +1062,10 @@ export async function POST(req: Request) {
     const storiesOff = isNaturalSpeechOn() && storiesOffFor(resolvedLang);
     // Owner 25 Dec 2026 round 3 (replyKnow, IMOTARA_REPLY_MOVE): no story in a hard moment — blind review found
     // myths dropped into anger / self-blame (e.g. "he chose not to be bitter" to an angry user).
-    const storyHardMoment = replyQualityLangOk(resolvedLang) && isMoveOn() && noStoryMoment(String(lastUserText), arc.depth);
+    // 25 Dec blind review: a plain fact right after a hard moment ('and that same day she posted with others') got a story — so the
+    // turn after a hard moment counts too.
+    const prevUserText = allMessages.filter((m) => m?.role === "user").slice(-2, -1)[0]?.content ?? "";
+    const storyHardMoment = replyQualityLangOk(resolvedLang) && isMoveOn() && (noStoryMoment(String(lastUserText), arc.depth) || (!!prevUserText && noStoryMoment(String(prevUserText))));
     const verifiedStories = storiesOff || storyHardMoment ? [] : (spokenOpening || shortTurn) && verifiedStoriesPicked ? [] : verifiedStoriesPicked;
     // Owner 18 Dec 2026: correct names when a checked story is told in Bengali/Hindi (storyNames.ts). Same switch.
     // Owner 18 Dec 2026: when the person's language has its own checked version of EVERY offered story

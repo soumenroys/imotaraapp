@@ -224,7 +224,7 @@ describe("no story in a hard moment (blind review 25 Dec)", () => {
     expect(noStoryMoment("अब उससे बात करने का भी मन नहीं कर रहा", "deep")).toBe(true);
     expect(noStoryMoment("I like the hills more than the beach", "light")).toBe(false);
     const route = fs.readFileSync(path.join(process.cwd(), "src/app/api/chat-reply/route.ts"), "utf8");
-    expect(route).toContain("const storyHardMoment = replyQualityLangOk(resolvedLang) && isMoveOn() && noStoryMoment(String(lastUserText), arc.depth);");
+    expect(route).toContain("const storyHardMoment = replyQualityLangOk(resolvedLang) && isMoveOn() && (noStoryMoment(String(lastUserText), arc.depth) || (!!prevUserText && noStoryMoment(String(prevUserText))));");
   });
 });
 

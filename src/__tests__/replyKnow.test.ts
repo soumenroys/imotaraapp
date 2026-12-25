@@ -227,3 +227,9 @@ describe("no story in a hard moment (blind review 25 Dec)", () => {
     expect(route).toContain("const storyHardMoment = replyQualityLangOk(resolvedLang) && isMoveOn() && noStoryMoment(String(lastUserText), arc.depth);");
   });
 });
+
+describe("relief move asks nothing new about the hard part", () => {
+  it("says so", () => {
+    expect(moveLine("relief")).toContain("no new probing question");
+  });
+});

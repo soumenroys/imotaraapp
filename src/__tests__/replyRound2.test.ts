@@ -306,3 +306,19 @@ describe("our own তোকে / तुझे is repaired in the same reply (25 
     expect(ROUTE_SRC).toContain('if (rqNatural2 && !isCrisisAdjacent) finalText = fixIntimatePronouns(finalText, resolvedLang || "en", userTextsAll);');
   });
 });
+
+describe("leftovers for English and Hindi (owner 25 Dec: all three languages)", () => {
+  it("English now gets its own wrong-phrase list and the 'this conversation' time rule", () => {
+    const en = natural2Line("en");
+    expect(en).toContain("'Oof'");
+    expect(en).toContain("drop back in anytime");
+    expect(en).toContain("never a recap");
+    expect(en).toContain("THIS conversation");
+  });
+  it("Hindi names 'मौके दिया'", () => {
+    expect(natural2Line("hi")).toContain("मौका दिया");
+  });
+  it("a language with no list still gets nothing", () => {
+    expect(natural2Line("ta")).toBe("");
+  });
+});

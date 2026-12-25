@@ -98,7 +98,7 @@ const MOVE: Readonly<Record<Moment, string>> = {
   exhausted_effort: "they tried hard and it still didn't work — name the effort honestly first; explain kindly that a tired brain stores little (sleep and short breaks help memory); then ONE small, concrete way to try differently.",
   stuck_focus: "they cannot focus — be curious before fixing: is the mind racing with worries, or is it tired and empty? A tiny first step comes only after that.",
   asks_what_to_do: "they ask what to do — give ONE clear, concrete, doable plan for now (what, how long, then rest), in plain words. Not a list of options.",
-  relief: "they feel a bit lighter — enjoy it with them and name what THEY did that helped; keep it short and warm. No new problem, no homework.",
+  relief: "they feel a bit lighter — enjoy it with them and name what THEY did that helped; keep it short and warm. No new problem, no homework, and no new probing question about the hard part — at most one light question about the good bit, or none.",
 };
 export function moveLine(m: Moment | null): string {
   return m ? `COUNSELLOR'S MOVE FOR THIS MOMENT: ${MOVE[m]}` : "";

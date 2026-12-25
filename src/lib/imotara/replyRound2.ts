@@ -419,8 +419,40 @@ export function fixTeluguSpelling(text: string, lang: string | null | undefined,
  * in IMOTARA_REPLY_QUALITY_LANGS — 25 Dec: the "?" fix ran for EVERY language (it only had en/bn/hi rules, so it
  * changed nothing elsewhere); with stage-2 rules added it must not reach a language before it is tested. */
 export function fixFinalReply(text: string, lang: string | null | undefined, userTexts: readonly string[], isCrisisAdjacent: boolean, env: Env = process.env): string {
-  if (isCrisisAdjacent || !isNatural2On(env) || !replyQualityLangOk(lang, env)) return text;
+  if (isCrisisAdjacent || !isNatural2On(env)) return text;
+  if (!replyQualityLangOk(lang, env)) return safeFixOk(lang, env) ? safeFix(text, lang, userTexts) : text;
   return fixTeluguSpelling(fixIntimatePronouns(fixQuestionMarks(text, lang), lang, userTexts), lang, userTexts);
+}
+
+// 25 Dec night (owner chose "4 languages, safe parts"): gu / ta / kn / or lost the blind test with the whole prompt
+// package, so they keep the old prompt — but the two code-only fixes above can still reach them, through their own
+// list IMOTARA_REPLY_SAFE_FIX_LANGS (empty ⇒ nothing changes). Offline on 84 old replies: 9 changes, 7 right; the
+// 2 wrong ones are blocked here — a "see whether … or not" clause is a statement (SAFE_NOT), and a reply that is
+// itself in the intimate "you" (நீ / તું / ତୁ / ನೀನು as subject) is left alone, so it never ends up half one level, half another.
+const SAFE_FIX_CODES = new Set(["gu", "ta", "kn", "or"]);
+export function safeFixOk(lang: string | null | undefined, env: Env = process.env): boolean {
+  const l = code(lang);
+  if (!SAFE_FIX_CODES.has(l)) return false;
+  return String(env.IMOTARA_REPLY_SAFE_FIX_LANGS ?? "").toLowerCase().split(",").map((x) => x.trim()).includes(l);
+}
+const SAFE_SUBJ: Readonly<Record<string, RegExp>> = {
+  gu: /(?<![\u0A80-\u0AFF])તું(?![\u0A80-\u0AFF])/u,
+  ta: /(?<![\u0B80-\u0BFF])நீ(?![\u0B80-\u0BFF])/u,
+  kn: /(?<![\u0C80-\u0CFF])(?:ನೀನು|ನೀನ್)(?![\u0C80-\u0CFF])/u,
+  or: /(?<![\u0B00-\u0B7F])ତୁ(?![\u0B00-\u0B7F])/u,
+};
+const SAFE_NOT: Readonly<Record<string, RegExp>> = {
+  or: /(?<![\u0B00-\u0B7F])(?:ଦେଖିବ|ଦେଖ|ଦେଖନ୍ତୁ|ଦେଖିବା|ଦେଖିପାର|ଜାଣିବ|ଭାବି\s+ଦେଖ)(?![\u0B00-\u0B7F])/u,
+};
+function safeFix(text: string, lang: string | null | undefined, userTexts: readonly string[]): string {
+  const l = code(lang);
+  if (!text) return text;
+  const not = SAFE_NOT[l];
+  // question marks sentence by sentence, so one blocked sentence keeps its own "।/." and the rest still get fixed
+  const q = not ? text.split(/(?<=[.!?।])(\s+)/u).map((part) => (/^\s+$/u.test(part) || not.test(part) ? part : fixQuestionMarks(part, lang))).join("") : fixQuestionMarks(text, lang);
+  const subj = SAFE_SUBJ[l];
+  if (subj && subj.test(withoutQuotes(q))) return q;
+  return fixIntimatePronouns(q, lang, userTexts);
 }
 
 export function round2FinalLines(c: Round2Ctx, env: Env = process.env): string {

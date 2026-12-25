@@ -177,8 +177,9 @@ describe("round 2 — a plain question ends with '?' (in code)", () => {
     for (const [en, native] of storyTextRows("bn")) { expect(fixQuestionMarks(native, "bn")).toBe(native); expect(fixQuestionMarks(en, "en")).toBe(en); }
     for (const [, native] of storyTextRows("hi")) expect(fixQuestionMarks(native, "hi")).toBe(native);
   });
-  it("other languages untouched (stage 2 later)", () => {
-    expect(fixQuestionMarks("Comment ça va.", "fr")).toBe("Comment ça va.");
+  it("other languages untouched (stage 2 / 3 have their own rules, reached only when listed)", () => {
+    expect(fixQuestionMarks("Come stai.", "it")).toBe("Come stai.");
+    expect(fixFinalReply("Comment ça va.", "fr", [], false, { IMOTARA_REPLY_NATURAL2: "on" })).toBe("Comment ça va.");
   });
   it("route: both reply paths, only with the switch, never on a crisis reply — and (stage 2, 25 Dec) only for a tested language", () => {
     const ROUTE_SRC = fs.readFileSync(path.join(process.cwd(), "src/app/api/chat-reply/route.ts"), "utf8");
@@ -291,7 +292,7 @@ describe("Bengali phrasing fixes (owner 25 Dec: fix the leftovers first)", () =>
     expect(s).not.toContain("'মাথা খারাপ' as an answer to 'মাথাটাই ভালো না'");
     expect(s).toContain("এই ক'দিন ধরে");
     expect(natural2Line("hi")).toContain("कल तक");
-    expect(natural2Line("fr")).toBe(""); // stage 2 (ta …) has its own list now — reached only when listed
+    expect(natural2Line("it")).toBe(""); // stage 2 / 3 (ta …, fr …) have their own lists now — reached only when listed
   });
 });
 
@@ -326,6 +327,6 @@ describe("leftovers for English and Hindi (owner 25 Dec: all three languages)", 
     expect(natural2Line("hi")).toContain("मौका दिया");
   });
   it("a language with no list still gets nothing", () => {
-    expect(natural2Line("fr")).toBe("");
+    expect(natural2Line("it")).toBe("");
   });
 });

@@ -102,10 +102,15 @@ export const DEFAULT_LEVEL: Readonly<Record<string, string>> = {
 
 import { replyQualityLangOk } from "@/lib/imotara/replyRound2";
 import { S2_VERB_HINT } from "@/lib/imotara/replyStage2Data";
+import { S3_LANGS, S3_VERB_HINT } from "@/lib/imotara/replyStage3Data";
 
 // Owner 25 Dec 2026: Urdu starts with آپ (not تم) — only once Urdu is in the tested list (IMOTARA_REPLY_QUALITY_LANGS);
-// until then Urdu keeps exactly what it has today.
-const R2_DEFAULT: Readonly<Record<string, string>> = { ur: "آپ" };
+// until then Urdu keeps exactly what it has today. Stage 3 (owner 25 Dec): French tu, Russian ты, Chinese 你 — the
+// same way, only once the language is listed (until then vous / вы / 您 as today).
+const R2_DEFAULT: Readonly<Record<string, string>> = { ur: "آپ", fr: "tu", ru: "ты", zh: "你" };
+// Stage 3: where the warm form is the default, OUR reply in the formal one (vous / usted / Sie / вы / 您 / Anda) when
+// the person never used it is a slip, not a level to keep (round 2 only — noIntimateSlip).
+const FORMAL_SLIP: ReadonlySet<string> = new Set(["fr", "es", "de", "ru", "zh", "id"]);
 function defaultLevel(lang: string): string | undefined {
     return (R2_DEFAULT[lang] && replyQualityLangOk(lang) ? R2_DEFAULT[lang] : undefined) ?? DEFAULT_LEVEL[lang];
 }
@@ -168,6 +173,7 @@ export function addressLevelFor(
         if (m.role !== "assistant" || typeof m.content !== "string") continue;
         const lv = addressLevelIn(lang, m.content);
         if (lv && opts.noIntimateSlip && defAt >= 0 && order.indexOf(lv) < defAt) break;
+        if (lv && opts.noIntimateSlip && FORMAL_SLIP.has(code(lang)) && replyQualityLangOk(code(lang)) && defAt >= 0 && lv !== order[defAt]) break;
         if (lv) return { level: lv, from: "companion" };
     }
     const d = defaultLevel(code(lang));
@@ -187,6 +193,7 @@ const VERB_HINT: Readonly<Record<string, string>> = {
 const VERB_HINT_R2: Readonly<Record<string, string>> = {
     "तुम": "Hindi verbs for तुम: सोचो, बताओ, करो, देखो, चाहो — never the तू forms सोच, बता, कर, देख",
     ...S2_VERB_HINT, // stage 2 — reached only with noIntimateSlip, i.e. a language in IMOTARA_REPLY_QUALITY_LANGS
+    ...S3_VERB_HINT, // stage 3 — the same
     "তুমি": "Bengali verbs for তুমি: বলো, ভাবো, করো, দেখো, পারো, যাও, নাও, খাও, এসো — never the তুই forms বল, ভাব, কর, দেখ, পারিস, যা, নে, খা, আয়, and never 'না রে' / 'হ্যাঁ রে' (also when saying goodbye)",
 };
 
@@ -198,7 +205,9 @@ export function addressLevelLine(lang: string | null | undefined, messages: read
     const why = a.from === "person" ? "the person speaks to you that way"
         : a.from === "companion" ? "that is what you have called them so far in this conversation"
         : "the person has not shown yet how they speak to you, so start warmly with this; as soon as they use another level, you will switch to theirs";
-    const hint = VERB_HINT[lv.name] ?? (opts.noIntimateSlip ? VERB_HINT_R2[lv.name] : undefined);
+    // stage 3 hints only once the language is listed (defence in depth — noIntimateSlip is already gated in the route)
+    const s3Off = S3_LANGS.has(code(lang)) && !replyQualityLangOk(code(lang));
+    const hint = VERB_HINT[lv.name] ?? (opts.noIntimateSlip && !(s3Off && S3_VERB_HINT[lv.name]) ? VERB_HINT_R2[lv.name] : undefined);
     const verbs = hint ? ` (${hint})` : "";
     return `ADDRESS: call the person '${lv.name}' (${lv.forms.slice(0, 4).join(", ")} …) everywhere in this reply, with the verb forms that go with it${verbs} — ${why}. Never ${others}.`;
 }

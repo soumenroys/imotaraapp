@@ -17,6 +17,7 @@
 
 import { replyQualityLangOk } from "@/lib/imotara/replyRound2";
 import { S2_MOOD } from "@/lib/imotara/replyStage2Data";
+import { S3_LANGS, S3_MOOD } from "@/lib/imotara/replyStage3Data";
 
 type Env = Record<string, string | undefined>;
 const on = (env: Env, k: string) => String(env[k] ?? "").trim().toLowerCase() === "on";
@@ -50,7 +51,7 @@ const MOOD_PHRASES = list([
 export function moodPhrase(text: string, lang?: string | null): boolean {
   const t = String(text ?? "");
   if (MOOD_PHRASES.test(t)) return true;
-  const s2 = lang && replyQualityLangOk(lang) ? S2_MOOD[code(lang)] : undefined; // gated here too (defence in depth)
+  const s2 = lang && replyQualityLangOk(lang) ? S2_MOOD[code(lang)] ?? S3_MOOD[code(lang)] : undefined; // gated here too (defence in depth)
   if (s2 && s2.test(t)) return true;
   // a hard moment ("my parents keep asking about my marks") is an emotional message too
   const m = momentOf(t);
@@ -230,6 +231,8 @@ export function noStoryMoment(lastUserMsg: string, _depth?: "light" | "moderate"
 // the model itself names the moment (it reads the language well) and the line lists every move; the get-to-know
 // question is paced by turn (every other message, from the 3rd); the reaction is the model's own, in that language.
 export const STAGE2_LANGS: ReadonlySet<string> = new Set(["mr", "pa", "gu", "or", "ta", "te", "kn", "ml", "ur"]);
+// Stage 3 (fr es de pt ru ar he zh ja id): the same — the moment lists above are en / bn / hi only.
+export const STAGE3_LANGS: ReadonlySet<string> = S3_LANGS;
 const MOMENT_NAMES: Readonly<Record<Moment, string>> = {
   flooded: "panicking or overwhelmed right now",
   self_label: "calling themselves stupid, useless, not good enough, or not important to anyone",
@@ -275,7 +278,7 @@ function stage2Lines(c: KnowCtx, env: Env): string {
 }
 export function knowFinalLines(c: KnowCtx, env: Env = process.env): string {
   if (c.isCrisisAdjacent || c.isClosureIntent || !replyQualityLangOk(c.lang, env)) return "";
-  if (STAGE2_LANGS.has(code(c.lang))) return stage2Lines(c, env);
+  if (STAGE2_LANGS.has(code(c.lang)) || STAGE3_LANGS.has(code(c.lang))) return stage2Lines(c, env);
   const lines: string[] = [];
   if (isExpressOn(env)) lines.push(expressLine(c.lang, toneOf(c), c.assistantTexts, c.userTurnCount));
   if (c.isLightCasual) return lines.filter(Boolean).join("\n");

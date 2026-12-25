@@ -27,9 +27,13 @@
 import { storyTextRows } from "@/lib/imotara/storyTexts";
 type Env = Record<string, string | undefined>;
 import { S2_CRUTCH, S2_GENDER, S2_GENERAL_TRUTH, S2_INTIMATE, S2_PRONOUN_FIX, S2_QUESTION, S2_UNNATURAL } from "@/lib/imotara/replyStage2Data";
+import { S3_CRUTCH, S3_GENDER, S3_GENERAL_TRUTH, S3_INTIMATE, S3_LANGS, S3_PRONOUN_FIX, S3_QUESTION, S3_UNNATURAL } from "@/lib/imotara/replyStage3Data";
 
 const on = (env: Env, k: string) => (env[k] ?? "").trim().toLowerCase() === "on";
 const code = (lang: string | null | undefined) => String(lang ?? "").trim().toLowerCase().split("-")[0] || "en";
+/** Stage 3 (fr … id) not listed yet ⇒ every helper behaves exactly as before stage 3 (defence in depth: the route
+ * only reaches them through gated paths anyway). */
+const s3Off = (lang: string | null | undefined) => S3_LANGS.has(code(lang)) && !replyQualityLangOk(lang);
 
 export const isHonestNowOn = (env: Env = process.env) => on(env, "IMOTARA_REPLY_HONEST_NOW");
 export const isStoryOnceOn = (env: Env = process.env) => on(env, "IMOTARA_REPLY_STORY_ONCE");
@@ -92,6 +96,7 @@ const GENERAL_TRUTH: Readonly<Record<string, string>> = {
   bn: "'কখনও কখনও …', 'মাঝে মাঝে …', 'এটা খুবই স্বাভাবিক …', 'অনেকেরই এমন হয় …'",
   hi: "'कभी-कभी …', 'ऐसा होना बिल्कुल नॉर्मल है …', 'बहुत लोगों के साथ होता है …', 'कई बार …'",
   ...S2_GENERAL_TRUTH, // stage 2 (mr pa gu or ur ta te kn ml) — off until IMOTARA_REPLY_QUALITY_LANGS lists them
+  ...S3_GENERAL_TRUTH, // stage 3 (fr es de pt ru ar he zh ja id) — the same
 };
 /** The filler openers, found in this chat's earlier replies (25 Dec test: Hindi 'कभी-कभी' 9× in 24 replies even
  * with the general rule — so the ones ALREADY used are named for this reply). Wrong forms only, never a "right" one. */
@@ -100,16 +105,18 @@ const CRUTCH: Readonly<Record<string, readonly [RegExp, string][]>> = {
   bn: [[/কখনও কখনও|কখনো কখনো/u, "কখনও কখনও"], [/মাঝে মাঝে|মাঝেমধ্যে/u, "মাঝে মাঝে"], [/স্বাভাবিক/u, "…স্বাভাবিক (normal)"], [/অনেকেরই|সবারই/u, "অনেকেরই / সবারই এমন হয়"], [/সত্যি (?:বলতে|কথা বলতে|বলছি)/u, "সত্যি বলতে"], [/তুমি (?:যে(?:ভাবে)? )?(?:বললে|লিখলে|বলেছিলে|জানতে চেয়েছ)/u, "তুমি বললে… / তুমি লিখলে… (repeating their words back)"]],
   hi: [[/कभी-कभी|कभी कभी|कभी–कभी/u, "कभी-कभी"], [/कई बार/u, "कई बार"], [/नॉर्मल|नैचुरल|स्वाभाविक|लाज़मी|लाजमी/u, "नॉर्मल / नैचुरल / स्वाभाविक / लाज़मी है"], [/बहुत लोगों|अकेले नहीं हो/u, "बहुत लोगों के साथ / तुम अकेले नहीं हो"], [/सच (?:बताऊँ|बताऊं|कहूँ|कहूं|बोलूँ|बोलूं|में)/u, "सच बताऊँ / सच कहूँ / सच में"], [/तुमने (?:जो )?(?:कहा|बताया|लिखा)|तुम्हारा ये (?:कहना|पूछना)/u, "तुमने कहा… / तुम्हारा ये पूछना… (repeating their words back)"]],
   ...S2_CRUTCH,
+  ...S3_CRUTCH,
 };
 export function usedCrutches(assistantTexts: readonly string[], lang: string | null | undefined): string[] {
   const list = CRUTCH[code(lang)];
-  if (!list) return [];
+  if (!list || s3Off(lang)) return [];
   const recent = assistantTexts.slice(-6).join("\n");
   return list.filter(([re]) => re.test(recent)).map(([, name]) => name);
 }
 
 export function freshShapeLine(lang: string | null | undefined, alreadyUsed: readonly string[] = []): string {
-  const ex = GENERAL_TRUTH[code(lang)] ?? GENERAL_TRUTH.en;
+  const s3 = !s3Off(lang);
+  const ex = (s3 ? GENERAL_TRUTH[code(lang)] : undefined) ?? GENERAL_TRUTH.en;
   const used = alreadyUsed.length
     ? [`- You ALREADY used ${alreadyUsed.map((u) => `'${u}'`).join(", ")} earlier in this conversation — do not use ${alreadyUsed.length > 1 ? "them" : "it"} again in this reply.`]
     : [];
@@ -120,6 +127,10 @@ export function freshShapeLine(lang: string | null | undefined, alreadyUsed: rea
     "- Do not build every reply the same way (name the feeling ⇒ general truth ⇒ question). Sometimes start with a direct reaction, a short answer to what they asked, or plain curiosity.",
     "- A question always ends with a question mark '?' — in Bengali and Hindi too, never '।' or '.' after a question.",
     ...(code(lang) === "ur" ? ["- In Urdu a question ends with '؟'."] : []),
+    ...(s3 && code(lang) === "ar" ? ["- In Arabic a question ends with '؟'."] : []),
+    ...(s3 && code(lang) === "zh" ? ["- In Chinese a question ends with the full-width '？' (a statement with '。')."] : []),
+    ...(s3 && code(lang) === "ja" ? ["- In Japanese a casual question ends with the full-width '？' (a polite …か。 is fine)."] : []),
+    ...(s3 && code(lang) === "es" ? ["- In Spanish a question also opens with '¿', around the asking part only ('Y tú, ¿qué piensas?')."] : []),
     ...(code(lang) === "bn" ? ["- In Bengali a yes/no question often has no question word, so only the '?' shows it is one: written with '।' ('…কিছু করতে ইচ্ছে করছে।') it reads as a claim about them."] : []),
   ].join("\n");
 }
@@ -154,12 +165,13 @@ export const UNNATURAL_R2: Readonly<Record<string, string>> = {
   bn: "'নিজের জন্য একটু নরম হওয়া' (English 'be gentle with yourself' translated), 'শুধু নির্ভর করে কিছু দেখে ঘুমিয়ে পড়া', 'ছোট্ট নিঃশ্বাস নেওয়াটাই দরকার', 'তোমার মস্তিষ্কও তো মানুষ' (say: মাথারও তো বিশ্রাম লাগে), 'আমি তোমার অনুভূতিগুলোকে সম্মান করি' (therapy English — say: তোমার যা লাগছে, সেটা ঠিকই লাগছে), 'তুমি কি এটা সম্পর্কে কথা বলতে চাও?' (say: বলবে একটু, কী হয়েছিল?), 'সেটা শুনে আমি অত্যন্ত দুঃখিত' (say: ইশ, শুনে খারাপ লাগল), bookish 'উদ্বেগ / পরিকল্পনা / মানসিক চাপ অনুভব করছ' (say: টেনশন হচ্ছে? / প্ল্যান / চাপ লাগছে), dialect '-তেছ' forms ('দিতেছ', 'করতেছ' — say দিচ্ছ, করছ), and a তুমি verb must end like তুমি ('তুমি চাইছ', never 'তুমি … চাইছে' — that is the he/she form)",
   hi: "'वही उत्साह मिलती है' (उत्साह is masculine: मिलता है), 'इसे मुग़लों ने लाया' (say: मुग़ल लाए), 'ये तो अक्सर सबसे बड़ा ब्रेक आ जाता है', 'एकदम संबंधित है' (English 'relatable' translated — say: समझ में आता है), 'तुम्हारी भावनाएँ मान्य हैं' (English 'your feelings are valid' — say: ऐसा लगना बिल्कुल बनता है), 'मैं समझता हूँ कि तुम क्या अनुभव कर रहे हो' (say: थोड़ा-थोड़ा समझ आ रहा है), bookish 'हताश / सहायता / प्रयास / निर्णय / चिंतित' (say: हिम्मत टूट रही है / मदद / कोशिश / फ़ैसला / परेशान), 'इस पैमाने पर तुम्हारा तनाव कितना है?' (say: एक से दस में कितना भारी लग रहा है?) — and check that every verb agrees in gender and number with its subject. Keep YOUR OWN gender in 'मैं' sentences the same all through the conversation (never 'मैं देख नहीं पाई' in one reply and 'मैं समझ सकता हूँ' in another); if no gender is set for you, prefer 'मैं' phrasing that avoids it, 'खुद को मौके दिया' (मौका is singular here: खुद को मौका दिया)",
   ...S2_UNNATURAL,
+  ...S3_UNNATURAL,
 };
 // 25 Dec blind reviews: "এই ক'দিন ধরে", "इतने दिनों का बोझ", "कल तक" — about things told minutes ago in this chat.
 const TIME_FRAME_LINE =
   "Everything they told you was said in THIS conversation, just now — never say 'for days', 'these past few days', 'till yesterday' (bn 'এই ক'দিন ধরে', hi 'इतने दिनों', 'कल तक') unless THEY said it. Every sentence must make plain sense when read aloud; if one is hard to say, split it into two short ones.";
 export function natural2Line(lang: string | null | undefined): string {
-  const u = UNNATURAL_R2[code(lang)];
+  const u = s3Off(lang) ? undefined : UNNATURAL_R2[code(lang)];
   return u
     ? `MORE PHRASES A NATIVE SPEAKER WOULD NOT SAY — never write these or anything like them: ${u}. ${TIME_FRAME_LINE}`
     : "";
@@ -193,13 +205,14 @@ const QUESTION_TEST: Readonly<Record<string, { is: RegExp; not: RegExp }>> = {
     not: /\b(if|whether|imagine|wonder|let me know|tell me)\b/i,
   },
   ...S2_QUESTION,
+  ...S3_QUESTION,
 };
 
 const BN_ASK_END = new RegExp(`(?<![${BN_L}])(?:(?:বলবে|জানাবে)(?:\\s+(?:একটু|তো))?|তোমার কী মনে হ(?:য়|চ্ছে))\\s*$`, "u");
 const BN_RELATIVE = new RegExp(`(?<![${BN_L}])(?:যদি|যে|যা|যেটা|যেটুকু|সেটা|সেটাই)(?![${BN_L}])`, "u");
 export function fixQuestionMarks(text: string, lang: string | null | undefined): string {
   const t = QUESTION_TEST[code(lang)];
-  if (!t || !text) return text;
+  if (!t || !text || s3Off(lang)) return text;
   // bn / hi: "…शुरुआत तो एकदम सही हुई तुम्हारी. तुम्हें…" — a full stop after a native letter in a reply that uses '।'.
   if ((code(lang) === "bn" || code(lang) === "hi") && text.includes("।")) {
     const L = code(lang) === "bn" ? BN_L : HI_L;
@@ -209,16 +222,29 @@ export function fixQuestionMarks(text: string, lang: string | null | undefined):
   // "When things get dark, …" is not a question: when/where only start a question with a verb after them — left out.
   // a sentence = run of text up to । or . (not "..." / "2.5" / "e.g."), followed by space, quote-close or end
   // Urdu: the sentence ends with '۔' and a question with '؟'.
-  const ur = code(lang) === "ur";
-  const SENT = ur ? /([^۔؟?!.\n]+)([۔.])(?=\s|$)/gu : /([^।?!.\n]+)([।.])(?=\s|$)/gu;
-  const Q = ur ? "؟" : "?";
+  const l = code(lang);
+  const ur = l === "ur";
+  // stage 3: Arabic asks with '؟'; Chinese / Japanese end a sentence with '。' and a question with '？' — a
+  // half-width '?' right after their own script is turned into theirs.
+  const ar = l === "ar", cjk = l === "zh" || l === "ja";
+  if (ar) text = text.replace(/(?<=[\u0600-\u06FF][^\S\n]*)\?/gu, "؟");
+  if (cjk) text = text.replace(/(?<=[\u3040-\u30FF\u3400-\u9FFF][^\S\n]*)\?/gu, "？");
+  const SENT = ur ? /([^۔؟?!.\n]+)([۔.])(?=\s|$)/gu
+    : ar ? /([^؟?!.\n]+)(\.)(?=\s|$)/gu
+    : cjk ? /([^。？！?!.\n]+)(。|\.(?=\s|$))/gu
+    : /([^।?!.\n]+)([।.])(?=\s|$)/gu;
+  const Q = ur || ar ? "؟" : cjk ? "？" : "?";
+  const minLen = cjk ? 2 : 4;
   return text.replace(SENT, (whole, body: string, end: string) => {
     if (end === "." && /\.\s*$/.test(body)) return whole;
     const sentence = body.replace(/^[\s"“'‘(—–-]+/, "");
     // 25 Dec review: a sentence-final "…বলবে একটু।" / "তোমার কী মনে হয়।" is a question too — unless it sits in a
     // relative clause ("যা মনে হচ্ছে, সেটা বলবে।").
     if (code(lang) === "bn" && BN_ASK_END.test(sentence) && !BN_RELATIVE.test(sentence)) return body + "?";
-    if (sentence.length < 4 || !t.is.test(sentence) || t.not.test(sentence)) return whole;
+    if (sentence.length < minLen || !t.is.test(sentence) || t.not.test(sentence)) return whole;
+    // Spanish opens a question with '¿' too (only where the sentence has none yet — the test above asks for the
+    // question word at the start, so that is where it goes).
+    if (l === "es" && !sentence.includes("¿")) return body.slice(0, body.length - sentence.length) + "¿" + sentence + Q;
     return body + Q;
   });
 }
@@ -249,12 +275,15 @@ export type Round2Ctx = {
 // 25 Dec round-3 test: in a hurt chat the companion itself slipped from তুমি to তুই (তুই/তোর/দে) at turn 6 and stayed
 // there — the user never wrote তুই. The address line says তুমি, but a reply already in তুই pulls the next one along.
 // So when OUR last reply used the intimate form and the user never did, say so plainly, right before "Now write".
-const INTIMATE: Readonly<Record<string, { re: RegExp; fix: string }>> = {
+// `user` (stage 3): THEIR words are checked with it instead of `re` (any formal form of theirs counts).
+const INTIMATE: Readonly<Record<string, { re: RegExp; fix: string; user?: RegExp }>> = {
   bn: { re: /(?<![\u0980-\u09FF])(?:তুই|তোর|তোকে|তোরা|তোদের)(?![\u0980-\u09FF])/u, fix: "তুই (তুই / তোর / তোকে / বল / কর / দে) — that was a mistake; this reply uses তুমি only (তুমি / তোমার / তোমাকে / বলো / করো / দাও)" },
   hi: { re: /(?<![\u0900-\u097F])(?:तू|तेरा|तेरी|तेरे|तुझे|तुझसे|तुझको)(?![\u0900-\u097F])/u, fix: "तू (तू / तेरा / तुझे / बता / कर) — that was a mistake; this reply uses तुम only (तुम / तुम्हारा / तुम्हें / बताओ / करो)" },
   // stage 2 (25 Dec): the very intimate "you" of each language, when the default is more polite (addressLevel DEFAULT).
   // Urdu: not a bare تو (it also means "then") — only تجھے / تیرا … (replyStage2Data).
   ...S2_INTIMATE,
+  // stage 3: the reverse — the warm form is the default there, our slip is to the FORMAL one (vous / usted / Sie / вы / 您 / Anda).
+  ...S3_INTIMATE,
   mr: { re: /(?<![\u0900-\u097F])(?:तू|तुला|तुझा|तुझी|तुझे|तुझ्या)(?![\u0900-\u097F])/u, fix: "तू (तू / तुला / तुझा) — that was a mistake; this reply uses तुम्ही only (तुम्ही / तुम्हाला / तुमचा)" },
   pa: { re: /(?<![\u0A00-\u0A7F])(?:ਤੂੰ|ਤੈਨੂੰ|ਤੇਰਾ|ਤੇਰੀ|ਤੇਰੇ)(?![\u0A00-\u0A7F])/u, fix: "ਤੂੰ (ਤੂੰ / ਤੈਨੂੰ / ਤੇਰਾ) — that was a mistake; this reply uses ਤੁਸੀਂ only (ਤੁਸੀਂ / ਤੁਹਾਨੂੰ / ਤੁਹਾਡਾ)" },
   gu: { re: /(?<![\u0A80-\u0AFF])(?:તું|તને|તારો|તારી|તારું|તારા)(?![\u0A80-\u0AFF])/u, fix: "તું (તું / તને / તારું) — that was a mistake; this reply uses તમે only (તમે / તમને / તમારું)" },
@@ -267,9 +296,10 @@ const INTIMATE: Readonly<Record<string, { re: RegExp; fix: string }>> = {
 export function intimateSlipLine(lang: string | null | undefined, assistantTexts: readonly string[], userTexts: readonly string[]): string {
   const x = INTIMATE[code(lang)];
   if (!x) return "";
+  if (s3Off(lang)) return ""; // stage 3: gated here too (defence in depth)
   const last = withoutQuotes(assistantTexts[assistantTexts.length - 1] ?? "");
   if (!x.re.test(last)) return "";
-  if (userTexts.some((u) => x.re.test(withoutQuotes(u)))) return ""; // they use it themselves — mirroring is right
+  if (userTexts.some((u) => (x.user ?? x.re).test(withoutQuotes(u)))) return ""; // they use it themselves — mirroring is right
   return `YOUR LAST REPLY SLIPPED INTO ${x.fix}.`;
 }
 
@@ -278,7 +308,7 @@ export function intimateSlipLine(lang: string | null | undefined, assistantTexts
 const HI_SELF_F = /(?:रही|सकती|चाहती|पाती|लगती|करती|होती|जाती) (?:हूँ|हूं)|(?:थकी|अकेली|उतनी|इतनी)[^।?!]{0,15}(?:हूँ|हूं)|ूँगी|ूंगी|मैं[^।?!]{0,30}(?:गई|गयी|थी)(?![\u0900-\u097F])/u;
 const HI_SELF_M = /(?:रहा|सकता|चाहता|पाता|लगता|करता|होता|जाता) (?:हूँ|हूं)|(?:थका|अकेला|उतना|इतना)[^।?!]{0,15}(?:हूँ|हूं)|ूँगा|ूंगा|मैं[^।?!]{0,30}(?:गया|था)(?![\u0900-\u097F])/u;
 export function userGenderLine(lang: string | null | undefined, userTexts: readonly string[]): string {
-  const s2 = S2_GENDER[code(lang)];
+  const s2 = S2_GENDER[code(lang)] ?? S3_GENDER[code(lang)]; // stage 2 + stage 3
   if (s2) {
     if (!replyQualityLangOk(lang)) return ""; // gated here too (defence in depth)
     // stage 2: the same count, sentence by sentence (a guard such as நான் / ನಾನು must be in the same sentence)
@@ -325,15 +355,17 @@ const PRONOUN_FIX: Readonly<Record<string, readonly [RegExp, string][]>> = {
     [/(?<![\u0900-\u097F])तेरे(?![\u0900-\u097F])/gu, "तुम्हारे"],
   ],
   ...S2_PRONOUN_FIX,
+  ...S3_PRONOUN_FIX,
 };
 export function fixIntimatePronouns(text: string, lang: string | null | undefined, userTexts: readonly string[]): string {
   const l = code(lang);
   const fixes = PRONOUN_FIX[l];
   const x = INTIMATE[l];
   if (!fixes || !x || !text) return text;
-  if (userTexts.some((u) => x.re.test(withoutQuotes(u)))) return text; // they use it — mirroring is right
+  if (s3Off(lang)) return text; // stage 3: gated here too
+  if (userTexts.some((u) => (x.user ?? x.re).test(withoutQuotes(u)))) return text; // they use it — mirroring is right
   // keep quoted speech as it is
-  return text.split(/([‘“"«][^’”"»]{0,400}[’”"»])/u).map((part, i) => {
+  return text.split(/([‘“"«「『][^’”"»」』]{0,400}[’”"»」』])/u).map((part, i) => {
     if (i % 2 === 1) return part;
     let out = part;
     for (const [re, to] of fixes) out = out.replace(re, to);

@@ -90,6 +90,28 @@ describe("the owner's case: one 'you' all through the conversation", () => {
         expect(addressLevelFor("bn", [...start, { role: "user", content: "জানি না" }])).toEqual({ level: "তুমি", from: "companion" });
     });
     it("route: in the final check, behind the natural-speech switch", () => {
-        expect(ROUTE).toMatch(/isNaturalSpeechOn\(\) \? addressLevelLine\(resolvedLang \|\| "en", allMessages\) : ""/);
+        // 25 Dec 2026 (replyRound2): with IMOTARA_REPLY_NATURAL2 on, quoted speech is removed first; off ⇒ allMessages as before.
+        expect(ROUTE).toMatch(/const addressMsgs = isNatural2On\(\)\s*\? allMessages\.map\([\s\S]{0,120}?\)\s*: allMessages;/);
+        expect(ROUTE).toContain('isNaturalSpeechOn() ? addressLevelLine(resolvedLang || "en", addressMsgs, { noIntimateSlip: isNatural2On() }) : "",');
+    });
+    it("round 2: one slip to তুই by the companion does not lock the chat (person never used it)", () => {
+        // 25 Dec 2026 test: reply 2 slipped to তুই, the next 6 followed it ("that is what you have called them").
+        const msgs = [
+            { role: "user", content: "আজ কিছুতেই মন বসছে না" },
+            { role: "assistant", content: "তোর কি পরীক্ষার চাপ?" },
+            { role: "user", content: "হ্যাঁ, সামনের সপ্তাহে পরীক্ষা" },
+        ];
+        expect(addressLevelFor("bn", msgs)).toEqual({ level: "তুই", from: "companion" }); // switch off: unchanged
+        expect(addressLevelFor("bn", msgs, { noIntimateSlip: true })).toEqual({ level: "তুমি", from: "default" });
+        // the person's own তুই is still mirrored
+        expect(addressLevelFor("bn", [...msgs, { role: "user", content: "তুই বল" }], { noIntimateSlip: true })).toEqual({ level: "তুই", from: "person" });
+        // a MORE formal companion level (আপনি, e.g. an elder) is still kept
+        expect(addressLevelFor("bn", [msgs[0], { role: "assistant", content: "আপনার দিন কেমন গেল?" }, msgs[2]], { noIntimateSlip: true })).toEqual({ level: "আপনি", from: "companion" });
+    });
+    it("round 2: verb hints for तुम / তুমি only with the option", () => {
+        const m = [{ role: "user", content: "hello" }];
+        expect(addressLevelLine("hi", m)).not.toContain("सोचो");
+        expect(addressLevelLine("hi", m, { noIntimateSlip: true })).toContain("never the तू forms");
+        expect(addressLevelLine("bn", m, { noIntimateSlip: true })).toContain("never the তুই forms");
     });
 });

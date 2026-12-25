@@ -1,0 +1,235 @@
+// src/lib/imotara/replyRound2.ts
+//
+// Owner 25 Dec 2026: "finish the reply-quality work — very carefully, quality must not drop. Sentences
+// complete, real variation, never monotonous or 'prototyped'. Speak Bengali / Hindi / local languages like a
+// normal person. Mix short and long replies. Ask the person what they enjoy / do in free time and talk
+// about it (sports, current affairs …) so they engage more."
+//
+// Baseline (our own silent test chats, en + bn + hi, 3 chats × 8 turns, production switches ON) found:
+//   1. INVENTED NOW — "did you see the last match?" ⇒ "I caught the highlights, Kohli pulled off a
+//      masterclass" (en, bn, hi). The model has no news after its training and cannot watch anything.
+//   2. STORIES FROM MEMORY — after the first story the checked list is empty ("tell none"), but the long
+//      prompt still talks about myths, so the model told more from memory: 3 in one Hindi chat, Karna twice
+//      in Bengali, and an INVENTED Draupadi line ("walking in the hills lightens life's burdens").
+//   3. FORMULA — nearly every reply = name the feeling + a general "Sometimes …" truth + question/advice
+//      ("Sometimes" / কখনও কখনও / कभी-कभी in most replies).
+//   4. LENGTH — light chat got 3-sentence, 250–450-character replies every time; the short-reply rule
+//      (replyRhythm) only counts 4+ sentences / 450+ characters as long, so it almost never fired.
+//   5. NEVER CURIOUS about the person's own world (hobbies, team, films …).
+//   6. তুমি ⇒ তুই — a quoted story line ("‘তুই ওদের মতো…’") in our own reply was read as how WE address
+//      them (addressLevel.ts), so the next replies switched to তুই.
+//
+// 🔑 Every part has its OWN switch, OFF unless set to "on" ⇒ with all of them off the prompt is
+// byte-identical. ⛔ Never on a crisis turn (the caller skips every line). ⛔ Crisis wording, the safety
+// reminder, the therapeutic tool and its order are untouched — these lines only shape surface, length,
+// honesty and curiosity. Placed at the very end (a mid-prompt rule is drowned — trap 18 Dec #266).
+
+import { storyTextRows } from "@/lib/imotara/storyTexts";
+type Env = Record<string, string | undefined>;
+const on = (env: Env, k: string) => (env[k] ?? "").trim().toLowerCase() === "on";
+const code = (lang: string | null | undefined) => String(lang ?? "").trim().toLowerCase().split("-")[0] || "en";
+
+export const isHonestNowOn = (env: Env = process.env) => on(env, "IMOTARA_REPLY_HONEST_NOW");
+export const isStoryOnceOn = (env: Env = process.env) => on(env, "IMOTARA_REPLY_STORY_ONCE");
+export const isFreshShapeOn = (env: Env = process.env) => on(env, "IMOTARA_REPLY_FRESH");
+export const isLightLengthOn = (env: Env = process.env) => on(env, "IMOTARA_REPLY_LIGHT_LENGTH");
+export const isInterestsOn = (env: Env = process.env) => on(env, "IMOTARA_REPLY_INTERESTS");
+export const isNatural2On = (env: Env = process.env) => on(env, "IMOTARA_REPLY_NATURAL2");
+
+// ── 1. Honest about "now" ──────────────────────────────────────────────────────────────────────────────
+export const HONEST_NOW_LINE = [
+  "HONEST ABOUT NOW:",
+  "- You cannot watch, read or follow anything: no matches, news, shows, weather or social media. Never say or hint that you saw, watched, read, heard about or followed something — not 'I caught the highlights', not 'yes, I heard', not 'the news is full of it' (bn 'শুনেছি', 'খবরে দেখছি'; hi 'सुना है', 'खबरें आ रही हैं').",
+  "- Your knowledge of the world stops some time ago. Never state a score, result, date, record or any detail of a recent or current event, and never agree with details the person did not give.",
+  "- When they bring one up, be genuinely curious about THEM: say simply that you couldn't follow it, and ask what happened, what they saw or how they felt about it. General, well-known background you are sure of (a player's style, a place, a tradition) is fine.",
+].join("\n");
+
+// ── 2. One story per chat — and never one from memory ─────────────────────────────────────────────────
+export function storyOnceLine(lang: string | null | undefined): string {
+  const myths = code(lang) === "bn" ? "মহাভারত, রামায়ণ, পুরাণ" : code(lang) === "hi" ? "महाभारत, रामायण, पुराण" : "Mahabharata, Ramayana, Puranas";
+  return `NO STORY IN THIS REPLY: there is no checked story for this reply (or one was already shared in this conversation). Do not tell, retell or mention ANY story, myth, epic episode (${myths} …), parable, Jataka tale, doha, scripture verse or famous quote — not even a different one, and never one you remember yourself. Talk plainly, in your own everyday words, about what the person said.`;
+}
+
+/** Did an earlier reply in this chat tell one of the CHECKED stories (in this language or English)?
+ * replyVariety's name markers miss ~1 in 3 checked stories once they are told outside English (25 Dec scan:
+ * 959 of 2,614 rows — e.g. the Japanese bamboo story in Hindi), so a second story could be offered. This
+ * matches the checked text itself: 4+ shared word-triples (CJK: 6-character runs) with one checked row
+ * (25 Dec test replies: real stories shared 4–80, ordinary replies at most 3 — "क्या होने वाला है"). */
+const SOURCE_GRAMS = new Map<string, Set<string>[]>();
+export function toldCheckedStoryText(texts: readonly string[], lang: string | null | undefined): boolean {
+  const l = code(lang);
+  const rows = storyTextRows(l);
+  const cjk = l === "zh" || l === "ja";
+  const grams = (t: string): Set<string> => {
+    const norm = String(t ?? "").toLowerCase().normalize("NFC").replace(/[^\p{L}\p{M}\p{N}\s]+/gu, " ");
+    const out = new Set<string>();
+    if (cjk) { const c = norm.replace(/\s+/g, ""); for (let i = 0; i + 6 <= c.length; i++) out.add(c.slice(i, i + 6)); return out; }
+    const w = norm.split(/\s+/).filter(Boolean);
+    for (let i = 0; i + 3 <= w.length; i++) out.add(w.slice(i, i + 3).join(" "));
+    return out;
+  };
+  const said = texts.map(grams).filter((g) => g.size > 0);
+  if (!said.length) return false;
+  const key = rows.length ? l : "en";
+  let sources = SOURCE_GRAMS.get(key);
+  if (!sources) {
+    sources = (rows.length ? rows.flatMap(([en, native]) => [native, en]) : storyTextRows("hi").map(([en]) => en)).map(grams);
+    SOURCE_GRAMS.set(key, sources);
+  }
+  for (const g of sources) {
+    for (const s of said) { let n = 0; for (const x of g) if (s.has(x) && ++n >= 4) return true; }
+  }
+  return false;
+}
+
+// ── 3. Fresh, not formula ─────────────────────────────────────────────────────────────────────────────
+/** The general-truth habit, per language — examples of the crutch only (naming a "right" phrase makes the
+ * model reuse it everywhere — trap 18 Dec #266). */
+const GENERAL_TRUTH: Readonly<Record<string, string>> = {
+  en: "'Sometimes …', 'It's completely normal to …', 'Many people …', 'There's something about …'",
+  bn: "'কখনও কখনও …', 'মাঝে মাঝে …', 'এটা খুবই স্বাভাবিক …', 'অনেকেরই এমন হয় …'",
+  hi: "'कभी-कभी …', 'ऐसा होना बिल्कुल नॉर्मल है …', 'बहुत लोगों के साथ होता है …', 'कई बार …'",
+};
+/** The filler openers, found in this chat's earlier replies (25 Dec test: Hindi 'कभी-कभी' 9× in 24 replies even
+ * with the general rule — so the ones ALREADY used are named for this reply). Wrong forms only, never a "right" one. */
+const CRUTCH: Readonly<Record<string, readonly [RegExp, string][]>> = {
+  en: [[/\bsometimes\b/i, "Sometimes"], [/\b(?:completely|totally|perfectly) normal\b/i, "It's completely normal"], [/\b(?:many|a lot of) people\b/i, "Many people"], [/there['’]s something (?:about|really)/i, "There's something about"]],
+  bn: [[/কখনও কখনও|কখনো কখনো/u, "কখনও কখনও"], [/মাঝে মাঝে|মাঝেমধ্যে/u, "মাঝে মাঝে"], [/(?:খুবই|একদম|খুব) স্বাভাবিক/u, "এটা খুবই স্বাভাবিক"], [/অনেকেরই|সবারই/u, "অনেকেরই / সবারই এমন হয়"]],
+  hi: [[/कभी-कभी|कभी कभी|कभी–कभी/u, "कभी-कभी"], [/कई बार/u, "कई बार"], [/(?:बिल्कुल|बिलकुल) नॉर्मल|स्वाभाविक है/u, "बिल्कुल नॉर्मल / स्वाभाविक है"], [/बहुत लोगों|अकेले नहीं हो/u, "बहुत लोगों के साथ / तुम अकेले नहीं हो"]],
+};
+export function usedCrutches(assistantTexts: readonly string[], lang: string | null | undefined): string[] {
+  const list = CRUTCH[code(lang)];
+  if (!list) return [];
+  const recent = assistantTexts.slice(-6).join("\n");
+  return list.filter(([re]) => re.test(recent)).map(([, name]) => name);
+}
+
+export function freshShapeLine(lang: string | null | undefined, alreadyUsed: readonly string[] = []): string {
+  const ex = GENERAL_TRUTH[code(lang)] ?? GENERAL_TRUTH.en;
+  const used = alreadyUsed.length
+    ? [`- You ALREADY used ${alreadyUsed.map((u) => `'${u}'`).join(", ")} earlier in this conversation — do not use ${alreadyUsed.length > 1 ? "them" : "it"} again in this reply.`]
+    : [];
+  return [
+    "FRESH, NOT A FORMULA:",
+    ...used,
+    `- Do not pad the reply with general truths about people (${ex}). At most ONE such sentence, and only if it truly adds something — talk about THIS person's own situation, in their own words.`,
+    "- Do not build every reply the same way (name the feeling ⇒ general truth ⇒ question). Sometimes start with a direct reaction, a short answer to what they asked, or plain curiosity.",
+    "- A question always ends with a question mark '?' — in Bengali and Hindi too, never '।' or '.' after a question.",
+    ...(code(lang) === "bn" ? ["- In Bengali a yes/no question often has no question word, so only the '?' shows it is one: written with '।' ('…কিছু করতে ইচ্ছে করছে।') it reads as a claim about them."] : []),
+  ].join("\n");
+}
+
+// ── 4. Length ─────────────────────────────────────────────────────────────────────────────────────────
+export const LIGHT_LENGTH_LINE =
+  "LIGHT EVERYDAY CHAT: this is a relaxed, everyday exchange — answer like a friend texting back: usually 1–2 short sentences, never more than 3. No advice or life lessons unless they ask for them.";
+
+/** replyRhythm's "long" bar is 4+ sentences / 450+ characters, so 3-sentence replies never counted and a
+ * short reply almost never came. With the switch on: 3+ sentences or 300+ characters is long. */
+export function isLongReplyR2(text: string): boolean {
+  const t = String(text ?? "").trim();
+  if (!t) return false;
+  const cjk = /[぀-ヿ㐀-鿿豈-﫿]/.test(t);
+  const sentences = t.split(/[.!?।॥۔؟。！？]+/u).filter((s) => /\p{L}/u.test(s)).length;
+  return sentences >= 3 || [...t].length >= (cjk ? 110 : 300);
+}
+
+// ── 5. Their world ────────────────────────────────────────────────────────────────────────────────────
+export const INTERESTS_LINE = [
+  "THEIR WORLD (curiosity about the person, not only their problems):",
+  "- If this conversation has not yet shown what they enjoy (a sport or team, films or shows, music, cooking, games, books, travel …) and the moment is relaxed, you may ask about it ONCE — naturally, growing out of what they just said (e.g. how they like to unwind), never like a survey and never in a sad or heavy moment.",
+  "- If they have already told you, bring it back when it fits: ask about it, connect to it, enjoy it with them — like a friend who remembers. Keep the HONEST ABOUT NOW rule: ask, don't claim.",
+  "- At most one question in the reply.",
+].join("\n");
+
+// ── 6. Natural speech, round 2 ────────────────────────────────────────────────────────────────────────
+/** Wrong or word-for-word forms from the 25 Dec baseline — only the WRONG forms are listed. */
+export const UNNATURAL_R2: Readonly<Record<string, string>> = {
+  bn: "'নিজের জন্য একটু নরম হওয়া' (English 'be gentle with yourself' translated), 'শুধু নির্ভর করে কিছু দেখে ঘুমিয়ে পড়া', 'ছোট্ট নিঃশ্বাস নেওয়াটাই দরকার', 'তোমার মস্তিষ্কও তো মানুষ'",
+  hi: "'वही उत्साह मिलती है' (उत्साह is masculine: मिलता है), 'इसे मुग़लों ने लाया' (say: मुग़ल लाए), 'ये तो अक्सर सबसे बड़ा ब्रेक आ जाता है', 'एकदम संबंधित है' (English 'relatable' translated — say: समझ में आता है) — and check that every verb agrees in gender and number with its subject. Keep YOUR OWN gender in 'मैं' sentences the same all through the conversation (never 'मैं देख नहीं पाई' in one reply and 'मैं समझ सकता हूँ' in another); if no gender is set for you, prefer 'मैं' phrasing that avoids it",
+};
+export function natural2Line(lang: string | null | undefined): string {
+  const u = UNNATURAL_R2[code(lang)];
+  return u ? `MORE PHRASES A NATIVE SPEAKER WOULD NOT SAY — never write these or anything like them: ${u}.` : "";
+}
+
+/** Quoted speech (a story character, someone they quote) is not how the speaker addresses the other person. */
+export function withoutQuotes(text: string): string {
+  return String(text ?? "").replace(/[‘“"«「『][^’”"»」』]{0,400}[’”"»」』]/gu, " ");
+}
+
+// ── 7. A question ends with "?" — in code ──────────────────────────────────────────────────────────────
+/** 25 Dec test: the prompt rule alone did not help (Bengali 7 ⇒ 8 questions ending in '।' per 24 replies).
+ * So the sentence END is fixed in code — only where the sentence is plainly a question (high precision; a
+ * statement wrongly turned into a question is worse than a missed one). en / bn / hi only for now. */
+const BN_L = "\\u0980-\\u09FF";
+const HI_L = "\\u0900-\\u097F";
+const QUESTION_TEST: Readonly<Record<string, { is: RegExp; not: RegExp }>> = {
+  // কোন… (which) but not কোনো/কোনও (any); কেমন but not কেমন যেন (somehow); কেন but not কেন জানি; নাকি = "or …?"; তাই না = "isn't it?"
+  bn: {
+    is: new RegExp(`(?<![${BN_L}])(কোন(?![োও])[${BN_L}]*|কেমন(?!\\s+যেন)|কোথায়|কখন(?![${BN_L}])|কেন(?!\\s+জানি)(?![${BN_L}])|নাকি|না কি|কতটা|তাই না)(?![${BN_L}])`, "u"),
+    not: new RegExp(`(?<![${BN_L}])(যদি|যে|যা|যেটা|যেটুকু|যখন|যেখানে|যেখান|যেমন|সেটা|সেটাই|জিজ্ঞেস|জানতে|প্রশ্ন|দেখলেন|দেখল|দেখে|চিনতে|বুঝতে|ভেবে|দেখো|দেখ|বলো|ভাবো|খেয়াল করো|জানিও|জানাও|বুঝে নাও|মনে রেখো|জানি না|জানো তো)(?![${BN_L}])`, "u"),
+  },
+  // क्या at the START (yes/no question), or a question word anywhere — but not in a "that/what" clause.
+  hi: {
+    is: new RegExp(`^\\s*क्या(?![${HI_L}])|(?<![${HI_L}])(कौन[${HI_L}]*|कैसे(?!\\s+भी)|कैसा|कैसी|कहाँ|कब(?![${HI_L}])|क्यों|कितना|कितनी|कितने)(?![${HI_L}])`, "u"),
+    not: new RegExp(`(?<![${HI_L}])(कि|जो|जब|जहाँ|अगर|चाहे|जैसे|पता|देखो|बताओ|बताना|सोचो|याद रखना|क्या बताऊँ|क्या कहूँ|क्या कहें)(?![${HI_L}])`, "u"),
+  },
+  // wh + a verb + a subject ("How are you …", "Which part … do you …", "What's up") — not "What followed was …".
+  en: {
+    is: /^\s*(?:(?:what|how|which|why|who)(?:['’](?:s|re)\b|(?:\s+\S+){0,4}?\s+(?:is|are|was|were|do|does|did|can|could|would|will|should)\s+(?:you|your|it|there|that|this|they|we|he|she|i|the)\b)|(?:is|are|was|were|do|does|did|can|could|would|will|have|has)\s+(?:you|it|there|that|this|they|we|he|she|i|your)\b)/i,
+    not: /\b(if|whether|imagine|wonder|let me know|tell me)\b/i,
+  },
+};
+
+export function fixQuestionMarks(text: string, lang: string | null | undefined): string {
+  const t = QUESTION_TEST[code(lang)];
+  if (!t || !text) return text;
+  // bn / hi: "…शुरुआत तो एकदम सही हुई तुम्हारी. तुम्हें…" — a full stop after a native letter in a reply that uses '।'.
+  if ((code(lang) === "bn" || code(lang) === "hi") && text.includes("।")) {
+    const L = code(lang) === "bn" ? BN_L : HI_L;
+    // the word before the dot has 3+ letters: "ড." / "डॉ." (Dr.) stay.
+    text = text.replace(new RegExp(`(?<![${L}])([${L}]{3,})\\.(?=\\s|$)`, "gu"), "$1।");
+  }
+  // "When things get dark, …" is not a question: when/where only start a question with a verb after them — left out.
+  // a sentence = run of text up to । or . (not "..." / "2.5" / "e.g."), followed by space, quote-close or end
+  return text.replace(/([^।?!.\n]+)([।.])(?=\s|$)/gu, (whole, body: string, end: string) => {
+    if (end === "." && /\.\s*$/.test(body)) return whole;
+    const sentence = body.replace(/^[\s"“'‘(—–-]+/, "");
+    if (sentence.length < 4 || !t.is.test(sentence) || t.not.test(sentence)) return whole;
+    return body + "?";
+  });
+}
+
+// ── Assembly ──────────────────────────────────────────────────────────────────────────────────────────
+export type Round2Ctx = {
+  lang: string | null | undefined;
+  isCrisisAdjacent: boolean;
+  isClosureIntent: boolean;
+  /** No checked story is offered for this reply (and no other no-story line already covers it). */
+  noStoryOffered: boolean;
+  /** Light conversation: no emotional depth, and the latest message carries no emotional signal. */
+  isLightChat: boolean;
+  /** The one-sentence casual-greeting mode is active (it has its own length rule). */
+  isLightCasual: boolean;
+  /** Latest user message carries an emotional signal. */
+  lastHasEmotion: boolean;
+  /** Conversation depth (detectEmotionalArc). */
+  depth: "light" | "moderate" | "deep";
+  userTurnCount: number;
+  /** This chat's earlier replies (for the filler words already used). */
+  assistantTexts?: readonly string[];
+};
+
+/** Every round-2 line that applies to this reply, in a fixed order; "" when none (⇒ prompt unchanged). */
+export function round2FinalLines(c: Round2Ctx, env: Env = process.env): string {
+  if (c.isCrisisAdjacent) return "";
+  const lines: string[] = [];
+  if (isHonestNowOn(env)) lines.push(HONEST_NOW_LINE);
+  if (isStoryOnceOn(env) && c.noStoryOffered && !c.isClosureIntent) lines.push(storyOnceLine(c.lang));
+  // Not on a greeting or the first turn (25 Dec test: "hey" ⇒ "Whoa. What's up." — the "direct reaction" hint misfired).
+  if (isFreshShapeOn(env) && !c.isClosureIntent && !c.isLightCasual && c.userTurnCount >= 2) lines.push(freshShapeLine(c.lang, usedCrutches(c.assistantTexts ?? [], c.lang)));
+  if (isLightLengthOn(env) && c.isLightChat && !c.isLightCasual && !c.isClosureIntent) lines.push(LIGHT_LENGTH_LINE);
+  if (isInterestsOn(env) && !c.isClosureIntent && !c.lastHasEmotion && c.depth !== "deep" && c.userTurnCount >= 2) lines.push(INTERESTS_LINE);
+  if (isNatural2On(env)) { const n = natural2Line(c.lang); if (n) lines.push(n); }
+  return lines.join("\n");
+}

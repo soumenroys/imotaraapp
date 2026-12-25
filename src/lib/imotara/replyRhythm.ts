@@ -45,9 +45,9 @@ export function isLongReply(text: string): boolean {
 }
 
 /** How many replies in a row, counted from the latest, were long. */
-export function longRunLength(assistantTexts: readonly string[]): number {
+export function longRunLength(assistantTexts: readonly string[], isLong: (t: string) => boolean = isLongReply): number {
   let n = 0;
-  for (let i = assistantTexts.length - 1; i >= 0 && isLongReply(assistantTexts[i]); i--) n++;
+  for (let i = assistantTexts.length - 1; i >= 0 && isLong(assistantTexts[i]); i--) n++;
   return n;
 }
 
@@ -67,9 +67,9 @@ export function seededUnit(seed: string): number {
  * Should this reply be short? Only after at least two replies, never right after a short
  * one; otherwise a seeded draw against the chance for the current run of long replies.
  */
-export function shortTurnDue(assistantTexts: readonly string[], seed = ""): boolean {
+export function shortTurnDue(assistantTexts: readonly string[], seed = "", isLong: (t: string) => boolean = isLongReply): boolean {
   if (assistantTexts.length < 2) return false;
-  const run = longRunLength(assistantTexts);
+  const run = longRunLength(assistantTexts, isLong);
   const chance = shortTurnChance(run);
   if (chance >= 1) return true;
   if (chance <= 0) return false;

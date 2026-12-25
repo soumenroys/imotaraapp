@@ -28,6 +28,7 @@ import { isReplyVarietyOn, loadVarietyRecord, saveReplyUsage, type VarietyDb } f
 import { isSpokenOpeningOn, spokenStage, spokenLengthInstruction, spokenOpeningNote, type SpokenStage } from "@/lib/imotara/spokenOpening";
 import { isReplyFinishOn, replyFinishFinalCheck } from "@/lib/imotara/replyFinish";
 import { isReplyRhythmOn, shortTurnDue, SHORT_TURN_LENGTH, SHORT_TURN_NOTE } from "@/lib/imotara/replyRhythm";
+import { fixQuestionMarks, isLightLengthOn, isLongReplyR2, isNatural2On, isStoryOnceOn, round2FinalLines, toldCheckedStoryText, withoutQuotes } from "@/lib/imotara/replyRound2";
 import { isNaturalBengaliOn, NATURAL_BN_INSTRUCTION, applyNaturalBengali } from "@/lib/imotara/naturalBengali";
 import { isNaturalSpeechOn, naturalSpeechInstruction, naturalSpeechFinalCheck, NATURAL_GREETING_LINE, storiesOffFor, noStoryLine } from "@/lib/imotara/naturalSpeech";
 import { storyNamesLine, storyFinalCheck } from "@/lib/imotara/storyNames";
@@ -1036,6 +1037,8 @@ export async function POST(req: Request) {
       // then means none). Otherwise: this chat's stories (any script) + this person's last
       // 30 days left out; whole names; never fewer offered; all different.
       ? (storyAlreadyToldThisChat(assistantTexts) || usedFigures.length > 0
+          // Owner 25 Dec 2026 (replyRound2): the name markers miss many checked stories outside English — own switch.
+          || (isStoryOnceOn() && toldCheckedStoryText(assistantTexts, resolvedLang || "en"))
           ? []
           : verifiedStoriesFor(resolvedLang || "en", String(lastUserText).length * 31 + allMessages.length,
               varietyStoryKeys(varietyRecord, assistantTexts),
@@ -1051,7 +1054,8 @@ export async function POST(req: Request) {
     // #254 (owner, 13/18 Dec): now and then a short reply, at random (likelier the longer the run of long ones) — no story. OFF unless
     // IMOTARA_REPLY_RHYTHM=on; never on a crisis turn, a goodbye, light chat or the spoken opening.
     const shortTurn = isReplyRhythmOn() && !spokenOpening && !isCrisisAdjacent && !isClosureIntent && !isLightCasual
-      && shortTurnDue(assistantTexts, String(lastUserText).slice(0, 200));
+      // Owner 25 Dec 2026 (replyRound2.ts): 3+ sentences / 300+ chars counts as long — own switch.
+      && shortTurnDue(assistantTexts, String(lastUserText).slice(0, 200), ...(isLightLengthOn() ? [isLongReplyR2] : []));
     // An empty checked list = "tell none" (the prompt allows ONLY the checked stories).
     // Owner 18 Dec 2026 (naturalSpeech.ts): no stories in Tamil, Kannada, Gujarati, Malayalam, Odia — same switch.
     const storiesOff = isNaturalSpeechOn() && storiesOffFor(resolvedLang);
@@ -1433,6 +1437,26 @@ export async function POST(req: Request) {
         ? `SCRIPT MIRROR — ABSOLUTE OVERRIDE: The user wrote in ROMANIZED / TRANSLITERATED ${resolvedLang.toUpperCase()} (Latin letters, e.g. "ami valo achi"). You MUST reply entirely in romanized Latin script. Do NOT output any native script Unicode characters — no Bengali/Hindi/Tamil/Devanagari/Gurmukhi/etc. Unicode at all. Write every word of your reply using only Latin (English) letters. This is a hard constraint with no exceptions.`
         : "";
 
+    // Owner 25 Dec 2026 (replyRound2.ts): honest about "now", no story from memory, no formula, light length,
+    // curiosity about their world, more natural phrasing — each its own switch, all OFF ⇒ "" ⇒ prompt unchanged.
+    // Placed in the final check, after replyFinishFinalCheck and just before "Now write".
+    // Owner 25 Dec 2026 (replyRound2.ts, IMOTARA_REPLY_NATURAL2): a quoted story line ("‘তুই ওদের মতো…’") is not how
+    // we address them, and one slip of our own to তুই must not lock the chat (addressLevel noIntimateSlip).
+    const addressMsgs = isNatural2On()
+      ? allMessages.map((m) => (typeof m?.content === "string" ? { ...m, content: withoutQuotes(m.content) } : m))
+      : allMessages;
+    const round2Tail = round2FinalLines({
+      lang: resolvedLang || "en",
+      isCrisisAdjacent,
+      isClosureIntent,
+      noStoryOffered: !(verifiedStories && verifiedStories.length > 0) && !storiesOff && !shortTurn,
+      isLightChat: arc.depth === "light" && !EMOTIONAL_SIGNAL_RE.test(lastUserMsg),
+      isLightCasual,
+      lastHasEmotion: EMOTIONAL_SIGNAL_RE.test(lastUserMsg),
+      depth: arc.depth,
+      userTurnCount,
+      assistantTexts,
+    });
     const prompt = [
       scriptMirrorInstruction, // FIRST: script mirror takes highest precedence when active
       [
@@ -3894,9 +3918,10 @@ export async function POST(req: Request) {
         : "",
       isNaturalSpeechOn() ? naturalSpeechFinalCheck(resolvedLang || "en") : "",
       // Owner 18 Dec 2026 (Preview 21): তুমি in one reply, তুই in the next — the "you" is now decided in code.
-      isNaturalSpeechOn() ? addressLevelLine(resolvedLang || "en", allMessages) : "",
+      isNaturalSpeechOn() ? addressLevelLine(resolvedLang || "en", addressMsgs, { noIntimateSlip: isNatural2On() }) : "",
       storiesOff ? noStoryLine(resolvedLang) : "",
       replyFinish ? replyFinishFinalCheck(resolvedLang || "en") : "",
+      round2Tail,
       "Now write " + effectiveCompanionName + "'s next reply — warm, specific to what the user said, and feels like a natural continuation. CRITICAL: Always finish your last sentence completely — never end mid-sentence or mid-word.",
     ]
       .filter(Boolean)
@@ -4099,6 +4124,7 @@ export async function POST(req: Request) {
           // #197: repair a script slip (rare); sent with the same replace message as a clean ending.
           const repairedStream = await repairScriptSlips(finalStreamed, { lastUserMsg, crisis: isCrisisAdjacent, romanizedInput: isRomanInput });
           if (repairedStream) finalStreamed = repairedStream;
+          if (isNatural2On() && !isCrisisAdjacent) finalStreamed = fixQuestionMarks(finalStreamed, resolvedLang || "en");
           if (finalStreamed !== streamed) controller.enqueue(encoder.encode(`data: ${JSON.stringify({ replace: finalStreamed })}\n\n`));
           controller.enqueue(encoder.encode("data: [DONE]\n\n"));
           controller.close();
@@ -4203,6 +4229,8 @@ export async function POST(req: Request) {
       // #197: repair a script slip (rare) — only the flagged words, or nothing at all.
       const repairedFinal = await repairScriptSlips(finalText, { lastUserMsg, crisis: isCrisisAdjacent, romanizedInput: isRomanInput });
       if (repairedFinal) finalText = repairedFinal;
+      // Owner 25 Dec 2026 (replyRound2, IMOTARA_REPLY_NATURAL2): a plain question ends with "?" (bn/hi often had "।").
+      if (isNatural2On() && !isCrisisAdjacent) finalText = fixQuestionMarks(finalText, resolvedLang || "en");
     }
 
     // #228: record what this reply used — after it is sent, never on its path.

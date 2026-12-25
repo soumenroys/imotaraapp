@@ -134,11 +134,20 @@ export function addressLevelIn(lang: string | null | undefined, text: string): s
 }
 
 /** The level for this reply: the person's own, else the one the companion has used so far, else the default. */
+export type AddressOpts = {
+    /** Round 2 (IMOTARA_REPLY_NATURAL2, 25 Dec 2026): a reply that slipped to a MORE intimate level than the
+     * default (তুই when the person never used it) is not followed — else one slip locks the whole chat to it. */
+    noIntimateSlip?: boolean;
+};
+
 export function addressLevelFor(
     lang: string | null | undefined,
     messages: readonly { role: string; content: unknown }[],
+    opts: AddressOpts = {},
 ): { level: string; from: "person" | "companion" | "default" } | null {
     if (!LEVELS[code(lang)]) return null;
+    const order = LEVELS[code(lang)]!.map((l) => l.name);
+    const defAt = order.indexOf(DEFAULT_LEVEL[code(lang)] ?? "");
     const latestFirst = [...messages].reverse();
     for (const m of latestFirst) {
         if (m.role !== "user" || typeof m.content !== "string") continue;
@@ -148,6 +157,7 @@ export function addressLevelFor(
     for (const m of latestFirst) {
         if (m.role !== "assistant" || typeof m.content !== "string") continue;
         const lv = addressLevelIn(lang, m.content);
+        if (lv && opts.noIntimateSlip && defAt >= 0 && order.indexOf(lv) < defAt) break;
         if (lv) return { level: lv, from: "companion" };
     }
     const d = DEFAULT_LEVEL[code(lang)];
@@ -163,14 +173,21 @@ const VERB_HINT: Readonly<Record<string, string>> = {
 };
 
 /** The line for the final check — names the exact "you" for this reply (empty when nothing is fixed yet). */
-export function addressLevelLine(lang: string | null | undefined, messages: readonly { role: string; content: unknown }[]): string {
-    const a = addressLevelFor(lang, messages);
+// Round 2 only (owner's test 25 Dec 2026: Hindi तुम chat ended "अब ज़रा सोच" — the तू verb, no pronoun).
+const VERB_HINT_R2: Readonly<Record<string, string>> = {
+    "तुम": "Hindi verbs for तुम: सोचो, बताओ, करो, देखो, चाहो — never the तू forms सोच, बता, कर, देख",
+    "তুমি": "Bengali verbs for তুমি: বলো, ভাবো, করো, দেখো, পারো, যাও, নাও, খাও, এসো — never the তুই forms বল, ভাব, কর, দেখ, পারিস, যা, নে, খা, আয়, and never 'না রে' / 'হ্যাঁ রে' (also when saying goodbye)",
+};
+
+export function addressLevelLine(lang: string | null | undefined, messages: readonly { role: string; content: unknown }[], opts: AddressOpts = {}): string {
+    const a = addressLevelFor(lang, messages, opts);
     if (!a) return "";
     const lv = LEVELS[code(lang)]!.find((l) => l.name === a.level)!;
     const others = LEVELS[code(lang)]!.filter((l) => l.name !== a.level).map((l) => l.name).join(" / ");
     const why = a.from === "person" ? "the person speaks to you that way"
         : a.from === "companion" ? "that is what you have called them so far in this conversation"
         : "the person has not shown yet how they speak to you, so start warmly with this; as soon as they use another level, you will switch to theirs";
-    const verbs = VERB_HINT[lv.name] ? ` (${VERB_HINT[lv.name]})` : "";
+    const hint = VERB_HINT[lv.name] ?? (opts.noIntimateSlip ? VERB_HINT_R2[lv.name] : undefined);
+    const verbs = hint ? ` (${hint})` : "";
     return `ADDRESS: call the person '${lv.name}' (${lv.forms.slice(0, 4).join(", ")} …) everywhere in this reply, with the verb forms that go with it${verbs} — ${why}. Never ${others}.`;
 }

@@ -14,7 +14,7 @@ import { bookableSessionTypes } from "@/lib/connect/callsEnabled";
 import { parseCallRate } from "@/lib/connect/callPricing";
 import { isActiveConsultantStatus } from "@/lib/connect/currentConsultant";
 import { registrationHistoryFor, historyLines } from "@/lib/connect/registrationHistory";
-import { doctorsEnabled, DOCTOR_ROLE, validateDoctorFields, validateProfessionalRegistration, type DoctorFields, type ProfessionalRegistration } from "@/lib/connect/doctors";
+import { doctorsEnabled, DOCTOR_ROLE, validateDoctorFields, validateProfessionalRegistration, hasLicenceDocument, LICENCE_DOCUMENT_MISSING, eligibilityRequired, ELIGIBILITY_MISSING, type DoctorFields, type ProfessionalRegistration } from "@/lib/connect/doctors";
 
 const SUPPORTED_CURRENCIES = ["INR", "USD", "EUR", "GBP", "AED", "SGD", "AUD"];
 const VALID_ROLE_CATEGORIES = [
@@ -89,6 +89,10 @@ export async function POST(req: NextRequest) {
     }
     const v = validateDoctorFields(body as Record<string, unknown>);
     if (!v.ok) return NextResponse.json({ ok: false, error: v.error }, { status: 400 });
+    // #332 D2b: the licence certificate is required, not only asked for by the form.
+    if (!hasLicenceDocument(body.verification_docs, user.id)) {
+      return NextResponse.json({ ok: false, error: LICENCE_DOCUMENT_MISSING }, { status: 400 });
+    }
     doctorFields = v.fields;
   }
   // Optional professional registration for counsellors / therapists / psychologists.
@@ -253,6 +257,10 @@ export async function POST(req: NextRequest) {
         }
       }
     }
+  }
+  // #332 F7: same document rule as both forms (doctors were checked above).
+  if (!doctorFields && eligibilityRequired(familyOnly) && !hasLicenceDocument(verification_docs, user.id)) {
+    return NextResponse.json({ ok: false, error: ELIGIBILITY_MISSING }, { status: 400 });
   }
   if (payout_info !== undefined && payout_info !== null) {
     if (JSON.stringify(payout_info).length > 2048) {

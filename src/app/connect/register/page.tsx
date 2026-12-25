@@ -14,7 +14,7 @@ import {
 import { callsEnabled } from "@/lib/connect/callsEnabled";
 import { parseCallRate } from "@/lib/connect/callPricing";
 import { legalNameEnabled, validateLegalName } from "@/lib/connect/legalName";
-import { doctorsEnabled, DOCTOR_ROLE, MEDICAL_SYSTEMS, MEDICAL_SYSTEM_LABEL, DOCTOR_LICENCE_COUNTRIES, DOCTOR_EXPERTISE, REGISTRATION_COUNTRIES, validateDoctorFields, validateProfessionalRegistration, type MedicalSystem } from "@/lib/connect/doctors";
+import { doctorsEnabled, DOCTOR_ROLE, MEDICAL_SYSTEMS, MEDICAL_SYSTEM_LABEL, DOCTOR_LICENCE_COUNTRIES, DOCTOR_EXPERTISE, REGISTRATION_COUNTRIES, validateDoctorFields, validateProfessionalRegistration, eligibilityRequired, type MedicalSystem } from "@/lib/connect/doctors";
 import { DOCTOR_CODE, DOCTOR_DISCLAIMER, DOCTOR_AGREE_CODE, DOCTOR_AGREE_DISCLAIMER, DOCTOR_AGREE_GUIDANCE_ONLY } from "@/lib/connect/doctorTerms";
 
 const callsOn = callsEnabled();
@@ -165,8 +165,10 @@ const DOCTOR_ELIGIBILITY = {
   label: "Medical Registration / Licence *",
   hint: "Your registration certificate or licence from the council or board named above. The number on it must match the number you entered.",
 };
-function docFieldsFor(isDoctor: boolean) {
-  return DOC_FIELDS.map((d) => (isDoctor && d.key === "eligibility" ? { ...d, ...DOCTOR_ELIGIBILITY } : d));
+function docFieldsFor(isDoctor: boolean, familyOnly = false) {
+  return DOC_FIELDS.map((d) => (isDoctor && d.key === "eligibility" ? { ...d, ...DOCTOR_ELIGIBILITY }
+    // #332 F7: optional for a family-only sign-up (same rule as the app and the server).
+    : d.key === "eligibility" && !eligibilityRequired(familyOnly) ? { ...d, label: "Eligibility Proof (optional for family)" } : d));
 }
 
 // #310: country names for the doctor licence picker.
@@ -452,7 +454,8 @@ export default function RegisterConsultantPage() {
       }
     }
     if (s === 3) {
-      const required = ["selfie","photo_id","address_proof","age_proof","eligibility"] as const;
+      // #332 F7: same rule as the app and the server — family-only may skip the eligibility proof.
+      const required = (["selfie","photo_id","address_proof","age_proof", ...(eligibilityRequired(familyOnly) ? ["eligibility"] : [])]) as ("selfie"|"photo_id"|"address_proof"|"age_proof"|"eligibility")[];
       for (const k of required) {
         if (!docs[k]) return `Please upload your ${docFieldsFor(isDoctor).find(d => d.key === k)?.label.replace(" *","") ?? k}.`;
       }
@@ -1255,7 +1258,7 @@ export default function RegisterConsultantPage() {
             </div>
 
             {/* Document upload fields */}
-            {docFieldsFor(isDoctor).map(({ key, label, hint }) => (
+            {docFieldsFor(isDoctor, familyOnly).map(({ key, label, hint }) => (
               <div key={key}>
                 <label className="mb-1.5 block text-xs font-medium uppercase tracking-widest text-zinc-500">{label}</label>
                 <p className="mb-2 text-[11px] text-zinc-600 leading-relaxed">{hint}</p>
@@ -1591,7 +1594,7 @@ export default function RegisterConsultantPage() {
             {/* ── Documents & Payout ── */}
             <div className="rounded-xl border border-white/10 bg-white/3 p-4 space-y-3">
               <p className="text-[11px] font-semibold uppercase tracking-widest text-zinc-500">Documents & Payout</p>
-              {docFieldsFor(isDoctor).map(f => {
+              {docFieldsFor(isDoctor, familyOnly).map(f => {
                 const doc = docs[f.key];
                 return (
                   <ReviewRow key={f.key}

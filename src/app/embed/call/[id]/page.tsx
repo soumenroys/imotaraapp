@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import CallPanel, { type CallEvent } from "@/components/connect/CallPanel";
+import { COMPANION_PING_MS } from "@/lib/connect/companionPresence";
 
 declare global {
   interface Window {
@@ -104,6 +105,19 @@ export default function EmbeddedCallPage() {
   }, [hasToken, id, apiFetch]);
 
   useEffect(() => { tellApp({ type: "ready" }); }, []);
+
+  // #332 P7: the companion's side says "still here" while the call is open.
+  // This page is served by the website, so app builds already in the stores
+  // ping too while they are in a call. The server answers 403 to the user.
+  const sessionActive = session?.status === "active";
+  useEffect(() => {
+    if (isUser || !hasToken || !id || !sessionActive) return;
+    const ping = () => { void apiFetch(`/api/connect/sessions/${id}/presence`, { method: "POST" }).catch(() => {}); };
+    ping();
+    const t = setInterval(ping, COMPANION_PING_MS);
+    return () => clearInterval(t);
+  }, [isUser, hasToken, id, sessionActive, apiFetch]);
+
 
   const mode = session?.mode === "video" ? "video" : "audio";
   const notesOn = session?.notes_user_ok === true && session?.notes_companion_ok === true;

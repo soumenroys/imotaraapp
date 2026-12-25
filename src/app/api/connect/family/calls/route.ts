@@ -9,7 +9,7 @@ import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
 import { callsEnabled } from "@/lib/connect/callsEnabled";
 import { isFamilyMode } from "@/lib/connect/family";
-import { CALL_COLS, UUID_RE, liveLinkFor, balanceOf, expireIfUnanswered, ringFamilyCallee, type FamilyCall } from "@/lib/connect/familyCalls";
+import { CALL_COLS, UUID_RE, liveLinkFor, balanceOf, expireIfUnanswered, ringFamilyCallee, familyPersonName, type FamilyCall } from "@/lib/connect/familyCalls";
 
 export async function GET(req: NextRequest) {
   const user = await getConnectUser(req);
@@ -19,11 +19,29 @@ export async function GET(req: NextRequest) {
     .or(`caller_id.eq.${user.id},callee_id.eq.${user.id}`)
     .in("status", ["ringing", "active"]).order("created_at", { ascending: false }).limit(20);
   const calls = await Promise.all(((data ?? []) as unknown as FamilyCall[]).map((c) => expireIfUnanswered(db, c)));
+  const open = calls.filter((c) => c.status === "ringing" || c.status === "active");
+  // #332 F1: the app rings app-wide (any screen, TV too) — it asks only while
+  // the person has family (hasFamily), and shows who is calling.
+  const wantFamily = req.nextUrl.searchParams.get("ring") === "1";
+  let hasFamily: boolean | undefined;
+  if (wantFamily) {
+    const { count } = await db.from("connect_family_links").select("id", { count: "exact", head: true })
+      .or(`elder_id.eq.${user.id},relative_id.eq.${user.id}`).eq("status", "accepted");
+    hasFamily = (count ?? 0) > 0;
+  }
+  // Who is calling — looked up only for an incoming ringing call (rare), so
+  // the 15-second check stays light.
+  const names = new Map<string, string>();
+  for (const c of open) if (c.callee_id === user.id && c.status === "ringing" && !names.has(c.caller_id)) {
+    names.set(c.caller_id, await familyPersonName(db, c.caller_id));
+  }
   return NextResponse.json({
     ok: true,
-    calls: calls.filter((c) => c.status === "ringing" || c.status === "active").map((c) => ({
+    ...(hasFamily !== undefined && { hasFamily }),
+    calls: open.map((c) => ({
       id: c.id, linkId: c.link_id, mode: c.mode, status: c.status,
       incoming: c.callee_id === user.id, createdAt: c.created_at,
+      ...(names.has(c.caller_id) && c.callee_id === user.id && { fromName: names.get(c.caller_id) }),
     })),
   });
 }

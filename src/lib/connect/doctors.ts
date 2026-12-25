@@ -214,3 +214,32 @@ export function validateProfessionalRegistration(
 
 /** Registration countries for companions: every doctor country plus the US and Canada. */
 export const REGISTRATION_COUNTRIES: readonly string[] = [...DOCTOR_LICENCE_COUNTRIES, ...DOCTOR_EXCLUDED_COUNTRIES];
+
+/**
+ * #332 D2b: a doctor must upload the licence / registration certificate (the
+ * "eligibility" document). Before, only the form asked for it — the server
+ * accepted a doctor sign-up with no document. `userId` ⇒ the file must be the
+ * person's own upload (storage path starts with their id).
+ */
+export function hasLicenceDocument(docs: unknown, userId: string): boolean {
+  if (!docs || typeof docs !== "object" || Array.isArray(docs)) return false;
+  const e = (docs as Record<string, unknown>).eligibility;
+  if (!e || typeof e !== "object") return false;
+  const path = (e as { path?: unknown }).path;
+  return typeof path === "string" && path.startsWith(`${userId}/`) && path.length > userId.length + 1;
+}
+
+export const LICENCE_DOCUMENT_MISSING =
+  "Please upload your registration / licence certificate (the eligibility document).";
+
+/**
+ * #332 F7: ONE rule on web, app and server — the eligibility proof is required
+ * for a public companion (a signed declaration is enough for peer support) and
+ * for a doctor (their licence); a family-only sign-up (#309) may skip it.
+ */
+export function eligibilityRequired(familyOnly: boolean): boolean {
+  return !familyOnly;
+}
+
+export const ELIGIBILITY_MISSING =
+  "Please upload your eligibility proof (a qualification, or a signed declaration for peer support). Go back to the documents step to add it — everything else you entered is kept.";

@@ -5,12 +5,12 @@
 
 export const maxDuration = 30;
 
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { createHmac, timingSafeEqual } from "crypto";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
 import { fetchRzpOrder, orderNotes } from "@/lib/imotara/razorpayOrder";
-import { createInvoice } from "@/lib/imotara/invoiceUtils";
+import { finishFamilyTopUpReceipt } from "@/lib/connect/topUpReceipts";
 import { creditFamilyTopUp, FAMILY_TOPUP_PURPOSE } from "@/lib/connect/family";
 
 function signatureOk(orderId: string, paymentId: string, signature: string): boolean {
@@ -51,15 +51,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "Payment received but not added yet. Please write to social@imotara.com." }, { status: 500 });
   }
   if (r.credited) {
-    await createInvoice(db, {
-      userId: user.id,
-      productId: "connect_family_balance",
-      description: "Imotara Connect · Family balance",
-      paymentGateway: "razorpay",
-      gatewayRef: paymentId,
-      amountPaise: order.amount,
-      currency: "INR",
-    }).catch((e) => console.error("[family/topup/verify] invoice:", e));
+    // Invoice + receipt mail (#332 P10) — the webhook does the same when it adds it first.
+    // In after(): the person sees the new balance at once, not after the mail.
+    after(() => finishFamilyTopUpReceipt(db, { userId: user.id, paise: order.amount, paymentId, userEmail: user.email, logTag: "[family/topup/verify]" }));
   }
   return NextResponse.json({ ok: true, balance_paise: r.balancePaise });
 }

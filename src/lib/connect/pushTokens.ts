@@ -19,3 +19,9 @@ export function pushTokensOf(meta: Record<string, unknown> | null | undefined): 
   const single = typeof m.expo_connect_push_token === "string" ? [m.expo_connect_push_token] : [];
   return [...new Set([...list, ...single].filter((t): t is string => typeof t === "string" && PUSH_TOKEN_RE.test(t)))];
 }
+
+/** #332 F6: the list without this device (sign-out on a shared TV / tablet). */
+export function removePushToken(list: unknown, token: string): string[] {
+  const old = Array.isArray(list) ? list.filter((t): t is string => typeof t === "string" && PUSH_TOKEN_RE.test(t)) : [];
+  return old.filter((t) => t !== token);
+}

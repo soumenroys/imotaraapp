@@ -12,10 +12,11 @@ export const maxDuration = 30;
 
 import { NextRequest, NextResponse, after } from "next/server";
 import { syncFamilySeats } from "@/lib/connect/familySeats";
-import { CALL_COLS, endFamilyCall, type FamilyCall } from "@/lib/connect/familyCalls";
+import { CALL_COLS, endFamilyCall, notifyFamilyRequest, type FamilyCall } from "@/lib/connect/familyCalls";
 import { connectAgeOf, UNDER_13_MESSAGE } from "@/lib/connect/ageGate";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
+import { refundFamilyBalance } from "@/lib/connect/refunds";
 import { currentConsultant } from "@/lib/connect/currentConsultant";
 import {
   getOrCreateCode, rotateCode, userIdByCode, userIdByEmail, normaliseCode, looksLikeEmail,
@@ -181,6 +182,14 @@ export async function POST(req: NextRequest) {
             : bad("You are already connected, or a request is waiting.");
         }
 
+        // #332 F4: one notice per pair a day — cancelling and asking again must
+        // not become a way to send the same person mail after mail.
+        const { count: recent } = await db.from("connect_family_links")
+          .select("id", { count: "exact", head: true })
+          .eq("elder_id", elderId).eq("relative_id", user.id)
+          .gte("created_at", new Date(Date.now() - 24 * 3600_000).toISOString());
+        const notify = (recent ?? 0) === 0;
+
         const { error } = await db.from("connect_family_links").insert({
           elder_id: elderId,
           relative_id: user.id,
@@ -189,6 +198,9 @@ export async function POST(req: NextRequest) {
           guardian_consent: body.guardianConsent === true,
         });
         if (error) throw new Error(error.message);
+        // #332 F4: the person asked hears about it (push + email), not only on the Family tab.
+        const eid = elderId;
+        if (notify) after(() => notifyFamilyRequest(db, { elderId: eid, relativeId: user.id }));
         return NextResponse.json({ ok: true, sent: true });
       }
 
@@ -232,7 +244,13 @@ export async function POST(req: NextRequest) {
         const { data: open } = await db.from("connect_family_calls").select(CALL_COLS)
           .eq("link_id", linkId).in("status", ["ringing", "active"]);
         for (const c of (open ?? []) as unknown as FamilyCall[]) await endFamilyCall(db, c, user.id, "link_not_live");
-        // The shared balance stays on the link row (ledger keeps the history) — refunds are an admin step.
+        // #332 F8: what is left of the shared balance goes back to the payments
+        // it came from, automatically (was an admin step). If the payment service
+        // refuses, the money stays on the link and the admin Refunds tool can retry.
+        after(async () => {
+          const r = await refundFamilyBalance(db, linkId, null, "link_removed");
+          if (!r.ok && !/Nothing to refund/.test(r.error)) console.error("[family/remove] refund not done:", r.error, "link:", linkId);
+        });
         after(() => syncFamilySeats(db, String(link.relative_id))); // #309 ⑦ release a care-home seat
         return NextResponse.json({ ok: true });
       }

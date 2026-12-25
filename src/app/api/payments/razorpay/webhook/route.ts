@@ -8,6 +8,7 @@ import { logDonation } from "@/lib/donations/logDonation";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { grantLicense, isValidProductId, PRODUCT_CATALOG } from "@/lib/imotara/grantLicense";
 import { createInvoice, getProductDescription } from "@/lib/imotara/invoiceUtils";
+import { finishRechargeReceipt, finishFamilyTopUpReceipt } from "@/lib/connect/topUpReceipts";
 import { claimPayment, releasePayment } from "@/lib/imotara/claimPayment";
 import { fetchRzpOrder, orderNotes, paymentMatchesOrder, type RzpOrder } from "@/lib/imotara/razorpayOrder";
 import { creditFamilyTopUp, FAMILY_TOPUP_PURPOSE } from "@/lib/connect/family";
@@ -239,15 +240,9 @@ export async function POST(req: Request) {
                     if (!r.ok) return NextResponse.json({ ok: false, error: "family credit failed" }, { status: 503 });
                     if (r.credited) {
                         console.log("[razorpay/webhook] family top-up added via webhook");
-                        createInvoice(getSupabaseAdmin(), {
-                            userId,
-                            productId: "connect_family_balance",
-                            description: "Imotara Connect · Family balance",
-                            paymentGateway: "razorpay",
-                            gatewayRef: paymentId,
-                            amountPaise: order.amount,
-                            currency: "INR",
-                        }).catch((err: unknown) => console.error("[razorpay/webhook] family invoice failed:", err));
+                        // Invoice + receipt mail (#332 P10).
+                        const db = getSupabaseAdmin(), paise = order.amount;
+                        after(() => finishFamilyTopUpReceipt(db, { userId, paise, paymentId, logTag: "[razorpay/webhook]" }));
                     }
                 }
             } else {
@@ -278,6 +273,9 @@ export async function POST(req: Request) {
                                 .select("id");
                             if (markedRows && markedRows.length > 0) {
                                 console.log("[razorpay/webhook] Connect recharge auto-completed via webhook:", recharge.id);
+                                // #332 P10: the receipt mail the page would have sent.
+                                const rid = recharge.id as string;
+                                after(() => finishRechargeReceipt(supabase, { rechargeId: rid, paymentId, logTag: "[razorpay/webhook]" }));
                             }
                         }
                     } else {

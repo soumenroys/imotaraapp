@@ -108,6 +108,8 @@ import { formatMoney, type PaymentSummary } from "@/lib/admin/paymentsSummary";
 import { callsEnabled } from "@/lib/connect/callsEnabled";
 import type { RegistrationHistory } from "@/lib/connect/registrationHistory";
 import FamilyElders from "./_components/FamilyElders";
+import ConnectRefunds from "./_components/ConnectRefunds";
+import LicenceEditor from "./_components/LicenceEditor";
 
 const SESSION_KEY = "imotara_admin_token";
 
@@ -3522,6 +3524,7 @@ function ConnectSection({ token }: { token: string }) {
       {error && <p className="mb-4 text-xs text-rose-400">{error}</p>}
 
       {ctab === "family" && <FamilyElders token={token} />}
+      {ctab === "family" && <ConnectRefunds token={token} />}
 
       {/* ── Earnings & Payouts Tab ── */}
       {ctab === "payouts" && !loading && (
@@ -3709,6 +3712,8 @@ function ConnectSection({ token }: { token: string }) {
                       Background (optional): {c.qualification ?? ""}{c.licence_number ? ` · Reg. ${c.licence_number} · ${c.licensing_authority ?? ""} · ${c.licence_country ?? ""}` : ""}
                     </p>
                   ) : null}
+                  {/* #332 D2a: edit licence details / make a doctor (server applies the sign-up rules). */}
+                  <LicenceEditor c={c} token={token} />
                   {/* Own line for what the companion offers (22 Dec polish: only prices showed it). */}
                   <p className="text-[11px] text-zinc-400">
                     Offers: {(c.session_types?.length ? c.session_types : ["chat"]).map((t) => ({ chat: "Chat", audio: "Audio call", video: "Video call" } as Record<string, string>)[t] ?? t).join(" · ")}

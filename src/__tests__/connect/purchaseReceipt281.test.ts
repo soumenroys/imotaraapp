@@ -8,7 +8,8 @@ const r = (p: string) => readFileSync(p, "utf8");
 
 describe("purchase receipt + tax invoice", () => {
   const create = r("src/app/api/connect/wallet/recharge/create/route.ts");
-  const verify = r("src/app/api/connect/wallet/recharge/verify/route.ts");
+  // #332 P10: the receipt step moved to a shared helper (verify + webhook).
+  const verify = r("src/lib/connect/topUpReceipts.ts");
   it("the order keeps what was bought (mode + minutes)", () => {
     expect(create).toMatch(/bought_mode: buyMode, bought_minutes: minutesNum/);
   });

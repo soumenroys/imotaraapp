@@ -191,7 +191,7 @@ describe("POST /api/connect/sessions/[id]/tick — free (rate=0) session billing
                 data: {
                   id: SESSION_ID, user_id: USER_ID, consultant_id: CONSULTANT_ID,
                   status: "active", minutes_used: 2, amount_charged: 0, currency_code: "INR",
-                  rate_per_min: 0, last_tick_at: null, started_at: new Date().toISOString(),
+                  rate_per_min: 0, last_tick_at: null, started_at: new Date(Date.now() - 120_000).toISOString(), // #332 P12c: first tick ≥ 55 s after start
                 },
                 error: null,
               },
@@ -224,7 +224,7 @@ describe("POST /api/connect/sessions/[id]/tick — free (rate=0) session billing
               data: {
                 id: SESSION_ID, user_id: USER_ID, consultant_id: CONSULTANT_ID,
                 status: "active", minutes_used: 2, amount_charged: 0, currency_code: "INR",
-                rate_per_min: -5, last_tick_at: null, started_at: new Date().toISOString(),
+                rate_per_min: -5, last_tick_at: null, started_at: new Date(Date.now() - 120_000).toISOString(), // #332 P12c: first tick ≥ 55 s after start
               },
               error: null,
             },

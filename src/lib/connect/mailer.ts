@@ -8,7 +8,7 @@ const SMTP_HOST      = process.env.SMTP_HOST                ?? "smtp.hostinger.c
 const FROM_USER      = process.env.ALERT_GMAIL_USER?.trim() ?? "";
 const FROM_PASS      = process.env.ALERT_GMAIL_APP_PASSWORD?.trim() ?? "";
 const FROM_LABEL     = `"Imotara Connect" <${FROM_USER}>`;
-const SUPPORT        = "info@imotara.com";
+const SUPPORT        = "social@imotara.com"; // standing rule 22 Dec: public email = social@
 const CONNECT_URL    = "https://imotara.com/connect";
 // Internal address that receives platform revenue notifications after every session.
 const PLATFORM_EMAIL = process.env.CONNECT_PLATFORM_EMAIL ?? "info@imotara.com";
@@ -129,6 +129,76 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#1
 </body></html>`;
 
   await send(data.userEmail, subject, text, html);
+}
+
+/**
+ * #332 P10: receipt for money added to a FAMILY shared balance (#309).
+ * Sent once per payment, by whichever of verify / webhook added it.
+ */
+export async function sendFamilyTopUpReceiptEmail(data: {
+  userEmail:      string;
+  amount:         number; // rupees
+  currency:       string;
+  paymentId:      string;
+  invoiceNumber?: string;
+}) {
+  const amtStr = fmt(data.amount, data.currency);
+  const subject = `Imotara Connect — Payment Receipt (${amtStr})`;
+  const text = [
+    "Hi,",
+    ``,
+    `Your payment has been received and added to your family's shared balance.`,
+    ``,
+    `  Added to:         Family shared balance`,
+    `  Amount paid:      ${amtStr}`,
+    `  Payment ref:      ${data.paymentId}`,
+    data.invoiceNumber ? `  Invoice number:   ${data.invoiceNumber}` : "",
+    ``,
+    `Open Family in Imotara Connect to call your family member:`,
+    `${CONNECT_URL}?tab=family`,
+    footer(),
+  ].filter((l) => l !== "").join("\n");
+  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"/></head>
+<body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#111827;background:#f9fafb;padding:24px;margin:0">
+<div style="background:#fff;border-radius:12px;max-width:560px;margin:auto;overflow:hidden;box-shadow:0 4px 16px rgba(0,0,0,0.07)">
+  <div style="background:linear-gradient(135deg,#4f46e5,#0ea5e9);padding:28px 36px;color:#fff"><div style="font-size:20px;font-weight:700">Payment Receipt</div><div style="font-size:12px;opacity:.8;margin-top:4px">Imotara Connect · Family</div></div>
+  <div style="padding:32px 36px;font-size:14px;line-height:1.7">
+    <div><span style="color:#6b7280">Added to</span> — Family shared balance</div>
+    <div><span style="color:#6b7280">Payment reference</span> — <span style="font-family:monospace;font-size:12px">${htmlEscape(data.paymentId)}</span></div>
+    ${data.invoiceNumber ? `<div><span style="color:#6b7280">Invoice number</span> — ${htmlEscape(data.invoiceNumber)}</div>` : ""}
+    <div style="background:#f5f3ff;border-radius:8px;padding:14px 18px;margin-top:18px;font-weight:700;color:#312e81">Total paid: ${amtStr}</div>
+  </div>
+  <div style="background:#f9fafb;padding:16px 36px;font-size:11px;color:#9ca3af;text-align:center">Questions? Contact us at ${SUPPORT}<br/>Imotara Connect · imotara.com</div>
+</div></body></html>`;
+  await send(data.userEmail, subject, text, html);
+}
+
+/**
+ * #332 F4: tell a person that a family member asked to be added (#309). Before,
+ * they only saw it if they happened to open the Family tab.
+ */
+export async function sendFamilyRequestEmail(data: { to: string; who: string }) {
+  const subject = `${data.who} wants to add you as family on Imotara`;
+  const url = `${CONNECT_URL}?tab=family`;
+  const text = [
+    "Hi,",
+    ``,
+    `${data.who} asked to add you as family on Imotara Connect, so the two of you can talk there.`,
+    ``,
+    `Open Family in Imotara to accept or decline:`,
+    url,
+    ``,
+    `If you don't know this person, simply decline — nothing changes for you.`,
+    footer(),
+  ].join("\n");
+  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"/></head>
+<body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#111827;background:#f9fafb;padding:24px;margin:0">
+<div style="background:#fff;border-radius:12px;max-width:560px;margin:auto;padding:28px 32px;box-shadow:0 4px 16px rgba(0,0,0,0.07);font-size:14px;line-height:1.7">
+  <p><strong>${htmlEscape(data.who)}</strong> asked to add you as family on Imotara Connect, so the two of you can talk there.</p>
+  <p><a href="${url}" style="display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;border-radius:8px;padding:10px 20px;font-weight:600">Open Family</a></p>
+  <p style="color:#6b7280;font-size:12px">If you don't know this person, simply decline — nothing changes for you. Questions: ${SUPPORT}</p>
+</div></body></html>`;
+  await send(data.to, subject, text, html);
 }
 
 /**

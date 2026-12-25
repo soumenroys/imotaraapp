@@ -249,12 +249,34 @@ export async function POST(req: NextRequest) {
   if (insertError && (insertError.code === "PGRST204" || insertError.code === "42703")) {
     ({ error: insertError } = await supabase.from("connect_recharges").insert(pendingRow));
   }
+  // #332 P12a: an earlier checkout the person closed without paying held the
+  // pending slot for 30–60 min ("already in progress", and no way to cancel).
+  // Release it — mark it failed — and try once more. Safe: if that earlier
+  // payment still completes, verify and the webhook both accept a 'failed'
+  // row and credit it. Only rows older than 15 s, so a double tap still gets
+  // the 409 instead of two checkouts.
+  if (insertError?.code === "23505") {
+    const { data: released } = await supabase.from("connect_recharges")
+      .update({ status: "failed" })
+      .eq("user_id", user.id)
+      .eq("consultant_id", consultant_id)
+      .eq("status", "pending")
+      .lt("created_at", new Date(Date.now() - 15_000).toISOString())
+      .select("id");
+    if (released && released.length > 0) {
+      ({ error: insertError } = await supabase.from("connect_recharges")
+        .insert({ ...pendingRow, bought_mode: buyMode, bought_minutes: minutesNum }));
+      if (insertError && (insertError.code === "PGRST204" || insertError.code === "42703")) {
+        ({ error: insertError } = await supabase.from("connect_recharges").insert(pendingRow));
+      }
+    }
+  }
   if (insertError) {
     // 23505: partial unique index uq_connect_recharges_user_consultant_pending prevented this insert.
     // Another recharge is already pending for this user+consultant pair — prevent double-payment.
     if (insertError.code === "23505") {
       return NextResponse.json(
-        { ok: false, error: "A recharge is already in progress for this companion. Please complete or cancel it first." },
+        { ok: false, error: "A payment for this companion was started a moment ago. Please finish it, or try again in a few seconds." },
         { status: 409 }
       );
     }

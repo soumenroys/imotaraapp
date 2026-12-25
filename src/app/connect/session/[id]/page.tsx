@@ -22,6 +22,7 @@ import Modal from "@/components/ui/Modal";
 import { DOCTOR_ROLE } from "@/lib/connect/doctors";
 import { DOCTOR_USER_NOTE } from "@/lib/connect/doctorUserTerms";
 import { formatWhen } from "@/lib/connect/scheduled";
+import { COMPANION_PING_MS, COMPANION_AWAY_MESSAGE, COMPANION_LEFT_MESSAGE } from "@/lib/connect/companionPresence";
 
 const supabase = createBrowserClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -165,6 +166,8 @@ export default function SessionChatPage() {
   const [endError, setEndError]     = useState<string | null>(null);
   const [sendError, setSendError]   = useState<string | null>(null);
   const [tickPaused, setTickPaused] = useState(false);
+  const [companionAway, setCompanionAway] = useState(false); // #332 P7
+  const [companionLeft, setCompanionLeft] = useState(false); // #332 P7: ended because they left
   const [showRecharge, setShowRecharge] = useState(false);
   const [showTranslateToggle, setShowTranslateToggle] = useState(false);
   const [translateNotice, setTranslateNotice] = useState<string | null>(null);
@@ -522,7 +525,11 @@ export default function SessionChatPage() {
         }
         if (d.ok) {
           setRemaining(Math.max(0, d.remaining_minutes));
-          if (d.status === "completed") { stopTick(); setSession((p) => p ? { ...p, status: "completed" } : p); return; }
+          setCompanionAway(d.companion_away === true);
+          if (d.status === "completed") {
+            if (d.reason === "companion_left") setCompanionLeft(true);
+            stopTick(); setSession((p) => p ? { ...p, status: "completed" } : p); return;
+          }
           nextMs = TICK_EVERY_MS;
         } else if (d?.ok === false && d?.status && d.status !== "active") {
           // Session no longer active (ended elsewhere) — stop ticking.
@@ -572,6 +579,20 @@ export default function SessionChatPage() {
     return stopTick;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.status, session?.user_id, myUserId]);
+
+  // #332 P7: the companion's screen says "still here" — the user is billed a
+  // minute only while it is fresh. Also sent when the tab comes back.
+  useEffect(() => {
+    const isCompanionHere = myUserId !== null && session != null && session.user_id !== myUserId;
+    if (!isCompanionHere || (session?.status !== "active" && session?.status !== "pending")) return;
+    const ping = () => { void fetch(`/api/connect/sessions/${sessionId}/presence`, { method: "POST", credentials: "include" }).catch(() => {}); };
+    ping();
+    const t = setInterval(ping, COMPANION_PING_MS);
+    const onVis = () => { if (document.visibilityState === "visible") ping(); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", onVis); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.status, session?.user_id, myUserId, sessionId]);
 
   // ── Send message ───────────────────────────────────────────────────────────
   async function sendMessage() {
@@ -977,6 +998,11 @@ export default function SessionChatPage() {
           onChange={mergeNotes}
         />
       )}
+      {companionAway && isActive && isMine && (
+        <div className="shrink-0 border-b border-sky-500/30 bg-sky-500/10 px-4 py-2 text-center text-xs text-sky-200">
+          {COMPANION_AWAY_MESSAGE}
+        </div>
+      )}
       {tickPaused && isActive && (
         <div className="shrink-0 border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 text-center text-xs text-amber-300">
           Session billing paused (connection issue).{" "}
@@ -1003,6 +1029,7 @@ export default function SessionChatPage() {
       {isCompleted && (
         <div className="shrink-0 border-b border-zinc-700/50 bg-zinc-800/60 px-4 py-2.5 text-xs text-zinc-400 text-center">
           Session completed · {(session.minutes_used ?? 0).toFixed(0)} minutes
+          {companionLeft && isMine && <span className="block mt-1 text-sky-300">{COMPANION_LEFT_MESSAGE}</span>}
           {isMine && !reviewDone && (
             <button
               onClick={() => setShowReview(true)}

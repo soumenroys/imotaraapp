@@ -13,6 +13,7 @@ import { creditConsultantDurably } from "@/lib/connect/creditConsultant";
 import { endCallRoomForSession } from "@/lib/connect/callRoom";
 import { sendCompletionEmails } from "@/lib/connect/completionEmails";
 import { splitForSession, creditStepFor, getSessionPriceTerms } from "@/lib/connect/money";
+import { companionState } from "@/lib/connect/companionPresence";
 
 export async function POST(
   req: NextRequest,
@@ -48,6 +49,11 @@ export async function POST(
     if (msSince < 55_000) {
       return NextResponse.json({ ok: false, error: "tick_too_soon" }, { status: 429 });
     }
+  }
+  // #332 P12c: the first minute too — only the browser waited 60 s before the
+  // first tick, so a changed client could bill a minute right at the start.
+  else if (session.started_at && Date.now() - Date.parse(session.started_at as string) < 55_000) {
+    return NextResponse.json({ ok: false, error: "tick_too_soon" }, { status: 429 });
   }
 
   // Use locked rate from session (falls back to consultant if migration not yet applied).
@@ -88,8 +94,23 @@ export async function POST(
   const curCredit        = session.credit_minutes_used != null ? Number(session.credit_minutes_used) : curMinutes;
   const now           = new Date().toISOString();
 
-  if (balanceBefore <= 0) {
-    // Auto-complete: no balance remaining.
+  // #332 P7: bill only while the companion is there too. Away ⇒ this minute is
+  // not billed (the tick still keeps the session alive); gone for 10 min ⇒ the
+  // session ends below with what was already used.
+  const presence = await companionState(supabase, sessionId, (session.started_at as string | null) ?? null);
+  if (presence === "away" && balanceBefore > 0) {
+    await supabase
+      .from("connect_sessions")
+      .update({ last_tick_at: now })
+      .eq("id", sessionId)
+      .eq("status", "active")
+      .eq("minutes_used", curMinutes);
+    return NextResponse.json({ ok: true, status: "active", remaining_minutes: balanceBefore, companion_away: true });
+  }
+  const companionGone = presence === "gone";
+
+  if (balanceBefore <= 0 || companionGone) {
+    // Auto-complete: no balance remaining, or (#332 P7) the companion has been gone 10 min.
     // minutes_used lock is required here too — a concurrent tick that took the
     // "remaining=0" path could have already incremented minutes_used between our
     // balance read and this write. Without the lock that tick's increment would be
@@ -155,7 +176,11 @@ export async function POST(
       }).catch((e) => console.error("[tick] completion email error:", e)); } catch (e) { console.error("[email after response]", e); } });
     }
 
-    return NextResponse.json({ ok: true, status: "completed", remaining_minutes: 0 });
+    return NextResponse.json({
+      ok: true, status: "completed",
+      remaining_minutes: companionGone ? Math.max(0, balanceBefore) : 0,
+      ...(companionGone && { reason: "companion_left" }),
+    });
   }
 
   // Deduct 1 minute

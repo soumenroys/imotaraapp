@@ -35,12 +35,10 @@ export async function GET(req: NextRequest) {
 
   const supabase = getSupabaseAdmin();
 
-  // Small buffer against the (extremely narrow) window where this cron
-  // could run concurrently with the same session's own initial attempt,
-  // between the ledger insert and that attempt's completion — not a real
-  // correctness issue (both attempts are individually safe to run, and a
-  // wallet double-credit isn't possible here since a *settled* row is
-  // simply excluded going forward), just avoids redundant work.
+  // Small buffer so a session's own first attempt usually finishes before
+  // this run sees its row. Not what prevents a double credit: since #332 P12b
+  // attemptCredit claims the row and adds the money in one transaction
+  // (connect_settle_earning, v56), so overlapping runs credit it once.
   const cutoff = new Date(Date.now() - 60_000).toISOString();
 
   const { data: pending, error } = await supabase

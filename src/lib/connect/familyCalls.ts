@@ -262,3 +262,36 @@ export async function ringFamilyCallee(
     return false;
   }
 }
+
+/** #332 F4: a new family request — push to every device of the person asked,
+ *  and an email. Best effort, never throws. */
+export async function notifyFamilyRequest(
+  db: SupabaseClient,
+  args: { elderId: string; relativeId: string },
+): Promise<void> {
+  try {
+    const [{ data: au }, who] = await Promise.all([
+      db.auth.admin.getUserById(args.elderId),
+      familyPersonName(db, args.relativeId),
+    ]);
+    const tokens = pushTokensOf(au?.user?.user_metadata as Record<string, unknown> | undefined);
+    if (tokens.length > 0) {
+      await fetch("https://exp.host/--/api/v2/push/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({
+          to: tokens, sound: "default", title: "Family",
+          body: `${who} wants to add you as family. Open Family to answer.`,
+          data: { type: "family_request" },
+        }),
+      }).catch(() => {});
+    }
+    const email = au?.user?.email;
+    if (email) {
+      const { sendFamilyRequestEmail } = await import("@/lib/connect/mailer");
+      await sendFamilyRequestEmail({ to: email, who });
+    }
+  } catch (e) {
+    console.error("[family/request] notify failed:", e instanceof Error ? e.message : e);
+  }
+}

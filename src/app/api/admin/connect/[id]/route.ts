@@ -4,6 +4,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireSuperAdmin } from "@/app/api/admin/_auth";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
+import { DOCTOR_ROLE, doctorsEnabled, validateDoctorFields, validateProfessionalRegistration, hasLicenceDocument, LICENCE_DOCUMENT_MISSING } from "@/lib/connect/doctors";
 
 const EDITABLE_FIELDS = ["rate_per_min", "bio", "expertise_tags", "availability_note", "display_name"] as const;
 type EditableField = typeof EDITABLE_FIELDS[number];
@@ -27,6 +28,40 @@ export async function PATCH(
   const update: Record<string, unknown> = {};
   for (const field of EDITABLE_FIELDS) {
     if (field in body) update[field as EditableField] = body[field];
+  }
+
+  // #332 D2a: licence details and the doctor role. body.licence =
+  //   { role: "doctor" | "companion", medical_system, qualification, licence_number,
+  //     licensing_authority, licence_country, doctor_terms_confirmed }
+  // Doctor ⇒ every licence field (same rule as sign-up), the person's own
+  // licence certificate on file, not family-only, and the admin confirming the
+  // person agreed the doctor terms (guidance only, no prescriptions).
+  // Companion ⇒ no medical system; the registration stays optional.
+  if (body.licence && typeof body.licence === "object") {
+    const lic = body.licence as Record<string, unknown>;
+    const supabase0 = getSupabaseAdmin();
+    const { data: cur } = await supabase0.from("connect_consultants")
+      .select("id, user_id, role_category, visibility, verification_docs").eq("id", id).maybeSingle();
+    if (!cur) return NextResponse.json({ ok: false, error: "Consultant not found" }, { status: 404 });
+    if (lic.role === "doctor") {
+      if (!doctorsEnabled()) return NextResponse.json({ ok: false, error: "Doctors are switched off" }, { status: 400 });
+      if (cur.visibility === "family_only") return NextResponse.json({ ok: false, error: "A family-only profile can't be a doctor" }, { status: 400 });
+      if (!hasLicenceDocument(cur.verification_docs, String(cur.user_id))) {
+        return NextResponse.json({ ok: false, error: LICENCE_DOCUMENT_MISSING }, { status: 400 });
+      }
+      const v = validateDoctorFields({ ...lic, doctor_terms_agreed: lic.doctor_terms_confirmed === true });
+      if (!v.ok) return NextResponse.json({ ok: false, error: v.error }, { status: 400 });
+      Object.assign(update, { role_category: DOCTOR_ROLE, ...v.fields });
+    } else if (lic.role === "companion") {
+      const r = validateProfessionalRegistration(lic);
+      if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: 400 });
+      Object.assign(update, {
+        ...(cur.role_category === DOCTOR_ROLE ? { role_category: "wellness_companion" } : {}),
+        medical_system: null, ...r.fields,
+      });
+    } else {
+      return NextResponse.json({ ok: false, error: "licence.role must be doctor or companion" }, { status: 400 });
+    }
   }
 
   if (Object.keys(update).length === 0) {

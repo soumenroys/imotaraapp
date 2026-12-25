@@ -170,7 +170,7 @@ export default function FamilyElders({ token }: { token: string }) {
               return (
                 <div key={r.linkId} className="space-y-1 rounded-lg border border-white/5 bg-black/10 p-2">
                   <p className="text-xs text-zinc-300">
-                    {r.name} — {r.relation} · link {r.linkStatus} · companion profile {r.companionStatus ?? "none"}
+                    {r.name} — {r.relation} · link {r.linkStatus} · companion profile {r.companionStatus ?? "none"} · <span className="select-all font-mono text-[10px] text-zinc-500" title="Link id (for Refunds below)">{r.linkId}</span>
                     {r.guardianConsent && " · guardian agreed"}
                   </p>
                   <p className="text-[11px] text-zinc-400">

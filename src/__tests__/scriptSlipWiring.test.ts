@@ -35,7 +35,8 @@ describe("#197 wiring", () => {
     expect(helper).toContain('r?.meta?.from === "openai"');
     expect(helper).toContain("abortMs: 4_000");
     expect(helper).toContain("noFallback: true");
-    expect(helper).toContain("acceptRepair(text, repaired, slips)");
+    expect(helper).toContain("acceptRepair(text, repaired, slips, opts)");
+    expect(helper).toContain("findScriptSlips(text, opts)");
     expect(helper).not.toMatch(/console\.\w+\([^)]*\$\{(text|repaired)/);
   });
   it("the reply instructions are not touched (no new prompt line)", () => {

@@ -1,6 +1,6 @@
 // #197 script-slip check and repair — the pure parts. Real slips from the 28 Nov tests.
 import { describe, it, expect } from "vitest";
-import { dominantScript, findScriptSlips, shouldCheckScript, acceptRepair, repairInstruction } from "@/lib/imotara/scriptSlip";
+import { dominantScript, findScriptSlips, shouldCheckScript, scriptCheckMode, acceptRepair, repairInstruction } from "@/lib/imotara/scriptSlip";
 
 describe("findScriptSlips — flags what the 28 Nov tests found", () => {
   it("an English word in a Telugu reply", () => {
@@ -97,5 +97,38 @@ describe("repairInstruction", () => {
     expect(r.system).toContain("Kannada script");
     expect(r.system).toContain("Do not change, add, remove or reorder anything else");
     expect(r.user).toContain('"If you want to"');
+  });
+});
+
+describe("25 Dec 2026 — mixed chats: other-alphabet letters are caught, the person's English mix is not", () => {
+  const latinOff = { latin: false };
+  it("the person wrote English letters ⇒ 'otherScripts' (not off)", () => {
+    const reply = "పరీక్షల ముందు ఇలా అనిపించడం సహజం, 特别గా syllabus ఎక్కువగా ఉన్నప్పుడు.";
+    expect(scriptCheckMode({ reply, lastUserMsg: "next week exams, syllabus సగం కూడా కాలేదు", crisis: false, romanizedInput: false })).toBe("otherScripts");
+    expect(scriptCheckMode({ reply, lastUserMsg: "పరీక్షలు దగ్గర పడ్డాయి", crisis: false, romanizedInput: false })).toBe("all");
+    expect(scriptCheckMode({ reply, lastUserMsg: "exam", crisis: true, romanizedInput: false })).toBe("off");
+    expect(scriptCheckMode({ reply, lastUserMsg: "exam", crisis: false, romanizedInput: true })).toBe("off");
+    expect(scriptCheckMode({ reply: "That sounds hard.", lastUserMsg: "exam", crisis: false, romanizedInput: false })).toBe("off");
+  });
+  it("real 25 Dec slips are found; English words are left alone", () => {
+    expect(findScriptSlips("పరీక్షల ముందు ఇలా అనిపించడం సహజం, 特别గా syllabus ఎక్కువగా ఉన్నప్పుడు.", latinOff)).toEqual(["特别"]);
+    expect(findScriptSlips("ಈ ವಿಷಯ ನಿಮ್ಮ mind-ზე ತುಂಬಾ ಭಾರ ಹಾಕ್ತಿದೆ, ಸ್ವಲ್ಪ ವಿಶ್ರಾಂತಿ ತಗೊಳ್ಳಿ.", latinOff)).toEqual(["ზე"]);
+    expect(findScriptSlips("ಆ ದಿನದ вещುಗಳು ನಿಮ್ಮ ಮನಸ್ಸಿನ ಮೇಲೆ ತುಂಬಾ ಪರಿಣಾಮ ಬೀರಿವೆ, ಅದು ಸಹಜ.", latinOff)).toEqual(["вещು"]);
+    expect(findScriptSlips("આજે ખરેખર خوشી ની વાત છે કે તમે birthday ની વાત કરી.", latinOff)).toEqual(["خوشી"]);
+  });
+  it("still nothing on a clean mixed reply, and an apostrophe-like ʼ is not another script", () => {
+    expect(findScriptSlips("పరీక్షల ముందు ఇలా అనిపించడం సహజం, syllabus ఎక్కువగా ఉన్నప్పుడు మరీ.", latinOff)).toEqual([]);
+    expect(findScriptSlips("நீங்க சொல்றது சரிதான், exam நேரத்துல இப்படித்தான் இருக்கும்ʼ.", latinOff)).toEqual([]);
+  });
+  it("acceptRepair with latin off keeps the person's English words and refuses a repair that drops them", () => {
+    const original = "పరీక్షల ముందు ఇలా అనిపించడం సహజం, 特别గా syllabus ఎక్కువగా ఉన్నప్పుడు.";
+    const good = "పరీక్షల ముందు ఇలా అనిపించడం సహజం, ముఖ్యంగా syllabus ఎక్కువగా ఉన్నప్పుడు.";
+    expect(acceptRepair(original, good, ["特别"], latinOff)).toBe(true);
+    expect(acceptRepair(original, good, ["特别"])).toBe(false); // full mode would still flag 'syllabus'
+    expect(acceptRepair(original, good.replace("syllabus", "సిలబస్"), ["特别"], latinOff)).toBe(false);
+  });
+  it("the repair instruction tells the model to keep unlisted English words", () => {
+    expect(repairInstruction("x", ["特别"], latinOff).system).toContain("Words in English letters that are not in the list stay exactly as they are.");
+    expect(repairInstruction("x", ["特别"]).system).not.toContain("not in the list stay");
   });
 });

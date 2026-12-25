@@ -226,6 +226,9 @@ describe("25 Dec paid test — statements that must NOT get a question mark", ()
     ["ru", "Она уехала в чужую страну, не зная, увидит ли их снова, хотя ей было страшно."],
     ["ru", "Наверное, сейчас кажется — а важны ли вы вообще кому-то, особенно после 8 лет дружбы."],
     ["he", "מה שעשו לו היה אמיתי; מה שבחר לעשות אחר כך היה שלו."],
+    ["he", "איזה באסה זה לראות שהיא חוגגת עם אחרים בדיוק ביום שלך."],
+    ["he", "איזו אכזבה, אחרי שמונה שנים ביחד, זה באמת לא מובן מאליו להרגיש ככה."],
+    ["he", "איזה כיף לשמוע שזה עזר אפילו קצת."],
   ])("%s: %s", (lang, line) => {
     const prev = { ...process.env };
     Object.assign(process.env, env);
@@ -238,6 +241,7 @@ describe("25 Dec paid test — statements that must NOT get a question mark", ()
       expect(fixFinalReply("要不要先休息一下。", "zh", ["..."], false, env as any)).toBe("要不要先休息一下？");
       expect(fixFinalReply("Хочешь ли ты об этом поговорить.", "ru", ["..."], false, env as any)).toBe("Хочешь ли ты об этом поговорить?");
       expect(fixFinalReply("מה שלומך היום.", "he", ["..."], false, env as any)).toBe("מה שלומך היום?");
+      expect(fixFinalReply("איזה מקצוע הכי קשה לך עכשיו.", "he", ["..."], false, env as any)).toBe("איזה מקצוע הכי קשה לך עכשיו?");
     } finally { process.env = prev; }
   });
 });

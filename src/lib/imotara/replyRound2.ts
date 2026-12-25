@@ -212,6 +212,15 @@ const QUESTION_TEST: Readonly<Record<string, { is: RegExp; not: RegExp }>> = {
 
 const BN_ASK_END = new RegExp(`(?<![${BN_L}])(?:(?:বলবে|জানাবে)(?:\\s+(?:একটু|তো))?|তোমার কী মনে হ(?:য়|চ্ছে))\\s*$`, "u");
 const BN_RELATIVE = new RegExp(`(?<![${BN_L}])(?:যদি|যে|যা|যেটা|যেটুকু|সেটা|সেটাই)(?![${BN_L}])`, "u");
+const AR_LT = "\\u0621-\\u063A\\u0640-\\u065F\\u0670-\\u06D3";
+const AR_OR_START = new RegExp(`^(?:هو|هي|هما|يعني|يا\\s+ترى)\\s+(?:[${AR_LT}]+\\s+){0,8}?ولا\\s+(?!حتى|كأن|كأنك|كلمة|حاجة|شي|حد|حدا|مرة|واحد|واحدة)[${AR_LT}]`, "u");
+const AR_SEE_WHAT = new RegExp(`^(?:(?:إنت|إنتي|إنتِ|انت|انتي)\\s+)?(?:شايف|شايفة|شايفين|رأيك|تفتكر|تفتكري)\\s+(?:إيه|ايه|شو)(?![${AR_LT}])`, "u");
+const AR_OR_HALF = new RegExp(`^ولا\\s+(?!حتى|كأن|كأنك|كلمة|حاجة|شي|حد|حدا|مرة|واحد|واحدة|أي|يوم|لحظة)[${AR_LT}]`, "u");
+function isArOrQuestion(sentence: string, before: string): boolean {
+  if (AR_OR_START.test(sentence) || AR_SEE_WHAT.test(sentence)) return true;
+  return AR_OR_HALF.test(sentence) && /[؟?]\s*$/u.test(before);
+}
+
 export function fixQuestionMarks(text: string, lang: string | null | undefined): string {
   const t = QUESTION_TEST[code(lang)];
   if (!t || !text || s3Off(lang)) return text;
@@ -237,7 +246,7 @@ export function fixQuestionMarks(text: string, lang: string | null | undefined):
     : /([^।?!.\n]+)([।.])(?=\s|$)/gu;
   const Q = ur || ar ? "؟" : cjk ? "？" : "?";
   const minLen = cjk ? 2 : 4;
-  return text.replace(SENT, (whole, body: string, end: string) => {
+  return text.replace(SENT, (whole, body: string, end: string, offset: number) => {
     if (end === "." && /\.\s*$/.test(body)) return whole;
     const sentence = body.replace(/^[\s"“'‘(—–-]+/, "");
     // 25 Dec review: a sentence-final "…বলবে একটু।" / "তোমার কী মনে হয়।" is a question too — unless it sits in a
@@ -246,6 +255,10 @@ export function fixQuestionMarks(text: string, lang: string | null | undefined):
     // 25 Dec ja paid test: "それとも…。" — the "or …?" half of a question — ended with '。' in every run (11 times). A
     // sentence that opens with それとも is always a question, whatever else it holds (何も, なんか …).
     if (l === "ja" && /^それとも/u.test(sentence)) return body + Q;
+    // 25 Dec ar review (79 saved replies): an "A or B" question ended with '.' 4 times — "هو الإهمال نفسه ولا …",
+    // "إنتي شايفة إيه أكتر — … ولا …", and the "or …" half after a question ("…؟ ولا كنت هتشوف …"). Leading ولا also
+    // means "not even" (ولا كلمة / ولا كأنك), so that one counts only right after a '؟' and not before those words.
+    if (l === "ar" && isArOrQuestion(sentence, text.slice(0, offset))) return body + Q;
     if (sentence.length < minLen || !t.is.test(sentence) || t.not.test(sentence)) return whole;
     // Spanish opens a question with '¿' too (only where the sentence has none yet — the test above asks for the
     // question word at the start, so that is where it goes).

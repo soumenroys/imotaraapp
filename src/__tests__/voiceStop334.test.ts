@@ -101,3 +101,22 @@ describe("voice stop wiring", () => {
     expect((s.match(/spokenStopRef\.current\(/g) ?? []).length).toBeGreaterThanOrEqual(3);
   });
 });
+
+// Owner 27 Dec 2026: "after I stopped, it started talking again" on Your stars. Two holes, both closed:
+// a voice still being fetched when Stop was pressed played anyway, and words still being transcribed
+// were asked as a new question (and its answer read aloud). Checked in a scripted browser run too.
+describe("Your stars: nothing speaks after Stop", () => {
+  const src = read("src/app/stars/StarsClient.tsx");
+  it("every stop cancels a voice still on its way", () => {
+    expect(src).toMatch(/const stopSpeaking = useCallback\(\(\) => \{\s*speakGenRef\.current \+= 1;/);
+    expect(src).toMatch(/const my = speakGenRef\.current;/);
+    // checked after the fetch AND after the body arrived, before any Audio is made
+    const body = src.slice(src.indexOf("const my = speakGenRef.current;"), src.indexOf("new Audio(url)"));
+    expect((body.match(/if \(my !== speakGenRef\.current\) return;/g) ?? []).length).toBeGreaterThanOrEqual(2);
+  });
+  it("words transcribed after Stop are dropped, never asked", () => {
+    const t = src.slice(src.indexOf("const transcribe = useCallback"), src.indexOf("void ask(text, true)"));
+    expect(t).toMatch(/const gen = voiceGenRef\.current;/);
+    expect(t).toMatch(/if \(gen !== voiceGenRef\.current \|\| !voiceModeRef\.current\) return;/);
+  });
+});

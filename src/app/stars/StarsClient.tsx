@@ -148,7 +148,11 @@ export default function StarsClient() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const speakingRef = useRef(false); // the voice conversation's mic hears nothing while we speak
+  // Owner 27 Dec 2026 ("after I stopped, it started talking again"): every stop also cancels a voice that is
+  // still being fetched — a voice that arrives after Stop is thrown away, never played.
+  const speakGenRef = useRef(0);
   const stopSpeaking = useCallback(() => {
+    speakGenRef.current += 1;
     speakingRef.current = false;
     const a = audioRef.current; audioRef.current = null;
     if (a) { a.pause(); try { URL.revokeObjectURL(a.src); } catch { /* gone */ } }
@@ -157,6 +161,7 @@ export default function StarsClient() {
   /** `onDone` runs when the voice finished playing (voice mode then opens the mic again). */
   const speak = useCallback(async (id: string, text: string, onDone?: () => void) => {
     stopSpeaking();
+    const my = speakGenRef.current;
     speakingRef.current = true;
     setSpeakingId(id);
     try {
@@ -165,14 +170,18 @@ export default function StarsClient() {
         headers: { "Content-Type": "application/json", ...(await authHeaders()) },
         body: JSON.stringify({ text, lang, chunkIndex: 0 }),
       });
+      if (my !== speakGenRef.current) return; // stopped while the voice was on its way
       if (!res.ok) throw new Error(String(res.status));
-      const url = URL.createObjectURL(await res.blob());
+      const blob = await res.blob();
+      if (my !== speakGenRef.current) return;
+      const url = URL.createObjectURL(blob);
       const audio = new Audio(url);
       audioRef.current = audio;
       audio.onended = () => { if (audioRef.current === audio) { stopSpeaking(); onDone?.(); } };
       audio.onerror = () => { if (audioRef.current === audio) stopSpeaking(); };
       await audio.play();
     } catch {
+      if (my !== speakGenRef.current) return;
       speakingRef.current = false;
       setSpeakingId(null);
       setError(t.voiceFailed);
@@ -251,6 +260,7 @@ export default function StarsClient() {
   useEffect(() => { const id = window.setTimeout(() => setCanMic(serverVoiceTurnsSupported()), 0); return () => window.clearTimeout(id); }, []);
   const transcribe = useCallback(async (blob: Blob) => {
     if (blob.size < 1200) return;
+    const gen = voiceGenRef.current; // Stop while we write out what they said ⇒ those words are dropped, never asked
     transcribingRef.current = true;
     setTranscribing(true);
     try {
@@ -260,6 +270,7 @@ export default function StarsClient() {
       const res = await fetch("/api/voice/transcribe", { method: "POST", body: fd, headers: await authHeaders() });
       const j = await res.json().catch(() => ({}));
       const text = String(j?.text ?? "").trim();
+      if (gen !== voiceGenRef.current || !voiceModeRef.current) return;
       if (res.ok && text) { lastActivityRef.current = Date.now(); void ask(text, true); }
       else if (!res.ok) setError(t.micDenied); // a cough or a noise (no words) is simply ignored
     } catch { setError(t.micDenied); }

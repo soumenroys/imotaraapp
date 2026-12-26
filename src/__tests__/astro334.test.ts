@@ -304,7 +304,7 @@ describe("#334 words on the page", () => {
     // the Yes chip + turns sent back + mic opens again after the answer in voice mode
     expect(src).toMatch(/t\.yesLook/);
     expect(src).toMatch(/JSON\.stringify\(\{ question: q, system, lang, turns, accepted, tz:/);
-    expect(src).toMatch(/if \(voiceModeRef\.current\) listenRef\.current\(\)/);
+    expect(src).toMatch(/if \(voiceModeRef\.current( \|\| tvConvRef\.current)?\) listenRef\.current\(\)/);
     expect((src.match(/\{Disclaimer\}/g) ?? []).length).toBeGreaterThanOrEqual(2);
     expect(src).not.toMatch(/name="(name|gender)"|id="(name|gender)"/);
     expect(read("src/components/astro/BirthForm.tsx")).not.toMatch(/name="(name|gender)"|id="(name|gender)"/);

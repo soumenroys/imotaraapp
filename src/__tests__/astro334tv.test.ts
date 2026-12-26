@@ -36,8 +36,20 @@ describe("TV page", () => {
   });
   it("🎙️ asks the app's microphone (with the page language); the heard words are asked like a typed question", () => {
     expect(client).toMatch(/askApp\(\{ type: "voice", lang \}\)/);
-    expect(client).toMatch(/followAppVoice\(\{ listening: \(b\) => setTvListening\(b\), text: \(q\) => askForTvRef\.current\(q\) \}\)/);
+    expect(client).toMatch(/listening: \(b\) => setTvListening\(b\),/);
+    expect(client).toMatch(/if \(q\.trim\(\)\) askForTvRef\.current\(q\); else tvConvRef\.current = false;/);
     expect(client).toMatch(/askForTvRef\.current = \(q: string\) => void ask\(q, true\)/);
+  });
+  // Owner 27 Dec 2026: "exactly as on the web" — one conversation, not one question per press.
+  it("TV conversation: each answer is read, then the TV mic listens again; Stop / stop phrase / silence end it", () => {
+    expect(client).toMatch(/if \(voiceModeRef\.current \|\| tvConvRef\.current\) listenRef\.current\(\)/);
+    expect(client).toMatch(/if \(tvConvRef\.current\) \{ setTvListening\(true\); askApp\(\{ type: "voice", lang \}\); return; \}/);
+    // OK on the remote while the conversation runs = stop it (endVoice also tells the app's mic to stop)
+    expect(client).toMatch(/if \(tvConvRef\.current \|\| speakingId \|\| tvListening\) \{ endVoiceRef\.current\(\); return; \}/);
+    expect(client).toMatch(/if \(tvConvRef\.current\) \{ tvConvRef\.current = false; setTvListening\(false\); askApp\(\{ type: "voiceStop" \}\); \}/);
+    // the TV shows "speaking" for an answer read by itself, not only for the Listen button
+    expect(client).toMatch(/speaking=\{Boolean\(speakingId\)\}/);
+    expect(inApp).toMatch(/on\.listening\(false\); on\.text\(m\.text\); \}/);
   });
   it("no birth details ⇒ QR to Your stars; disclaimer + astrologer line shown; Today's sky full screen", () => {
     expect(tv).toMatch(/QRCode\.toDataURL\("https:\/\/www\.imotara\.com\/stars"/);

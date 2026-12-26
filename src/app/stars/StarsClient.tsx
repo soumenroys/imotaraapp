@@ -203,6 +203,10 @@ export default function StarsClient() {
   const [voiceOn, setVoiceOn] = useState(false); // shows the big-mic panel
   const listenRef = useRef<() => void>(() => {});
   const endVoiceRef = useRef<() => void>(() => {});
+  // TV (owner 27 Dec 2026, "exactly as on the web"): one press of the mic starts a conversation — each answer is
+  // read and then the TV's mic listens again, until Stop (OK on the remote), a spoken stop phrase, or silence.
+  const tvConvRef = useRef(false);
+  const [tvListening, setTvListening] = useState(false);
   const askingRef = useRef(false); // set at once (state would lag a render): the mic must not hear the wait
   const voiceGenRef = useRef(0); // +1 on every Stop: an answer still on its way is then shown, not read aloud
   const ask = useCallback(async (question: string, readAloud: boolean, accepted = "") => {
@@ -241,7 +245,7 @@ export default function StarsClient() {
     askingRef.current = false;
     setQa((list) => [...list.slice(0, -1), item]);
     if (readAloud && item.kind === "answer" && gen === voiceGenRef.current) { // not after they pressed Stop
-      void speak(`qa-${idx}`, `${item.answer} ${item.offer}`.trim(), () => { if (voiceModeRef.current) listenRef.current(); });
+      void speak(`qa-${idx}`, `${item.answer} ${item.offer}`.trim(), () => { if (voiceModeRef.current || tvConvRef.current) listenRef.current(); });
     }
   }, [asking, qa, system, lang, speak]);
 
@@ -322,7 +326,12 @@ export default function StarsClient() {
       armQuiet();
     } catch { openingRef.current = false; setListening(false); recRef.current = null; voiceModeRef.current = false; setVoiceOn(false); setError(t.micDenied); }
   }, [transcribe, armQuiet, t.micDenied]);
-  useEffect(() => { listenRef.current = () => { void startListening(); }; }, [startListening]);
+  useEffect(() => {
+    listenRef.current = () => {
+      if (tvConvRef.current) { setTvListening(true); askApp({ type: "voice", lang }); return; }
+      void startListening();
+    };
+  }, [startListening, lang]);
   const toggleMic = useCallback(() => {
     if (recRef.current) { closeMic(true); return; } // "I'm done talking": what was said is sent
     voiceModeRef.current = true;
@@ -332,6 +341,7 @@ export default function StarsClient() {
   /** Voice mode off: mic closed (nothing sent), voice stopped, panel hidden. */
   const endVoice = useCallback(() => {
     voiceGenRef.current += 1;
+    if (tvConvRef.current) { tvConvRef.current = false; setTvListening(false); askApp({ type: "voiceStop" }); }
     voiceModeRef.current = false;
     setVoiceOn(false);
     closeMic(false);
@@ -370,20 +380,26 @@ export default function StarsClient() {
 
   // ── TV (#334 option A): same page, remote-friendly layout; the TV app's microphone hears the question ──
   const [tv, setTv] = useState(false);
-  const [tvListening, setTvListening] = useState(false);
   useEffect(() => { const id = window.setTimeout(() => { if (tvMode()) { setTv(true); setSystem("vedic"); } }, 0); return () => window.clearTimeout(id); }, []);
   const askForTvRef = useRef<(q: string) => void>(() => {});
   useEffect(() => { askForTvRef.current = (q: string) => void ask(q, true); }, [ask]);
-  useEffect(() => (tv ? followAppVoice({ listening: (b) => setTvListening(b), text: (q) => askForTvRef.current(q) }) : undefined), [tv]);
+  useEffect(() => (tv ? followAppVoice({
+    listening: (b) => setTvListening(b),
+    // nothing heard ⇒ the conversation ends (as on the web after the quiet time)
+    text: (q) => { if (!tvConvRef.current) return; if (q.trim()) askForTvRef.current(q); else tvConvRef.current = false; },
+  }) : undefined), [tv]);
 
+  /** OK on the remote: idle ⇒ start the conversation · listening or speaking or writing ⇒ stop it (nothing more is said). */
   const tvMic = useCallback(() => {
-    if (speakingId) { stopSpeaking(); return; } // owner 26 Dec: OK on the remote while it speaks = stop
+    if (tvConvRef.current || speakingId || tvListening) { endVoiceRef.current(); return; } // owner 26 Dec: OK while it speaks = stop
     stopSpeaking();
-    if (tvListening) askApp({ type: "voiceStop" });
-    else { setTvListening(true); askApp({ type: "voice", lang }); }
+    voiceGenRef.current += 1;
+    tvConvRef.current = true;
+    setTvListening(true);
+    askApp({ type: "voice", lang });
   }, [stopSpeaking, tvListening, lang, speakingId]);
   const tvListen = useCallback((text: string) => {
-    if (speakingId === "tv") stopSpeaking();
+    if (speakingId) stopSpeaking();
     else if (text) void speak("tv", text);
   }, [speakingId, stopSpeaking, speak]);
 
@@ -415,7 +431,7 @@ export default function StarsClient() {
     !loaded ? <p className="px-6 py-16 text-center text-2xl text-zinc-400">…</p> : (
       <StarsTv lang={lang} t={t} t4={t4} hasProfile={Boolean(profile)} chart={chart} system={system} setSystem={(s) => setSystem(s)}
         reading={reading?.text ?? null} readingLoading={readingState === "loading"} answer={tvAnswer} asking={asking}
-        listening={tvListening} speaking={speakingId === "tv"} headers={authHeaders}
+        listening={tvListening} speaking={Boolean(speakingId)} headers={authHeaders}
         onMic={tvMic} onListen={() => tvListen(tvListenText)} onTalk={() => talk(t.title, tvListenText)} />
     )
   ) : (

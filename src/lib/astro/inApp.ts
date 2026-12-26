@@ -30,6 +30,27 @@ export function followAppToken(): () => void {
 }
 
 /** Ask the app to do something the page can't do in the app (open chat with a draft, open plans). */
-export function askApp(e: { type: "talk"; text: string } | { type: "upgrade"; to: "credits" | "plus" }) {
+export function askApp(e: { type: "talk"; text: string } | { type: "upgrade"; to: "credits" | "plus" } | { type: "voice"; lang: string } | { type: "voiceStop" }) {
   tellApp(e);
+}
+
+/** TV (#334, option A): /embed/stars?tv=1 inside the TV app. */
+export function tvMode(): boolean {
+  if (typeof window === "undefined" || !inApp()) return false;
+  return new URLSearchParams(window.location.search).get("tv") === "1";
+}
+
+/** TV: the app's microphone answers {type:"voice"} with {type:"voiceState", listening} and {type:"voiceText", text}. */
+export function followAppVoice(on: { listening: (b: boolean) => void; text: (t: string) => void }): () => void {
+  const onMsg = (ev: MessageEvent | Event) => {
+    try {
+      const raw = (ev as MessageEvent).data;
+      const m = typeof raw === "string" ? JSON.parse(raw) : raw;
+      if (m?.type === "voiceState") on.listening(m.listening === true);
+      else if (m?.type === "voiceText" && typeof m.text === "string") { on.listening(false); if (m.text.trim()) on.text(m.text); }
+    } catch { /* not ours */ }
+  };
+  window.addEventListener("message", onMsg);
+  document.addEventListener("message", onMsg as EventListener);
+  return () => { window.removeEventListener("message", onMsg); document.removeEventListener("message", onMsg as EventListener); };
 }

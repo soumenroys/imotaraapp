@@ -4,7 +4,7 @@
 // questions to tap) → "Talk about this with Imotara". The disclaimer is on every screen.
 // 26 Dec (2nd mock-up, approved): a big "Talk about your stars" button + voice mode with a big mic, and
 // "Show the full calculation" (house by house, planet by planet — calculated, never written by a model).
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Chart } from "@/lib/astro/chart";
 import { starsStrings, type StarsStrings } from "@/lib/astro/strings";
@@ -19,7 +19,8 @@ import { signName } from "@/lib/astro/signNames";
 import { round3Strings, type Round3Strings, type TopicKey } from "@/lib/astro/strings3";
 import BirthForm, { type Profile, type TimeInfo, type SavedPayload } from "@/components/astro/BirthForm";
 import { BUSINESS } from "@/lib/imotara/businessIdentity";
-import { appToken, askApp, inApp } from "@/lib/astro/inApp";
+import { appToken, askApp, followAppVoice, inApp, tvMode } from "@/lib/astro/inApp";
+import StarsTv, { type TvAnswer } from "@/app/stars/StarsTv";
 import { takeStarsDraft } from "@/lib/imotara/nextStepClient";
 import { nextStepStrings } from "@/lib/imotara/nextStepStrings";
 import { readShowConnect } from "@/lib/imotara/connectVisibility";
@@ -48,6 +49,16 @@ async function authHeaders(): Promise<Record<string, string>> {
   if (app) return { Authorization: `Bearer ${app}` };
   const g = await guestChatToken();
   return g ? { "x-imotara-guest-token": g } : {};
+}
+
+/** TV: what the big answer box shows for the newest question (null while it is being answered). */
+function tvAnswerOf(qa: QA[], t: StarsStrings, t3: Round3Strings, t4: Round4Strings, limit: number): TvAnswer | null {
+  const x = qa[qa.length - 1];
+  if (!x || x.kind === "pending") return null;
+  if (x.kind === "answer") return { q: x.q, text: `${x.answer} ${x.offer}`.trim(), kind: "answer" };
+  if (x.kind === "care") return { q: x.q, text: `${t.care} ${x.helpline}`, kind: "care" };
+  const text = x.kind === "limit" ? `🌙 ${t3.limitShared(limit)}` : x.kind === "not_here" ? t.notHere : x.kind === "needsTime" ? t4.kpNeedsTime : t.askFailed;
+  return { q: x.q, text, kind: "other" };
 }
 
 const fmtMonth = (iso: string, lang: string) => {
@@ -274,6 +285,24 @@ export default function StarsClient() {
     router.push("/chat");
   }, [router, t]);
 
+  // ── TV (#334 option A): same page, remote-friendly layout; the TV app's microphone hears the question ──
+  const [tv, setTv] = useState(false);
+  const [tvListening, setTvListening] = useState(false);
+  useEffect(() => { const id = window.setTimeout(() => { if (tvMode()) { setTv(true); setSystem("vedic"); } }, 0); return () => window.clearTimeout(id); }, []);
+  const askForTvRef = useRef<(q: string) => void>(() => {});
+  useEffect(() => { askForTvRef.current = (q: string) => void ask(q, true); }, [ask]);
+  useEffect(() => (tv ? followAppVoice({ listening: (b) => setTvListening(b), text: (q) => askForTvRef.current(q) }) : undefined), [tv]);
+
+  const tvMic = useCallback(() => {
+    stopSpeaking();
+    if (tvListening) askApp({ type: "voiceStop" });
+    else { setTvListening(true); askApp({ type: "voice", lang }); }
+  }, [stopSpeaking, tvListening, lang]);
+  const tvListen = useCallback((text: string) => {
+    if (speakingId === "tv") stopSpeaking();
+    else if (text) void speak("tv", text);
+  }, [speakingId, stopSpeaking, speak]);
+
   const del = useCallback(async () => {
     if (!window.confirm(t.deleteConfirm)) return;
     const res = await fetch("/api/astro/profile", { method: "DELETE", headers: await authHeaders() });
@@ -293,7 +322,19 @@ export default function StarsClient() {
     </p>
   );
 
-  return (
+  // TV layout values (computed always; used only when tv).
+  const tvLimit = usage?.limit ?? 20;
+  const tvAnswer = useMemo(() => tvAnswerOf(qa, t, t3, t4, tvLimit), [qa, t, t3, t4, tvLimit]);
+  const tvListenText = tvAnswer?.text ?? reading?.text ?? "";
+
+  return tv ? (
+    !loaded ? <p className="px-6 py-16 text-center text-2xl text-zinc-400">…</p> : (
+      <StarsTv lang={lang} t={t} t4={t4} hasProfile={Boolean(profile)} chart={chart} system={system} setSystem={(s) => setSystem(s)}
+        reading={reading?.text ?? null} readingLoading={readingState === "loading"} answer={tvAnswer} asking={asking}
+        listening={tvListening} speaking={speakingId === "tv"} headers={authHeaders}
+        onMic={tvMic} onListen={() => tvListen(tvListenText)} onTalk={() => talk(t.title, tvListenText)} />
+    )
+  ) : (
     <main className="mx-auto w-full max-w-5xl px-4 pb-16 pt-6" dir={RTL_LANGUAGES.has(lang) ? "rtl" : undefined} lang={lang}>
       <header className="mb-3">
         <h1 className="text-2xl font-semibold text-zinc-50">✨ {t.title}</h1>

@@ -59,6 +59,7 @@ export function nextStepPrompt(lang: string, links: { stars: boolean; connect: b
   return [
     `You help a caring companion keep a conversation going gently. You get the person's last message and the companion's reply. Do NOT rewrite the reply.`,
     `Write in ${languageName(lang)} only${SCRIPT[lang] ? `, in ${SCRIPT[lang].name} script` : ""} — never English${SCRIPT[lang] ? ", never Roman/Latin letters" : ""} — using the same way of addressing the person that the reply uses (e.g. তুমি/আপনি, tu/vous, du/Sie). No emoji.`,
+    `Follow the person: everything below is about what they talk about in THIS last message — if they changed topic, follow the new topic and never bring back an earlier one (or anything in <already_offered>).`,
     `"offer": ONE short question offering the next helpful thing to do together about the person's OWN life — a small step deeper into what they shared or the next connected part of their life (like "Would you like to work out one sentence you could say to your manager?"). Under 120 characters. If the reply already ends by asking them something, or the person is saying goodbye, or nothing fits, give "".`,
     `"next": exactly 2 other short things the person might want to ask next, written as THEY would say them ("Why do I…", "How can I…"), each under 60 characters, about their own life.`,
     linkRule,

@@ -103,7 +103,8 @@ describe("#334 safeguards", () => {
   it("each answer ends with ONE offered next step in THEIR life (owner 26 Dec, like AstroSage), plus 2 other questions", () => {
     const p = askPrompt("en", "vedic");
     expect(p).toMatch(/"offer": ONE short question offering the next thing/);
-    expect(p).toMatch(/a step deeper into the same matter or the next connected area/);
+    expect(p).toMatch(/a step deeper into what they just asked/);
+    expect(p).toMatch(/FOLLOW THE PERSON[\s\S]*If they changed topic, follow the NEW topic/); // owner 26 Dec 2026
     expect(p).toMatch(/"next": exactly 2 other short questions/);
     expect(p).toMatch(/"yes" or a short reply means they accept what you last offered/);
     expect(p).toMatch(/never about Imotara/);

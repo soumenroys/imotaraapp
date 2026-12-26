@@ -177,6 +177,7 @@ import { type ChatNextStep, contentWithOffer, fetchNextStep, nextStepEnabled, sa
 import { nextStepStrings } from "@/lib/imotara/nextStepStrings";
 import { hapticTap, hapticEmotion } from "@/lib/imotara/haptic";
 import { createSentenceGatherer, finalPiecesFrom, interimTextFrom, VOICE_MODE_SEND_PAUSE_MS, type SentenceGatherer } from "@/lib/imotara/handsfreeSentence";
+import { isStopPhrase, voiceStopStrings } from "@/lib/imotara/voiceStop";
 import { serverVoiceTurnsSupported, startVoiceTurnRecorder, type VoiceTurnRecorder } from "@/lib/imotara/voiceTurnRecorder";
 
 type Role = "user" | "assistant" | "system";
@@ -3849,10 +3850,31 @@ export default function ChatPage() {
   // short pause — Chrome can finish "I" on its own, and sending that at once lost the rest.
   // The same two rules are checked at SEND time: never while we are talking (our own voice),
   // never while a reply is in flight (W-2). ⇒ handsfreeWholeSentence.test.ts
+  // Owner 26 Dec 2026: saying "stop" / "that's all for today" / "থামো" … (the WHOLE short sentence, clear stop
+  // words only — never "I'm done"/"enough", which can mean despair and must get a reply) ends the voice
+  // conversation: mic closed, nothing sent, a one-line goodbye. ⇒ lib/imotara/voiceStop.ts
+  const spokenStopLangRef = useRef("en");
+  const spokenStopRef = useRef<(text: string) => boolean>(() => false);
+  useEffect(() => { spokenStopRef.current = (text: string) => {
+    if (!isStopPhrase(text, "chat")) return false;
+    const rec = recognitionRef.current;
+    recognitionRef.current = null; // before stop(): the hands-free restart guard then stays quiet
+    try { rec?.stop(); } catch { /* already stopped */ }
+    handsfreeGatherRef.current?.cancel();
+    voiceGatherRef.current?.cancel();
+    stopTranscriberConversation();
+    conversationRef.current = false;
+    stopAutoSpeech();
+    setVoiceLiveText("");
+    setIsListening(false);
+    setChatToast({ message: voiceStopStrings(spokenStopLangRef.current).bye, type: "info" });
+    return true;
+  }; });
   const handsfreeGatherRef = useRef<SentenceGatherer | null>(null);
   if (handsfreeGatherRef.current === null) {
     handsfreeGatherRef.current = createSentenceGatherer((text) => {
       if (speakingRef.current) return;
+      if (spokenStopRef.current(text)) return;
       pendingSpokenRef.current = !analyzingRef.current; // #229: marked only when it really sends
       if (!analyzingRef.current) sendMessageRef.current(text);
     });
@@ -3897,6 +3919,7 @@ export default function ChatPage() {
     return (detectScriptLang(lastUser) ?? detectLatinLang(lastUser) ?? "en").split("-")[0];
   })();
   const voiceStatusUi = getVoiceStatusStrings(voiceStatusLang);
+  useEffect(() => { spokenStopLangRef.current = voiceStatusLang; }, [voiceStatusLang]);
   // Owner 18 Dec 2026 (phones A–G): one card in the chat, the rest behind the 🔔 — see CapsuleHub.tsx.
   const capsuleUi = getCapsuleStrings(voiceStatusLang); // tips + "keeps coming up" in the person's language
   // Owner 18 Dec 2026: the chat box hint in the person's language. English keeps its tone-based wording (chatTone.ts).
@@ -3950,6 +3973,7 @@ export default function ChatPage() {
       setVoiceLiveText("");
       voiceLastActivityRef.current = Date.now();
       if (speakingRef.current) return;
+      if (spokenStopRef.current(text)) return;
       pendingSpokenRef.current = !analyzingRef.current; // #229: marked only when it really sends
       if (!analyzingRef.current) sendMessageRef.current(text);
     }, { pauseMs: VOICE_MODE_SEND_PAUSE_MS });
@@ -4077,6 +4101,7 @@ export default function ChatPage() {
       }
       // Sent even if they tapped stop meanwhile — words already said are sent (as on the Chrome path).
       if (!text || speakingRef.current) return;
+      if (spokenStopRef.current(text)) return;
       voiceLastActivityRef.current = Date.now();
       pendingSpokenRef.current = !analyzingRef.current; // #229: marked only when it really sends
       if (!analyzingRef.current) sendMessageRef.current(text);

@@ -28,6 +28,7 @@ import TrendsCard from "@/components/astro/TrendsCard";
 import TodaySky from "@/components/astro/TodaySky";
 import { round4Strings, type Round4Strings } from "@/lib/astro/strings4";
 import { term, num, nakshatraName } from "@/lib/astro/names";
+import { isStopPhrase, voiceStopStrings } from "@/lib/imotara/voiceStop";
 import type { KpCusp, KpPlanet, KpNow } from "@/lib/astro/kp";
 
 const RASHIS = ["Mesha", "Vrishabha", "Mithuna", "Karka", "Simha", "Kanya", "Tula", "Vrischika", "Dhanu", "Makara", "Kumbha", "Meena"];
@@ -42,7 +43,7 @@ interface Usage { used: number; limit: number }
 type QA =
   | { q: string; kind: "answer"; answer: string; offer: string; next: string[]; system: System; ref: Ref | null }
   | { q: string; kind: "care"; helpline: string }
-  | { q: string; kind: "not_here" | "limit" | "error" | "pending" | "needsTime" };
+  | { q: string; kind: "not_here" | "limit" | "error" | "pending" | "needsTime" | "bye" };
 
 async function authHeaders(): Promise<Record<string, string>> {
   const app = appToken(); // inside the Android app (/embed/stars): the app's own sign-in
@@ -52,11 +53,12 @@ async function authHeaders(): Promise<Record<string, string>> {
 }
 
 /** TV: what the big answer box shows for the newest question (null while it is being answered). */
-function tvAnswerOf(qa: QA[], t: StarsStrings, t3: Round3Strings, t4: Round4Strings, limit: number): TvAnswer | null {
+function tvAnswerOf(qa: QA[], t: StarsStrings, t3: Round3Strings, t4: Round4Strings, limit: number, bye: string): TvAnswer | null {
   const x = qa[qa.length - 1];
   if (!x || x.kind === "pending") return null;
   if (x.kind === "answer") return { q: x.q, text: `${x.answer} ${x.offer}`.trim(), kind: "answer" };
   if (x.kind === "care") return { q: x.q, text: `${t.care} ${x.helpline}`, kind: "care" };
+  if (x.kind === "bye") return { q: x.q, text: bye, kind: "other" };
   const text = x.kind === "limit" ? `🌙 ${t3.limitShared(limit)}` : x.kind === "not_here" ? t.notHere : x.kind === "needsTime" ? t4.kpNeedsTime : t.askFailed;
   return { q: x.q, text, kind: "other" };
 }
@@ -74,6 +76,7 @@ export default function StarsClient() {
   const lang = profileLang || imotaraLang;
   const t: StarsStrings = starsStrings(lang);
   const t3: Round3Strings = round3Strings(lang);
+  const vs = voiceStopStrings(lang);
   const t4: Round4Strings = round4Strings(lang);
   const [loaded, setLoaded] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -184,10 +187,20 @@ export default function StarsClient() {
   const [voiceOn, setVoiceOn] = useState(false); // shows the big-mic panel
   const listenRef = useRef<() => void>(() => {});
   const endVoiceRef = useRef<() => void>(() => {});
+  const voiceGenRef = useRef(0); // +1 on every Stop: an answer still on its way is then shown, not read aloud
   const ask = useCallback(async (question: string, readAloud: boolean, accepted = "") => {
     const q = question.replace(/\s+/g, " ").trim().slice(0, 300);
     if (!q || asking) return;
     const idx = qa.length;
+    // Owner 26 Dec 2026: "থামো" / "that's all for today" … ⇒ a short goodbye, voice off, nothing sent (no cost).
+    if (isStopPhrase(q, "stars")) {
+      setDraft("");
+      setQa((list) => [...list, { q, kind: "bye" }]);
+      endVoiceRef.current();
+      if (readAloud) void speak(`qa-${idx}`, voiceStopStrings(lang).bye);
+      return;
+    }
+    const gen = voiceGenRef.current;
     // The last few turns go back with the question so "yes" makes sense — kept on this page only.
     const turns = qa.flatMap((x) => (x.kind === "answer" ? [{ q: x.q, a: `${x.answer} ${x.offer}`.trim() }] : [])).slice(-4);
     setDraft("");
@@ -208,7 +221,7 @@ export default function StarsClient() {
       else item = { q, kind: "error" };
     } catch { item = { q, kind: "error" }; }
     setQa((list) => [...list.slice(0, -1), item]);
-    if (readAloud && item.kind === "answer") {
+    if (readAloud && item.kind === "answer" && gen === voiceGenRef.current) { // not after they pressed Stop
       void speak(`qa-${idx}`, `${item.answer} ${item.offer}`.trim(), () => { if (voiceModeRef.current) listenRef.current(); });
     }
   }, [asking, qa, system, lang, speak]);
@@ -260,6 +273,7 @@ export default function StarsClient() {
   }, [closeMic, startListening]);
   /** Voice mode off: mic closed (nothing sent), voice stopped, panel hidden. */
   const endVoice = useCallback(() => {
+    voiceGenRef.current += 1;
     voiceModeRef.current = false;
     setVoiceOn(false);
     closeMic(false);
@@ -294,10 +308,11 @@ export default function StarsClient() {
   useEffect(() => (tv ? followAppVoice({ listening: (b) => setTvListening(b), text: (q) => askForTvRef.current(q) }) : undefined), [tv]);
 
   const tvMic = useCallback(() => {
+    if (speakingId) { stopSpeaking(); return; } // owner 26 Dec: OK on the remote while it speaks = stop
     stopSpeaking();
     if (tvListening) askApp({ type: "voiceStop" });
     else { setTvListening(true); askApp({ type: "voice", lang }); }
-  }, [stopSpeaking, tvListening, lang]);
+  }, [stopSpeaking, tvListening, lang, speakingId]);
   const tvListen = useCallback((text: string) => {
     if (speakingId === "tv") stopSpeaking();
     else if (text) void speak("tv", text);
@@ -324,7 +339,7 @@ export default function StarsClient() {
 
   // TV layout values (computed always; used only when tv).
   const tvLimit = usage?.limit ?? 20;
-  const tvAnswer = useMemo(() => tvAnswerOf(qa, t, t3, t4, tvLimit), [qa, t, t3, t4, tvLimit]);
+  const tvAnswer = useMemo(() => tvAnswerOf(qa, t, t3, t4, tvLimit, voiceStopStrings(lang).bye), [qa, t, t3, t4, tvLimit, lang]);
   const tvListenText = tvAnswer?.text ?? reading?.text ?? "";
 
   return tv ? (
@@ -464,6 +479,7 @@ export default function StarsClient() {
                       <button type="button" onClick={() => talk(t.title, x.q)} className="mt-2 underline">💬 {t.talk}</button>
                     </div>
                   )}
+                  {x.kind === "bye" && <p className="rounded-2xl border border-teal-400/40 bg-teal-400/10 px-3 py-2 text-sm text-teal-900 dark:text-teal-100" data-testid="stars-bye">{voiceStopStrings(lang).bye}</p>}
                   {x.kind === "not_here" && <p className="rounded-2xl border border-zinc-500/30 px-3 py-2 text-sm text-zinc-300">{t.notHere}</p>}
                   {x.kind === "limit" && (
                     <div className="rounded-2xl border border-rose-400/50 bg-rose-400/10 px-3 py-2 text-sm text-rose-900 dark:text-rose-100" data-testid="stars-limit">
@@ -499,15 +515,23 @@ export default function StarsClient() {
               ))}
               {voiceOn && (
                 <div className="my-3 flex flex-col items-center gap-2 py-3" role="status" aria-live="polite">
-                  <button type="button" onClick={() => { if (listening) closeMic(true); else if (!asking && !speakingId) void startListening(); }}
-                    aria-label={t.talkStars}
-                    className={`flex h-24 w-24 items-center justify-center rounded-full bg-[radial-gradient(circle,#5eead4,#a78bfa)] text-4xl text-white shadow-[0_0_0_14px_rgba(94,234,212,0.2),0_0_0_28px_rgba(167,139,250,0.12)] ${listening ? "animate-pulse" : ""}`}>🎙️</button>
+                  {/* Owner 26 Dec 2026 (mock-up): while it speaks or thinks, the big button IS the Stop button. */}
+                  {!listening && (asking || speakingId) ? (
+                    <button type="button" onClick={endVoice} aria-label={vs.stop} data-testid="stars-voice-stop-big"
+                      className="flex h-24 w-24 items-center justify-center rounded-full bg-[radial-gradient(circle,#fb7185,#e11d48)] text-3xl text-white shadow-[0_0_0_14px_rgba(244,63,94,0.2),0_0_0_28px_rgba(244,63,94,0.1)]">■</button>
+                  ) : (
+                    <button type="button" onClick={() => { if (listening) closeMic(true); else void startListening(); }}
+                      aria-label={t.talkStars}
+                      className={`flex h-24 w-24 items-center justify-center rounded-full bg-[radial-gradient(circle,#5eead4,#a78bfa)] text-4xl text-white shadow-[0_0_0_14px_rgba(94,234,212,0.2),0_0_0_28px_rgba(167,139,250,0.12)] ${listening ? "animate-pulse" : ""}`}>🎙️</button>
+                  )}
                   <p className="text-center text-sm font-semibold text-zinc-100">
-                    {listening ? t.listeningBig : asking ? t.thinkingBig : speakingId?.startsWith("qa-") ? t.speakingBig : t.talkStars}
+                    {!listening && (asking || speakingId) ? vs.stop : listening ? t.listeningBig : t.talkStars}
                   </p>
+                  <button type="button" onClick={endVoice} data-testid="stars-voice-stop"
+                    className="rounded-full border-2 border-rose-200 bg-rose-600 px-4 py-1.5 text-sm font-bold text-white">■ {t.stopVoice}</button>
+                  <p className="text-center text-xs text-zinc-500">{vs.sayStop}</p>
                   <p className="text-center text-xs text-zinc-500">
-                    {t.quietHint} · <button type="button" onClick={endVoice} className="underline">✕ {t.stopVoice}</button>
-                    {" · "}<button type="button" onClick={() => { endVoice(); inputRef.current?.focus(); }} className="underline">⌨️ {t.typeInstead}</button>
+                    {t.quietHint} · <button type="button" onClick={() => { endVoice(); inputRef.current?.focus(); }} className="underline">⌨️ {t.typeInstead}</button>
                   </p>
                 </div>
               )}

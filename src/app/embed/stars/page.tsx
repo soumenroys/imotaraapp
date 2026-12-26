@@ -1,0 +1,16 @@
+// #334 app (owner 26 Dec 2026, option A — "✨ Stars" tab after Trends): Your stars INSIDE the Android app.
+// Same page as /stars, bare (HideOnEmbed), signed in with the app's token. Same switch as /stars: off ⇒ 404;
+// "internal" ⇒ the page asks /api/astro/access with the app's token and shows nothing unless allowed.
+import { connection } from "next/server";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { astrologyOn } from "@/lib/astro/server";
+import EmbedStars from "./EmbedStars";
+
+export const metadata = { title: "Your stars", robots: { index: false, follow: false } };
+
+export default async function EmbeddedStarsPage() {
+  await connection();
+  if (!astrologyOn()) notFound();
+  return <Suspense fallback={null}><EmbedStars /></Suspense>;
+}

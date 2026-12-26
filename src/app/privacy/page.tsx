@@ -263,6 +263,9 @@ export default function PrivacyPage() {
                 account, only to calculate your chart and readings. They are never shown to anyone
                 else (including any organisation you belong to), never used for ads and never sold.
                 You can delete them at any time on the Your stars page, or by deleting your account.
+                Your questions on Your stars and the answers you get are saved with your account too,
+                so you can read them again and a later answer can be compared with an earlier one;
+                they are deleted together with your birth details.
               </p>
             </section>
           )}

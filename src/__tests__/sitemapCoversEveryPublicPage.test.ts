@@ -75,6 +75,8 @@ const EXCLUDED: Record<string, string> = {
     "/connect/wallet-terms": "robots-disallowed",
     // #309 app: Family inside the phone apps only (noindex, signed in with the app's token)
     "/embed/family": "noindex app-only embed page",
+    // #334 app: Your stars inside the phone app only (noindex, signed in with the app's token)
+    "/embed/stars": "noindex app-only embed page",
     "/org/dashboard": "customer dashboard", "/org/dashboard/analytics": "customer dashboard",
     "/org/dashboard/audit": "customer dashboard", "/org/dashboard/licenses": "customer dashboard",
     "/org/dashboard/members": "customer dashboard", "/org/dashboard/overview": "customer dashboard",

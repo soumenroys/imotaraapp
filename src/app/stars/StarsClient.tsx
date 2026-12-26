@@ -19,6 +19,7 @@ import { signName } from "@/lib/astro/signNames";
 import { round3Strings, type Round3Strings, type TopicKey } from "@/lib/astro/strings3";
 import BirthForm, { type Profile, type TimeInfo, type SavedPayload } from "@/components/astro/BirthForm";
 import { BUSINESS } from "@/lib/imotara/businessIdentity";
+import { appToken, askApp, inApp } from "@/lib/astro/inApp";
 import TrendsCard from "@/components/astro/TrendsCard";
 import { round4Strings, type Round4Strings } from "@/lib/astro/strings4";
 import { term, num, nakshatraName } from "@/lib/astro/names";
@@ -39,6 +40,8 @@ type QA =
   | { q: string; kind: "not_here" | "limit" | "error" | "pending" | "needsTime" };
 
 async function authHeaders(): Promise<Record<string, string>> {
+  const app = appToken(); // inside the Android app (/embed/stars): the app's own sign-in
+  if (app) return { Authorization: `Bearer ${app}` };
   const g = await guestChatToken();
   return g ? { "x-imotara-guest-token": g } : {};
 }
@@ -258,6 +261,7 @@ export default function StarsClient() {
   // ── hand-off to chat (the words go through this tab's storage, never the URL; they press send) ──
   const talk = useCallback((label: string, text: string) => {
     const first = text.split(/(?<=[.!?।])\s/)[0]?.slice(0, 220) ?? "";
+    if (inApp()) { askApp({ type: "talk", text: first ? t.chatDraft(label, first) : "" }); return; } // the app opens its chat
     saveLandingDraft(first ? t.chatDraft(label, first) : "");
     router.push("/chat");
   }, [router, t]);
@@ -402,8 +406,8 @@ export default function StarsClient() {
                     <div className="rounded-2xl border border-rose-400/50 bg-rose-400/10 px-3 py-2 text-sm text-rose-900 dark:text-rose-100" data-testid="stars-limit">
                       <p>🌙 {t3.limitShared(usage?.limit ?? 20)}</p>
                       <div className="mt-2 flex gap-2">
-                        <a href="/upgrade#credits" className="rounded-lg bg-violet-600 px-3 py-1 font-semibold text-white">⚡ {t3.recharge}</a>
-                        <a href="/upgrade" className="rounded-lg border border-zinc-400/60 px-3 py-1">{t3.seePlus}</a>
+                        <a href="/upgrade#credits" onClick={(e) => { if (inApp()) { e.preventDefault(); askApp({ type: "upgrade", to: "credits" }); } }} className="rounded-lg bg-violet-600 px-3 py-1 font-semibold text-white">⚡ {t3.recharge}</a>
+                        <a href="/upgrade" onClick={(e) => { if (inApp()) { e.preventDefault(); askApp({ type: "upgrade", to: "plus" }); } }} className="rounded-lg border border-zinc-400/60 px-3 py-1">{t3.seePlus}</a>
                       </div>
                     </div>
                   )}

@@ -7,9 +7,11 @@
 // The pictures come through OUR server (/api/astro/tile, owner 26 Dec) — the browser never contacts
 // OpenStreetMap, so they never see a visitor's IP address or the area being looked at.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { appToken } from "@/lib/astro/inApp";
 
 const TILE = 256;
 const MIN_Z = 2, MAX_Z = 18;
+
 const tileUrl = (z: number, x: number, y: number) => `/api/astro/tile/${z}/${x}/${y}`;
 
 const world = (z: number) => TILE * 2 ** z;
@@ -93,9 +95,7 @@ export default function PlaceMap({ start, zoomStart, pin, onPick, labels }: {
         onDoubleClick={(e) => { const r = box.current!.getBoundingClientRect(); zoomTo(z + 1, { x: e.clientX - r.left, y: e.clientY - r.top }); }}
       >
         {tiles.map((t) => (
-          // eslint-disable-next-line @next/next/no-img-element -- map pictures: plain images, positioned by hand
-          <img key={t.key} src={t.src} alt="" draggable={false} width={TILE} height={TILE}
-            className="pointer-events-none absolute max-w-none" style={{ left: t.l, top: t.t }} />
+          <TileImg key={t.key} src={t.src} l={t.l} t={t.t} />
         ))}
         {pinPos && <span className="pointer-events-none absolute -translate-x-1/2 -translate-y-full text-3xl drop-shadow" style={{ left: pinPos.l, top: pinPos.t }} aria-hidden>📍</span>}
         <div className="absolute end-2 top-2 flex flex-col overflow-hidden rounded-lg border border-zinc-400/60 bg-white/90 text-lg text-zinc-800 shadow">
@@ -107,4 +107,22 @@ export default function PlaceMap({ start, zoomStart, pin, onPick, labels }: {
       </div>
     </div>
   );
+}
+
+/** One map picture. Inside the Android app (no cookies) the picture is fetched with the app's sign-in. */
+function TileImg({ src, l, t }: { src: string; l: number; t: number }) {
+  const [url, setUrl] = useState<string | null>(appToken() ? null : src);
+  useEffect(() => {
+    const tok = appToken();
+    if (!tok) return;
+    let live = true, made = "";
+    fetch(src, { headers: { Authorization: `Bearer ${tok}` }, credentials: "omit" })
+      .then((r) => (r.ok ? r.blob() : null))
+      .then((b) => { if (b && live) { made = URL.createObjectURL(b); setUrl(made); } })
+      .catch(() => {});
+    return () => { live = false; if (made) URL.revokeObjectURL(made); };
+  }, [src]);
+  if (!url) return null;
+  // eslint-disable-next-line @next/next/no-img-element -- map pictures: plain images, positioned by hand
+  return <img src={url} alt="" draggable={false} width={TILE} height={TILE} className="pointer-events-none absolute max-w-none" style={{ left: l, top: t }} />;
 }

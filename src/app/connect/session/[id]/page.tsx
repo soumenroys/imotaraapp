@@ -2,6 +2,7 @@
 // Full-screen real-time text chat for a Connect session.
 // Supabase Realtime subscription on connect_messages + connect_sessions.
 "use client";
+import ConnectCrossCards from "@/components/imotara/ConnectCrossCards";
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -1045,6 +1046,9 @@ export default function SessionChatPage() {
           )}
         </div>
       )}
+
+      {/* #335: after the session ends, the person (never the companion) sees Imotara / Your stars */}
+      {isCompleted && isMine && <ConnectCrossCards className="shrink-0 px-4 py-3" />}
 
       {/* Transient auto-translation toggle notice — shown to both parties */}
       {translateNotice && (

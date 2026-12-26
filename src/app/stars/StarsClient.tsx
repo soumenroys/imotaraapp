@@ -20,6 +20,9 @@ import { round3Strings, type Round3Strings, type TopicKey } from "@/lib/astro/st
 import BirthForm, { type Profile, type TimeInfo, type SavedPayload } from "@/components/astro/BirthForm";
 import { BUSINESS } from "@/lib/imotara/businessIdentity";
 import { appToken, askApp, inApp } from "@/lib/astro/inApp";
+import { takeStarsDraft } from "@/lib/imotara/nextStepClient";
+import { nextStepStrings } from "@/lib/imotara/nextStepStrings";
+import { readShowConnect } from "@/lib/imotara/connectVisibility";
 import TrendsCard from "@/components/astro/TrendsCard";
 import TodaySky from "@/components/astro/TodaySky";
 import { round4Strings, type Round4Strings } from "@/lib/astro/strings4";
@@ -159,6 +162,10 @@ export default function StarsClient() {
   // ── questions ──
   const [qa, setQa] = useState<QA[]>([]);
   const [draft, setDraft] = useState("");
+  // #335: a topic carried over from chat lands in the box (the person still presses Send).
+  useEffect(() => { const d = takeStarsDraft(); if (d) setDraft(d); }, []);
+  const [connectShown, setConnectShown] = useState(false);
+  useEffect(() => { setConnectShown(readShowConnect()); }, []);
   const asking = qa.some((x) => x.kind === "pending");
   // Voice conversation (owner 26 Dec 2026, like AstroSage): a spoken question is answered aloud,
   // then the mic opens by itself so they can just say "yes" to the offered next step.
@@ -397,6 +404,17 @@ export default function StarsClient() {
                       {x.offer && <p className="mt-2 text-[15px] leading-7 text-amber-700 dark:text-amber-200">{x.offer}</p>}
                       <ListenButton t={t} on={speakingId === `qa-${i}`} onClick={() => speakingId === `qa-${i}` ? stopSpeaking() : void speak(`qa-${i}`, `${x.answer} ${x.offer}`.trim())} />
                       <ProContact t4={t4} className="mt-2" />
+                      {/* #335: from the newest answer, back to Imotara — and Connect when it is shown for this person */}
+                      {i === qa.length - 1 && (
+                        <div className="mt-2 flex flex-wrap gap-2" data-testid="stars-crosslinks">
+                          <button type="button" onClick={() => talk(t.title, x.answer)}
+                            className="rounded-full border border-violet-300 bg-violet-100 px-3 py-1.5 text-[12.5px] font-semibold text-violet-800 dark:border-violet-400/50 dark:bg-violet-400/15 dark:text-violet-200">💬 {t.talk}</button>
+                          {connectShown && !inApp() && (
+                            <a href="/connect" data-testid="stars-connect"
+                              className="rounded-full border border-teal-300 bg-teal-100 px-3 py-1.5 text-[12.5px] font-semibold text-teal-800 dark:border-teal-400/50 dark:bg-teal-400/15 dark:text-teal-200">🤝 {nextStepStrings(lang).linkConnect}</a>
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
                   {x.kind === "care" && (

@@ -173,6 +173,8 @@ import { getCrisisResourcesForCountry } from "@/lib/safety/crisisResources";
 import { buildCrisisShownReport, crisisShownKey, sendCrisisShownReport } from "@/lib/safety/reportCrisisShown";
 import { getOrCreateAnonId } from "@/lib/legal/anonId";
 import { guestChatToken } from "@/lib/imotara/guestChatIdentity";
+import { type ChatNextStep, contentWithOffer, fetchNextStep, nextStepEnabled, saveStarsDraft, withinMs } from "@/lib/imotara/nextStepClient";
+import { nextStepStrings } from "@/lib/imotara/nextStepStrings";
 import { hapticTap, hapticEmotion } from "@/lib/imotara/haptic";
 import { createSentenceGatherer, finalPiecesFrom, interimTextFrom, VOICE_MODE_SEND_PAUSE_MS, type SentenceGatherer } from "@/lib/imotara/handsfreeSentence";
 import { serverVoiceTurnsSupported, startVoiceTurnRecorder, type VoiceTurnRecorder } from "@/lib/imotara/voiceTurnRecorder";
@@ -200,6 +202,8 @@ type Message = {
     analysisSource?: "local" | "cloud";
   };
   isQuotaNotice?: boolean;
+  // #335: the next step shown under this reply (offer + 2 questions + rarely one link), kept with the chat.
+  nextStep?: ChatNextStep;
 };
 
 type Thread = {
@@ -2448,6 +2452,8 @@ export default function ChatPage() {
   // what was on screen, never a second guess at it.
   // 🔴 NOT `preferredLang` on its own — that rendered the card in ENGLISH for
   // 12 of 12 languages measured. See crisisBannerLangFor.
+  const crisisTierRef = useRef(0);
+  useEffect(() => { crisisTierRef.current = crisisTier; }, [crisisTier]);
   const crisisCard = useMemo((): { lang: string } | null => {
     const setting = typeof localStorage !== "undefined" ? (localStorage.getItem("imotara.crisis.threshold.v1") ?? "standard") : "standard";
     const minTier = setting === "conservative" ? 2 : 1;
@@ -3246,7 +3252,8 @@ export default function ChatPage() {
               // Send last 12 turns (matches MAX_TURNS on server)
               recentMessages: msgsForAnalysis.slice(-12).map((m) => ({
                 role: m.role === "user" ? "user" : "assistant",
-                content: m.content,
+                // #335: the offer shown under a reply is part of what the person answered ("Yes").
+                content: contentWithOffer(m.content, m.nextStep),
               })),
 
               // Rolling context: compact breadcrumb of user messages older than the 12-turn window
@@ -3386,6 +3393,34 @@ export default function ChatPage() {
         );
         void maybeOfferInvite(msgsForAnalysis, false, threadId);
         noteSessionForWelcomeBack(threadId, msgsForAnalysis);
+        // #335: the next step, AFTER the reply (the reply itself is untouched). Never on the first message,
+        // never in an unsent letter, never while the crisis card is up; the server checks distress again.
+        if (
+          aiMetaFrom === "openai" && !unsentLetterSetup && nextStepEnabled() &&
+          msgsForAnalysis.filter((m) => m.role === "user").length >= 2
+        ) {
+          const earlier = msgsForAnalysis.filter((m) => m.role === "assistant" && m.nextStep);
+          const stepP = (async () => {
+            const guest = await guestChatToken();
+            const step = await fetchNextStep({
+              lang: analysisLang(lastUserContentForStep(msgsForAnalysis), getImotaraProfile()?.user?.preferredLang ?? null),
+              userText: lastUserContentForStep(msgsForAnalysis),
+              reply: assistantMsg.content,
+              prior: earlier.map((m) => m.nextStep!.offer).filter(Boolean).slice(-6),
+              crisis: crisisTierRef.current > 0,
+              linkUsed: griefMode || earlier.some((m) => m.nextStep!.link),
+              connectShown: readShowConnect(),
+              headers: guest ? { "x-imotara-guest-token": guest } : undefined,
+            });
+            if (step) {
+              setThreads((prev) => prev.map((t) => t.id === threadId
+                ? { ...t, messages: t.messages.map((x) => (x.id === assistantMsg.id ? { ...x, nextStep: step } : x)) }
+                : t));
+            }
+            return step;
+          })();
+          pendingOfferRef.current = { msgId: assistantMsg.id, at: Date.now(), promise: stepP };
+        }
 
         void pushChatMessageToRemote({
           id: assistantMsg.id,
@@ -3943,8 +3978,21 @@ export default function ChatPage() {
   // previous one, the old reading ends first — without this it marked "not speaking" while the new one
   // was still talking, and the conversation mic could record our own voice.
   const micShutGenRef = useRef(0);
-  const speakWithMicShut = async (speak: () => Promise<void>) => {
+  const pendingOfferRef = useRef<{ msgId: string; at: number; promise: Promise<ChatNextStep | null> } | null>(null);
+  const speakWithMicShut = async (speakReply: () => Promise<void>) => {
     const gen = ++micShutGenRef.current;
+    // #335: read the next step's offer too, BEFORE the mic reopens — so "yes" can be said straight back.
+    // Only the newest reading, only a fresh offer, never waiting more than a few seconds for it
+    // (autoSpeakText always settles, so this cannot hold the mic shut either).
+    const speak = async () => {
+      await speakReply();
+      const po = pendingOfferRef.current;
+      if (po && gen === micShutGenRef.current && Date.now() - po.at < 90_000) {
+        pendingOfferRef.current = null;
+        const step = await withinMs(po.promise, 6000);
+        if (step?.offer && gen === micShutGenRef.current) await autoSpeakText(step.offer);
+      }
+    };
     const rec = recognitionRef.current;
     speakingRef.current = true;
     setVoiceMicShut(true);
@@ -5616,6 +5664,43 @@ export default function ChatPage() {
                   />
                 ))}
 
+                {/* #335 The next step — under the NEWEST reply only, gone once the person answers or a crisis card shows. */}
+                {(() => {
+                  const msgs = activeThread?.messages ?? [];
+                  const last = msgs[msgs.length - 1];
+                  const step = last?.role === "assistant" ? last.nextStep : undefined;
+                  if (!step || analyzing || crisisCard) return null;
+                  const lang = analysisLang(lastUserContentForStep(msgs), preferredLang);
+                  const ns = nextStepStrings(lang);
+                  const chip = "rounded-full border border-violet-300 bg-white px-3 py-1.5 text-[12.5px] text-violet-800 transition hover:bg-violet-50 dark:bg-transparent dark:text-violet-300 dark:hover:bg-violet-500/10";
+                  return (
+                    <div data-testid="next-step" dir={isRtlLang(lang) ? "rtl" : "ltr"} className="animate-fade-in flex flex-col gap-2 px-1 ps-10">
+                      {step.offer && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-[13px] leading-relaxed text-amber-700 dark:text-amber-300">{step.offer}</span>
+                          <button type="button" data-testid="next-step-yes" onClick={() => sendMessageRef.current(ns.yes)}
+                            className="rounded-full bg-violet-600 px-3 py-1.5 text-[13px] font-semibold text-white transition hover:bg-violet-500">✓ {ns.yes}</button>
+                        </div>
+                      )}
+                      {(step.next.length > 0 || step.link) && (
+                        <div className="flex flex-wrap gap-2">
+                          {step.next.map((q) => (
+                            <button key={q} type="button" data-testid="next-step-q" onClick={() => sendMessageRef.current(q)} className={chip}>{q}</button>
+                          ))}
+                          {step.link === "stars" && (
+                            <a href="/stars" data-testid="next-step-stars" onClick={() => saveStarsDraft(lastUserContentForStep(msgs))}
+                              className="rounded-full border border-amber-300 bg-amber-100 px-3 py-1.5 text-[12.5px] font-semibold text-amber-800 dark:border-amber-400/50 dark:bg-amber-400/15 dark:text-amber-200">✨ {ns.linkStars}</a>
+                          )}
+                          {step.link === "connect" && (
+                            <a href="/connect" data-testid="next-step-connect"
+                              className="rounded-full border border-teal-300 bg-teal-100 px-3 py-1.5 text-[12.5px] font-semibold text-teal-800 dark:border-teal-400/50 dark:bg-teal-400/15 dark:text-teal-200">🤝 {ns.linkConnect}</a>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
                 {/* Web → app handoff A — under the reply it was offered for, until the next reply arrives. */}
                 <SideSlot name="appHandoff" panelOpen={sidebarOpen} menu boxed>{handoffMsgId && activeThread?.messages?.[activeThread.messages.length - 1]?.id === handoffMsgId && (
                   <div className="flex items-center gap-2 px-1 ps-10 text-[12px] text-zinc-500 dark:text-zinc-400">
@@ -6826,6 +6911,12 @@ function stopBubbleSpeech(): void {
   const b = currentBubbleSpeech;
   currentBubbleSpeech = null;
   try { b?.abort(); } catch { /* already stopped */ }
+}
+
+/** #335: the person's newest message (what the next step answers). */
+function lastUserContentForStep(msgs: Message[]): string {
+  for (let i = msgs.length - 1; i >= 0; i--) if (msgs[i].role === "user") return String(msgs[i].content ?? "");
+  return "";
 }
 
 async function autoSpeakText(text: string, emotion?: string): Promise<void> {

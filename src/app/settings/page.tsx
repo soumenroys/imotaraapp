@@ -16,6 +16,9 @@ import useFeatureGate from "@/hooks/useFeatureGate";
 import { onLicenseRefresh } from "@/lib/imotara/licenseRefresh";
 import { readGuidance, writeGuidance, readVoiceStatusOn, writeVoiceStatus } from "@/lib/imotara/guidance";
 import { readShowConnect, writeShowConnect } from "@/lib/imotara/connectVisibility";
+import { guestChatToken } from "@/lib/imotara/guestChatIdentity";
+import { nextStepEnabled, setNextStepEnabled } from "@/lib/imotara/nextStepClient";
+import { nextStepStrings } from "@/lib/imotara/nextStepStrings";
 import { useDonationPresets } from "@/hooks/useDonationPresets";
 import {
     fetchLicense,
@@ -2321,6 +2324,24 @@ export default function SettingsPage() {
         writeShowConnect(val);
     }
 
+    // ─── #335: next step under replies (on by default; the row shows only where the feature is on) ──
+    const [nextStepAvailable, setNextStepAvailable] = useState(false);
+    const [nextStepOn, setNextStepOn] = useState(true);
+    useEffect(() => {
+        setNextStepOn(nextStepEnabled());
+        void (async () => {
+            try {
+                const guest = await guestChatToken();
+                const r = await fetch("/api/chat-next", { headers: guest ? { "x-imotara-guest-token": guest } : {} });
+                setNextStepAvailable(r.ok);
+            } catch { /* stays hidden */ }
+        })();
+    }, []);
+    function handleNextStepToggle(val: boolean) {
+        setNextStepOn(val);
+        setNextStepEnabled(val);
+    }
+
     // ─── O-2: Restart onboarding ─────────────────────────────────────────────
     const ONBOARDING_DONE_KEY = "imotara.onboarding.done.v1";
     const [onboardingResetMsg, setOnboardingResetMsg] = useState<string | null>(null);
@@ -4512,6 +4533,21 @@ export default function SettingsPage() {
                             <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${showConnectTab ? "translate-x-4" : "translate-x-0"}`} />
                         </button>
                     </div>
+
+                    {/* #335 (owner 26 Dec 2026): next step under replies — can be turned off */}
+                    {nextStepAvailable && (
+                    <div className="mt-2 flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
+                        <div>
+                            <p className="text-xs font-medium text-zinc-200">{nextStepStrings("en").setting}</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">One small suggestion and two questions you could ask next, under the newest reply.</p>
+                        </div>
+                        <button type="button" role="switch" aria-checked={nextStepOn} aria-label="Suggest a next step under replies"
+                            onClick={() => handleNextStepToggle(!nextStepOn)}
+                            className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${nextStepOn ? "bg-sky-500" : "bg-zinc-600"}`}>
+                            <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${nextStepOn ? "translate-x-4" : "translate-x-0"}`} />
+                        </button>
+                    </div>
+                    )}
                     </>)}
                 </section>
 

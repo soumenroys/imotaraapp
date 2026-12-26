@@ -2,6 +2,7 @@
 // Imotara Connect — human consultancy marketplace
 // Tabs: Browse | My Sessions | Family (#309) | Wallet | Dashboard (if consultant)
 "use client";
+import ConnectCrossCards from "@/components/imotara/ConnectCrossCards";
 
 import { openSignIn } from "@/lib/auth/signInOptions";
 import { CONNECT_LANGUAGES } from "@/lib/connect/languages";
@@ -2051,6 +2052,7 @@ export default function ConnectPage() {
       </div>
 
       {activeTab === "browse"    && <BrowseTab />}
+      {activeTab === "browse"    && !isConsultant && <ConnectCrossCards className="mt-8" />}
       {activeTab === "sessions"  && <SessionsTab />}
       {activeTab === "family"    && <FamilyTab callsOn={callsEnabled()} />}
       {activeTab === "wallet"    && <WalletTab />}

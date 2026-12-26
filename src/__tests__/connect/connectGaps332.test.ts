@@ -270,8 +270,11 @@ describe("F4 / F6 / F1 family", () => {
     expect(r).toMatch(/get\("ring"\) === "1"/);
     expect(r).toMatch(/fromName: names\.get\(c\.caller_id\)/);
   });
-  it("F8: removing a link refunds what is left, automatically", () => {
-    expect(read("src/app/api/connect/family/route.ts")).toMatch(/refundFamilyBalance\(db, linkId, null, "link_removed"\)/);
+  it("F8 (owner 26 Dec: admin decides each time): removing a link never refunds by itself; the admin sees it", () => {
+    expect(read("src/app/api/connect/family/route.ts")).not.toMatch(/refundFamilyBalance\(/);
+    expect(read("src/app/api/admin/connect/purchase-refund/route.ts")).toMatch(/get\("pending"\) === "1"/);
+    expect(read("src/app/admin/_components/ConnectRefunds.tsx")).toContain("purchase-refund?pending=1");
+    expect(read("src/components/connect/FamilyTab.tsx")).toMatch(/stays safe\. Our team will review it/);
   });
 });
 

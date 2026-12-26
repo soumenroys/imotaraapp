@@ -16,7 +16,6 @@ import { CALL_COLS, endFamilyCall, notifyFamilyRequest, type FamilyCall } from "
 import { connectAgeOf, UNDER_13_MESSAGE } from "@/lib/connect/ageGate";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
-import { refundFamilyBalance } from "@/lib/connect/refunds";
 import { currentConsultant } from "@/lib/connect/currentConsultant";
 import {
   getOrCreateCode, rotateCode, userIdByCode, userIdByEmail, normaliseCode, looksLikeEmail,
@@ -244,13 +243,9 @@ export async function POST(req: NextRequest) {
         const { data: open } = await db.from("connect_family_calls").select(CALL_COLS)
           .eq("link_id", linkId).in("status", ["ringing", "active"]);
         for (const c of (open ?? []) as unknown as FamilyCall[]) await endFamilyCall(db, c, user.id, "link_not_live");
-        // #332 F8: what is left of the shared balance goes back to the payments
-        // it came from, automatically (was an admin step). If the payment service
-        // refuses, the money stays on the link and the admin Refunds tool can retry.
-        after(async () => {
-          const r = await refundFamilyBalance(db, linkId, null, "link_removed");
-          if (!r.ok && !/Nothing to refund/.test(r.error)) console.error("[family/remove] refund not done:", r.error, "link:", linkId);
-        });
+        // #332 F8 (owner 26 Dec: "Admin decides each time"): what is left of the shared balance is NOT refunded
+        // automatically — it stays on the link, and the admin Refunds tool lists removed links that still hold
+        // money so the owner decides each one (GET /api/admin/connect/purchase-refund?pending=1).
         after(() => syncFamilySeats(db, String(link.relative_id))); // #309 ⑦ release a care-home seat
         return NextResponse.json({ ok: true });
       }

@@ -16,14 +16,13 @@ export const TV_RING_NOTE = "To hear family calls on this TV, keep Imotara open.
 export function outsideNote(name: string, when: string): string {
   return `This is outside ${name}'s usual time for you (${when}). They may not answer. Nothing is charged unless they answer.`;
 }
-/** Owner 24 Dec: money left when a link is removed is refunded on request (as the Refunds page says). */
 // #332 F4: honest about an email with no account (the server never says which — privacy).
 export const FAMILY_REQUEST_SENT =
   "Request sent. If they have an Imotara account with these details, they will get an email and see it on their Family tab. No account yet? Ask them to sign up with this email, or to share their 8-character code with you.";
 
 export function removeBalanceNote(amount: string): string {
-  // #332 F8: refunded automatically now (to whoever paid it, newest payments first).
-  return `Your shared balance of ${amount} will be refunded to the payments it came from, usually within 5–7 working days. Questions: ${BUSINESS.email}.`;
+  // #332 F8 (owner 26 Dec: admin decides each time): the balance is held safely and reviewed — never lost.
+  return `Your shared balance of ${amount} stays safe. Our team will review it and contact you about a refund within 7 working days. Questions: ${BUSINESS.email}.`;
 }
 
 type LinkState = "waiting_for_elder" | "waiting_for_approval" | "not_approved" | "live" | "declined" | "removed";

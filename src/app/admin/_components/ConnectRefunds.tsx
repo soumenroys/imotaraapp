@@ -16,6 +16,8 @@ export default function ConnectRefunds({ token }: { token: string }) {
   const [unused, setUnused] = useState<Record<string, number>>({});
   const [family, setFamily] = useState<{ balancePaise: number; payments: Src[] } | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  // #332 F8 (owner 26 Dec: admin decides each time): removed links that still hold money.
+  const [pending, setPending] = useState<{ linkId: string; removedAt: string | null; balancePaise: number }[] | null>(null);
   const [busy, setBusy] = useState(false);
   const h = { "Content-Type": "application/json", Authorization: `Bearer ${token}` };
 
@@ -36,6 +38,11 @@ export default function ConnectRefunds({ token }: { token: string }) {
     const d = await call(`/api/admin/connect/purchase-refund?linkId=${encodeURIComponent(linkId.trim())}`);
     if (!d.ok) { setMsg(d.error ?? "Failed"); setFamily(null); return; }
     setFamily({ balancePaise: d.balancePaise, payments: d.payments });
+  }
+  async function loadPending() {
+    const d = await call("/api/admin/connect/purchase-refund?pending=1");
+    if (!d.ok) { setMsg(d.error ?? "Failed"); setPending(null); return; }
+    setPending(d.pending ?? []);
   }
   async function refundPurchase(p: Purchase) {
     if (!confirm(`Refund ${rupees(Math.round(Number(p.amount_inr ?? p.amount) * 100))} for this purchase? This sends the money back and cannot be undone.`)) return;
@@ -81,6 +88,21 @@ export default function ConnectRefunds({ token }: { token: string }) {
       </div>
       <div className={box}>
         <p className="text-xs text-zinc-400">Family shared balance — goes back to the payments it came from, newest first.</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <button className={btn} disabled={busy} onClick={loadPending}>Removed links still holding money</button>
+          {pending && pending.length === 0 && <span className="text-xs text-zinc-500">None — nothing to decide.</span>}
+        </div>
+        {pending && pending.length > 0 && (
+          <ul className="space-y-1 text-xs text-zinc-300">
+            {pending.map((p) => (
+              <li key={p.linkId} className="flex flex-wrap items-center gap-2">
+                <span>{rupees(p.balancePaise)}</span>
+                <span className="text-zinc-500">removed {p.removedAt ? new Date(p.removedAt).toLocaleDateString("en-GB") : "—"}</span>
+                <button className={btn} disabled={busy} onClick={() => setLinkId(p.linkId)}>Decide</button>
+              </li>
+            ))}
+          </ul>
+        )}
         <div className="flex flex-wrap gap-2">
           <input className={input} placeholder="family link id" value={linkId} onChange={(e) => setLinkId(e.target.value)} aria-label="Family link id" />
           <button className={btn} disabled={busy || linkId.trim().length < 36} onClick={findFamily}>Show</button>

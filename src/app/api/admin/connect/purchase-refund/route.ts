@@ -1,4 +1,4 @@
-// GET  /api/admin/connect/purchase-refund?userEmail=… | ?linkId=…
+// GET  /api/admin/connect/purchase-refund?userEmail=… | ?linkId=… | ?pending=1 (removed links still holding money)
 //      → the person's companion-minute purchases (with what is still unused),
 //        or a family link's balance and the payments it can go back to.
 // POST /api/admin/connect/purchase-refund
@@ -20,6 +20,19 @@ export async function GET(req: NextRequest) {
   const a = await requireOwner(req);
   if (!a.ok) return a.response;
   const db = getSupabaseAdmin();
+  // #332 F8 (owner 26 Dec: admin decides each time): removed family links that still hold money.
+  if (req.nextUrl.searchParams.get("pending") === "1") {
+    const { data: wallets } = await db.from("connect_family_wallet").select("link_id, balance_paise").gt("balance_paise", 0).limit(500);
+    const ids = (wallets ?? []).map((w) => w.link_id as string);
+    const { data: links } = ids.length
+      ? await db.from("connect_family_links").select("id, removed_at").in("id", ids).eq("status", "removed")
+      : { data: [] as { id: string; removed_at: string | null }[] };
+    const bal = new Map((wallets ?? []).map((w) => [w.link_id as string, Number(w.balance_paise) || 0]));
+    const pending = (links ?? [])
+      .map((l) => ({ linkId: l.id as string, removedAt: (l.removed_at as string | null) ?? null, balancePaise: bal.get(l.id as string) ?? 0 }))
+      .sort((a, b) => String(a.removedAt).localeCompare(String(b.removedAt)));
+    return NextResponse.json({ ok: true, pending });
+  }
   const linkId = req.nextUrl.searchParams.get("linkId") ?? "";
   const email = (req.nextUrl.searchParams.get("userEmail") ?? "").trim().toLowerCase();
 

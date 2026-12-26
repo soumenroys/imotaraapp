@@ -6,6 +6,13 @@ import { buildChart, dashaAt, type Chart } from "@/lib/astro/chart";
 import { localToUtc } from "@/lib/astro/time";
 import { isInternalAccount } from "@/lib/analytics/internalVisitor";
 import { TIME_WINDOWS, isTimeWindow, risingRanges, type RisingRange, type TimeWindow } from "@/lib/astro/rectify";
+import * as A from "astronomy-engine";
+import { lahiri } from "@/lib/astro/chart";
+import { factsFor, baseSystem, type System } from "@/lib/astro/reading";
+import { deepFacts, type Period } from "@/lib/astro/deepFacts";
+import { timelineFacts } from "@/lib/astro/ask";
+import { kpChart, kpFacts, type KpChart } from "@/lib/astro/kp";
+import { trendsFor, AREAS, type Trends } from "@/lib/astro/trends";
 
 import { astrologyMode, astroAllowedFor } from "@/lib/astro/mode";
 export { astrologyMode, astroAllowedFor, type AstroMode } from "@/lib/astro/mode";
@@ -108,4 +115,43 @@ export function chartPayload(p: AstroProfileRow): { chart: Chart | null; dashaNo
   const chart = chartFor(p);
   const d = chart ? dashaAt(chart.vedic.dasha, new Date()) : null;
   return { chart, dashaNow: d ? { maha: d.maha.lord, antar: d.antar.lord, until: d.antar.end } : null, timeInfo: timeInfo(p) };
+}
+
+
+/** KP chart for saved details (null when the birth time is not known — KP needs exact cusps). */
+export function kpFor(p: AstroProfileRow, chart: Chart): KpChart | null {
+  return kpChart(chart, p.lat, p.lon);
+}
+
+const monthLabel = (ym: string) => new Date(`${ym}-15T00:00:00Z`).toLocaleString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
+
+/** The calculated life trends as compact facts, so answers about "when" match the charts on the page. */
+export function trendFacts(t: Trends): string {
+  const ahead = t.months.slice(t.todayIndex);
+  const rows = AREAS.map((a) => `${a}: ${ahead.map((m) => `${monthLabel(m.month)} ${m.scores[a]}`).join(", ")}`);
+  const peaks = AREAS.map((a) => {
+    const best = [...ahead].sort((x, y) => y.scores[a] - x.scores[a])[0];
+    const why = best.reasons[a].slice(0, 2).map((r) => JSON.stringify(r)).join(" ");
+    return `${a} strongest ${monthLabel(best.month)} because ${why}`;
+  });
+  const turns = t.turning.filter((x) => x.month >= ahead[0].month).map((x) => `${monthLabel(x.month)}: ${x.kind === "antar" ? `${x.planet}–${x.to} sub-period begins` : `${x.planet} into ${x.to}${x.house ? ` (house ${x.house})` : ""}`}`);
+  return [
+    `LIFE TRENDS (calculated for this system from the birth chart, divisional charts, dasha, transits and Ashtakavarga; 0–100 compared with this person's own range — tendencies only, the page shows these as charts):`,
+    ...rows, ...peaks, turns.length ? `TURNING POINTS: ${turns.join("; ")}` : "",
+  ].filter(Boolean).join("\n");
+}
+
+/** Every fact the writer gets for one system — Western, Vedic, or KP (Vedic base + KP's own facts). */
+export function systemFacts(p: AstroProfileRow, chart: Chart, system: System, now: Date, period: Period, withTimeline: boolean): string {
+  const base = baseSystem(system);
+  const kp = system === "kp" ? kpFor(p, chart) : null;
+  const trends = trendsFor(chart, system, now, kp);
+  return [
+    factsFor(chart, base, now, lahiri(A.MakeTime(now))),
+    deepFacts(chart, base, now, period),
+    kp ? kpFacts(kp) : "",
+    withTimeline ? timelineFacts(chart, system, now) : "",
+    withTimeline && trends ? trendFacts(trends) : "",
+    timeNote(p, base),
+  ].filter(Boolean).join("\n");
 }

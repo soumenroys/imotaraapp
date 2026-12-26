@@ -73,7 +73,8 @@ describe("④ rough time + Help me narrow the time", () => {
   });
   it("rough / estimated times are told to the writer, and the rectify route stores nothing", () => {
     expect(read("src/lib/astro/server.ts")).toMatch(/do not build on the exact rising degree/);
-    for (const f of ["reading", "ask"]) expect(read(`src/app/api/astro/${f}/route.ts`)).toMatch(/timeNote\(/);
+    for (const f of ["reading", "ask"]) expect(read(`src/app/api/astro/${f}/route.ts`)).toMatch(/systemFacts\(/);
+    expect(read("src/lib/astro/server.ts")).toMatch(/timeNote\(p, base\)/); // round 4: systemFacts adds it
     const r = read("src/app/api/astro/rectify/route.ts");
     expect(r).toMatch(/astroGate/);
     expect(r).not.toMatch(/\.insert\(|\.upsert\(/);

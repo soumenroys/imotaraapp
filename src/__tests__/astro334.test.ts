@@ -192,10 +192,10 @@ describe("#334 show the full calculation", () => {
 
   it("the page wires the panel and the big Talk button; the reading route sends the breakdown", () => {
     const src = read("src/app/stars/StarsClient.tsx");
-    expect(src).toMatch(/<CalcPanel t=\{t\} b=\{breakdown\} \/>/);
+    expect(src).toMatch(/<CalcPanel t=\{t\} t4=\{t4\} lang=\{lang\} b=\{breakdown\}/);
     expect(src).toMatch(/onClick=\{startTalking\}/);
     expect(src).toMatch(/endVoiceRef\.current\(\), 20_000/);
-    expect(read("src/app/api/astro/reading/route.ts")).toMatch(/breakdownFor\(chart, system, now\)/);
+    expect(read("src/app/api/astro/reading/route.ts")).toMatch(/breakdownFor\(chart, baseSystem\(system\), now\)/);
     for (const l of STARS_LANGS_DONE) expect(starsStrings(l).houseAreas).toHaveLength(12);
   });
 });
@@ -262,9 +262,11 @@ describe("#334 richer facts for the reading (point 4)", () => {
 
   it("the reading and the answers are given these facts and told how to use them; old readings are replaced once", () => {
     const rr = read("src/app/api/astro/reading/route.ts");
-    expect(rr).toMatch(/deepFacts\(chart, system, now, period\)/);
+    // round 4: both routes go through systemFacts (server.ts), which adds deepFacts for the base system
+    expect(rr).toMatch(/systemFacts\(profile, chart, system, now, period, false\)/);
     expect(rr).toContain(`"facts-v2"`);
-    expect(read("src/app/api/astro/ask/route.ts")).toMatch(/deepFacts\(chart, system, now, "month"\)/);
+    expect(read("src/app/api/astro/ask/route.ts")).toMatch(/systemFacts\(profile, chart, system, now, "month", true\)/);
+    expect(read("src/lib/astro/server.ts")).toMatch(/deepFacts\(chart, base, now, period\)/);
     expect(read("src/lib/astro/reading.ts")).toContain("HOW TO READ THE FACTS");
     expect(askPrompt("en", "vedic")).toContain("HOW TO READ THE FACTS");
     expect(askPrompt("en", "western")).toMatch(/never write a bare house number/);

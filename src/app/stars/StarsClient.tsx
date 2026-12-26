@@ -18,11 +18,16 @@ import { RTL_LANGUAGES } from "@/lib/social/languages";
 import { signName } from "@/lib/astro/signNames";
 import { round3Strings, type Round3Strings, type TopicKey } from "@/lib/astro/strings3";
 import BirthForm, { type Profile, type TimeInfo, type SavedPayload } from "@/components/astro/BirthForm";
+import TrendsCard from "@/components/astro/TrendsCard";
+import { round4Strings, type Round4Strings } from "@/lib/astro/strings4";
+import { term, num, nakshatraName } from "@/lib/astro/names";
+import type { KpCusp, KpPlanet } from "@/lib/astro/kp";
 
 const RASHIS = ["Mesha", "Vrishabha", "Mithuna", "Karka", "Simha", "Kanya", "Tula", "Vrischika", "Dhanu", "Makara", "Kumbha", "Meena"];
-const NAKSHATRAS = ["Ashwini", "Bharani", "Krittika", "Rohini", "Mrigashira", "Ardra", "Punarvasu", "Pushya", "Ashlesha", "Magha", "Purva Phalguni", "Uttara Phalguni", "Hasta", "Chitra", "Swati", "Vishakha", "Anuradha", "Jyeshtha", "Mula", "Purva Ashadha", "Uttara Ashadha", "Shravana", "Dhanishta", "Shatabhisha", "Purva Bhadrapada", "Uttara Bhadrapada", "Revati"];
 
-type System = "western" | "vedic";
+type System = "western" | "vedic" | "kp";
+/** Round 4: KP tables + significators + ruling planets, all calculated on the server. */
+interface KpPanelData { cusps: KpCusp[]; planets: KpPlanet[]; significators: Record<string, string[]>; ayanamsa: number; ruling: Record<string, string> }
 type Period = "today" | "week" | "month";
 interface DashaNow { maha: string; antar: string; until: string }
 interface Ref { at: string; question: string; said: string; status: "same" | "changed" }
@@ -30,7 +35,7 @@ interface Usage { used: number; limit: number }
 type QA =
   | { q: string; kind: "answer"; answer: string; offer: string; next: string[]; system: System; ref: Ref | null }
   | { q: string; kind: "care"; helpline: string }
-  | { q: string; kind: "not_here" | "limit" | "error" | "pending" };
+  | { q: string; kind: "not_here" | "limit" | "error" | "pending" | "needsTime" };
 
 async function authHeaders(): Promise<Record<string, string>> {
   const g = await guestChatToken();
@@ -50,6 +55,7 @@ export default function StarsClient() {
   const lang = profileLang || imotaraLang;
   const t: StarsStrings = starsStrings(lang);
   const t3: Round3Strings = round3Strings(lang);
+  const t4: Round4Strings = round4Strings(lang);
   const [loaded, setLoaded] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [chart, setChart] = useState<Chart | null>(null);
@@ -58,7 +64,8 @@ export default function StarsClient() {
   const [system, setSystem] = useState<System>("western");
   const [period, setPeriod] = useState<Period>("today");
   const [reading, setReading] = useState<{ text: string; key: string } | null>(null);
-  const [readingState, setReadingState] = useState<"idle" | "loading" | "failed">("idle");
+  const [readingState, setReadingState] = useState<"idle" | "loading" | "failed" | "needsTime">("idle");
+  const [kpPanel, setKpPanel] = useState<KpPanelData | null>(null);
   const [breakdown, setBreakdown] = useState<Breakdown | null>(null);
   const [showCalc, setShowCalc] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -104,7 +111,8 @@ export default function StarsClient() {
         const res = await fetch(`/api/astro/reading?${qs}`, { headers: await authHeaders(), cache: "no-store" });
         const j = await res.json().catch(() => ({}));
         if (gone) return;
-        if (res.ok && j.reading) { setReading({ text: j.reading, key: j.periodKey }); setBreakdown(j.breakdown ?? null); setReadingState("idle"); }
+        if (res.ok && j.reading) { setReading({ text: j.reading, key: j.periodKey }); setBreakdown(j.breakdown ?? null); setKpPanel(j.kp ?? null); setReadingState("idle"); }
+        else if (res.status === 409) { setKpPanel(null); setReadingState("needsTime"); }
         else setReadingState("failed");
       } catch { if (!gone) setReadingState("failed"); }
     }, 0);
@@ -173,6 +181,7 @@ export default function StarsClient() {
       if (res.ok && j.kind === "answer") item = { q, kind: "answer", answer: j.answer, offer: j.offer ?? "", next: j.next ?? [], system, ref: j.ref ?? null };
       else if (res.ok && j.kind === "care") item = { q, kind: "care", helpline: j.helpline };
       else if (res.ok && (j.kind === "not_here" || j.kind === "limit")) item = { q, kind: j.kind };
+      else if (res.status === 409) item = { q, kind: "needsTime" };
       else item = { q, kind: "error" };
     } catch { item = { q, kind: "error" }; }
     setQa((list) => [...list.slice(0, -1), item]);
@@ -259,7 +268,7 @@ export default function StarsClient() {
   }, [t.deleteConfirm]);
 
   const periodLabel = { today: t.today, week: t.week, month: t.month }[period];
-  const sysLabel = system === "vedic" ? t.vedic : t.western;
+  const sysLabel = system === "kp" ? t4.kp : system === "vedic" ? t.vedic : t.western;
   const timeTag = timeInfo?.mode === "estimated" ? ` (${t3.estimatedTag})` : timeInfo?.mode === "rough" ? ` (${t3.roughTag})` : "";
   const placeLine = profile ? `${profile.place_name} · ${profile.birth_date.split("-").reverse().join(" / ")} · ${profile.time_known && profile.birth_time ? `${profile.birth_time.slice(0, 5)}${timeTag}` : t.unknownTime}` : t.subtitle;
 
@@ -293,12 +302,14 @@ export default function StarsClient() {
       ) : (
         <div className="grid gap-6 md:grid-cols-2">
           <section>
-            <Tabs t={t} system={system} setSystem={setSystem} />
+            <Tabs t={t} t4={t4} system={system} setSystem={setSystem} />
             {chart && (
               <div className="my-3 flex justify-center">
-                {system === "western"
+                {system === "kp"
+                  ? (kpPanel ? <KpTables t4={t4} lang={lang} kp={kpPanel} /> : readingState === "needsTime" ? <p className="rounded-xl border border-zinc-500/30 px-3 py-2 text-sm text-zinc-300">ⓘ {t4.kpNeedsTime}</p> : null)
+                  : system === "western"
                   ? <WesternWheel chart={chart} label={`${t.western} chart`} />
-                  : <NorthIndianChart chart={chart} label={`${t.vedic} chart`} firstLabel={chart.vedic.lagna !== null ? t.lagna : t.moon} />}
+                  : <NorthIndianChart chart={chart} label={`${t.vedic} chart`} firstLabel={chart.vedic.lagna !== null ? t.lagna : t.moon} lang={lang} />}
               </div>
             )}
             {chart && <KeyFacts t={t} chart={chart} system={system} dashaNow={dashaNow} lang={lang} />}
@@ -318,6 +329,7 @@ export default function StarsClient() {
               <p className="mb-1 text-xs text-indigo-600 dark:text-indigo-300">{sysLabel} · {periodLabel}</p>
               {readingState === "loading" && <p className="text-sm text-zinc-400">{t.loading}</p>}
               {readingState === "failed" && <p className="text-sm text-zinc-300">{t.readingFailed}</p>}
+              {readingState === "needsTime" && <p className="text-sm text-zinc-300">{t4.kpNeedsTime}</p>}
               {reading && <p className="whitespace-pre-line text-[15px] leading-7 text-zinc-100">{reading.text}</p>}
               {reading && (
                 <div className="flex flex-wrap items-center gap-2">
@@ -330,7 +342,7 @@ export default function StarsClient() {
                   )}
                 </div>
               )}
-              {reading && breakdown && showCalc && <CalcPanel t={t} b={breakdown} />}
+              {reading && breakdown && showCalc && <CalcPanel t={t} t4={t4} lang={lang} b={breakdown} kp={system === "kp" ? kpPanel : null} />}
             </div>
             {reading && canMic && (
               <div className="mt-3">
@@ -368,7 +380,7 @@ export default function StarsClient() {
                   {x.kind === "answer" && x.ref && <RefCard t3={t3} lang={lang} r={x.ref} />}
                   {x.kind === "answer" && (
                     <div className="rounded-2xl border border-zinc-500/30 bg-black/20 px-3 py-2">
-                      <p className="mb-1 text-xs text-indigo-600 dark:text-indigo-300">{x.system === "vedic" ? t.vedic : t.western} · {t.fromYourChart}</p>
+                      <p className="mb-1 text-xs text-indigo-600 dark:text-indigo-300">{x.system === "kp" ? t4.kp : x.system === "vedic" ? t.vedic : t.western} · {t.fromYourChart}</p>
                       <p className="text-[15px] leading-7 text-zinc-100">{x.answer}</p>
                       {x.offer && <p className="mt-2 text-[15px] leading-7 text-amber-700 dark:text-amber-200">{x.offer}</p>}
                       <ListenButton t={t} on={speakingId === `qa-${i}`} onClick={() => speakingId === `qa-${i}` ? stopSpeaking() : void speak(`qa-${i}`, `${x.answer} ${x.offer}`.trim())} />
@@ -391,6 +403,7 @@ export default function StarsClient() {
                     </div>
                   )}
                   {x.kind === "error" && <p className="text-sm text-zinc-300">{t.askFailed}</p>}
+                  {x.kind === "needsTime" && <p className="text-sm text-zinc-300">{t4.kpNeedsTime}</p>}
                   {x.kind === "answer" && i === qa.length - 1 && (x.offer || x.next.length > 0) && (
                     <div className="mt-3">
                       <p className="mb-1.5 text-xs text-zinc-400">{t.alsoAsk}</p>
@@ -441,6 +454,11 @@ export default function StarsClient() {
             <p className="mt-2 text-[11px] leading-5 text-zinc-400">{t.notAnswered}</p>
             {Disclaimer}
           </section>
+          {/* Round 4: life trends — calculated from the chart, for the system chosen above */}
+          <section className="md:col-span-2">
+            <TrendsCard system={system} lang={lang} t={t4} headers={authHeaders}
+              onTalk={(q) => { askRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); void ask(q, false); }} />
+          </section>
           <div className="md:col-span-2">{Foot}</div>
         </div>
       )}
@@ -448,13 +466,13 @@ export default function StarsClient() {
   );
 }
 
-function Tabs({ t, system, setSystem }: { t: StarsStrings; system: System; setSystem: (s: System) => void }) {
+function Tabs({ t, t4, system, setSystem }: { t: StarsStrings; t4: Round4Strings; system: System; setSystem: (s: System) => void }) {
   return (
-    <div className="grid grid-cols-2 gap-1 rounded-xl bg-black/25 p-1" role="tablist">
-      {(["western", "vedic"] as System[]).map((s) => (
+    <div className="grid grid-cols-3 gap-1 rounded-xl bg-black/25 p-1" role="tablist">
+      {(["western", "vedic", "kp"] as System[]).map((s) => (
         <button key={s} type="button" role="tab" aria-selected={system === s} onClick={() => setSystem(s)}
           className={`rounded-lg py-2 text-sm ${system === s ? "bg-indigo-500 text-white" : "text-zinc-400"}`}>
-          {s === "western" ? t.western : t.vedic}
+          {s === "western" ? t.western : s === "vedic" ? t.vedic : t4.kp}
         </button>
       ))}
     </div>
@@ -469,19 +487,26 @@ function ListenButton({ t, on, onClick }: { t: StarsStrings; on: boolean; onClic
   );
 }
 
-/** "Show the full calculation" — every number straight from breakdownFor (server), nothing written by a model. */
-function CalcPanel({ t, b }: { t: StarsStrings; b: Breakdown }) {
+/** "Show the full calculation" — every number straight from breakdownFor (server), nothing written by a model.
+ *  Round 4: every planet, sign, rashi and nakshatra in the page language (term), numbers in its digits (num);
+ *  KP adds its significators and ruling planets. */
+function CalcPanel({ t, t4, lang, b, kp }: { t: StarsStrings; t4: Round4Strings; lang: string; b: Breakdown; kp: KpPanelData | null }) {
   const th = "border-b border-zinc-500/30 px-1.5 py-1 text-start font-semibold text-zinc-400";
   const td = "border-b border-zinc-500/15 px-1.5 py-1 align-top text-zinc-200";
   const fromLine = b.housesFrom === "lagna" ? t.housesFromLagna : b.housesFrom === "moon" ? t.housesFromMoon : b.housesFrom === "rising" ? t.housesFromRising : t.noHouses;
   const step = "mt-3 mb-1 text-xs font-bold text-teal-700 dark:text-teal-300";
   const moving = b.planets.filter((p) => p.nowSign);
+  const T = (w: string) => term(w, lang);
+  const N = (n: number) => num(n, lang);
+  // basics values: "Uttara Ashadha · 2", "Lahiri 23.7°", a rashi … — translate the astrology words, keep the rest
+  const val = (v: string) => v.split(" · ").map((part) => (/^\d/.test(part) ? part.replace(/\d+/g, (d) => N(Number(d))) : T(part))).join(" · ");
+  const hl = t.colHouse.toLowerCase();
   return (
     <div className="mt-3 rounded-xl border border-violet-400/40 bg-black/10 p-3 text-xs leading-5" data-testid="astro-calc">
       <p className={step}>{t.calcBasics}</p>
       <p className="text-zinc-200">
-        {b.basics.map((x) => <span key={x.label} className="me-3 inline-block">{t.basicLabels[x.label] ?? x.label}: <b>{x.value}</b></span>)}
-        {b.dasha && <span className="inline-block">{t.runningPeriod}: <b>{b.dasha.maha} → {b.dasha.antar}</b> ({t.until} {b.dasha.until})</span>}
+        {b.basics.map((x) => <span key={x.label} className="me-3 inline-block">{t.basicLabels[x.label] ?? x.label}: <b>{val(x.value)}</b></span>)}
+        {b.dasha && <span className="inline-block">{t.runningPeriod}: <b>{T(b.dasha.maha)} → {T(b.dasha.antar)}</b> ({t.until} {b.dasha.until})</span>}
       </p>
 
       <p className={step}>{t.calcHouses}</p>
@@ -493,8 +518,8 @@ function CalcPanel({ t, b }: { t: StarsStrings; b: Breakdown }) {
             <tbody>
               {b.houses.map((h) => (
                 <tr key={h.house}>
-                  <td className={`${td} font-bold`}>{h.house}</td><td className={td}>{h.sign}</td><td className={td}>{h.lord}</td>
-                  <td className={td}>{h.planets.join(", ") || "—"}</td><td className={`${td} text-zinc-400`}>{t.houseAreas[h.house - 1]}</td>
+                  <td className={`${td} font-bold`}>{N(h.house)}</td><td className={td}>{T(h.sign)}</td><td className={td}>{T(h.lord)}</td>
+                  <td className={td}>{h.planets.map(T).join(", ") || "—"}</td><td className={`${td} text-zinc-400`}>{t.houseAreas[h.house - 1]}</td>
                 </tr>
               ))}
             </tbody>
@@ -509,11 +534,11 @@ function CalcPanel({ t, b }: { t: StarsStrings; b: Breakdown }) {
           <tbody>
             {b.planets.map((p) => (
               <tr key={p.name}>
-                <td className={`${td} font-bold`}>{p.name}</td>
-                <td className={td}>{p.sign} {Math.floor(p.deg)}°{p.retro && p.name !== "Rahu" && p.name !== "Ketu" ? ` (${t.retro})` : ""}</td>
-                <td className={td}>{p.house ?? "—"}</td>
-                <td className={td}>{p.rules.join(", ") || "—"}</td>
-                <td className={td}>{p.nowSign ? `${p.nowSign}${p.nowHouse ? ` · ${t.colHouse.toLowerCase()} ${p.nowHouse}` : ""}` : "—"}</td>
+                <td className={`${td} font-bold`}>{T(p.name)}</td>
+                <td className={td}>{T(p.sign)} {N(Math.floor(p.deg))}°{p.retro && p.name !== "Rahu" && p.name !== "Ketu" ? ` (${t.retro})` : ""}</td>
+                <td className={td}>{p.house ? N(p.house) : "—"}</td>
+                <td className={td}>{p.rules.map(N).join(", ") || "—"}</td>
+                <td className={td}>{p.nowSign ? `${T(p.nowSign)}${p.nowHouse ? ` · ${hl} ${N(p.nowHouse)}` : ""}` : "—"}</td>
               </tr>
             ))}
           </tbody>
@@ -523,19 +548,65 @@ function CalcPanel({ t, b }: { t: StarsStrings; b: Breakdown }) {
       {b.aspects.length > 0 && (
         <>
           <p className={step}>{t.calcAspects}</p>
-          <p className="text-zinc-200">{b.aspects.map((a) => `${a.a} ${t.aspectWords[a.kind] ?? a.kind} ${a.b} (${a.orb}°)`).join(" · ")}</p>
+          <p className="text-zinc-200">{b.aspects.map((a) => `${T(a.a)} ${t.aspectWords[a.kind] ?? a.kind} ${T(a.b)} (${a.orb}°)`).join(" · ")}</p>
+        </>
+      )}
+
+      {kp && (
+        <>
+          <p className={step}>{t4.kpSignificators}</p>
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse" data-testid="kp-significators">
+              <tbody>
+                {Object.entries(kp.significators).map(([h, list]) => (
+                  <tr key={h}><td className={`${td} w-16 font-bold`}>{N(Number(h))}</td><td className={td}>{list.map(T).join(", ")}</td><td className={`${td} text-zinc-400`}>{t.houseAreas[Number(h) - 1]}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className={step}>{t4.rulingTitle}</p>
+          <p className="text-zinc-200" data-testid="kp-ruling">
+            {(Object.keys(t4.ruling) as (keyof Round4Strings["ruling"])[]).map((k) => kp.ruling[k] ? <span key={k} className="me-3 inline-block">{t4.ruling[k]}: <b>{T(kp.ruling[k])}</b></span> : null)}
+          </p>
         </>
       )}
 
       <p className={step}>{t.calcNow}</p>
       <ul className="list-disc rounded-lg border border-teal-400/40 bg-teal-400/10 py-2 ps-6 pe-2 text-zinc-200">
         {moving.map((p) => (
-          <li key={p.name}>{p.name}: {p.nowSign}{p.nowHouse ? ` → ${t.colHouse.toLowerCase()} ${p.nowHouse} (${t.houseAreas[p.nowHouse - 1]})` : ""}</li>
+          <li key={p.name}>{T(p.name)}: {T(p.nowSign!)}{p.nowHouse ? ` → ${hl} ${N(p.nowHouse)} (${t.houseAreas[p.nowHouse - 1]})` : ""}</li>
         ))}
-        {b.moonNowNakshatra && <li>{t.moonNakNow}: {b.moonNowNakshatra}</li>}
-        {b.dasha && <li>{t.runningPeriod}: {b.dasha.maha} → {b.dasha.antar}</li>}
+        {b.moonNowNakshatra && <li>{t.moonNakNow}: {T(b.moonNowNakshatra)}</li>}
+        {b.dasha && <li>{t.runningPeriod}: {T(b.dasha.maha)} → {T(b.dasha.antar)}</li>}
       </ul>
-      <p className="mt-2 text-[11px] text-zinc-500">{t.skyAsOf} {new Date(b.asOf).toLocaleString()} · {t.calcNote}</p>
+      <p className="mt-2 text-[11px] text-zinc-500">{t.skyAsOf} {new Date(b.asOf).toLocaleString(lang)} · {t.calcNote}</p>
+    </div>
+  );
+}
+
+/** Round 4 — the KP "chart": cusps and planets with their star and sub lords (KP astrologers read tables). */
+function KpTables({ t4, lang, kp }: { t4: Round4Strings; lang: string; kp: KpPanelData }) {
+  const th = "border-b border-zinc-500/30 px-1.5 py-1 text-start font-semibold text-zinc-400";
+  const td = "border-b border-zinc-500/15 px-1.5 py-0.5 text-zinc-200";
+  const T = (w: string) => term(w, lang);
+  const pos = (sign: string, deg: number) => `${T(sign)} ${num(Math.floor(deg), lang)}°${num(Math.floor((deg % 1) * 60), lang).padStart(2, "0")}′`;
+  return (
+    <div className="w-full space-y-3 text-xs" data-testid="kp-tables">
+      <p className="text-[11px] text-zinc-400">{t4.kpAyanamsaLabel} {kp.ayanamsa.toFixed(2)}°</p>
+      <div className="overflow-x-auto rounded-xl border border-zinc-500/25 p-2">
+        <b className="text-zinc-100">{t4.kpCusps}</b>
+        <table className="mt-1 w-full border-collapse">
+          <thead><tr><th className={th}>{t4.colCusp}</th><th className={th}>{t4.colCusp}°</th><th className={th}>{t4.colStar}</th><th className={th}>{t4.colSub}</th></tr></thead>
+          <tbody>{kp.cusps.map((c) => <tr key={c.house}><td className={`${td} font-bold`}>{num(c.house, lang)}</td><td className={td}>{pos(c.sign, c.deg)}</td><td className={td}>{T(c.star)}</td><td className={`${td} font-semibold`}>{T(c.sub)}</td></tr>)}</tbody>
+        </table>
+      </div>
+      <div className="overflow-x-auto rounded-xl border border-zinc-500/25 p-2">
+        <b className="text-zinc-100">{t4.kpPlanets}</b>
+        <table className="mt-1 w-full border-collapse">
+          <thead><tr><th className={th}>{t4.kpPlanets}</th><th className={th}>°</th><th className={th}>{t4.colCusp}</th><th className={th}>{t4.colStar}</th><th className={th}>{t4.colSub}</th></tr></thead>
+          <tbody>{kp.planets.map((p) => <tr key={p.name}><td className={`${td} font-bold`}>{T(p.name)}</td><td className={td}>{pos(p.sign, p.deg)}</td><td className={td}>{num(p.house, lang)}</td><td className={td}>{T(p.star)}</td><td className={`${td} font-semibold`}>{T(p.sub)}</td></tr>)}</tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -563,8 +634,8 @@ function KeyFacts({ t, chart, system, dashaNow, lang }: { t: StarsStrings; chart
     <div className="grid grid-cols-2 gap-2">
       <Tile k={t.lagna} v={v.lagna === null ? "—" : rashi(Math.floor(v.lagna / 30))} />
       <Tile k={t.rashi} v={rashi(v.rashi)} />
-      <Tile k={t.nakshatra} v={`${NAKSHATRAS[v.nakshatra]} · ${t.pada} ${v.pada}`} />
-      <Tile k={t.dashaNow} v={dashaNow ? `${dashaNow.maha} → ${dashaNow.antar} (${t.until} ${fmtMonth(dashaNow.until, lang)})` : "—"} />
+      <Tile k={t.nakshatra} v={`${nakshatraName(v.nakshatra, lang)} · ${t.pada} ${num(v.pada, lang)}`} />
+      <Tile k={t.dashaNow} v={dashaNow ? `${term(dashaNow.maha, lang)} → ${term(dashaNow.antar, lang)} (${t.until} ${fmtMonth(dashaNow.until, lang)})` : "—"} />
     </div>
   );
 }
@@ -617,7 +688,7 @@ function History({ t, t3, lang, onClose }: { t: StarsStrings; t3: Round3Strings;
           {items.map((h) => (
             <li key={h.id} className="border-b border-zinc-500/20 py-1.5 last:border-0">
               <button type="button" onClick={() => setOpen(open === h.id ? null : h.id)} aria-expanded={open === h.id} className="w-full text-start">
-                <span className="text-[11px] text-zinc-500">{whenLocal(h.at, lang)} · {h.system === "vedic" ? t.vedic : t.western}</span>
+                <span className="text-[11px] text-zinc-500">{whenLocal(h.at, lang)} · {h.system === "kp" ? "KP" : h.system === "vedic" ? t.vedic : t.western}</span>
                 {h.topic && <span className="ms-1.5 rounded-full bg-teal-400/15 px-1.5 text-[10px] text-teal-800 dark:text-teal-200">{t3.topics[h.topic as TopicKey] ?? h.topic}</span>}
                 <span className="block text-zinc-100">{h.question}</span>
               </button>

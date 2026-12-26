@@ -5,6 +5,12 @@ import type { Chart } from "@/lib/astro/chart";
 const GL: Record<string, string> = { Sun: "☉", Moon: "☽", Mercury: "☿", Venus: "♀", Mars: "♂", Jupiter: "♃", Saturn: "♄", Uranus: "♅", Neptune: "♆", Pluto: "♇", Rahu: "☊", Ketu: "☋" };
 export const SIGN_GLYPHS = ["♈", "♉", "♊", "♋", "♌", "♍", "♎", "♏", "♐", "♑", "♒", "♓"].map((s) => s + "\uFE0E");
 const VA: Record<string, string> = { Sun: "Su", Moon: "Mo", Mars: "Ma", Mercury: "Me", Jupiter: "Ju", Venus: "Ve", Saturn: "Sa", Rahu: "Ra", Ketu: "Ke" };
+// #334 round 4 (owner: local languages): the short forms panjikas / kundlis print in that script.
+const DEVA = { Sun: "सू", Moon: "चं", Mars: "मं", Mercury: "बु", Jupiter: "गु", Venus: "शु", Saturn: "श", Rahu: "रा", Ketu: "के" };
+const VA_LANG: Record<string, Record<string, string>> = {
+  bn: { Sun: "র", Moon: "চ", Mars: "ম", Mercury: "বু", Jupiter: "বৃ", Venus: "শু", Saturn: "শ", Rahu: "রা", Ketu: "কে" },
+  hi: DEVA, mr: DEVA,
+};
 const norm = (x: number) => ((x % 360) + 360) % 360;
 
 /** Planets closer than 7° are stacked inward (up to 3 rings) so their symbols don't overlap. */
@@ -69,7 +75,8 @@ export function WesternWheel({ chart, label }: { chart: Chart; label: string }) 
 }
 
 /** North Indian chart. Unknown birth time ⇒ a Moon chart (houses counted from the Moon's sign). */
-export function NorthIndianChart({ chart, label, firstLabel }: { chart: Chart; label: string; firstLabel: string }) {
+export function NorthIndianChart({ chart, label, firstLabel, lang = "en" }: { chart: Chart; label: string; firstLabel: string; lang?: string }) {
+  const short = VA_LANG[lang] ?? VA;
   const v = chart.vedic;
   const first = v.lagna !== null ? Math.floor(v.lagna / 30) : v.rashi;
   const pos: [number, number][] = [[150, 80], [75, 35], [35, 75], [80, 150], [35, 225], [75, 265], [150, 220], [225, 265], [265, 225], [220, 150], [265, 75], [225, 35]];
@@ -84,7 +91,7 @@ export function NorthIndianChart({ chart, label, firstLabel }: { chart: Chart; l
         const sign = ((first + h - 1) % 12) + 1;
         const ps = v.planets
           .filter((p) => ((p.sign - first + 12) % 12) + 1 === h)
-          .map((p) => VA[p.name] + (p.retro && p.name !== "Rahu" && p.name !== "Ketu" ? "ᴿ" : ""));
+          .map((p) => short[p.name] + (p.retro && p.name !== "Rahu" && p.name !== "Ketu" ? "ᴿ" : ""));
         return (
           <g key={h}>
             <text x={x} y={y - 14} fill="rgba(113,113,122,.9)" fontSize="9" textAnchor="middle">{sign}</text>

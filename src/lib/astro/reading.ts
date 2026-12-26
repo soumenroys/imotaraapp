@@ -9,7 +9,10 @@ import { SIGNS, RASHIS, NAKSHATRAS, dashaAt, tropicalPositions, norm, type Chart
 import { languageName } from "@/lib/social/languages";
 
 export type Period = "today" | "week" | "month";
-export type System = "western" | "vedic";
+export type System = "western" | "vedic" | "kp";
+/** Helpers written for two systems: KP is read on the Vedic (sidereal, dasha) base plus its own KP facts. */
+export const baseSystem = (s: System): "western" | "vedic" => (s === "kp" ? "vedic" : s);
+export const SYSTEM_NAME: Record<System, string> = { western: "Western", vedic: "Vedic (Jyotish)", kp: "KP (Krishnamurti Paddhati)" };
 
 /** Words a reading must never contain (lower-cased match; en + bn + hi, the reviewed languages). */
 export const FORBIDDEN: readonly string[] = [
@@ -86,10 +89,10 @@ const PERIOD_WORDS: Record<Period, string> = { today: "today", week: "this week"
 
 export function readingPrompt(lang: string, period: Period, system: System, firmer = false): string {
   return [
-    `You write a short ${system === "vedic" ? "Vedic (Jyotish)" : "Western"} astrology reading for ${PERIOD_WORDS[period]}, inside Imotara, a private companion for how people feel.`,
+    `You write a short ${SYSTEM_NAME[system]} astrology reading for ${PERIOD_WORDS[period]}, inside Imotara, a private companion for how people feel.`,
     `Write in ${languageName(lang)}, warm and plain, like a kind friend who knows astrology — address the person as "you". 70–110 words (never more than 110), one or two short paragraphs, no headings, no lists, no emoji.`,
     `Use ONLY the chart facts given. Never invent a position, sign, house, aspect, period or date. You may name one or two of the given facts so the reading is clearly about this chart.`,
-    `HOW TO READ THE FACTS (this is what makes it about THIS person): ${system === "vedic"
+    `HOW TO READ THE FACTS (this is what makes it about THIS person): ${system === "kp" ? "start from the cusp sub lords (KP's main test): a matter is promised when the sub lord of its cusp signifies the supporting houses — work 2, 6, 10, 11; money 2, 6, 11; partnership 2, 7, 11; study 4, 9, 11; home 4, 11 — and held back by the houses 12th from them; then which houses the running dasha lords SIGNIFY (the significator lists); the slow transits only show WHEN. Use the LIFE TRENDS line if given for timing." : system === "vedic"
       ? "start from the running period — which houses its lords rule and where they sit — then which houses the slow planets (Jupiter, Saturn, Rahu) and, for today, the Moon are passing through, counted from lagna and from the Moon; a sign change inside the period is a turning point."
       : "start from the exact transit aspects (the closest orbs matter most; the day given is when it peaks), then which houses the transiting planets pass through and which house the ruler of that area sits in."} Turn house numbers into the area of life given in brackets — never write a bare house number. Prefer 2–3 strong facts over many weak ones.`,
     `Frame everything as gentle tendencies and invitations to reflect ("a good time to…", "you may feel…"), never as certain events or fate.`,

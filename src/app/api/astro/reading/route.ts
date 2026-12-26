@@ -1,13 +1,11 @@
-// #334 a reading for today / this week / this month, Western or Vedic, in the person's language.
+// #334 a reading for today / this week / this month, Western, Vedic or KP (round 4), in the person's language.
 // Cached per (person, period, period key, language, system): at most one paid write each.
 import { NextRequest, NextResponse } from "next/server";
-import * as A from "astronomy-engine";
-import { astrologyOn, astroGate, chartFor, timeNote, type AstroProfileRow } from "@/lib/astro/server";
+import { astrologyOn, astroGate, chartFor, kpFor, systemFacts, type AstroProfileRow } from "@/lib/astro/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
-import { factsFor, periodKey, writeReading, type Period, type System } from "@/lib/astro/reading";
-import { lahiri } from "@/lib/astro/chart";
+import { periodKey, writeReading, baseSystem, type Period, type System } from "@/lib/astro/reading";
+import { rulingPlanets } from "@/lib/astro/kp";
 import { breakdownFor } from "@/lib/astro/breakdown";
-import { deepFacts } from "@/lib/astro/deepFacts";
 import { isSupportedLanguage } from "@/lib/social/languages";
 import crypto from "crypto";
 
@@ -21,7 +19,7 @@ export async function GET(req: NextRequest) {
   const period = sp.get("period") as Period;
   const system = sp.get("system") as System;
   const lang = sp.get("lang") ?? "en";
-  if (!["today", "week", "month"].includes(period) || !["western", "vedic"].includes(system) || !isSupportedLanguage(lang)) {
+  if (!["today", "week", "month"].includes(period) || !["western", "vedic", "kp"].includes(system) || !isSupportedLanguage(lang)) {
     return NextResponse.json({ error: "bad request" }, { status: 400 });
   }
   const db = getSupabaseAdmin();
@@ -30,6 +28,8 @@ export async function GET(req: NextRequest) {
   const profile = p as AstroProfileRow;
   const chart = chartFor(profile);
   if (!chart) return NextResponse.json({ error: "Could not make the chart." }, { status: 500 });
+  const kp = system === "kp" ? kpFor(profile, chart) : null;
+  if (system === "kp" && !kp) return NextResponse.json({ error: "kp needs time", kind: "kpNeedsTime" }, { status: 409 });
 
   const now = new Date();
   const key = periodKey(period, now, profile.tz);
@@ -40,11 +40,13 @@ export async function GET(req: NextRequest) {
   const { data: cached } = await db.from("astro_readings").select("body, chart_hash")
     .eq("user_id", uid).eq("period", period).eq("period_key", key).eq("lang", lang).eq("system", system).maybeSingle();
   // "Show the full calculation": calculated fresh each time (no model, no cost).
-  const breakdown = breakdownFor(chart, system, now);
-  if (cached && cached.chart_hash === hash) return NextResponse.json({ reading: cached.body, periodKey: key, cached: true, breakdown });
+  const breakdown = breakdownFor(chart, baseSystem(system), now);
+  // KP: the cusp/planet tables, significators and the ruling planets (for now, at the birthplace) — calculated.
+  const kpPanel = kp ? { cusps: kp.cusps, planets: kp.planets, significators: kp.significators, ayanamsa: kp.ayanamsa, ruling: rulingPlanets(now, profile.lat, profile.lon, profile.tz) } : null;
+  if (cached && cached.chart_hash === hash) return NextResponse.json({ reading: cached.body, periodKey: key, cached: true, breakdown, kp: kpPanel });
 
-  const note = timeNote(profile, system); // round 3: rough / estimated birth time ⇒ don't lean on the lagna degree
-  const facts = `${factsFor(chart, system, now, lahiri(A.MakeTime(now)))}\n${deepFacts(chart, system, now, period)}${note ? `\n${note}` : ""}`;
+  // Round 3: a rough / estimated birth time adds a note. Round 4: KP adds its own facts on the Vedic base.
+  const facts = systemFacts(profile, chart, system, now, period, false);
   const r = await writeReading(facts, lang, period, system);
   if (!r) return NextResponse.json({ error: "Couldn't write a reading right now — please try again later." }, { status: 503 });
   await db.from("astro_readings").upsert(
@@ -53,5 +55,5 @@ export async function GET(req: NextRequest) {
   );
   // Counts only, never the words (owner rule: no reply text in logs).
   console.log(`[astro] reading written system=${system} period=${period} lang=${lang} in=${r.inputTokens} out=${r.outputTokens} attempts=${r.attempts}`);
-  return NextResponse.json({ reading: r.text, periodKey: key, cached: false, breakdown });
+  return NextResponse.json({ reading: r.text, periodKey: key, cached: false, breakdown, kp: kpPanel });
 }

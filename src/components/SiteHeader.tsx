@@ -118,7 +118,11 @@ export default function SiteHeader() {
       window.removeEventListener("storage", onStorage);
     };
   }, []);
-  const primaryLinks = PRIMARY_LINKS.filter((l) => l.href !== "/connect" || showConnect);
+  // #334 round 4 (owner 26 Dec 2026, option A): "✨ Your stars" after Grow — only when this account may see
+  // the page (the same switch rule as /stars: internal accounts now, everyone once it is "on").
+  const [showStars, setShowStars] = useState(false);
+  const primaryLinks = PRIMARY_LINKS.filter((l) => l.href !== "/connect" || showConnect)
+    .flatMap((l) => (l.href === "/grow" && showStars ? [l, { href: "/stars", label: "✨ Your stars", accent: false }] : [l]));
 
   useEffect(() => {
     setMounted(true);
@@ -148,6 +152,14 @@ export default function SiteHeader() {
   // so Analytics and our visit tally stop counting it ⇒ lib/analytics/internalVisitor.ts
   useEffect(() => {
     if (isInternalAccount(user)) markInternalDevice();
+  }, [user]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/astro/access", { credentials: "same-origin", cache: "no-store" })
+      .then((r) => { if (!cancelled) setShowStars(r.ok); })
+      .catch(() => { if (!cancelled) setShowStars(false); });
+    return () => { cancelled = true; };
   }, [user]);
 
   // Org-dashboard nav entry — only shown to signed-in org members/admins.

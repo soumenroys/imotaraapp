@@ -11,7 +11,7 @@
 import "server-only";
 import * as A from "astronomy-engine";
 import { SIGNS, RASHIS, DASHA_ORDER, DASHA_YEARS, norm, tropicalLon, lahiri, houseOf, type Chart } from "@/lib/astro/chart";
-import { forbiddenHits, languageRules, wordCount, WORD_CAP, type System } from "@/lib/astro/reading";
+import { forbiddenHits, languageRules, wordCount, WORD_CAP, SYSTEM_NAME, type System } from "@/lib/astro/reading";
 import { languageName } from "@/lib/social/languages";
 
 export const MAX_QUESTION_CHARS = 300;
@@ -51,7 +51,8 @@ const YEAR_MS = 365.25 * 86400000;
  * The coming 24 months, calculated: when slow planets change sign (and which house of THIS chart
  * they move into), and — Vedic — the coming sub-periods. Timing answers may use only these.
  */
-export function timelineFacts(chart: Chart, system: System, now: Date): string {
+export function timelineFacts(chart: Chart, sys: System, now: Date): string {
+  const system = sys === "kp" ? "vedic" : sys; // KP times things on the Vedic (sidereal, dasha) base
   const slow: { name: string; body: A.Body }[] = [{ name: "Jupiter", body: A.Body.Jupiter }, { name: "Saturn", body: A.Body.Saturn }];
   const lines: string[] = [];
   const lagnaSign = chart.vedic.lagna === null ? null : Math.floor(chart.vedic.lagna / 30);
@@ -151,10 +152,10 @@ export function pastBlock(close: PastAsk[], recent: PastAsk[], tz: string): stri
 
 export function askPrompt(lang: string, system: System, firmer = false, hasPast = false): string {
   return [
-    `You talk with one person about their life through ${system === "vedic" ? "Vedic (Jyotish)" : "Western"} astrology, inside Imotara, a private companion for how people feel. This is a flowing conversation: earlier turns may be given; "yes" or a short reply means they accept what you last offered or are answering your last question — continue from there.`,
+    `You talk with one person about their life through ${SYSTEM_NAME[system]} astrology, inside Imotara, a private companion for how people feel. This is a flowing conversation: earlier turns may be given; "yes" or a short reply means they accept what you last offered or are answering your last question — continue from there.`,
     `Write in ${languageName(lang)}, warm and plain, like a kind friend who knows astrology — address the person as "you". The answer: 60–110 words (never more than 110), no headings, no lists, no emoji, and it does NOT end with a question — the offer below is the only question.`,
     `Use ONLY the chart facts and the calculated timeline given. Never invent a position, sign, house, period or date. Name one or two of the given facts so the answer is clearly about this chart.`,
-    `HOW TO READ THE FACTS (this is what makes it about THIS person): ${system === "vedic"
+    `HOW TO READ THE FACTS (this is what makes it about THIS person): ${system === "kp" ? "start from the cusp sub lords (KP's main test): a matter is promised when the sub lord of its cusp signifies the supporting houses — work 2, 6, 10, 11; money 2, 6, 11; partnership 2, 7, 11; study 4, 9, 11; home 4, 11 — and held back by the houses 12th from them; then which houses the running dasha lords SIGNIFY (the significator lists); the slow transits only show WHEN. Use the LIFE TRENDS line if given for timing." : system === "vedic"
       ? "start from the running period — which houses its lords rule and where they sit — then which houses the slow planets (Jupiter, Saturn, Rahu) and, for today, the Moon are passing through, counted from lagna and from the Moon; a sign change inside the period is a turning point."
       : "start from the exact transit aspects (the closest orbs matter most; the day given is when it peaks), then which houses the transiting planets pass through and which house the ruler of that area sits in."} Turn house numbers into the area of life given in brackets — never write a bare house number. Prefer 2–3 strong facts over many weak ones.`,
     `For "when" questions, point to a stretch from the timeline ("from about May 2027 looks more supportive for…"), always as a tendency, never a promise or a fixed date. Add one small, practical step the person can take now.`,

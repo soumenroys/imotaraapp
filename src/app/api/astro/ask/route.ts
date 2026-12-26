@@ -6,14 +6,11 @@
 //  • questions spend Imotara's shared free 20 a day (then recharge credits) — lib/astro/quota.ts.
 // Logs carry counts only, never the words.
 import { NextRequest, NextResponse } from "next/server";
-import * as A from "astronomy-engine";
-import { astrologyOn, astroGate, chartFor, timeNote, type AstroProfileRow } from "@/lib/astro/server";
+import { astrologyOn, astroGate, chartFor, kpFor, systemFacts, type AstroProfileRow } from "@/lib/astro/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
-import { factsFor, type System } from "@/lib/astro/reading";
-import { deepFacts } from "@/lib/astro/deepFacts";
-import { answerQuestion, blockedTopic, cleanTurns, timelineFacts, MAX_QUESTION_CHARS, similarPast, pastBlock, type PastAsk } from "@/lib/astro/ask";
+import { type System } from "@/lib/astro/reading";
+import { answerQuestion, blockedTopic, cleanTurns, MAX_QUESTION_CHARS, similarPast, pastBlock, type PastAsk } from "@/lib/astro/ask";
 import { starsQuota, spendCredit } from "@/lib/astro/quota";
-import { lahiri } from "@/lib/astro/chart";
 import { isSupportedLanguage } from "@/lib/social/languages";
 import { isValidTimeZone } from "@/lib/astro/time";
 import { isCrisisTier2 } from "@/lib/emotion/keywordMaps";
@@ -40,7 +37,7 @@ export async function POST(req: NextRequest) {
   const tzRaw = String(body.tz ?? "");
   // "✓ Yes, look at that" ⇒ the history keeps the offer that was accepted, not the word "yes".
   const accepted = String(body.accepted ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_QUESTION_CHARS);
-  if (!question || question.length > MAX_QUESTION_CHARS || !["western", "vedic"].includes(system) || !isSupportedLanguage(lang)) {
+  if (!question || question.length > MAX_QUESTION_CHARS || !["western", "vedic", "kp"].includes(system) || !isSupportedLanguage(lang)) {
     return NextResponse.json({ error: "bad request" }, { status: 400 });
   }
 
@@ -63,6 +60,7 @@ export async function POST(req: NextRequest) {
   const profile = p as AstroProfileRow;
   const chart = chartFor(profile);
   if (!chart) return NextResponse.json({ error: "Could not make the chart." }, { status: 500 });
+  if (system === "kp" && !kpFor(profile, chart)) return NextResponse.json({ error: "kp needs time", kind: "kpNeedsTime" }, { status: 409 });
   const tz = isValidTimeZone(tzRaw) ? tzRaw : profile.tz;
 
   const past: PastAsk[] = (pastRows ?? []).map((r) => ({ id: r.id, at: r.created_at, system: r.system, topic: r.topic, question: r.question, answer: r.answer }));
@@ -72,12 +70,9 @@ export async function POST(req: NextRequest) {
   const pastText = pastBlock(close, past.slice(0, 12), tz);
 
   const now = new Date();
-  const facts = [
-    factsFor(chart, system, now, lahiri(A.MakeTime(now))),
-    deepFacts(chart, system, now, "month"),
-    timelineFacts(chart, system, now),
-    timeNote(profile, system),
-  ].filter(Boolean).join("\n");
+  // Round 4: one shared fact set per system (KP = Vedic base + KP facts) + the calculated life trends,
+  // so an answer about "when" matches the charts on the page.
+  const facts = systemFacts(profile, chart, system, now, "month", true);
   const r = await answerQuestion(facts, accepted ? `${question} (${accepted})` : question, cleanTurns(body.turns), lang, system, pastText, close.length);
   if (!r) return NextResponse.json({ error: "Couldn't answer right now — please try again later." }, { status: 503 });
 

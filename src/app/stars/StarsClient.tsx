@@ -29,6 +29,9 @@ import TodaySky from "@/components/astro/TodaySky";
 import { round4Strings, type Round4Strings } from "@/lib/astro/strings4";
 import { term, num, nakshatraName } from "@/lib/astro/names";
 import { isStopPhrase, voiceStopStrings } from "@/lib/imotara/voiceStop";
+import VoiceStatusStrip, { type VoicePhase } from "@/components/imotara/VoiceStatusStrip";
+import { getVoiceStatusStrings } from "@/lib/imotara/voiceStatusStrings";
+import { readGuidance, writeGuidance, readVoiceStatusOn, writeVoiceStatus } from "@/lib/imotara/guidance";
 import type { KpCusp, KpPlanet, KpNow } from "@/lib/astro/kp";
 
 const RASHIS = ["Mesha", "Vrishabha", "Mithuna", "Karka", "Simha", "Kanya", "Tula", "Vrischika", "Dhanu", "Makara", "Kumbha", "Meena"];
@@ -144,7 +147,9 @@ export default function StarsClient() {
   // ── read aloud ──
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
+  const speakingRef = useRef(false); // the voice conversation's mic hears nothing while we speak
   const stopSpeaking = useCallback(() => {
+    speakingRef.current = false;
     const a = audioRef.current; audioRef.current = null;
     if (a) { a.pause(); try { URL.revokeObjectURL(a.src); } catch { /* gone */ } }
     setSpeakingId(null);
@@ -152,6 +157,7 @@ export default function StarsClient() {
   /** `onDone` runs when the voice finished playing (voice mode then opens the mic again). */
   const speak = useCallback(async (id: string, text: string, onDone?: () => void) => {
     stopSpeaking();
+    speakingRef.current = true;
     setSpeakingId(id);
     try {
       const res = await fetch("/api/tts", {
@@ -167,6 +173,7 @@ export default function StarsClient() {
       audio.onerror = () => { if (audioRef.current === audio) stopSpeaking(); };
       await audio.play();
     } catch {
+      speakingRef.current = false;
       setSpeakingId(null);
       setError(t.voiceFailed);
     }
@@ -187,6 +194,7 @@ export default function StarsClient() {
   const [voiceOn, setVoiceOn] = useState(false); // shows the big-mic panel
   const listenRef = useRef<() => void>(() => {});
   const endVoiceRef = useRef<() => void>(() => {});
+  const askingRef = useRef(false); // set at once (state would lag a render): the mic must not hear the wait
   const voiceGenRef = useRef(0); // +1 on every Stop: an answer still on its way is then shown, not read aloud
   const ask = useCallback(async (question: string, readAloud: boolean, accepted = "") => {
     const q = question.replace(/\s+/g, " ").trim().slice(0, 300);
@@ -201,6 +209,7 @@ export default function StarsClient() {
       return;
     }
     const gen = voiceGenRef.current;
+    askingRef.current = true;
     // The last few turns go back with the question so "yes" makes sense — kept on this page only.
     const turns = qa.flatMap((x) => (x.kind === "answer" ? [{ q: x.q, a: `${x.answer} ${x.offer}`.trim() }] : [])).slice(-4);
     setDraft("");
@@ -220,6 +229,7 @@ export default function StarsClient() {
       else if (res.status === 409) item = { q, kind: "needsTime" };
       else item = { q, kind: "error" };
     } catch { item = { q, kind: "error" }; }
+    askingRef.current = false;
     setQa((list) => [...list.slice(0, -1), item]);
     if (readAloud && item.kind === "answer" && gen === voiceGenRef.current) { // not after they pressed Stop
       void speak(`qa-${idx}`, `${item.answer} ${item.offer}`.trim(), () => { if (voiceModeRef.current) listenRef.current(); });
@@ -227,12 +237,22 @@ export default function StarsClient() {
   }, [asking, qa, system, lang, speak]);
 
   // ── speak the question ──
+  // Owner 26 Dec 2026 (mock-up "the same mic as Imotara chat"): ONE continuous conversation, as in chat — the mic
+  // stays open, hears nothing while we write or speak (never hears itself), a sound bar shows it hears you,
+  // and a tap while we speak cuts in. Quiet time follows chat's voice setting (default 60 s).
   const [listening, setListening] = useState(false);
   const recRef = useRef<VoiceTurnRecorder | null>(null);
+  const openingRef = useRef(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const transcribingRef = useRef(false);
+  const levelRef = useRef<HTMLDivElement | null>(null);
+  const lastActivityRef = useRef(0);
   const [canMic, setCanMic] = useState(false);
   useEffect(() => { const id = window.setTimeout(() => setCanMic(serverVoiceTurnsSupported()), 0); return () => window.clearTimeout(id); }, []);
   const transcribe = useCallback(async (blob: Blob) => {
     if (blob.size < 1200) return;
+    transcribingRef.current = true;
+    setTranscribing(true);
     try {
       const fd = new FormData();
       fd.append("file", blob, "voice");
@@ -240,30 +260,57 @@ export default function StarsClient() {
       const res = await fetch("/api/voice/transcribe", { method: "POST", body: fd, headers: await authHeaders() });
       const j = await res.json().catch(() => ({}));
       const text = String(j?.text ?? "").trim();
-      if (res.ok && text) void ask(text, true);
-      else setError(t.micDenied);
+      if (res.ok && text) { lastActivityRef.current = Date.now(); void ask(text, true); }
+      else if (!res.ok) setError(t.micDenied); // a cough or a noise (no words) is simply ignored
     } catch { setError(t.micDenied); }
+    finally { transcribingRef.current = false; setTranscribing(false); }
   }, [ask, lang, t.micDenied]);
   const quietTimerRef = useRef<number | null>(null);
+  const clearQuiet = () => { if (quietTimerRef.current) { window.clearTimeout(quietTimerRef.current); quietTimerRef.current = null; } };
+  /** Nobody speaks for the quiet time ⇒ the conversation ends (time spent writing or speaking does not count). */
+  const armQuiet = useCallback(() => {
+    let secs = 60;
+    try { secs = parseInt(window.localStorage.getItem("imotara.voice.maxDuration.v1") ?? "60", 10); } catch { /* blocked */ }
+    if (!(isFinite(secs) && secs > 0)) return;
+    const ms = secs * 1000;
+    clearQuiet();
+    const check = () => {
+      quietTimerRef.current = null;
+      if (!recRef.current) return;
+      if (speakingRef.current || askingRef.current || transcribingRef.current) lastActivityRef.current = Date.now();
+      const left = ms - (Date.now() - lastActivityRef.current);
+      if (left > 0) { quietTimerRef.current = window.setTimeout(check, left); return; }
+      endVoiceRef.current();
+    };
+    quietTimerRef.current = window.setTimeout(check, ms);
+  }, []);
   const closeMic = useCallback((sendWhatWasSaid: boolean) => {
-    if (quietTimerRef.current) { window.clearTimeout(quietTimerRef.current); quietTimerRef.current = null; }
+    clearQuiet();
     recRef.current?.stop({ sendWhatWasSaid });
     recRef.current = null;
     setListening(false);
   }, []);
   const startListening = useCallback(async () => {
-    if (recRef.current) return;
-    stopSpeaking();
+    if (recRef.current || openingRef.current) return;
+    openingRef.current = true;
+    lastActivityRef.current = Date.now();
+    setListening(true);
     try {
-      setListening(true);
-      recRef.current = await startVoiceTurnRecorder({
-        shouldListen: () => true,
-        onTurn: (blob) => { closeMic(false); void transcribe(blob); },
+      const r = await startVoiceTurnRecorder({
+        shouldListen: () => voiceModeRef.current && !speakingRef.current && !askingRef.current && !transcribingRef.current,
+        onSpeechStart: () => { lastActivityRef.current = Date.now(); },
+        onTurn: (blob) => { void transcribe(blob); },
+        onLevel: (lv) => { // drawn directly — no page re-render 20×/s
+          const el = levelRef.current;
+          if (el) el.style.transform = `scaleX(${Math.min(1, lv * 12).toFixed(3)})`;
+        },
       });
-      // Nobody speaks for 20 s ⇒ the mic closes (nothing is recorded or billed while quiet).
-      quietTimerRef.current = window.setTimeout(() => endVoiceRef.current(), 20_000);
-    } catch { setListening(false); recRef.current = null; voiceModeRef.current = false; setVoiceOn(false); setError(t.micDenied); }
-  }, [stopSpeaking, transcribe, closeMic, t.micDenied]);
+      openingRef.current = false;
+      if (!voiceModeRef.current) { r.stop(); setListening(false); return; } // stopped while the mic was opening
+      recRef.current = r;
+      armQuiet();
+    } catch { openingRef.current = false; setListening(false); recRef.current = null; voiceModeRef.current = false; setVoiceOn(false); setError(t.micDenied); }
+  }, [transcribe, armQuiet, t.micDenied]);
   useEffect(() => { listenRef.current = () => { void startListening(); }; }, [startListening]);
   const toggleMic = useCallback(() => {
     if (recRef.current) { closeMic(true); return; } // "I'm done talking": what was said is sent
@@ -280,6 +327,17 @@ export default function StarsClient() {
     stopSpeaking();
   }, [closeMic, stopSpeaking]);
   useEffect(() => { endVoiceRef.current = endVoice; }, [endVoice]);
+  /** The big mic: listening ⇒ "done talking" (sent) · speaking ⇒ cut in · closed ⇒ open it. */
+  const bigMic = useCallback(() => {
+    if (speakingRef.current) { stopSpeaking(); lastActivityRef.current = Date.now(); if (!recRef.current) void startListening(); return; }
+    if (recRef.current) { closeMic(true); return; }
+    void startListening();
+  }, [stopSpeaking, startListening, closeMic]);
+  // Chat's status capsule (same texts, 22 languages; its ⋮ menu hides tips / the capsule, shared with chat).
+  const [stripOn, setStripOn] = useState(false);
+  const [guideOn, setGuideOn] = useState(false);
+  useEffect(() => { const id = window.setTimeout(() => { setStripOn(readVoiceStatusOn()); setGuideOn(readGuidance()); }, 0); return () => window.clearTimeout(id); }, []);
+  const phase: VoicePhase = speakingId ? "speaking" : transcribing ? "heard" : asking ? "writing" : listening ? "listening" : "yourTurn";
   const askRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   /** The big "Talk about your stars" button: straight into voice mode. */
@@ -514,24 +572,38 @@ export default function StarsClient() {
                 </div>
               ))}
               {voiceOn && (
-                <div className="my-3 flex flex-col items-center gap-2 py-3" role="status" aria-live="polite">
-                  {/* Owner 26 Dec 2026 (mock-up): while it speaks or thinks, the big button IS the Stop button. */}
-                  {!listening && (asking || speakingId) ? (
+                <div className="my-3 flex flex-col items-center gap-2 py-3" data-testid="stars-voice-panel" data-phase={phase}>
+                  {/* Owner 26 Dec 2026 (mock-up "the same mic as Imotara chat"): chat's capsule, sound bar and cut-in. */}
+                  {stripOn && (
+                    <VoiceStatusStrip phase={phase} strings={getVoiceStatusStrings(lang)} showGuide={guideOn} rtl={RTL_LANGUAGES.has(lang)}
+                      onHideGuide={() => { writeGuidance(false); setGuideOn(false); }}
+                      onHideForNow={() => setStripOn(false)}
+                      onHideForever={() => { writeVoiceStatus(false); setStripOn(false); }} />
+                  )}
+                  {phase === "heard" || phase === "writing" ? (
                     <button type="button" onClick={endVoice} aria-label={vs.stop} data-testid="stars-voice-stop-big"
                       className="flex h-24 w-24 items-center justify-center rounded-full bg-[radial-gradient(circle,#fb7185,#e11d48)] text-3xl text-white shadow-[0_0_0_14px_rgba(244,63,94,0.2),0_0_0_28px_rgba(244,63,94,0.1)]">■</button>
+                  ) : phase === "listening" ? (
+                    <button type="button" onClick={bigMic} aria-label={t.listeningBig} data-testid="stars-voice-mic-live"
+                      className="flex h-24 w-24 items-center justify-center rounded-full border-2 border-rose-400/60 bg-rose-500/25 text-4xl shadow-[0_0_0_12px_rgba(244,63,94,0.12)] motion-safe:animate-pulse">🎤</button>
                   ) : (
-                    <button type="button" onClick={() => { if (listening) closeMic(true); else void startListening(); }}
-                      aria-label={t.talkStars}
-                      className={`flex h-24 w-24 items-center justify-center rounded-full bg-[radial-gradient(circle,#5eead4,#a78bfa)] text-4xl text-white shadow-[0_0_0_14px_rgba(94,234,212,0.2),0_0_0_28px_rgba(167,139,250,0.12)] ${listening ? "animate-pulse" : ""}`}>🎙️</button>
+                    <button type="button" onClick={bigMic} aria-label={phase === "speaking" ? vs.cutIn : t.talkStars} data-testid="stars-voice-mic"
+                      className="flex h-24 w-24 items-center justify-center rounded-full bg-[radial-gradient(circle,#5eead4,#a78bfa)] text-4xl text-white shadow-[0_0_0_14px_rgba(94,234,212,0.2),0_0_0_28px_rgba(167,139,250,0.12)]">🎙️</button>
                   )}
-                  <p className="text-center text-sm font-semibold text-zinc-100">
-                    {!listening && (asking || speakingId) ? vs.stop : listening ? t.listeningBig : t.talkStars}
-                  </p>
+                  {phase === "listening" ? (
+                    <div className="h-1 w-28 overflow-hidden rounded-full bg-zinc-500/25" aria-hidden="true">
+                      <div ref={levelRef} className="h-full w-full origin-left rounded-full bg-rose-400/80 transition-transform duration-75" style={{ transform: "scaleX(0)" }} />
+                    </div>
+                  ) : (
+                    <p className="text-center text-sm font-semibold text-zinc-100" aria-live="polite">
+                      {phase === "heard" || phase === "writing" ? vs.stop : phase === "speaking" ? vs.cutIn : t.talkStars}
+                    </p>
+                  )}
                   <button type="button" onClick={endVoice} data-testid="stars-voice-stop"
                     className="rounded-full border-2 border-rose-200 bg-rose-600 px-4 py-1.5 text-sm font-bold text-white">■ {t.stopVoice}</button>
                   <p className="text-center text-xs text-zinc-500">{vs.sayStop}</p>
                   <p className="text-center text-xs text-zinc-500">
-                    {t.quietHint} · <button type="button" onClick={() => { endVoice(); inputRef.current?.focus(); }} className="underline">⌨️ {t.typeInstead}</button>
+                    <button type="button" onClick={() => { endVoice(); inputRef.current?.focus(); }} className="underline">⌨️ {t.typeInstead}</button>
                   </p>
                 </div>
               )}

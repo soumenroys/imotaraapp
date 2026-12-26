@@ -85,30 +85,30 @@ export function isStopPhrase(text: string, where: "stars" | "chat"): boolean {
   return (where === "stars" ? ALL_SET : STRICT_SET).has(n);
 }
 
-export interface VoiceStopStrings { bye: string; stop: string; sayStop: string }
+export interface VoiceStopStrings { bye: string; stop: string; sayStop: string; cutIn: string }
 const S: Record<string, VoiceStopStrings> = {
-  en: { bye: "Okay, let's stop here for today. Tap 🎙️ whenever you like.", stop: "Stop", sayStop: "Or just say: “stop” · “that’s all for today”" },
-  bn: { bye: "ঠিক আছে, আজ এখানেই থামি। যখন ইচ্ছে আবার 🎙️ ছুঁয়ো।", stop: "থামাও", sayStop: "অথবা শুধু বলো: “থামো” · “আজকের মতো থাক”" },
-  hi: { bye: "ठीक है, आज यहीं रुकते हैं। जब मन करे, फिर 🎙️ दबाइए।", stop: "रोकें", sayStop: "या बस कहिए: “रुको” · “आज के लिए बस”" },
-  mr: { bye: "ठीक आहे, आज इथेच थांबूया. हवं तेव्हा पुन्हा 🎙️ दाबा.", stop: "थांबवा", sayStop: "किंवा फक्त म्हणा: “थांबा” · “आजसाठी इतकंच”" },
-  gu: { bye: "ઠીક છે, આજે અહીં જ અટકીએ. મન થાય ત્યારે ફરી 🎙️ દબાવજો.", stop: "રોકો", sayStop: "અથવા ફક્ત કહો: “રોકો” · “આજ માટે બસ”" },
-  pa: { bye: "ਠੀਕ ਹੈ, ਅੱਜ ਇੱਥੇ ਹੀ ਰੁਕਦੇ ਹਾਂ। ਜਦੋਂ ਮਨ ਕਰੇ, ਫਿਰ 🎙️ ਦਬਾਓ।", stop: "ਰੋਕੋ", sayStop: "ਜਾਂ ਬੱਸ ਕਹੋ: “ਰੁਕੋ” · “ਅੱਜ ਲਈ ਬੱਸ”" },
-  or: { bye: "ଠିକ୍ ଅଛି, ଆଜି ଏଠି ରହିବା। ଯେତେବେଳେ ଇଚ୍ଛା, ପୁଣି 🎙️ ଛୁଅଁନ୍ତୁ।", stop: "ବନ୍ଦ କରନ୍ତୁ", sayStop: "କିମ୍ବା କେବଳ କୁହନ୍ତୁ: “ରୁହ” · “ଆଜି ପାଇଁ ଏତିକି”" },
-  ta: { bye: "சரி, இன்று இங்கேயே நிறுத்துவோம். விரும்பும்போது மீண்டும் 🎙️ தொடுங்கள்.", stop: "நிறுத்து", sayStop: "அல்லது சொல்லுங்கள்: “நிறுத்து” · “இன்றைக்கு போதும்”" },
-  te: { bye: "సరే, ఈరోజు ఇక్కడే ఆపుదాం. ఎప్పుడు కావాలన్నా మళ్ళీ 🎙️ నొక్కండి.", stop: "ఆపు", sayStop: "లేదా ఇలా చెప్పండి: “ఆపు” · “ఇవాళ్టికి చాలు”" },
-  kn: { bye: "ಸರಿ, ಇವತ್ತು ಇಲ್ಲಿಗೇ ನಿಲ್ಲಿಸೋಣ. ಬೇಕಾದಾಗ ಮತ್ತೆ 🎙️ ಒತ್ತಿ.", stop: "ನಿಲ್ಲಿಸಿ", sayStop: "ಅಥವಾ ಹೇಳಿ: “ನಿಲ್ಲಿಸು” · “ಇವತ್ತಿಗೆ ಸಾಕು”" },
-  ml: { bye: "ശരി, ഇന്ന് ഇവിടെ നിർത്താം. എപ്പോൾ വേണമെങ്കിലും വീണ്ടും 🎙️ തൊടൂ.", stop: "നിർത്തൂ", sayStop: "അല്ലെങ്കിൽ പറയൂ: “നിർത്തൂ” · “ഇന്നത്തേക്ക് മതി”" },
-  ur: { bye: "ٹھیک ہے، آج یہیں رکتے ہیں۔ جب چاہیں پھر 🎙️ دبائیں۔", stop: "روکیں", sayStop: "یا بس کہیں: “رکو” · “آج کے لیے بس”" },
-  ar: { bye: "حسنًا، لنتوقف هنا اليوم. اضغط 🎙️ متى شئت.", stop: "إيقاف", sayStop: "أو قل فقط: «توقف» · «يكفي اليوم»" },
-  he: { bye: "בסדר, נעצור כאן להיום. אפשר ללחוץ על 🎙️ מתי שתרצו.", stop: "עצירה", sayStop: "או פשוט לומר: „עצור” · „זהו להיום”" },
-  es: { bye: "Vale, lo dejamos aquí por hoy. Toca 🎙️ cuando quieras.", stop: "Parar", sayStop: "O di simplemente: «para» · «por hoy basta»" },
-  fr: { bye: "D’accord, on s’arrête là pour aujourd’hui. Touchez 🎙️ quand vous voulez.", stop: "Arrêter", sayStop: "Ou dites simplement : « stop » · « c’est tout pour aujourd’hui »" },
-  pt: { bye: "Tudo bem, paramos por aqui hoje. Toque em 🎙️ quando quiser.", stop: "Parar", sayStop: "Ou diga apenas: “para” · “por hoje chega”" },
-  de: { bye: "Gut, für heute hören wir hier auf. Tippe auf 🎙️, wann immer du magst.", stop: "Stopp", sayStop: "Oder sag einfach: „stopp“ · „für heute reicht’s“" },
-  ru: { bye: "Хорошо, на сегодня остановимся здесь. Нажмите 🎙️, когда захотите.", stop: "Стоп", sayStop: "Или просто скажите: «стоп» · «на сегодня хватит»" },
-  id: { bye: "Baik, kita berhenti di sini untuk hari ini. Ketuk 🎙️ kapan saja.", stop: "Berhenti", sayStop: "Atau ucapkan saja: “berhenti” · “cukup untuk hari ini”" },
-  zh: { bye: "好的，今天就到这里。想聊的时候再点 🎙️。", stop: "停止", sayStop: "或者直接说：“停” · “今天就到这里”" },
-  ja: { bye: "わかりました、今日はここまでにしましょう。いつでも 🎙️ をタップしてください。", stop: "止める", sayStop: "または「やめて」「今日はここまで」と言うだけでも止まります" },
+  en: { bye: "Okay, let's stop here for today. Tap 🎙️ whenever you like.", stop: "Stop", sayStop: "Or just say: “stop” · “that’s all for today”", cutIn: "Tap to cut in" },
+  bn: { bye: "ঠিক আছে, আজ এখানেই থামি। যখন ইচ্ছে আবার 🎙️ ছুঁয়ো।", stop: "থামাও", sayStop: "অথবা শুধু বলো: “থামো” · “আজকের মতো থাক”", cutIn: "ট্যাপ করে মাঝখানে বলো" },
+  hi: { bye: "ठीक है, आज यहीं रुकते हैं। जब मन करे, फिर 🎙️ दबाइए।", stop: "रोकें", sayStop: "या बस कहिए: “रुको” · “आज के लिए बस”", cutIn: "बीच में बोलने के लिए टैप करें" },
+  mr: { bye: "ठीक आहे, आज इथेच थांबूया. हवं तेव्हा पुन्हा 🎙️ दाबा.", stop: "थांबवा", sayStop: "किंवा फक्त म्हणा: “थांबा” · “आजसाठी इतकंच”", cutIn: "मध्येच बोलण्यासाठी टॅप करा" },
+  gu: { bye: "ઠીક છે, આજે અહીં જ અટકીએ. મન થાય ત્યારે ફરી 🎙️ દબાવજો.", stop: "રોકો", sayStop: "અથવા ફક્ત કહો: “રોકો” · “આજ માટે બસ”", cutIn: "વચ્ચે બોલવા ટૅપ કરો" },
+  pa: { bye: "ਠੀਕ ਹੈ, ਅੱਜ ਇੱਥੇ ਹੀ ਰੁਕਦੇ ਹਾਂ। ਜਦੋਂ ਮਨ ਕਰੇ, ਫਿਰ 🎙️ ਦਬਾਓ।", stop: "ਰੋਕੋ", sayStop: "ਜਾਂ ਬੱਸ ਕਹੋ: “ਰੁਕੋ” · “ਅੱਜ ਲਈ ਬੱਸ”", cutIn: "ਵਿਚਕਾਰ ਬੋਲਣ ਲਈ ਟੈਪ ਕਰੋ" },
+  or: { bye: "ଠିକ୍ ଅଛି, ଆଜି ଏଠି ରହିବା। ଯେତେବେଳେ ଇଚ୍ଛା, ପୁଣି 🎙️ ଛୁଅଁନ୍ତୁ।", stop: "ବନ୍ଦ କରନ୍ତୁ", sayStop: "କିମ୍ବା କେବଳ କୁହନ୍ତୁ: “ରୁହ” · “ଆଜି ପାଇଁ ଏତିକି”", cutIn: "ମଝିରେ କହିବାକୁ ଟ୍ୟାପ୍ କରନ୍ତୁ" },
+  ta: { bye: "சரி, இன்று இங்கேயே நிறுத்துவோம். விரும்பும்போது மீண்டும் 🎙️ தொடுங்கள்.", stop: "நிறுத்து", sayStop: "அல்லது சொல்லுங்கள்: “நிறுத்து” · “இன்றைக்கு போதும்”", cutIn: "இடையில் பேச தொடுங்கள்" },
+  te: { bye: "సరే, ఈరోజు ఇక్కడే ఆపుదాం. ఎప్పుడు కావాలన్నా మళ్ళీ 🎙️ నొక్కండి.", stop: "ఆపు", sayStop: "లేదా ఇలా చెప్పండి: “ఆపు” · “ఇవాళ్టికి చాలు”", cutIn: "మధ్యలో మాట్లాడటానికి నొక్కండి" },
+  kn: { bye: "ಸರಿ, ಇವತ್ತು ಇಲ್ಲಿಗೇ ನಿಲ್ಲಿಸೋಣ. ಬೇಕಾದಾಗ ಮತ್ತೆ 🎙️ ಒತ್ತಿ.", stop: "ನಿಲ್ಲಿಸಿ", sayStop: "ಅಥವಾ ಹೇಳಿ: “ನಿಲ್ಲಿಸು” · “ಇವತ್ತಿಗೆ ಸಾಕು”", cutIn: "ನಡುವೆ ಮಾತನಾಡಲು ಒತ್ತಿ" },
+  ml: { bye: "ശരി, ഇന്ന് ഇവിടെ നിർത്താം. എപ്പോൾ വേണമെങ്കിലും വീണ്ടും 🎙️ തൊടൂ.", stop: "നിർത്തൂ", sayStop: "അല്ലെങ്കിൽ പറയൂ: “നിർത്തൂ” · “ഇന്നത്തേക്ക് മതി”", cutIn: "ഇടയ്ക്ക് സംസാരിക്കാൻ തൊടൂ" },
+  ur: { bye: "ٹھیک ہے، آج یہیں رکتے ہیں۔ جب چاہیں پھر 🎙️ دبائیں۔", stop: "روکیں", sayStop: "یا بس کہیں: “رکو” · “آج کے لیے بس”", cutIn: "بیچ میں بولنے کے لیے ٹیپ کریں" },
+  ar: { bye: "حسنًا، لنتوقف هنا اليوم. اضغط 🎙️ متى شئت.", stop: "إيقاف", sayStop: "أو قل فقط: «توقف» · «يكفي اليوم»", cutIn: "اضغط لتتحدث" },
+  he: { bye: "בסדר, נעצור כאן להיום. אפשר ללחוץ על 🎙️ מתי שתרצו.", stop: "עצירה", sayStop: "או פשוט לומר: „עצור” · „זהו להיום”", cutIn: "הקישו כדי לדבר" },
+  es: { bye: "Vale, lo dejamos aquí por hoy. Toca 🎙️ cuando quieras.", stop: "Parar", sayStop: "O di simplemente: «para» · «por hoy basta»", cutIn: "Toca para hablar" },
+  fr: { bye: "D’accord, on s’arrête là pour aujourd’hui. Touchez 🎙️ quand vous voulez.", stop: "Arrêter", sayStop: "Ou dites simplement : « stop » · « c’est tout pour aujourd’hui »", cutIn: "Touchez pour parler" },
+  pt: { bye: "Tudo bem, paramos por aqui hoje. Toque em 🎙️ quando quiser.", stop: "Parar", sayStop: "Ou diga apenas: “para” · “por hoje chega”", cutIn: "Toque para falar" },
+  de: { bye: "Gut, für heute hören wir hier auf. Tippe auf 🎙️, wann immer du magst.", stop: "Stopp", sayStop: "Oder sag einfach: „stopp“ · „für heute reicht’s“", cutIn: "Tippen, um dazwischenzusprechen" },
+  ru: { bye: "Хорошо, на сегодня остановимся здесь. Нажмите 🎙️, когда захотите.", stop: "Стоп", sayStop: "Или просто скажите: «стоп» · «на сегодня хватит»", cutIn: "Нажмите, чтобы перебить" },
+  id: { bye: "Baik, kita berhenti di sini untuk hari ini. Ketuk 🎙️ kapan saja.", stop: "Berhenti", sayStop: "Atau ucapkan saja: “berhenti” · “cukup untuk hari ini”", cutIn: "Ketuk untuk menyela" },
+  zh: { bye: "好的，今天就到这里。想聊的时候再点 🎙️。", stop: "停止", sayStop: "或者直接说：“停” · “今天就到这里”", cutIn: "点一下即可插话" },
+  ja: { bye: "わかりました、今日はここまでにしましょう。いつでも 🎙️ をタップしてください。", stop: "止める", sayStop: "または「やめて」「今日はここまで」と言うだけでも止まります", cutIn: "タップして話す" },
 };
 export function voiceStopStrings(lang: string): VoiceStopStrings {
   return S[lang] ?? S.en;

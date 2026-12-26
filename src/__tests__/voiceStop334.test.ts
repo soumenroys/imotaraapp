@@ -80,6 +80,20 @@ describe("voice stop wiring", () => {
     expect(s).toMatch(/gen === voiceGenRef\.current/);
   });
 
+  it("Your stars uses chat's mic: one continuous conversation that never hears itself, capsule, sound bar, cut-in", () => {
+    const s = read("src/app/stars/StarsClient.tsx");
+    expect(s).toMatch(/shouldListen: \(\) => voiceModeRef\.current && !speakingRef\.current && !askingRef\.current && !transcribingRef\.current/);
+    expect(s).toMatch(/onTurn: \(blob\) => \{ void transcribe\(blob\); \}/); // the mic is NOT closed after each turn
+    expect(s).toMatch(/<VoiceStatusStrip phase=\{phase\} strings=\{getVoiceStatusStrings\(lang\)\}/);
+    expect(s).toMatch(/ref=\{levelRef\}/);
+    expect(s).toMatch(/if \(speakingRef\.current\) \{ stopSpeaking\(\);/); // tap while speaking = cut in
+    expect(s).toMatch(/imotara\.voice\.maxDuration\.v1/); // chat's quiet-time setting
+  });
+
+  it("'tap to cut in' exists in all 22 languages", () => {
+    for (const l of LANGS) expect(voiceStopStrings(l).cutIn.length, l).toBeGreaterThan(3);
+  });
+
   it("Imotara chat: hands-free and voice conversation check the STRICT list before sending", () => {
     const s = read("src/app/chat/page.tsx");
     expect(s).toMatch(/isStopPhrase\([^)]*"chat"\)/);

@@ -18,5 +18,5 @@ export default function EmbedStars() {
   }, [hasToken, apiFetch]);
   if (state === "ok") return <StarsClient />;
   if (state === "no") return <p className="px-6 py-16 text-center text-sm text-zinc-400">—</p>;
-  return <p className="px-6 py-16 text-center text-sm text-zinc-400">✨ …</p>;
+  return <p className="px-6 py-16 text-center text-sm text-zinc-400">…</p>;
 }

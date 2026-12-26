@@ -7,7 +7,9 @@ import { Suspense } from "react";
 import { astrologyOn } from "@/lib/astro/server";
 import EmbedStars from "./EmbedStars";
 
-export const metadata = { title: "Your stars", robots: { index: false, follow: false } };
+// Neutral until the access check passes in the browser (the server cannot see the app's token):
+// a signed-out visitor sees a blank "Imotara" page with no astrology words (owner 26 Dec).
+export const metadata = { title: { absolute: "Imotara" }, robots: { index: false, follow: false } };
 
 export default async function EmbeddedStarsPage() {
   await connection();

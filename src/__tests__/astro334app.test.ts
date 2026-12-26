@@ -15,6 +15,13 @@ describe("/embed/stars", () => {
     expect(isUntrackedPath("/embed/stars")).toBe(true);
     expect(read("src/app/embed/stars/page.tsx")).toMatch(/robots:\s*\{\s*index:\s*false/);
   });
+  it("a signed-out visitor sees no astrology words (neutral title, neutral waiting text)", () => {
+    const page = strip(read("src/app/embed/stars/page.tsx"));
+    expect(page).toMatch(/title: \{ absolute: "Imotara" \}/);
+    const client = strip(read("src/app/embed/stars/EmbedStars.tsx"));
+    const shell = client.slice(client.indexOf('if (state === "ok")'));
+    expect(shell.replace(/<StarsClient \/>/, "")).not.toMatch(/star|✨|astro/i);
+  });
   it("follows the same switch as /stars (off ⇒ 404) and asks the access check with the app's sign-in", () => {
     const page = strip(read("src/app/embed/stars/page.tsx"));
     expect(page).toMatch(/if \(!astrologyOn\(\)\) notFound\(\)/);

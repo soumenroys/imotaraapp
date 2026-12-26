@@ -14,6 +14,7 @@ import { guestChatToken } from "@/lib/imotara/guestChatIdentity";
 import { saveLandingDraft } from "@/lib/imotara/landingDraft";
 import { serverVoiceTurnsSupported, startVoiceTurnRecorder, type VoiceTurnRecorder } from "@/lib/imotara/voiceTurnRecorder";
 import type { Breakdown } from "@/lib/astro/breakdown";
+import { RTL_LANGUAGES } from "@/lib/social/languages";
 
 const SIGNS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"];
 const RASHIS = ["Mesha", "Vrishabha", "Mithuna", "Karka", "Simha", "Kanya", "Tula", "Vrischika", "Dhanu", "Makara", "Kumbha", "Meena"];
@@ -253,7 +254,7 @@ export default function StarsClient() {
   );
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 pb-16 pt-6">
+    <main className="mx-auto w-full max-w-5xl px-4 pb-16 pt-6" dir={RTL_LANGUAGES.has(lang) ? "rtl" : undefined} lang={lang}>
       <header className="mb-3">
         <h1 className="text-2xl font-semibold text-zinc-50">✨ {t.title}</h1>
         <p className="text-sm text-zinc-400">{placeLine}</p>
@@ -332,7 +333,7 @@ export default function StarsClient() {
               <p className="mb-2 text-xs text-zinc-400">{t.askTitle}</p>
               {qa.map((x, i) => (
                 <div key={i} className="mb-3">
-                  <p className="ml-auto mb-2 w-fit max-w-[85%] rounded-2xl bg-indigo-500/35 px-3 py-2 text-sm text-zinc-50">{x.q}</p>
+                  <p className="ms-auto mb-2 w-fit max-w-[85%] rounded-2xl bg-indigo-500/35 px-3 py-2 text-sm text-zinc-50">{x.q}</p>
                   {x.kind === "pending" && <p className="text-sm text-zinc-400">…</p>}
                   {x.kind === "answer" && (
                     <div className="rounded-2xl border border-zinc-500/30 bg-black/20 px-3 py-2">
@@ -357,13 +358,13 @@ export default function StarsClient() {
                       <div className="flex flex-col gap-1.5">
                         {x.offer && (
                           <button type="button" disabled={asking} onClick={() => void ask(t.yesLook, voiceModeRef.current)}
-                            className="w-fit rounded-xl border border-amber-400/60 bg-amber-400/15 px-3 py-2 text-left text-sm font-semibold text-amber-800 hover:bg-amber-400/25 disabled:opacity-50 dark:text-amber-200">
+                            className="w-fit rounded-xl border border-amber-400/60 bg-amber-400/15 px-3 py-2 text-start text-sm font-semibold text-amber-800 hover:bg-amber-400/25 disabled:opacity-50 dark:text-amber-200">
                             ✓ {t.yesLook}
                           </button>
                         )}
                         {x.next.map((n) => (
                           <button key={n} type="button" disabled={asking} onClick={() => void ask(n, voiceModeRef.current)}
-                            className="w-fit rounded-xl border border-indigo-400/50 bg-indigo-500/10 px-3 py-2 text-left text-sm text-indigo-800 hover:bg-indigo-500/20 disabled:opacity-50 dark:text-indigo-100">
+                            className="w-fit rounded-xl border border-indigo-400/50 bg-indigo-500/10 px-3 py-2 text-start text-sm text-indigo-800 hover:bg-indigo-500/20 disabled:opacity-50 dark:text-indigo-100">
                             💬 {n}
                           </button>
                         ))}
@@ -431,7 +432,7 @@ function ListenButton({ t, on, onClick }: { t: StarsStrings; on: boolean; onClic
 
 /** "Show the full calculation" — every number straight from breakdownFor (server), nothing written by a model. */
 function CalcPanel({ t, b }: { t: StarsStrings; b: Breakdown }) {
-  const th = "border-b border-zinc-500/30 px-1.5 py-1 text-left font-semibold text-zinc-400";
+  const th = "border-b border-zinc-500/30 px-1.5 py-1 text-start font-semibold text-zinc-400";
   const td = "border-b border-zinc-500/15 px-1.5 py-1 align-top text-zinc-200";
   const fromLine = b.housesFrom === "lagna" ? t.housesFromLagna : b.housesFrom === "moon" ? t.housesFromMoon : b.housesFrom === "rising" ? t.housesFromRising : t.noHouses;
   const step = "mt-3 mb-1 text-xs font-bold text-teal-700 dark:text-teal-300";
@@ -440,7 +441,7 @@ function CalcPanel({ t, b }: { t: StarsStrings; b: Breakdown }) {
     <div className="mt-3 rounded-xl border border-violet-400/40 bg-black/10 p-3 text-xs leading-5" data-testid="astro-calc">
       <p className={step}>{t.calcBasics}</p>
       <p className="text-zinc-200">
-        {b.basics.map((x) => <span key={x.label} className="mr-3 inline-block">{t.basicLabels[x.label] ?? x.label}: <b>{x.value}</b></span>)}
+        {b.basics.map((x) => <span key={x.label} className="me-3 inline-block">{t.basicLabels[x.label] ?? x.label}: <b>{x.value}</b></span>)}
         {b.dasha && <span className="inline-block">{t.runningPeriod}: <b>{b.dasha.maha} → {b.dasha.antar}</b> ({t.until} {b.dasha.until})</span>}
       </p>
 
@@ -488,7 +489,7 @@ function CalcPanel({ t, b }: { t: StarsStrings; b: Breakdown }) {
       )}
 
       <p className={step}>{t.calcNow}</p>
-      <ul className="list-disc rounded-lg border border-teal-400/40 bg-teal-400/10 py-2 pl-6 pr-2 text-zinc-200">
+      <ul className="list-disc rounded-lg border border-teal-400/40 bg-teal-400/10 py-2 ps-6 pe-2 text-zinc-200">
         {moving.map((p) => (
           <li key={p.name}>{p.name}: {p.nowSign}{p.nowHouse ? ` → ${t.colHouse.toLowerCase()} ${p.nowHouse} (${t.houseAreas[p.nowHouse - 1]})` : ""}</li>
         ))}
@@ -592,7 +593,7 @@ function BirthForm({ t, lang, initial, onSaved, onCancel }: {
           {options.map((o) => (
             <li key={`${o.name}-${o.lat}-${o.lon}`}>
               <button type="button" onClick={() => { setPlace(o); setQuery(o.name); setOptions([]); }}
-                className="flex w-full justify-between border-b border-zinc-500/20 px-3 py-2 text-left text-sm text-zinc-100 hover:bg-indigo-500/20">
+                className="flex w-full justify-between border-b border-zinc-500/20 px-3 py-2 text-start text-sm text-zinc-100 hover:bg-indigo-500/20">
                 <span>{o.name}, {countryName(o.country, lang)}</span><span className="text-[11px] text-zinc-500">{o.tz}</span>
               </button>
             </li>

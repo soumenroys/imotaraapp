@@ -1,5 +1,5 @@
-// #334 "Your stars" — words on the page. en / bn / hi now; the other 19 languages are added
-// BEFORE the switch is turned on for users (owner rule: every screen in 22 languages).
+// #334 "Your stars" — words on the page in all 22 languages (owner rule: every screen in 22 languages).
+// en / bn / hi here; the other 19 in ./i18n/<code>.ts (translated 26 Dec 2026, not yet read by native speakers).
 // ⛔ No "AI", no "chatbot", no vendor names (owner rules).
 
 export interface StarsStrings {
@@ -167,7 +167,27 @@ const hi: StarsStrings = {
   chatDraft: (label, text) => `मेरे सितारों (${label}) ने कहा: "${text}" — `,
 };
 
-const ALL: Record<string, StarsStrings> = { en, bn, hi };
+import { es } from "@/lib/astro/i18n/es";
+import { fr } from "@/lib/astro/i18n/fr";
+import { pt } from "@/lib/astro/i18n/pt";
+import { de } from "@/lib/astro/i18n/de";
+import { ru } from "@/lib/astro/i18n/ru";
+import { id } from "@/lib/astro/i18n/id";
+import { zh } from "@/lib/astro/i18n/zh";
+import { ja } from "@/lib/astro/i18n/ja";
+import { ar } from "@/lib/astro/i18n/ar";
+import { he } from "@/lib/astro/i18n/he";
+import { mr } from "@/lib/astro/i18n/mr";
+import { ta } from "@/lib/astro/i18n/ta";
+import { te } from "@/lib/astro/i18n/te";
+import { gu } from "@/lib/astro/i18n/gu";
+import { pa } from "@/lib/astro/i18n/pa";
+import { kn } from "@/lib/astro/i18n/kn";
+import { ml } from "@/lib/astro/i18n/ml";
+import { or } from "@/lib/astro/i18n/or";
+import { ur } from "@/lib/astro/i18n/ur";
+
+const ALL: Record<string, StarsStrings> = { en, bn, hi, es, fr, pt, de, ru, id, zh, ja, ar, he, mr, ta, te, gu, pa, kn, ml, or, ur };
 
 export function starsStrings(lang: string | null | undefined): StarsStrings {
   return ALL[String(lang ?? "en").toLowerCase()] ?? en;

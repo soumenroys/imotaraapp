@@ -272,8 +272,19 @@ describe("#334 richer facts for the reading (point 4)", () => {
 });
 
 describe("#334 words on the page", () => {
-  it("en/bn/hi complete, no 'AI' / chatbot, disclaimer everywhere", () => {
-    expect(STARS_LANGS_DONE.sort()).toEqual(["bn", "en", "hi"]);
+  it("all 22 languages complete, no 'AI' / chatbot, disclaimer everywhere", async () => {
+    const { SOCIAL_LANGUAGE_CODES } = await import("@/lib/social/languages");
+    expect([...STARS_LANGS_DONE].sort()).toEqual([...SOCIAL_LANGUAGE_CODES].sort());
+    for (const l of STARS_LANGS_DONE) {
+      const s = starsStrings(l);
+      expect(s.houseAreas).toHaveLength(12);
+      expect(Object.keys(s.basicLabels).sort()).toEqual(Object.keys(starsStrings("en").basicLabels).sort());
+      expect(Object.keys(s.aspectWords).sort()).toEqual(Object.keys(starsStrings("en").aspectWords).sort());
+      expect(s.chatDraft("x", "y")).toContain("y");
+      const every = [...Object.values(s).filter((v) => typeof v === "string"), ...s.houseAreas].join(" ");
+      expect(every).not.toMatch(/\bAI\b|chatbot|\bbot\b|OpenAI|Azure|人工智能|机器人|ボット|ذكاء اصطناعي|בוט/i);
+      if (l !== "en") expect(s.disclaimer).not.toBe(starsStrings("en").disclaimer);
+    }
     const keys = Object.keys(starsStrings("en"));
     for (const l of STARS_LANGS_DONE) {
       const s = starsStrings(l);

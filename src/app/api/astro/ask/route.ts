@@ -1,25 +1,28 @@
-// #334 "Ask your stars": answer one question from the person's chart + three next questions to tap.
-// Nothing of the question or answer is stored or logged (counts only — owner rule).
+// #334 "Ask your stars": answer one question from the person's chart + next questions to tap.
+// Round 3 (owner 26 Dec 2026, approved mock-up):
+//  • every question + answer is SAVED to the person's own private history (astro_asks — server only,
+//    deleted with "Delete my birth details" or the account; staff never read it), so a repeated question
+//    is compared with what was said before ("On 14 Dec, 9:40 pm I said … — still holds / changed");
+//  • questions spend Imotara's shared free 20 a day (then recharge credits) — lib/astro/quota.ts.
+// Logs carry counts only, never the words.
 import { NextRequest, NextResponse } from "next/server";
 import * as A from "astronomy-engine";
-import { astrologyOn, astroGate, chartFor, type AstroProfileRow } from "@/lib/astro/server";
+import { astrologyOn, astroGate, chartFor, timeNote, type AstroProfileRow } from "@/lib/astro/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { factsFor, type System } from "@/lib/astro/reading";
 import { deepFacts } from "@/lib/astro/deepFacts";
-import { answerQuestion, blockedTopic, cleanTurns, timelineFacts, MAX_QUESTION_CHARS, ASK_DAILY_LIMIT, ASK_DAILY_LIMIT_GUEST } from "@/lib/astro/ask";
+import { answerQuestion, blockedTopic, cleanTurns, timelineFacts, MAX_QUESTION_CHARS, similarPast, pastBlock, type PastAsk } from "@/lib/astro/ask";
+import { starsQuota, spendCredit } from "@/lib/astro/quota";
 import { lahiri } from "@/lib/astro/chart";
 import { isSupportedLanguage } from "@/lib/social/languages";
+import { isValidTimeZone } from "@/lib/astro/time";
 import { isCrisisTier2 } from "@/lib/emotion/keywordMaps";
 import { isSoftDistress22 } from "@/lib/safety/softDistress22";
 import { crisisHelplineLine } from "@/lib/ai/orchestrator/runImotara";
 
-async function asksToday(uid: string): Promise<number> {
-  const start = new Date();
-  start.setUTCHours(0, 0, 0, 0);
-  const { count } = await getSupabaseAdmin().from("usage_events").select("id", { count: "exact", head: true })
-    .eq("user_id", uid).eq("event_type", "astro_ask").gte("created_at", start.toISOString());
-  return count ?? 0;
-}
+/** How many earlier questions are looked at, and how many go to the writer with their answers. */
+const PAST_LOOKED_AT = 60;
+const PAST_WITH_ANSWERS = 6;
 
 export async function POST(req: NextRequest) {
   if (!astrologyOn()) return NextResponse.json({ error: "not found" }, { status: 404 });
@@ -29,11 +32,14 @@ export async function POST(req: NextRequest) {
   if (!caller) return NextResponse.json({ error: "sign in first" }, { status: 401 });
   const uid = caller.id;
 
-  let body: { question?: unknown; system?: unknown; lang?: unknown; turns?: unknown };
+  let body: { question?: unknown; system?: unknown; lang?: unknown; turns?: unknown; tz?: unknown; accepted?: unknown };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "bad request" }, { status: 400 }); }
   const question = String(body.question ?? "").replace(/\s+/g, " ").trim();
   const system = body.system as System;
   const lang = String(body.lang ?? "en");
+  const tzRaw = String(body.tz ?? "");
+  // "✓ Yes, look at that" ⇒ the history keeps the offer that was accepted, not the word "yes".
+  const accepted = String(body.accepted ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_QUESTION_CHARS);
   if (!question || question.length > MAX_QUESTION_CHARS || !["western", "vedic"].includes(system) || !isSupportedLanguage(lang)) {
     return NextResponse.json({ error: "bad request" }, { status: 400 });
   }
@@ -44,21 +50,47 @@ export async function POST(req: NextRequest) {
   }
   if (blockedTopic(question)) return NextResponse.json({ kind: "not_here" });
 
-  const limit = caller.isGuest ? ASK_DAILY_LIMIT_GUEST : ASK_DAILY_LIMIT;
-  if ((await asksToday(uid)) >= limit) return NextResponse.json({ kind: "limit", limit });
+  const quota = await starsQuota(uid);
+  const usage = quota.capped ? { used: quota.used, limit: quota.limit } : null;
+  if (!quota.allowed) return NextResponse.json({ kind: "limit", limit: quota.limit, usage });
 
   const db = getSupabaseAdmin();
-  const { data: p } = await db.from("astro_profiles").select("*").eq("user_id", uid).maybeSingle();
+  const [{ data: p }, { data: pastRows }] = await Promise.all([
+    db.from("astro_profiles").select("*").eq("user_id", uid).maybeSingle(),
+    db.from("astro_asks").select("id, created_at, system, topic, question, answer").eq("user_id", uid).order("created_at", { ascending: false }).limit(PAST_LOOKED_AT),
+  ]);
   if (!p) return NextResponse.json({ error: "no birth details yet" }, { status: 404 });
-  const chart = chartFor(p as AstroProfileRow);
+  const profile = p as AstroProfileRow;
+  const chart = chartFor(profile);
   if (!chart) return NextResponse.json({ error: "Could not make the chart." }, { status: 500 });
+  const tz = isValidTimeZone(tzRaw) ? tzRaw : profile.tz;
+
+  const past: PastAsk[] = (pastRows ?? []).map((r) => ({ id: r.id, at: r.created_at, system: r.system, topic: r.topic, question: r.question, answer: r.answer }));
+  const asked = accepted || question;
+  const similar = similarPast(past, asked, PAST_WITH_ANSWERS);
+  const close = [...similar, ...past.slice(0, 3).filter((x) => !similar.includes(x))].slice(0, PAST_WITH_ANSWERS);
+  const pastText = pastBlock(close, past.slice(0, 12), tz);
 
   const now = new Date();
-  const facts = `${factsFor(chart, system, now, lahiri(A.MakeTime(now)))}\n${deepFacts(chart, system, now, "month")}\n${timelineFacts(chart, system, now)}`;
-  const r = await answerQuestion(facts, question, cleanTurns(body.turns), lang, system);
+  const facts = [
+    factsFor(chart, system, now, lahiri(A.MakeTime(now))),
+    deepFacts(chart, system, now, "month"),
+    timelineFacts(chart, system, now),
+    timeNote(profile, system),
+  ].filter(Boolean).join("\n");
+  const r = await answerQuestion(facts, accepted ? `${question} (${accepted})` : question, cleanTurns(body.turns), lang, system, pastText, close.length);
   if (!r) return NextResponse.json({ error: "Couldn't answer right now — please try again later." }, { status: 503 });
 
-  void Promise.resolve(db.from("usage_events").insert({ user_id: uid, event_type: "astro_ask" })).catch(() => {});
-  console.log(`[astro] ask answered system=${system} lang=${lang} in=${r.inputTokens} out=${r.outputTokens} offer=${r.offer ? 1 : 0} next=${r.next.length} attempts=${r.attempts}`);
-  return NextResponse.json({ kind: "answer", answer: r.answer, offer: r.offer, next: r.next });
+  const refRow = r.ref ? close[r.ref.index - 1] : null;
+  await Promise.all([
+    Promise.resolve(db.from("usage_events").insert({ user_id: uid, event_type: "astro_ask" })).catch(() => {}),
+    Promise.resolve(db.from("astro_asks").insert({ user_id: uid, system, lang, topic: r.topic, question: asked, answer: `${r.answer} ${r.offer}`.trim() })).catch(() => {}),
+    quota.spendsCredit ? spendCredit(uid, quota.credits).catch(() => {}) : Promise.resolve(),
+  ]);
+  console.log(`[astro] ask answered system=${system} lang=${lang} in=${r.inputTokens} out=${r.outputTokens} offer=${r.offer ? 1 : 0} next=${r.next.length} attempts=${r.attempts} past=${past.length} close=${close.length} ref=${r.ref ? r.ref.status : "none"} credit=${quota.spendsCredit ? 1 : 0}`);
+  return NextResponse.json({
+    kind: "answer", answer: r.answer, offer: r.offer, next: r.next, topic: r.topic,
+    ref: refRow && r.ref ? { at: refRow.at, question: refRow.question, said: refRow.answer, status: r.ref.status } : null,
+    usage: usage ? { used: usage.used + 1, limit: usage.limit } : null,
+  });
 }

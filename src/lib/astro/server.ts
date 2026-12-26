@@ -5,6 +5,7 @@ import { getSupabaseAdmin, getSupabaseUserServerClient } from "@/lib/supabaseSer
 import { buildChart, dashaAt, type Chart } from "@/lib/astro/chart";
 import { localToUtc } from "@/lib/astro/time";
 import { isInternalAccount } from "@/lib/analytics/internalVisitor";
+import { TIME_WINDOWS, isTimeWindow, risingRanges, type RisingRange, type TimeWindow } from "@/lib/astro/rectify";
 
 import { astrologyMode, astroAllowedFor } from "@/lib/astro/mode";
 export { astrologyMode, astroAllowedFor, type AstroMode } from "@/lib/astro/mode";
@@ -64,6 +65,35 @@ export async function astroPageAllowed(): Promise<boolean> {
 export interface AstroProfileRow {
   user_id: string; birth_date: string; birth_time: string | null; time_known: boolean;
   place_name: string; country: string | null; lat: number; lon: number; tz: string;
+  /** Round 3 (26 Dec): own language for Your stars (null = same as Imotara). */
+  lang?: string | null;
+  /** exact · rough (a part of the day, middle used) · unknown · estimated (from life moments). null = old row. */
+  time_mode?: "exact" | "rough" | "unknown" | "estimated" | null;
+  time_window?: TimeWindow | null;
+}
+
+export type TimeMode = "exact" | "rough" | "unknown" | "estimated";
+export function timeModeOf(p: AstroProfileRow): TimeMode {
+  return p.time_mode ?? (p.time_known ? "exact" : "unknown");
+}
+
+/** Rough / estimated time ⇒ the possible rising signs in the window (shown on the page and told to the writer). */
+export function timeInfo(p: AstroProfileRow): { mode: TimeMode; window: TimeWindow | null; ranges: { vedic: RisingRange[]; western: RisingRange[] } | null } {
+  const mode = timeModeOf(p);
+  const w = p.time_window && isTimeWindow(p.time_window) ? p.time_window : null;
+  if (!w || (mode !== "rough" && mode !== "estimated")) return { mode, window: w, ranges: null };
+  return { mode, window: w, ranges: { vedic: risingRanges(p.birth_date, w, p.lat, p.lon, p.tz, "vedic"), western: risingRanges(p.birth_date, w, p.lat, p.lon, p.tz, "western") } };
+}
+
+/** One line for the reading / answer writer when the birth time is not exact (never build on the exact lagna degree). */
+export function timeNote(p: AstroProfileRow, system: "western" | "vedic"): string {
+  const info = timeInfo(p);
+  if (!info.ranges || !info.window) return "";
+  const [a, b] = TIME_WINDOWS[info.window];
+  const signs = info.ranges[system].map((r) => r.sign).join(", ");
+  return info.mode === "estimated"
+    ? `BIRTH TIME: estimated from life events (between ${a}:00 and ${b}:00), not recorded. Possible rising signs in that window: ${signs}. Lean on the running period, the slow planets and the Moon; do not build on the exact rising degree.`
+    : `BIRTH TIME: only roughly known (between ${a}:00 and ${b}:00; the middle is used). Possible rising signs: ${signs}. Lean on the running period, the slow planets and the Moon; do not build on the exact rising degree, and say gently that the houses are a best guess if you mention them.`;
 }
 
 /** The chart for saved details; an unknown time is calculated at local noon with houses left out. */
@@ -74,8 +104,8 @@ export function chartFor(p: AstroProfileRow): Chart | null {
 }
 
 /** What the page shows: the chart + the dasha running now (so the browser needs no astronomy code). */
-export function chartPayload(p: AstroProfileRow): { chart: Chart | null; dashaNow: { maha: string; antar: string; until: string } | null } {
+export function chartPayload(p: AstroProfileRow): { chart: Chart | null; dashaNow: { maha: string; antar: string; until: string } | null; timeInfo: ReturnType<typeof timeInfo> } {
   const chart = chartFor(p);
   const d = chart ? dashaAt(chart.vedic.dasha, new Date()) : null;
-  return { chart, dashaNow: d ? { maha: d.maha.lord, antar: d.antar.lord, until: d.antar.end } : null };
+  return { chart, dashaNow: d ? { maha: d.maha.lord, antar: d.antar.lord, until: d.antar.end } : null, timeInfo: timeInfo(p) };
 }

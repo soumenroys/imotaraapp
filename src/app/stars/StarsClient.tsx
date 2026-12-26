@@ -15,18 +15,20 @@ import { saveLandingDraft } from "@/lib/imotara/landingDraft";
 import { serverVoiceTurnsSupported, startVoiceTurnRecorder, type VoiceTurnRecorder } from "@/lib/imotara/voiceTurnRecorder";
 import type { Breakdown } from "@/lib/astro/breakdown";
 import { RTL_LANGUAGES } from "@/lib/social/languages";
+import { signName } from "@/lib/astro/signNames";
+import { round3Strings, type Round3Strings, type TopicKey } from "@/lib/astro/strings3";
+import BirthForm, { type Profile, type TimeInfo, type SavedPayload } from "@/components/astro/BirthForm";
 
-const SIGNS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"];
 const RASHIS = ["Mesha", "Vrishabha", "Mithuna", "Karka", "Simha", "Kanya", "Tula", "Vrischika", "Dhanu", "Makara", "Kumbha", "Meena"];
 const NAKSHATRAS = ["Ashwini", "Bharani", "Krittika", "Rohini", "Mrigashira", "Ardra", "Punarvasu", "Pushya", "Ashlesha", "Magha", "Purva Phalguni", "Uttara Phalguni", "Hasta", "Chitra", "Swati", "Vishakha", "Anuradha", "Jyeshtha", "Mula", "Purva Ashadha", "Uttara Ashadha", "Shravana", "Dhanishta", "Shatabhisha", "Purva Bhadrapada", "Uttara Bhadrapada", "Revati"];
 
 type System = "western" | "vedic";
 type Period = "today" | "week" | "month";
-interface Place { name: string; country: string; admin1: string; lat: number; lon: number; tz: string; pop: number }
-interface Profile { birth_date: string; birth_time: string | null; time_known: boolean; place_name: string; country: string | null; lat: number; lon: number; tz: string }
 interface DashaNow { maha: string; antar: string; until: string }
+interface Ref { at: string; question: string; said: string; status: "same" | "changed" }
+interface Usage { used: number; limit: number }
 type QA =
-  | { q: string; kind: "answer"; answer: string; offer: string; next: string[]; system: System }
+  | { q: string; kind: "answer"; answer: string; offer: string; next: string[]; system: System; ref: Ref | null }
   | { q: string; kind: "care"; helpline: string }
   | { q: string; kind: "not_here" | "limit" | "error" | "pending" };
 
@@ -41,8 +43,13 @@ const fmtMonth = (iso: string, lang: string) => {
 
 export default function StarsClient() {
   const router = useRouter();
-  const [lang, setLang] = useState("en");
+  // Round 3 (owner 26 Dec 2026): Your stars may have its own language (saved with the birth details);
+  // otherwise it follows Imotara's. Changing one never changes the other.
+  const [imotaraLang, setImotaraLang] = useState("en");
+  const [profileLang, setProfileLang] = useState<string | null>(null);
+  const lang = profileLang || imotaraLang;
   const t: StarsStrings = starsStrings(lang);
+  const t3: Round3Strings = round3Strings(lang);
   const [loaded, setLoaded] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [chart, setChart] = useState<Chart | null>(null);
@@ -55,11 +62,19 @@ export default function StarsClient() {
   const [breakdown, setBreakdown] = useState<Breakdown | null>(null);
   const [showCalc, setShowCalc] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [timeInfo, setTimeInfo] = useState<TimeInfo | null>(null);
+  const [usage, setUsage] = useState<Usage | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
+  const applySaved = useCallback((j: SavedPayload & { usage?: Usage | null }) => {
+    setProfile(j.profile); setChart(j.chart); setDashaNow(j.dashaNow); setTimeInfo(j.timeInfo ?? null);
+    setProfileLang(j.profile?.lang || null);
+    if (j.usage !== undefined) setUsage(j.usage ?? null);
+  }, []);
 
   useEffect(() => {
     const id = window.setTimeout(() => {
       const pref = String(getImotaraProfile()?.user?.preferredLang ?? "").trim().toLowerCase();
-      if (pref && pref !== "auto") setLang(pref);
+      if (pref && pref !== "auto") setImotaraLang(pref);
     }, 0);
     return () => window.clearTimeout(id);
   }, []);
@@ -71,11 +86,12 @@ export default function StarsClient() {
         const res = await fetch("/api/astro/profile", { headers: await authHeaders(), cache: "no-store" });
         const j = await res.json().catch(() => ({}));
         if (gone) return;
-        if (res.ok && j.profile) { setProfile(j.profile); setChart(j.chart); setDashaNow(j.dashaNow); }
+        if (res.ok && j.profile) applySaved(j);
+        else if (res.ok) setUsage(j.usage ?? null);
       } finally { if (!gone) setLoaded(true); }
     })();
     return () => { gone = true; };
-  }, []);
+  }, [applySaved]);
 
   // The reading for the chosen system + period (cached on the server: one paid write per period).
   useEffect(() => {
@@ -137,7 +153,7 @@ export default function StarsClient() {
   const [voiceOn, setVoiceOn] = useState(false); // shows the big-mic panel
   const listenRef = useRef<() => void>(() => {});
   const endVoiceRef = useRef<() => void>(() => {});
-  const ask = useCallback(async (question: string, readAloud: boolean) => {
+  const ask = useCallback(async (question: string, readAloud: boolean, accepted = "") => {
     const q = question.replace(/\s+/g, " ").trim().slice(0, 300);
     if (!q || asking) return;
     const idx = qa.length;
@@ -150,10 +166,11 @@ export default function StarsClient() {
       const res = await fetch("/api/astro/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(await authHeaders()) },
-        body: JSON.stringify({ question: q, system, lang, turns }),
+        body: JSON.stringify({ question: q, system, lang, turns, accepted, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }),
       });
       const j = await res.json().catch(() => ({}));
-      if (res.ok && j.kind === "answer") item = { q, kind: "answer", answer: j.answer, offer: j.offer ?? "", next: j.next ?? [], system };
+      if (res.ok && j.usage !== undefined) setUsage(j.usage ?? null);
+      if (res.ok && j.kind === "answer") item = { q, kind: "answer", answer: j.answer, offer: j.offer ?? "", next: j.next ?? [], system, ref: j.ref ?? null };
       else if (res.ok && j.kind === "care") item = { q, kind: "care", helpline: j.helpline };
       else if (res.ok && (j.kind === "not_here" || j.kind === "limit")) item = { q, kind: j.kind };
       else item = { q, kind: "error" };
@@ -238,12 +255,13 @@ export default function StarsClient() {
   const del = useCallback(async () => {
     if (!window.confirm(t.deleteConfirm)) return;
     const res = await fetch("/api/astro/profile", { method: "DELETE", headers: await authHeaders() });
-    if (res.ok) { setProfile(null); setChart(null); setDashaNow(null); setReading(null); setQa([]); setEditing(false); }
+    if (res.ok) { setProfile(null); setChart(null); setDashaNow(null); setReading(null); setQa([]); setEditing(false); setTimeInfo(null); setProfileLang(null); setShowHistory(false); }
   }, [t.deleteConfirm]);
 
   const periodLabel = { today: t.today, week: t.week, month: t.month }[period];
   const sysLabel = system === "vedic" ? t.vedic : t.western;
-  const placeLine = profile ? `${profile.place_name} · ${profile.birth_date.split("-").reverse().join(" / ")} · ${profile.time_known && profile.birth_time ? profile.birth_time.slice(0, 5) : t.unknownTime}` : t.subtitle;
+  const timeTag = timeInfo?.mode === "estimated" ? ` (${t3.estimatedTag})` : timeInfo?.mode === "rough" ? ` (${t3.roughTag})` : "";
+  const placeLine = profile ? `${profile.place_name} · ${profile.birth_date.split("-").reverse().join(" / ")} · ${profile.time_known && profile.birth_time ? `${profile.birth_time.slice(0, 5)}${timeTag}` : t.unknownTime}` : t.subtitle;
 
   const Disclaimer = <p className="my-3 rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-xs leading-5 text-amber-800 dark:text-amber-200">ⓘ {t.disclaimer}</p>;
   const Foot = (
@@ -268,7 +286,8 @@ export default function StarsClient() {
       {!loaded ? null : !profile || editing ? (
         <div className="mx-auto max-w-md">
           {Disclaimer}
-          <BirthForm t={t} lang={lang} initial={profile} onSaved={(j) => { setProfile(j.profile); setChart(j.chart); setDashaNow(j.dashaNow); setEditing(false); setQa([]); }} onCancel={profile ? () => setEditing(false) : undefined} />
+          <BirthForm t={t} t3={t3} lang={lang} imotaraLang={imotaraLang} initial={profile} headers={authHeaders}
+            onSaved={(j) => { applySaved(j); setEditing(false); setQa([]); }} onCancel={profile ? () => setEditing(false) : undefined} />
           {Foot}
         </div>
       ) : (
@@ -330,11 +349,23 @@ export default function StarsClient() {
             )}
 
             <div ref={askRef} className="imotara-glass-soft mt-4 scroll-mt-20 rounded-2xl p-4">
-              <p className="mb-2 text-xs text-zinc-400">{t.askTitle}</p>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="text-xs text-zinc-400">{t.askTitle}</p>
+                <button type="button" onClick={() => setShowHistory((v) => !v)} aria-expanded={showHistory}
+                  className="shrink-0 rounded-full border border-zinc-500/40 px-2.5 py-1 text-xs text-zinc-300 hover:bg-white/5">🗂️ {t3.historyBtn}</button>
+              </div>
+              {showHistory && <History t={t} t3={t3} lang={lang} onClose={() => setShowHistory(false)} />}
+              {usage && (
+                <div className="mb-3" data-testid="stars-usage">
+                  <p className="text-[11px] text-zinc-400">💬 {t3.usedToday(usage.used, usage.limit)}</p>
+                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-zinc-500/20"><div className="h-full rounded-full bg-gradient-to-r from-violet-400 to-teal-300" style={{ width: `${Math.min(100, (usage.used / usage.limit) * 100)}%` }} /></div>
+                </div>
+              )}
               {qa.map((x, i) => (
                 <div key={i} className="mb-3">
                   <p className="ms-auto mb-2 w-fit max-w-[85%] rounded-2xl bg-indigo-500/35 px-3 py-2 text-sm text-zinc-50">{x.q}</p>
                   {x.kind === "pending" && <p className="text-sm text-zinc-400">…</p>}
+                  {x.kind === "answer" && x.ref && <RefCard t3={t3} lang={lang} r={x.ref} />}
                   {x.kind === "answer" && (
                     <div className="rounded-2xl border border-zinc-500/30 bg-black/20 px-3 py-2">
                       <p className="mb-1 text-xs text-indigo-600 dark:text-indigo-300">{x.system === "vedic" ? t.vedic : t.western} · {t.fromYourChart}</p>
@@ -350,14 +381,22 @@ export default function StarsClient() {
                     </div>
                   )}
                   {x.kind === "not_here" && <p className="rounded-2xl border border-zinc-500/30 px-3 py-2 text-sm text-zinc-300">{t.notHere}</p>}
-                  {x.kind === "limit" && <p className="text-sm text-zinc-300">{t.limit}</p>}
+                  {x.kind === "limit" && (
+                    <div className="rounded-2xl border border-rose-400/50 bg-rose-400/10 px-3 py-2 text-sm text-rose-900 dark:text-rose-100" data-testid="stars-limit">
+                      <p>🌙 {t3.limitShared(usage?.limit ?? 20)}</p>
+                      <div className="mt-2 flex gap-2">
+                        <a href="/upgrade#credits" className="rounded-lg bg-violet-600 px-3 py-1 font-semibold text-white">⚡ {t3.recharge}</a>
+                        <a href="/upgrade" className="rounded-lg border border-zinc-400/60 px-3 py-1">{t3.seePlus}</a>
+                      </div>
+                    </div>
+                  )}
                   {x.kind === "error" && <p className="text-sm text-zinc-300">{t.askFailed}</p>}
                   {x.kind === "answer" && i === qa.length - 1 && (x.offer || x.next.length > 0) && (
                     <div className="mt-3">
                       <p className="mb-1.5 text-xs text-zinc-400">{t.alsoAsk}</p>
                       <div className="flex flex-col gap-1.5">
                         {x.offer && (
-                          <button type="button" disabled={asking} onClick={() => void ask(t.yesLook, voiceModeRef.current)}
+                          <button type="button" disabled={asking} onClick={() => void ask(t.yesLook, voiceModeRef.current, x.offer)}
                             className="w-fit rounded-xl border border-amber-400/60 bg-amber-400/15 px-3 py-2 text-start text-sm font-semibold text-amber-800 hover:bg-amber-400/25 disabled:opacity-50 dark:text-amber-200">
                             ✓ {t.yesLook}
                           </button>
@@ -510,7 +549,7 @@ function KeyFacts({ t, chart, system, dashaNow, lang }: { t: StarsStrings; chart
     const sun = chart.western.planets.find((p) => p.name === "Sun")!;
     const moon = chart.western.planets.find((p) => p.name === "Moon")!;
     const asc = chart.western.ascendant;
-    const f = (lon: number) => `${SIGN_GLYPHS[Math.floor(lon / 30)]} ${SIGNS[Math.floor(lon / 30)]} ${Math.floor(lon % 30)}°`;
+    const f = (lon: number) => `${SIGN_GLYPHS[Math.floor(lon / 30)]} ${signName(Math.floor(lon / 30), lang)} ${Math.floor(lon % 30)}°`;
     return (
       <div className="grid grid-cols-3 gap-2">
         <Tile k={t.sun} v={f(sun.lon)} /><Tile k={t.moon} v={f(moon.lon)} /><Tile k={t.rising} v={asc === null ? "—" : f(asc)} />
@@ -518,96 +557,76 @@ function KeyFacts({ t, chart, system, dashaNow, lang }: { t: StarsStrings; chart
     );
   }
   const v = chart.vedic;
+  // English keeps the Sanskrit rashi names (Mesha …); every other language its own sign names.
+  const rashi = (i: number) => (lang === "en" ? RASHIS[i] : signName(i, lang));
   return (
     <div className="grid grid-cols-2 gap-2">
-      <Tile k={t.lagna} v={v.lagna === null ? "—" : RASHIS[Math.floor(v.lagna / 30)]} />
-      <Tile k={t.rashi} v={RASHIS[v.rashi]} />
+      <Tile k={t.lagna} v={v.lagna === null ? "—" : rashi(Math.floor(v.lagna / 30))} />
+      <Tile k={t.rashi} v={rashi(v.rashi)} />
       <Tile k={t.nakshatra} v={`${NAKSHATRAS[v.nakshatra]} · ${t.pada} ${v.pada}`} />
       <Tile k={t.dashaNow} v={dashaNow ? `${dashaNow.maha} → ${dashaNow.antar} (${t.until} ${fmtMonth(dashaNow.until, lang)})` : "—"} />
     </div>
   );
 }
 
-/** "IN" → "India" (or ভারত / भारत), from the browser's own country names. */
-function countryName(cc: string, lang: string): string {
-  try { return new Intl.DisplayNames([lang, "en"], { type: "region" }).of(cc) ?? cc; } catch { return cc; }
+/** "On 14 Dec 2026, 9:40 pm" in the reader's own clock and language. */
+function whenLocal(iso: string, lang: string): string {
+  try { return new Date(iso).toLocaleString(lang, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }); } catch { return iso.slice(0, 16).replace("T", " "); }
 }
 
-function BirthForm({ t, lang, initial, onSaved, onCancel }: {
-  t: StarsStrings; lang: string; initial: Profile | null;
-  onSaved: (j: { profile: Profile; chart: Chart; dashaNow: DashaNow | null }) => void; onCancel?: () => void;
-}) {
-  const [date, setDate] = useState(initial?.birth_date ?? "");
-  const [time, setTime] = useState(initial?.birth_time?.slice(0, 5) ?? "");
-  const [noTime, setNoTime] = useState(initial ? !initial.time_known : false);
-  const [query, setQuery] = useState(initial?.place_name ?? "");
-  const [place, setPlace] = useState<Place | null>(initial ? { name: initial.place_name, country: initial.country ?? "", admin1: "", lat: initial.lat, lon: initial.lon, tz: initial.tz, pop: 0 } : null);
-  const [options, setOptions] = useState<Place[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-
-  useEffect(() => {
-    const q = query.trim();
-    if (q.length < 2 || (place && q === place.name)) { const id = window.setTimeout(() => setOptions([]), 0); return () => window.clearTimeout(id); }
-    const id = window.setTimeout(async () => {
-      try {
-        const res = await fetch(`/api/astro/places?q=${encodeURIComponent(q)}`);
-        const j = await res.json().catch(() => ({}));
-        setOptions(Array.isArray(j.places) ? j.places : []);
-      } catch { setOptions([]); }
-    }, 250);
-    return () => window.clearTimeout(id);
-  }, [query, place]);
-
-  const save = async () => {
-    setErr(null);
-    if (!place) { setErr(t.placeHint); return; }
-    setBusy(true);
-    try {
-      const res = await fetch("/api/astro/profile", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json", ...(await authHeaders()) },
-        body: JSON.stringify({ birthDate: date, birthTime: noTime ? null : time, timeKnown: !noTime && Boolean(time), placeName: place.name, country: place.country, lat: place.lat, lon: place.lon, tz: place.tz }),
-      });
-      const j = await res.json().catch(() => ({}));
-      if (res.ok && j.profile) onSaved(j); else setErr(j.error ?? t.askFailed);
-    } finally { setBusy(false); }
-  };
-
-  const label = "mb-1 mt-3 block text-xs text-zinc-400";
-  const input = "w-full rounded-xl border border-zinc-500/40 bg-black/25 px-3 py-2.5 text-zinc-100 outline-none focus:border-indigo-400";
+/** Round 3: "📅 You asked this on 14 Dec, 9:40 pm — I said: … — ✓ Still holds / ↻ Changed" above the new answer. */
+function RefCard({ t3, lang, r }: { t3: Round3Strings; lang: string; r: Ref }) {
+  const said = r.said.length > 220 ? `${r.said.slice(0, 220).replace(/\s+\S*$/, "")}…` : r.said;
   return (
-    <form className="imotara-glass-soft rounded-2xl p-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-      <label className={label} htmlFor="dob">{t.dob}</label>
-      <input id="dob" type="date" required value={date} max={new Date().toISOString().slice(0, 10)} min="1800-01-01" onChange={(e) => setDate(e.target.value)} className={input} />
-      <label className={label} htmlFor="tob">{t.tob}</label>
-      <input id="tob" type="time" value={time} disabled={noTime} required={!noTime} onChange={(e) => setTime(e.target.value)} className={`${input} disabled:opacity-40`} />
-      <label className="mt-2 flex items-center gap-2 text-sm text-zinc-200">
-        <input type="checkbox" checked={noTime} onChange={(e) => setNoTime(e.target.checked)} /> {t.noTime}
-      </label>
-      <p className="mt-1 text-xs leading-5 text-zinc-400">{t.noTimeHint}</p>
-      <label className={label} htmlFor="pob">{t.place}</label>
-      <input id="pob" value={query} placeholder={t.placeHint} autoComplete="off" onChange={(e) => { setQuery(e.target.value); setPlace(null); }} className={input} />
-      {options.length > 0 && (
-        <ul className="mt-1 overflow-hidden rounded-xl border border-zinc-500/40" role="listbox">
-          {options.map((o) => (
-            <li key={`${o.name}-${o.lat}-${o.lon}`}>
-              <button type="button" onClick={() => { setPlace(o); setQuery(o.name); setOptions([]); }}
-                className="flex w-full justify-between border-b border-zinc-500/20 px-3 py-2 text-start text-sm text-zinc-100 hover:bg-indigo-500/20">
-                <span>{o.name}, {countryName(o.country, lang)}</span><span className="text-[11px] text-zinc-500">{o.tz}</span>
+    <div className="mb-2 rounded-xl border-s-4 border-violet-400 bg-violet-500/10 px-3 py-2 text-xs leading-5 text-zinc-200" data-testid="stars-ref">
+      <p className="font-semibold text-violet-800 dark:text-violet-200">📅 {t3.youAsked(whenLocal(r.at, lang))}</p>
+      <p className="text-zinc-400">“{r.question}”</p>
+      <p className="mt-1">{t3.iSaid} “{said}”</p>
+      <p className={`mt-1 font-bold ${r.status === "same" ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300"}`}>
+        {r.status === "same" ? `✓ ${t3.stillHolds}` : `↻ ${t3.changed}`}
+      </p>
+    </div>
+  );
+}
+
+interface HistoryItem { id: string; at: string; system: System; topic: string | null; question: string; answer: string }
+
+/** Round 3 "🗂️ My stars history": every earlier question, newest first; tap one to read the answer. */
+function History({ t, t3, lang, onClose }: { t: StarsStrings; t3: Round3Strings; lang: string; onClose: () => void }) {
+  const [items, setItems] = useState<HistoryItem[] | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  useEffect(() => {
+    let gone = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/astro/history", { headers: await authHeaders(), cache: "no-store" });
+        const j = await res.json().catch(() => ({}));
+        if (!gone) setItems(res.ok && Array.isArray(j.items) ? j.items : []);
+      } catch { if (!gone) setItems([]); }
+    })();
+    return () => { gone = true; };
+  }, []);
+  return (
+    <div className="mb-3 rounded-xl border border-zinc-500/30 bg-black/15 p-3 text-sm" data-testid="stars-history">
+      <div className="mb-1 flex items-center justify-between">
+        <p className="font-semibold text-zinc-100">🗂️ {t3.historyTitle}</p>
+        <button type="button" onClick={onClose} className="text-xs text-zinc-400 underline">{t3.closeHistory}</button>
+      </div>
+      {items === null ? <p className="text-xs text-zinc-400">{t.loading}</p> : items.length === 0 ? <p className="text-xs text-zinc-400">{t3.historyEmpty}</p> : (
+        <ul className="max-h-80 overflow-y-auto">
+          {items.map((h) => (
+            <li key={h.id} className="border-b border-zinc-500/20 py-1.5 last:border-0">
+              <button type="button" onClick={() => setOpen(open === h.id ? null : h.id)} aria-expanded={open === h.id} className="w-full text-start">
+                <span className="text-[11px] text-zinc-500">{whenLocal(h.at, lang)} · {h.system === "vedic" ? t.vedic : t.western}</span>
+                {h.topic && <span className="ms-1.5 rounded-full bg-teal-400/15 px-1.5 text-[10px] text-teal-800 dark:text-teal-200">{t3.topics[h.topic as TopicKey] ?? h.topic}</span>}
+                <span className="block text-zinc-100">{h.question}</span>
               </button>
+              {open === h.id && <p className="mt-1 rounded-lg bg-black/20 px-2 py-1.5 text-[13px] leading-6 text-zinc-200">{h.answer}</p>}
             </li>
           ))}
         </ul>
       )}
-      {err && <p className="mt-2 text-sm text-rose-700 dark:text-rose-300">{err}</p>}
-      <button type="submit" disabled={busy || !date || !place || (!noTime && !time)}
-        className="mt-4 w-full rounded-2xl bg-gradient-to-r from-indigo-500 to-emerald-400 py-3 font-semibold text-white disabled:opacity-50">
-        {t.make}
-      </button>
-      {onCancel && <button type="button" onClick={onCancel} className="mt-2 w-full text-sm text-zinc-400 underline">✕</button>}
-      <p className="mt-3 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-3 py-2 text-xs leading-5 text-emerald-800 dark:text-emerald-200">🔒 {t.noNameLine}</p>
-      <p className="mt-2 text-xs leading-5 text-zinc-400">{t.keptLine}</p>
-    </form>
+      <p className="mt-2 text-[11px] text-zinc-500">{t3.historyNote}</p>
+    </div>
   );
 }

@@ -174,6 +174,21 @@ const BENIGN_HOSTS = new Set([
      */
     "cdn.jsdelivr.net",
     /**
+     * OpenStreetMap map pictures for the Your stars birthplace map (#334, owner 26 Dec 2026:
+     * "Through our server") ⇒ src/app/api/astro/tile/[z]/[x]/[y]/route.ts.
+     *
+     * ✅ Benign ONLY because the Vercel function fetches them: the visitor's browser loads
+     * /api/astro/tile/… from imotara.com, so no visitor IP, cookie or user agent reaches
+     * OpenStreetMap — just a tile number from our server.
+     *
+     * ⛔ The first build loaded them straight from the browser; this test caught it. If
+     * PlaceMap (or anything a visitor's page loads) ever points at this host directly, it
+     * sees the reader's IP and the area of their birthplace ⇒ it belongs in the policy.
+     */
+    "tile.openstreetmap.org",
+    // The map's licence credit ("© OpenStreetMap contributors"). A link only — nothing is sent.
+    "www.openstreetmap.org",
+    /**
      * IndexNow ⇒ src/lib/seo/indexNow.ts (30 Oct 2026). ✅ Benign: called
      * server-side by a cron with nothing but our own PUBLIC page URLs and the
      * public site key. No visitor, account or conversation data.

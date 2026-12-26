@@ -48,9 +48,10 @@ function countingQueries(src: string): string[] {
 }
 
 /** The quota counters, and the single event type each one is allowed to count. */
+// #334 (owner 26 Dec 2026): chat replies and Your stars answers SHARE the free 20 — the two chat counters
+// name exactly those two event types (and nothing else, so tts / voice / settings still never count).
+const SHARED = '.in("event_type", ["chat_reply", "astro_ask"])';
 const COUNTERS: Array<{ file: string; eventType: string; label: string }> = [
-  { file: "src/app/api/chat-reply/route.ts",      eventType: "chat_reply",       label: "chat (OpenAI path)" },
-  { file: "src/app/api/respond/route.ts",         eventType: "chat_reply",       label: "chat (template path)" },
   { file: "src/app/api/tts/route.ts",             eventType: "tts",              label: "text-to-speech" },
   { file: "src/app/api/voice/transcribe/route.ts", eventType: "voice_transcribe", label: "transcription" },
   { file: "src/app/api/settings-search/route.ts", eventType: "settings_search",  label: "settings search" },
@@ -64,6 +65,19 @@ describe("every quota counter is scoped to one event type", () => {
     for (const block of counts) {
       expect(block).toContain(`.eq("event_type", "${eventType}")`);
     }
+  });
+});
+
+describe("chat and Your stars share one free 20", () => {
+  it.each(["src/app/api/chat-reply/route.ts", "src/app/api/respond/route.ts"])("%s counts chat_reply + astro_ask only", (file) => {
+    const counts = countingQueries(read(file));
+    expect(counts.length).toBeGreaterThan(0);
+    for (const block of counts) expect(block).toContain(SHARED);
+  });
+  it("the stars counter uses the same pair and the same 20", () => {
+    const q = read("src/lib/astro/quota.ts");
+    expect(q).toContain('SHARED_QUOTA_EVENTS = ["chat_reply", "astro_ask"]');
+    expect(q).toContain("FREE_DAILY_MESSAGES = 20");
   });
 });
 

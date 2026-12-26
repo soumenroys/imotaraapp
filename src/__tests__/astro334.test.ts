@@ -299,10 +299,11 @@ describe("#334 words on the page", () => {
     const src = read("src/app/stars/StarsClient.tsx");
     // the Yes chip + turns sent back + mic opens again after the answer in voice mode
     expect(src).toMatch(/t\.yesLook/);
-    expect(src).toMatch(/JSON\.stringify\(\{ question: q, system, lang, turns \}\)/);
+    expect(src).toMatch(/JSON\.stringify\(\{ question: q, system, lang, turns, accepted, tz:/);
     expect(src).toMatch(/if \(voiceModeRef\.current\) listenRef\.current\(\)/);
     expect((src.match(/\{Disclaimer\}/g) ?? []).length).toBeGreaterThanOrEqual(2);
     expect(src).not.toMatch(/name="(name|gender)"|id="(name|gender)"/);
+    expect(read("src/components/astro/BirthForm.tsx")).not.toMatch(/name="(name|gender)"|id="(name|gender)"/);
     // the words go to chat through this tab's storage, never the URL
     expect(src).toMatch(/saveLandingDraft/);
     expect(src).not.toMatch(/\/chat\?[^"]*text=/);

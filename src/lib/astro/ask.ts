@@ -15,8 +15,8 @@ import { forbiddenHits, languageRules, wordCount, WORD_CAP, type System } from "
 import { languageName } from "@/lib/social/languages";
 
 export const MAX_QUESTION_CHARS = 300;
-export const ASK_DAILY_LIMIT = 10;
-export const ASK_DAILY_LIMIT_GUEST = 5;
+// Round 3 (owner 26 Dec 2026): no separate stars limit any more — questions share Imotara's free 20 a day
+// (lib/astro/quota.ts).
 
 /**
  * Topics this page never answers (en + bn + hi + common Roman Hindi/Bengali).
@@ -107,7 +107,49 @@ function antardashasAhead(chart: Chart, now: Date, years: number): string[] {
   return out;
 }
 
-export function askPrompt(lang: string, system: System, firmer = false): string {
+export const TOPICS = ["work", "money", "love", "family", "study", "home", "travel", "self", "other"] as const;
+export type Topic = (typeof TOPICS)[number];
+
+/** A saved earlier question + answer (round 3, owner 26 Dec 2026: answers remember what was said before). */
+export interface PastAsk { id: string; at: string; system: System; topic: string | null; question: string; answer: string }
+
+const words = (s: string): string[] => {
+  const t = s.toLowerCase().normalize("NFKC").replace(/[\p{P}\p{S}]/gu, " ");
+  const w = t.split(/\s+/).filter((x) => x.length >= 2);
+  // Scripts without spaces (Chinese, Japanese): pairs of characters.
+  if (w.length <= 2 && t.replace(/\s/g, "").length > 6) { const c = t.replace(/\s/g, ""); return Array.from({ length: c.length - 1 }, (_, i) => c.slice(i, i + 2)); }
+  return w;
+};
+/** The earlier questions most like this one (shared words), newest first among equals — at most `max`. */
+export function similarPast(past: PastAsk[], question: string, max = 5): PastAsk[] {
+  const q = new Set(words(question));
+  if (!q.size) return [];
+  return past
+    .map((p, i) => { const w = new Set(words(p.question)); let n = 0; for (const x of w) if (q.has(x)) n++; return { p, i, s: n / Math.max(1, Math.min(q.size, w.size)) }; })
+    .filter((x) => x.s >= 0.34)
+    .sort((a, b) => b.s - a.s || a.i - b.i)
+    .slice(0, max)
+    .map((x) => x.p);
+}
+
+/** "14 Dec 2026, 9:40 pm" in the person's own time zone (for the writer and the page). */
+export function whenText(iso: string, tz: string): string {
+  try {
+    return new Intl.DateTimeFormat("en-GB", { timeZone: tz, day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(iso));
+  } catch { return iso.slice(0, 16).replace("T", " "); }
+}
+
+/** The block of earlier questions the writer sees: close ones with their answers, the rest as a list. */
+export function pastBlock(close: PastAsk[], recent: PastAsk[], tz: string): string {
+  if (!close.length && !recent.length) return "";
+  const lines: string[] = [];
+  close.forEach((p, i) => lines.push(`[${i + 1}] ${whenText(p.at, tz)} (${p.system}) — asked: "${p.question}" — you answered: "${p.answer.slice(0, 600)}"`));
+  const rest = recent.filter((r) => !close.includes(r)).slice(0, 8);
+  if (rest.length) lines.push(`Other recent questions (no need to mention): ${rest.map((r) => `"${r.question}"`).join("; ")}`);
+  return lines.join("\n");
+}
+
+export function askPrompt(lang: string, system: System, firmer = false, hasPast = false): string {
   return [
     `You talk with one person about their life through ${system === "vedic" ? "Vedic (Jyotish)" : "Western"} astrology, inside Imotara, a private companion for how people feel. This is a flowing conversation: earlier turns may be given; "yes" or a short reply means they accept what you last offered or are answering your last question — continue from there.`,
     `Write in ${languageName(lang)}, warm and plain, like a kind friend who knows astrology — address the person as "you". The answer: 60–110 words (never more than 110), no headings, no lists, no emoji, and it does NOT end with a question — the offer below is the only question.`,
@@ -121,9 +163,13 @@ export function askPrompt(lang: string, system: System, firmer = false): string 
     `Then "offer": ONE short question offering the next thing you can look at for them, in ${languageName(lang)}, like "Would you like me to look at whether…?" — a natural next step in THEIR life, either a step deeper into the same matter or the next connected area (home → work or money; work → recognition, salary, family or a move; relationship → family or friends; study → career). Under 120 characters.`,
     `Then "next": exactly 2 other short questions the person might ask instead, in ${languageName(lang)}, written as THEY would ask them ("Will my…", "How will…"), each under 60 characters, about other connected areas of their life.`,
     `The offer and the next questions are about the person's own life only — never about Imotara, this app, astrology itself, or the topics above that are never discussed. Never repeat something already asked or offered.`,
+    hasPast ? `EARLIER QUESTIONS: <past> lists what this person asked you before, with the date and what you answered (numbered [1], [2] …). If the new question is the same as, or clearly about the same matter as, one of them, set "ref" to that number and "status" to "same" when what you see now agrees with what you said then, or "changed" when the timing or picture has moved (a period changed, a slow planet changed sign, a stretch has passed). Then START the answer with one short clause that compares ("That still holds —" / "This has shifted since then:" and the reason from the facts), and build on it. The date and the old answer are shown to the person above your answer — do not repeat them. If none is about the same matter, "ref": null and answer normally. Never invent an earlier conversation.` : "",
+    `"topic": one word for what the question is about: ${TOPICS.join(", ")}.`,
     languageRules(lang),
     firmer ? `IMPORTANT: your previous draft broke the rules above (too long, or a topic that is never discussed). Keep the answer under 100 words, light and fully positive-neutral.` : "",
-    `Reply with JSON only: {"answer": "...", "offer": "...", "next": ["...", "..."]}`,
+    hasPast
+      ? `Reply with JSON only: {"answer": "...", "offer": "...", "next": ["...", "..."], "topic": "...", "ref": 1 or null, "status": "same" | "changed" | null}`
+      : `Reply with JSON only: {"answer": "...", "offer": "...", "next": ["...", "..."], "topic": "..."}`,
   ].filter(Boolean).join("\n");
 }
 
@@ -160,7 +206,20 @@ function openAIBaseUrl(): string {
   return base.replace(/\/+$/, "");
 }
 
-export interface AskResult { answer: string; offer: string; next: string[]; inputTokens: number; outputTokens: number; attempts: number }
+export interface AskResult {
+  answer: string; offer: string; next: string[]; inputTokens: number; outputTokens: number; attempts: number;
+  topic: Topic; ref: { index: number; status: "same" | "changed" } | null;
+}
+
+export function cleanTopic(raw: unknown): Topic {
+  const t = String(raw ?? "").toLowerCase().trim();
+  return (TOPICS as readonly string[]).includes(t) ? (t as Topic) : "other";
+}
+export function cleanRef(ref: unknown, status: unknown, n: number): AskResult["ref"] {
+  const i = Number(ref);
+  if (!Number.isInteger(i) || i < 1 || i > n) return null;
+  return { index: i, status: status === "changed" ? "changed" : "same" };
+}
 
 /** Keep only next questions that are short, new and on allowed topics. */
 export function cleanNext(raw: unknown, asked: string, max = 3): string[] {
@@ -181,7 +240,7 @@ export function cleanNext(raw: unknown, asked: string, max = 3): string[] {
   return out;
 }
 
-async function askOnce(facts: string, question: string, turns: Turn[], lang: string, system: System, firmer: boolean) {
+async function askOnce(facts: string, question: string, turns: Turn[], lang: string, system: System, firmer: boolean, past: string) {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) return null;
   const model = process.env.IMOTARA_ASTRO_MODEL || "gpt-4.1";
@@ -195,8 +254,8 @@ async function askOnce(facts: string, question: string, turns: Turn[], lang: str
       body: JSON.stringify({
         model, temperature: 0.7, max_tokens: 600, response_format: { type: "json_object" },
         messages: [
-          { role: "system", content: askPrompt(lang, system, firmer) },
-          { role: "user", content: `<chart>\n${facts}\n</chart>` },
+          { role: "system", content: askPrompt(lang, system, firmer, Boolean(past)) },
+          { role: "user", content: `<chart>\n${facts}\n</chart>${past ? `\n<past>\n${past}\n</past>` : ""}` },
           ...turns.flatMap((t) => [
             { role: "user", content: t.q },
             { role: "assistant", content: t.a },
@@ -207,12 +266,15 @@ async function askOnce(facts: string, question: string, turns: Turn[], lang: str
     });
     if (!res.ok) { console.error("[astro] ask request failed:", res.status); return null; }
     const data = await res.json();
-    let parsed: { answer?: unknown; offer?: unknown; next?: unknown } = {};
+    let parsed: { answer?: unknown; offer?: unknown; next?: unknown; topic?: unknown; ref?: unknown; status?: unknown } = {};
     try { parsed = JSON.parse(data?.choices?.[0]?.message?.content ?? "{}"); } catch { return null; }
     return {
       answer: String(parsed.answer ?? "").trim(),
       offer: parsed.offer,
       next: parsed.next,
+      topic: parsed.topic,
+      ref: parsed.ref,
+      status: parsed.status,
       inputTokens: Number(data?.usage?.prompt_tokens) || 0,
       outputTokens: Number(data?.usage?.completion_tokens) || 0,
     };
@@ -225,16 +287,20 @@ async function askOnce(facts: string, question: string, turns: Turn[], lang: str
 }
 
 /** A checked answer with up to 3 next questions, or null. */
-export async function answerQuestion(facts: string, question: string, turns: Turn[], lang: string, system: System): Promise<AskResult | null> {
+export async function answerQuestion(facts: string, question: string, turns: Turn[], lang: string, system: System, past = "", pastCount = 0): Promise<AskResult | null> {
   let inT = 0, outT = 0;
   for (let attempt = 1; attempt <= 2; attempt++) {
-    const r = await askOnce(facts, question, turns, lang, system, attempt > 1);
+    const r = await askOnce(facts, question, turns, lang, system, attempt > 1, past);
     if (!r) return null;
     inT += r.inputTokens; outT += r.outputTokens;
     const clean = Boolean(r.answer) && r.answer.length <= 1500 && forbiddenHits(r.answer).length === 0;
     if (clean && (wordCount(r.answer) <= WORD_CAP || attempt === 2)) {
       const offer = cleanOffer(r.offer);
-      return { answer: offer ? dropTrailingQuestion(r.answer) : r.answer, offer, next: cleanNext(r.next, question, 2).filter((n) => n !== offer), inputTokens: inT, outputTokens: outT, attempts: attempt };
+      return {
+        answer: offer ? dropTrailingQuestion(r.answer) : r.answer, offer, next: cleanNext(r.next, question, 2).filter((n) => n !== offer),
+        inputTokens: inT, outputTokens: outT, attempts: attempt,
+        topic: cleanTopic(r.topic), ref: cleanRef(r.ref, r.status, pastCount),
+      };
     }
     console.warn(`[astro] answer rewritten attempt=${attempt} words=${wordCount(r.answer)}`);
   }

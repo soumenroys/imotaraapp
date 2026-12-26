@@ -594,7 +594,8 @@ export async function POST(req: Request) {
           .from("usage_events")
           .select("id", { count: "exact", head: true })
           .eq("user_id", userId)
-          .eq("event_type", "chat_reply")
+          // #334 (owner 26 Dec 2026): Your stars answers share the free 20 with chat.
+          .in("event_type", ["chat_reply", "astro_ask"])
           .gte("created_at", todayStart.toISOString()),
       ).catch(() => null);
       const resolved = await resolveUserTier(userId);

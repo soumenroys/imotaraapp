@@ -1063,7 +1063,8 @@ export async function POST(req: Request) {
           // Same fix as chat-reply/route.ts — see the long note there. Without
           // it, tts / voice_transcribe / settings_search rows were spending
           // the user's advertised 20 cloud replies.
-          .eq("event_type", "chat_reply")
+          // #334 (owner 26 Dec 2026): Your stars answers share the free 20 with chat.
+          .in("event_type", ["chat_reply", "astro_ask"])
           .gte("created_at", todayStart.toISOString());
 
         if ((count ?? 0) >= 20) {

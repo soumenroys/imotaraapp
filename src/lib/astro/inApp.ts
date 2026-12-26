@@ -54,3 +54,18 @@ export function followAppVoice(on: { listening: (b: boolean) => void; text: (t: 
   document.addEventListener("message", onMsg as EventListener);
   return () => { window.removeEventListener("message", onMsg); document.removeEventListener("message", onMsg as EventListener); };
 }
+
+/** #335 (owner 27 Dec 2026): the app's chat → Your stars hands over the person's topic while this page is already
+ *  open ({type:"starsDraft", text}); it goes into the question box — the person still presses Send. */
+export function followAppDraft(onDraft: (text: string) => void): () => void {
+  const onMsg = (ev: MessageEvent | Event) => {
+    try {
+      const raw = (ev as MessageEvent).data;
+      const m = typeof raw === "string" ? JSON.parse(raw) : raw;
+      if (m?.type === "starsDraft" && typeof m.text === "string" && m.text.trim()) onDraft(m.text.trim().slice(0, 300));
+    } catch { /* not ours */ }
+  };
+  window.addEventListener("message", onMsg);
+  document.addEventListener("message", onMsg as EventListener);
+  return () => { window.removeEventListener("message", onMsg); document.removeEventListener("message", onMsg as EventListener); };
+}

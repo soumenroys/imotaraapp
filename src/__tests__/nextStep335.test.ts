@@ -130,6 +130,9 @@ describe("page side", () => {
     expect(st).toMatch(/takeStarsDraft\(\)/);
     expect(st).toMatch(/connectShown && !inApp\(\)/);
     expect(chat).toMatch(/href="\/stars"[^\n]*saveStarsDraft/);
+    // the app (27 Dec 2026): first open reads the same tab storage; an already-open page gets {type:"starsDraft"}
+    expect(st).toMatch(/inApp\(\) \? followAppDraft\(\(d\) => setDraft\(d\)\) : undefined/);
+    expect(read("src/lib/astro/inApp.ts")).toMatch(/m\?\.type === "starsDraft" && typeof m\.text === "string"/);
   });
   it("Connect: cards on the home and after a session ends for the person, never during a call", () => {
     expect(read("src/app/connect/page.tsx")).toMatch(/activeTab === "browse"\s+&& !isConsultant && <ConnectCrossCards/);

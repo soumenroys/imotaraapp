@@ -19,7 +19,7 @@ import { signName } from "@/lib/astro/signNames";
 import { round3Strings, type Round3Strings, type TopicKey } from "@/lib/astro/strings3";
 import BirthForm, { type Profile, type TimeInfo, type SavedPayload } from "@/components/astro/BirthForm";
 import { BUSINESS } from "@/lib/imotara/businessIdentity";
-import { appToken, askApp, followAppVoice, inApp, tvMode } from "@/lib/astro/inApp";
+import { appToken, askApp, followAppDraft, followAppVoice, inApp, tvMode } from "@/lib/astro/inApp";
 import StarsTv, { type TvAnswer } from "@/app/stars/StarsTv";
 import { takeStarsDraft } from "@/lib/imotara/nextStepClient";
 import { nextStepStrings } from "@/lib/imotara/nextStepStrings";
@@ -194,6 +194,7 @@ export default function StarsClient() {
   const [draft, setDraft] = useState("");
   // #335: a topic carried over from chat lands in the box (the person still presses Send).
   useEffect(() => { const d = takeStarsDraft(); if (d) setDraft(d); }, []);
+  useEffect(() => (inApp() ? followAppDraft((d) => setDraft(d)) : undefined), []); // app chat → Your stars, page already open
   const [connectShown, setConnectShown] = useState(false);
   useEffect(() => { setConnectShown(readShowConnect()); }, []);
   const asking = qa.some((x) => x.kind === "pending");

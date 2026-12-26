@@ -38,7 +38,7 @@ You are not a burden for reaching out. These lines exist because people care.
 - **Connect companions are non-clinical.** The human companions on Imotara Connect are supportive listeners — not licensed therapists, doctors, or counsellors — and they will never diagnose or prescribe. Every companion agrees to a Code of Conduct.
 - **Connect is 18+ only.** Users under 18 cannot use Connect — this is enforced when starting sessions, not just a checkbox.
 - **Every Connect session has an emergency help button** that routes straight to crisis resources.
-- If a Connect conversation ever makes you uncomfortable, you can end the session at any time (you're only billed for minutes used) and report the experience to **info@imotara.com** — we take every report seriously.
+- If a Connect conversation ever makes you uncomfortable, you can end the session at any time (you're only billed for minutes used) and report the experience to **social@imotara.com** — we take every report seriously.
 
 ## Privacy and safety go together
 
@@ -50,6 +50,6 @@ A few protections that are always on:
 
 ## Reaching us
 
-For any safety concern — about the app, a Connect companion, or anything else — email **info@imotara.com**. Safety reports are prioritised.
+For any safety concern — about the app, a Connect companion, or anything else — email **social@imotara.com**. Safety reports are prioritised.
 
 If someone is in immediate danger, please contact local emergency services first.

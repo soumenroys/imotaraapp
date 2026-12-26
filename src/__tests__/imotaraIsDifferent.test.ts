@@ -33,8 +33,8 @@ describe("#214 the words", () => {
     const en = DIFFERENT.en;
     // #327 (owner 26 Dec 2026): "Not a general chatbot." → "Your private companion." (never "chatbot" for Imotara)
     expect(en.welcome).toBe("Your private companion. Imotara is made for how you feel: it notices emotions, puts your safety first, and talks with you in your language.");
-    expect(en.tips[0]).toBe("A general chatbot answers questions. Imotara listens for how you feel.");
-    expect(en.hint).toBe("Imotara noticed how you're feeling, not just your words. A general chatbot would only answer the words.");
+    expect(en.tips[0]).toBe("A general Q&A app answers questions. Imotara listens for how you feel.");
+    expect(en.hint).toBe("Imotara noticed how you're feeling, not just your words. A general Q&A app would only answer the words.");
   });
 
   it("⛔ no 'AI', no other product's name, no 'not software' claim — in any language", () => {

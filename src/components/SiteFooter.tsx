@@ -208,7 +208,7 @@ export default function SiteFooter() {
                 <IconFacebook />
               </a>
               <a
-                href="mailto:info@imotara.com"
+                href="mailto:social@imotara.com"
                 aria-label="Email Imotara"
                 className="group flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/5 text-zinc-500 transition hover:border-indigo-500/30 hover:bg-indigo-500/10 hover:text-indigo-300"
               >

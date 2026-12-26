@@ -100,8 +100,8 @@ export default function FaqPage() {
                 <p className="mt-3 text-base leading-relaxed text-zinc-400">
                     Straight answers, including the ones that say no. If something here is
                     unclear, write to{" "}
-                    <a className="underline hover:text-zinc-200" href="mailto:info@imotara.com">
-                        info@imotara.com
+                    <a className="underline hover:text-zinc-200" href="mailto:social@imotara.com">
+                        social@imotara.com
                     </a>{" "}
                     and we will answer properly.
                 </p>

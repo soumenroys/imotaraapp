@@ -124,13 +124,13 @@ export default function OrgNewPage() {
           Thank you! Our team will get in touch within <strong className="text-zinc-200">24–48 hours</strong> with payment details and account activation steps.
         </p>
         <div className="mt-5 rounded-2xl border border-indigo-400/20 bg-indigo-500/8 px-5 py-4 text-sm text-zinc-400 text-left space-y-2">
-          <p>✅ Enquiry sent to info@imotara.com</p>
+          <p>✅ Enquiry sent to social@imotara.com</p>
           <p>⏳ Team will activate your org account after payment</p>
           <p>📧 You&apos;ll receive an email at <strong className="text-zinc-200">{userEmail ?? "your email"}</strong> with next steps</p>
           <p>🏢 After activation, access your dashboard at <strong className="text-zinc-200">/org/dashboard</strong></p>
         </div>
         <p className="mt-4 text-xs text-zinc-600">
-          Questions? Email <a href="mailto:info@imotara.com" className="underline hover:text-zinc-400">info@imotara.com</a>
+          Questions? Email <a href="mailto:social@imotara.com" className="underline hover:text-zinc-400">social@imotara.com</a>
         </p>
       </div>
     );
@@ -285,7 +285,7 @@ export default function OrgNewPage() {
 
         <p className="text-center text-xs text-zinc-600">
           Questions? Email{" "}
-          <a href="mailto:info@imotara.com" className="underline hover:text-zinc-400">info@imotara.com</a>
+          <a href="mailto:social@imotara.com" className="underline hover:text-zinc-400">social@imotara.com</a>
         </p>
       </form>
     </div>

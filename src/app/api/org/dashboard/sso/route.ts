@@ -68,7 +68,7 @@ export async function PATCH(req: NextRequest) {
   const { data: org } = await admin.from("organizations").select("tier, org_settings").eq("id", auth.orgId).single();
   if (!org) return NextResponse.json({ error: "org not found" }, { status: 404 });
   if (!SSO_TIERS.has(String(org.tier))) {
-    return NextResponse.json({ error: "Single sign-on is part of the Education and Enterprise plans. Write to info@imotara.com to add it." }, { status: 403 });
+    return NextResponse.json({ error: "Single sign-on is part of the Education and Enterprise plans. Write to social@imotara.com to add it." }, { status: 403 });
   }
 
   const current = (org.org_settings ?? {}) as Record<string, unknown>;

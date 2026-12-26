@@ -301,8 +301,8 @@ export default function HelpPage() {
 
       <footer className="mt-8 text-center text-xs text-gray-400">
         Can&apos;t find your answer? Email{" "}
-        <a href="mailto:info@imotara.com" className="underline">
-          info@imotara.com
+        <a href="mailto:social@imotara.com" className="underline">
+          social@imotara.com
         </a>
         . Imotara is a wellness companion, not a therapy replacement — in a crisis, please use the
         helplines shown in the app or contact local emergency services.{" "}

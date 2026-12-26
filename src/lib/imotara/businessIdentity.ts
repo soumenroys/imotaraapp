@@ -45,7 +45,7 @@ export const BUSINESS = {
     // Owner, 2026-09-18: "info@ everywhere". The sweep covered /terms, settings,
     // the Connect wallet pages and every wallet/Connect mailer.
     /** The one public mailbox. Support, billing, privacy, legal — all of it. */
-    email: "info@imotara.com",
+    email: "social@imotara.com",
 
     /** E.164 for tel: links. */
     phone: "+917003969936",

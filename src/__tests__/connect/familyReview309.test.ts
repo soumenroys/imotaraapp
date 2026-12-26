@@ -97,7 +97,7 @@ describe("money left when a link is removed (owner 24 Dec: refund on request)", 
     const { removeBalanceNote } = await import("@/components/connect/FamilyTab");
     const t = removeBalanceNote("₹42");
     // #332 F8: refunded automatically now.
-    expect(t).toBe("Your shared balance of ₹42 stays safe. Our team will review it and contact you about a refund within 7 working days. Questions: info@imotara.com."); // #332 F8 owner 26 Dec
+    expect(t).toBe("Your shared balance of ₹42 stays safe. Our team will review it and contact you about a refund within 7 working days. Questions: social@imotara.com."); // #332 F8 owner 26 Dec
     expect(read("src/components/connect/FamilyTab.tsx")).toContain("{l.balancePaise > 0 && (");
   });
   it("the Refunds page still says Connect balances are refundable on request", () => {

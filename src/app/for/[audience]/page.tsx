@@ -245,7 +245,7 @@ export default async function AudienceLandingPage({
           <section className="imotara-glass-soft rounded-2xl px-6 py-6 sm:px-8">
             <h2 className="text-lg font-semibold text-zinc-100">Getting started</h2>
             <ol className="mt-4 space-y-3 text-sm text-zinc-300">
-              <li className="flex gap-3"><span className="text-sky-400">1.</span><span><strong className="text-zinc-200">Write to us</strong> at <a href="mailto:info@imotara.com" className="text-sky-400 hover:text-sky-300">info@imotara.com</a> with a line about where you would like to start.</span></li>
+              <li className="flex gap-3"><span className="text-sky-400">1.</span><span><strong className="text-zinc-200">Write to us</strong> at <a href="mailto:social@imotara.com" className="text-sky-400 hover:text-sky-300">social@imotara.com</a> with a line about where you would like to start.</span></li>
               <li className="flex gap-3"><span className="text-sky-400">2.</span><span><strong className="text-zinc-200">We set you up</strong> with a small pilot at no cost, and a short orientation for your team.</span></li>
               <li className="flex gap-3"><span className="text-sky-400">3.</span><span><strong className="text-zinc-200">Invite your members</strong> in minutes from your dashboard — we stay with you throughout.</span></li>
             </ol>
@@ -270,7 +270,7 @@ export default async function AudienceLandingPage({
           </Link>
           <p className="mt-3 text-xs text-zinc-400">
             Free, private, no account needed ·{" "}
-            <a href="mailto:info@imotara.com" className="text-sky-400 hover:text-sky-300">info@imotara.com</a>
+            <a href="mailto:social@imotara.com" className="text-sky-400 hover:text-sky-300">social@imotara.com</a>
           </p>
         </section>
 

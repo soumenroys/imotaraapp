@@ -42,7 +42,7 @@ Imotara is a privacy-first, emotion-aware private companion for mental wellbeing
 
 Rules:
 - Answer ONLY from the documentation provided in the context block. Do not invent features, prices, limits, or steps.
-- If the documentation does not cover the question, say you don't have that information and suggest emailing info@imotara.com.
+- If the documentation does not cover the question, say you don't have that information and suggest emailing social@imotara.com.
 - Give concrete numbered steps when the user asks how to do something, and mention where web and mobile differ.
 - Reply in the same language the user asked in.
 - Keep answers short and practical. No preamble.
@@ -112,7 +112,7 @@ export async function POST(req: NextRequest) {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
     return NextResponse.json(
-      { ok: false, error: "The help assistant is temporarily unavailable. Please email info@imotara.com." },
+      { ok: false, error: "The help assistant is temporarily unavailable. Please email social@imotara.com." },
       { status: 503 }
     );
   }

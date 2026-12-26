@@ -144,7 +144,7 @@ export default function PoolPage() {
       {pools.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-white/10 px-5 py-10 text-center">
           <p className="text-2xl">🎫</p>
-          <p className="mt-2 text-sm text-zinc-500">No license pools issued yet. Contact Imotara (info@imotara.com) to request a license pool for your organisation.</p>
+          <p className="mt-2 text-sm text-zinc-500">No license pools issued yet. Contact Imotara (social@imotara.com) to request a license pool for your organisation.</p>
         </div>
       ) : (
         <div className="space-y-3">

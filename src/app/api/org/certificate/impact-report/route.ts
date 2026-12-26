@@ -119,7 +119,7 @@ export async function GET(req: NextRequest) {
   </div>
 
   <div class="footer">
-    Generated: ${generated} · Imotara · info@imotara.com · imotara.com<br/>
+    Generated: ${generated} · Imotara · social@imotara.com · imotara.com<br/>
     This report contains aggregated, anonymised data only. Individual user data is never disclosed.
   </div>
 </div>

@@ -20,7 +20,7 @@ Imotara Plus adds unlimited cloud replies, unlimited history and the deeper insi
 | **EDU** | **₹999/seat/year** | For schools and universities — admin dashboard, classrooms/cohorts, aggregate wellbeing analytics |
 | **Enterprise** | **₹1,999/seat/year** (**₹799** for NGOs) | For companies, NGOs, and government — admin dashboard, teams, branding, and more |
 
-EDU and Enterprise are **self-serve**: choose your organisation type and number of seats and pay by card or UPI, billed annually per seat. NGOs pay **₹799/seat/year** (60% off) and educational institutions **₹999/seat/year** (50% off). Family is set up as an organization account — see our Organizations article, or write to **info@imotara.com** and we'll help you get started.
+EDU and Enterprise are **self-serve**: choose your organisation type and number of seats and pay by card or UPI, billed annually per seat. NGOs pay **₹799/seat/year** (60% off) and educational institutions **₹999/seat/year** (50% off). Family is set up as an organization account — see our Organizations article, or write to **social@imotara.com** and we'll help you get started.
 
 ## Buying a plan on the web
 
@@ -89,9 +89,9 @@ Don't worry — payments are verified independently on our side, so a hiccup in 
 1. **Wait a few seconds and refresh.** Activation usually lands within moments. On web, press **Refresh** on the **Your plan** card; on mobile, close and reopen the upgrade sheet.
 2. **On mobile, use Restore.** iOS: **Restore previous purchases**. Android: **Restore previous plan**. This re-checks your purchase and applies it.
 3. **UPI payments** can take an extra minute to confirm — give it a moment before retrying, so you don't pay twice.
-4. **Still nothing after a few minutes?** Email **info@imotara.com** with your payment reference (the payment ID on your payment receipt, or your Apple/Google order number) and which plan or pack you bought. We'll verify it and set your account right — and if you were ever charged twice for the same thing, we'll make sure one is refunded on the same payment method you used.
+4. **Still nothing after a few minutes?** Email **social@imotara.com** with your payment reference (the payment ID on your payment receipt, or your Apple/Google order number) and which plan or pack you bought. We'll verify it and set your account right — and if you were ever charged twice for the same thing, we'll make sure one is refunded on the same payment method you used.
 
 ### Refunds, briefly
-- **Web:** contact us at **info@imotara.com** with your payment reference.
+- **Web:** contact us at **social@imotara.com** with your payment reference.
 - **iOS:** Apple handles its own refunds — use Apple's "Report a Problem" flow.
 - **Android:** request through Google Play, or write to us and we'll help.

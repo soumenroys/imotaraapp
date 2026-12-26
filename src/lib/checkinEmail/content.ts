@@ -15,7 +15,7 @@ export type CheckinEmailInput = {
 
 export type CheckinEmail = { subject: string; html: string; text: string };
 
-const SUPPORT = "info@imotara.com";
+const SUPPORT = "social@imotara.com";
 
 function esc(s: string): string {
   return s.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);

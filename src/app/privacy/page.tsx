@@ -53,10 +53,10 @@ export default function PrivacyPage() {
             Imotara is currently operated independently from India. For privacy-related
             inquiries, you may contact us at{" "}
             <a
-              href="mailto:info@imotara.com"
+              href="mailto:social@imotara.com"
               className="underline decoration-indigo-300/70 underline-offset-4 hover:text-indigo-200"
             >
-              info@imotara.com
+              social@imotara.com
             </a>.
           </p>
 
@@ -558,10 +558,10 @@ export default function PrivacyPage() {
               <br />
               Email:{" "}
               <a
-                href="mailto:info@imotara.com?subject=Grievance"
+                href="mailto:social@imotara.com?subject=Grievance"
                 className="underline decoration-indigo-300/70 underline-offset-4 hover:text-indigo-200"
               >
-                info@imotara.com
+                social@imotara.com
               </a>{" "}
               (please put &ldquo;Grievance&rdquo; in the subject line)
               <br />
@@ -593,10 +593,10 @@ export default function PrivacyPage() {
               </Link>{" "}
               or email{" "}
               <a
-                href="mailto:info@imotara.com"
+                href="mailto:social@imotara.com"
                 className="underline decoration-indigo-300/70 underline-offset-4 hover:text-indigo-200"
               >
-                info@imotara.com
+                social@imotara.com
               </a>
               .
             </p>

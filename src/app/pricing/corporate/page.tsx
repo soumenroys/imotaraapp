@@ -70,7 +70,7 @@ export default function CorporatePricingPage() {
       const body     = encodeURIComponent(
         `Hi Imotara team,\n\nI'd like to set up a custom organisation plan.\n\nOrganisation type: ${orgLabel}\nSeats needed: (please advise)\n\nPlease send a quote and next steps.\n\nThank you`
       );
-      window.location.href = `mailto:info@imotara.com?subject=${subject}&body=${body}`;
+      window.location.href = `mailto:social@imotara.com?subject=${subject}&body=${body}`;
       return;
     }
 

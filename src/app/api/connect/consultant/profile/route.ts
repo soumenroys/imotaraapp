@@ -108,7 +108,7 @@ export async function PATCH(req: NextRequest) {
         || Number(wallet?.pending_payout ?? 0) > 0;
       if (hasMoney) {
         return NextResponse.json(
-          { ok: false, error: "Your currency can't be changed after clients have paid for sessions with you. Please write to info@imotara.com if you need to change it." },
+          { ok: false, error: "Your currency can't be changed after clients have paid for sessions with you. Please write to social@imotara.com if you need to change it." },
           { status: 409 }
         );
       }

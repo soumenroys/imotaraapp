@@ -21,7 +21,7 @@ Quick fixes for the most common hiccups: sign-in, syncing, voice, language, noti
 - If you dismissed the Apple sheet, that's just a cancel — tap sign in again.
 
 **"You've been signed out" appears out of nowhere:**
-- Sign in again. If you can't get back in and believe something's wrong with your account, email **info@imotara.com** and we'll look into it.
+- Sign in again. If you can't get back in and believe something's wrong with your account, email **social@imotara.com** and we'll look into it.
 
 **Sign-in fails on a very old app version:**
 - Update the app from the App Store / Play Store — older versions eventually stop being supported.
@@ -42,7 +42,7 @@ If replies suddenly feel shorter and more templated, you've most likely reached 
 
 1. Free accounts get **20 cloud replies per day** (resets at midnight UTC). After that, Imotara switches to its simpler on-device replies rather than blocking you — that's the "generic" feel.
 2. Your options: **wait for the daily reset**, buy a **token pack** (credits carry you past the daily 20 and never expire), or **upgrade** to an unlimited plan. See Plans & Payments.
-3. If you have credits or a paid plan and replies still feel off, check you're **signed in** (limits apply per account) and online, then restart the app. Still odd? Email **info@imotara.com**.
+3. If you have credits or a paid plan and replies still feel off, check you're **signed in** (limits apply per account) and online, then restart the app. Still odd? Email **social@imotara.com**.
 
 ## "Voice / read-aloud is silent"
 
@@ -65,7 +65,7 @@ This filtering applies to **hands-free only**. When you tap the microphone and r
 
 ## "It typed something I never said"
 
-Speech recognition can invent fluent-sounding text from silence or noise. Imotara now discards low-confidence results, and in hands-free mode won't upload audio that doesn't contain speech in the first place. If this still happens to you on version 1.4.1 or later, please email **info@imotara.com** with the exact text and the language — that one's worth us seeing.
+Speech recognition can invent fluent-sounding text from silence or noise. Imotara now discards low-confidence results, and in hands-free mode won't upload audio that doesn't contain speech in the first place. If this still happens to you on version 1.4.1 or later, please email **social@imotara.com** with the exact text and the language — that one's worth us seeing.
 
 ## "It replies in the wrong language"
 
@@ -130,14 +130,14 @@ If it arrives at an odd hour, open **Settings** once while signed in — that is
 ## "The app crashed"
 
 1. If you see the "Something went wrong" screen, tap **Restart app** — your data is safe, and most one-off glitches clear immediately.
-2. If it happens again, tap **Send crash report** — it opens an email to **info@imotara.com** pre-filled with the technical details we need. Please send it and add a line about what you were doing; it genuinely helps.
+2. If it happens again, tap **Send crash report** — it opens an email to **social@imotara.com** pre-filled with the technical details we need. Please send it and add a line about what you were doing; it genuinely helps.
 3. Make sure you're on the latest app version from the App Store / Play Store.
 
 ## "I paid but nothing happened"
 
 1. Wait a few seconds and refresh your plan (**Settings → Your plan → Refresh** on web; reopen the upgrade sheet on mobile).
 2. On mobile, tap **Restore previous purchases** (iOS) / **Restore previous plan** (Android).
-3. Still stuck after a few minutes? Email **info@imotara.com** with your payment reference. Full details in the Plans & Payments article.
+3. Still stuck after a few minutes? Email **social@imotara.com** with your payment reference. Full details in the Plans & Payments article.
 
 ## "My account / data disappeared"
 
@@ -150,7 +150,7 @@ The most common cause: the data lived under a **guest (signed-out) session**.
 
 ## Still stuck?
 
-Write to **info@imotara.com** with:
+Write to **social@imotara.com** with:
 - What you were trying to do and what happened instead.
 - Your platform (web / iOS / Android) and app version (**Settings → App Info** on mobile).
 - Screenshots if you have them.

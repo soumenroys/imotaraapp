@@ -69,8 +69,8 @@ export const FAQ: FaqItem[] = [
         // owner-approved #214 welcome line; honest that replies are still made by software.
         id: "how-is-imotara-different",
         section: "What Imotara is",
-        q: "How is Imotara different from a general chatbot?",
-        a: "Imotara is not a general chatbot: it is made for how you feel — it notices emotions, puts your safety first, and talks with you in your language. If you say you are in danger, it shows help numbers for your country before anything else. You can talk in any of 22 languages by typing or by voice, give your companion a name and a way of talking, and see how your mood changes over time through short check-ins. Its replies are still made by software, and it is not therapy.",
+        q: "How is Imotara different from a general Q&A app?",
+        a: "Imotara is not a general Q&A app: it is made for how you feel — it notices emotions, puts your safety first, and talks with you in your language. If you say you are in danger, it shows help numbers for your country before anything else. You can talk in any of 22 languages by typing or by voice, give your companion a name and a way of talking, and see how your mood changes over time through short check-ins. Its replies are still made by software, and it is not therapy.",
     },
     {
         id: "is-imotara-free",

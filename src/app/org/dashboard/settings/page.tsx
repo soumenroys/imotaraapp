@@ -188,7 +188,7 @@ export default function SettingsPage() {
           <p className="text-sm font-medium text-zinc-300">Plan details</p>
           <p className="text-[11px] text-zinc-600">
             These are managed by Imotara. Contact{" "}
-            <a href="mailto:info@imotara.com" className="underline hover:text-zinc-400">info@imotara.com</a>{" "}
+            <a href="mailto:social@imotara.com" className="underline hover:text-zinc-400">social@imotara.com</a>{" "}
             to change your plan, seats, or renewal date.
           </p>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -214,7 +214,7 @@ export default function SettingsPage() {
             )}
           </div>
           {org.tier !== "enterprise" ? (
-            <p className="text-xs text-zinc-500">API access requires Enterprise plan. Contact <a href="mailto:info@imotara.com" className="underline">info@imotara.com</a>.</p>
+            <p className="text-xs text-zinc-500">API access requires Enterprise plan. Contact <a href="mailto:social@imotara.com" className="underline">social@imotara.com</a>.</p>
           ) : (
             <>
               <p className="text-xs text-zinc-500">Use API keys to access <code className="rounded bg-white/8 px-1">/api/v1/org/stats</code> and <code className="rounded bg-white/8 px-1">/api/v1/org/members</code> programmatically.</p>
@@ -270,7 +270,7 @@ export default function SettingsPage() {
             )}
           </div>
           {!["enterprise","edu"].includes(orgTier) ? (
-            <p className="text-xs text-zinc-500">Custom branding is available on EDU and Enterprise plans. Contact <a href="mailto:info@imotara.com" className="underline">info@imotara.com</a>.</p>
+            <p className="text-xs text-zinc-500">Custom branding is available on EDU and Enterprise plans. Contact <a href="mailto:social@imotara.com" className="underline">social@imotara.com</a>.</p>
           ) : (
             <form onSubmit={handleBrandSave} className="space-y-4">
               <div>
@@ -392,7 +392,7 @@ export default function SettingsPage() {
         ) : (
           <>
             <p className="mt-1 text-xs text-zinc-500">Only the organisation owner can delete it. Ask your owner, or contact us if you need help.</p>
-            <a href="mailto:info@imotara.com?subject=Delete org request"
+            <a href="mailto:social@imotara.com?subject=Delete org request"
               className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-2 text-xs font-medium text-rose-400 transition hover:bg-rose-500/20">
               Contact support →
             </a>
@@ -571,7 +571,7 @@ function EmbedSection({ orgTier }: { orgTier: string }) {
           <p className="text-sm font-medium text-zinc-300">LMS / iframe Embed</p>
           <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium text-amber-300">Coming soon</span>
         </div>
-        <p className="text-xs text-zinc-500">Embedding Imotara in Moodle, Canvas, or your LMS via iframe is on our roadmap but not yet available. Contact info@imotara.com if this is a priority for your rollout.</p>
+        <p className="text-xs text-zinc-500">Embedding Imotara in Moodle, Canvas, or your LMS via iframe is on our roadmap but not yet available. Contact social@imotara.com if this is a priority for your rollout.</p>
       </div>
 
       <form onSubmit={handleSave} className="space-y-3">
@@ -586,7 +586,7 @@ function EmbedSection({ orgTier }: { orgTier: string }) {
             <option value="apac">Asia Pacific</option>
             <option value="in">India</option>
           </select>
-          {residency && <p className="mt-1 text-[11px] text-amber-400">Preference saved. Email info@imotara.com to request data migration to this region.</p>}
+          {residency && <p className="mt-1 text-[11px] text-amber-400">Preference saved. Email social@imotara.com to request data migration to this region.</p>}
         </div>
 
         <SaveNote load={load} msg={msg} error={msgError} />

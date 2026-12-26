@@ -153,4 +153,4 @@ If Imotara helped and you think it could help someone you know, you can send the
 
 - **On web:** **Settings → How to use Imotara** has quick guide cards plus links to the **Full guide**, **Privacy policy**, and **Terms**.
 - **On mobile:** **Settings → Feedback / Report Issue** lets you send feedback or a bug report by email.
-- You can always write to us at **info@imotara.com** — we're happy to help.
+- You can always write to us at **social@imotara.com** — we're happy to help.

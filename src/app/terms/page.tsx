@@ -46,7 +46,7 @@ export default function TermsPage() {
           </strong>{" "}
           Imotara is not intended for children under 13, and we do not knowingly
           collect information from anyone under 13. If you believe a child under
-          13 has used Imotara, please contact us at info@imotara.com and we will
+          13 has used Imotara, please contact us at social@imotara.com and we will
           delete the account and its data.
         </p>
         <p className="mt-3 text-sm leading-7 text-zinc-300">
@@ -56,7 +56,7 @@ export default function TermsPage() {
           </strong>{" "}
           By continuing, you confirm that a parent or guardian has agreed to your
           use of Imotara and to these terms on your behalf. A parent or guardian
-          may withdraw that consent at any time by writing to info@imotara.com,
+          may withdraw that consent at any time by writing to social@imotara.com,
           and we will close the account and delete its data.
         </p>
         <p className="mt-3 text-sm leading-7 text-zinc-300">
@@ -245,10 +245,10 @@ export default function TermsPage() {
           </Link>{" "}
           or email{" "}
           <a
-            href="mailto:info@imotara.com"
+            href="mailto:social@imotara.com"
             className="underline decoration-indigo-300/70 underline-offset-4 hover:text-indigo-200"
           >
-            info@imotara.com
+            social@imotara.com
           </a>
           .
         </p>

@@ -23,7 +23,7 @@ import { BUSINESS, formattedAddress } from "@/lib/imotara/businessIdentity";
 
 /** Keep byte-identical with the mobile copy. This is what KYC filings carry. */
 const AGREED_LEGAL_NAME = "M/S IMOTARA";
-const AGREED_EMAIL      = "info@imotara.com";
+const AGREED_EMAIL      = "social@imotara.com"; // owner 26 Dec: public email = social@ everywhere
 const AGREED_POSTCODE   = "700008";
 
 const SRC    = path.join(process.cwd(), "src");

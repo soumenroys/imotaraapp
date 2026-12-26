@@ -81,7 +81,7 @@ describe("#184 the email itself — the owner's approved words", () => {
       "If you'd like to pick up where you left off, your chat is here:",
       "No need to reply.",
       "You're getting this because you asked for a check-in email.",
-      "info@imotara.com",
+      "social@imotara.com", // owner 26 Dec: public email = social@
     ]) {
       expect(e.text).toContain(part);
       expect(e.html).toContain(part.replace(/'/g, "'"));

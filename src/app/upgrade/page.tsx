@@ -475,7 +475,7 @@ export default function UpgradePage() {
                             Buy seats online →
                         </a>
                         <a
-                            href="mailto:info@imotara.com?subject=Enterprise%20inquiry"
+                            href="mailto:social@imotara.com?subject=Enterprise%20inquiry"
                             className="inline-flex items-center justify-center rounded-xl border border-violet-400/30 bg-violet-500/10 hover:bg-violet-500/20 transition px-5 py-2 text-sm font-medium text-violet-300"
                         >
                             Contact us for custom quote

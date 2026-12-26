@@ -117,7 +117,7 @@ export const LANG_FAQ: Record<string, LangFaq> = {
         description:
             "क्या इमोतारा थेरेपी है? क्या यह निजी है? क्या हिंदी में बात हो सकती है? सीधे जवाब, उन सवालों के भी जिनका जवाब ना है।",
         intro:
-            "सीधे जवाब, उन सवालों के भी जिनका जवाब ना है। कुछ साफ़ न लगे तो info@imotara.com पर लिखो।",
+            "सीधे जवाब, उन सवालों के भी जिनका जवाब ना है। कुछ साफ़ न लगे तो social@imotara.com पर लिखो।",
         items: [
             {
                 id: "is-therapy",
@@ -174,7 +174,7 @@ export const LANG_FAQ: Record<string, LangFaq> = {
         description:
             "ইমোতারা কি থেরাপি? কি ব্যক্তিগত? বাংলায় কথা বলা যায়? সোজা উত্তর, যেগুলোর উত্তর না — সেগুলোও।",
         intro:
-            "সোজা উত্তর, যেগুলোর উত্তর না — সেগুলোও। কিছু পরিষ্কার না হলে info@imotara.com-এ লেখো।",
+            "সোজা উত্তর, যেগুলোর উত্তর না — সেগুলোও। কিছু পরিষ্কার না হলে social@imotara.com-এ লেখো।",
         items: [
             {
                 id: "is-therapy",
@@ -231,7 +231,7 @@ export const LANG_FAQ: Record<string, LangFaq> = {
         description:
             "இமோதாரா சிகிச்சையா? தனிப்பட்டதா? தமிழில் பேச முடியுமா? நேரடி பதில்கள் — இல்லை என்று சொல்லும் பதில்களும்.",
         intro:
-            "நேரடி பதில்கள் — இல்லை என்று சொல்லும் பதில்களும். ஏதாவது தெளிவாக இல்லை என்றால் info@imotara.com-க்கு எழுதுங்கள்.",
+            "நேரடி பதில்கள் — இல்லை என்று சொல்லும் பதில்களும். ஏதாவது தெளிவாக இல்லை என்றால் social@imotara.com-க்கு எழுதுங்கள்.",
         items: [
             {
                 id: "is-therapy",
@@ -288,7 +288,7 @@ export const LANG_FAQ: Record<string, LangFaq> = {
         description:
             "इमोतारा थेरपी आहे का? खाजगी आहे का? मराठीत बोलता येते का? सरळ उत्तरे — नाही म्हणणारीही.",
         intro:
-            "सरळ उत्तरे — नाही म्हणणारीही. काही स्पष्ट वाटत नसेल तर info@imotara.com वर लिहा.",
+            "सरळ उत्तरे — नाही म्हणणारीही. काही स्पष्ट वाटत नसेल तर social@imotara.com वर लिहा.",
         items: [
             {
                 id: "is-therapy",
@@ -345,7 +345,7 @@ export const LANG_FAQ: Record<string, LangFaq> = {
         description:
             "ఇమోతారా థెరపీనా? ప్రైవేటునా? తెలుగులో మాట్లాడవచ్చా? నేరుగా సమాధానాలు — కాదు అని చెప్పేవి కూడా.",
         intro:
-            "నేరుగా సమాధానాలు — కాదు అని చెప్పేవి కూడా. ఏదైనా స్పష్టంగా లేకపోతే info@imotara.com కు రాయండి.",
+            "నేరుగా సమాధానాలు — కాదు అని చెప్పేవి కూడా. ఏదైనా స్పష్టంగా లేకపోతే social@imotara.com కు రాయండి.",
         items: [
             {
                 id: "is-therapy",
@@ -402,7 +402,7 @@ export const LANG_FAQ: Record<string, LangFaq> = {
         description:
             "ઇમોતારા થેરાપી છે? ખાનગી છે? ગુજરાતીમાં વાત થઈ શકે? સીધા જવાબ — ના કહેનારા પણ.",
         intro:
-            "સીધા જવાબ — ના કહેનારા પણ. કંઈ સ્પષ્ટ ન લાગે તો info@imotara.com પર લખો.",
+            "સીધા જવાબ — ના કહેનારા પણ. કંઈ સ્પષ્ટ ન લાગે તો social@imotara.com પર લખો.",
         items: [
             {
                 id: "is-therapy",
@@ -459,7 +459,7 @@ export const LANG_FAQ: Record<string, LangFaq> = {
         description:
             "ಇಮೋತಾರಾ ಥೆರಪಿಯೇ? ಖಾಸಗಿಯೇ? ಕನ್ನಡದಲ್ಲಿ ಮಾತನಾಡಬಹುದೇ? ನೇರ ಉತ್ತರಗಳು — ಇಲ್ಲ ಎನ್ನುವವೂ.",
         intro:
-            "ನೇರ ಉತ್ತರಗಳು — ಇಲ್ಲ ಎನ್ನುವವೂ. ಏನಾದರೂ ಸ್ಪಷ್ಟವಾಗಿಲ್ಲದಿದ್ದರೆ info@imotara.com ಗೆ ಬರೆಯಿರಿ.",
+            "ನೇರ ಉತ್ತರಗಳು — ಇಲ್ಲ ಎನ್ನುವವೂ. ಏನಾದರೂ ಸ್ಪಷ್ಟವಾಗಿಲ್ಲದಿದ್ದರೆ social@imotara.com ಗೆ ಬರೆಯಿರಿ.",
         items: [
             {
                 id: "is-therapy",
@@ -516,7 +516,7 @@ export const LANG_FAQ: Record<string, LangFaq> = {
         description:
             "ഇമോതാര തെറാപ്പിയാണോ? സ്വകാര്യമാണോ? മലയാളത്തിൽ സംസാരിക്കാമോ? നേരിട്ടുള്ള ഉത്തരങ്ങൾ — അല്ല എന്ന് പറയുന്നവയും.",
         intro:
-            "നേരിട്ടുള്ള ഉത്തരങ്ങൾ — അല്ല എന്ന് പറയുന്നവയും. എന്തെങ്കിലും വ്യക്തമല്ലെങ്കിൽ info@imotara.com-ൽ എഴുതുക.",
+            "നേരിട്ടുള്ള ഉത്തരങ്ങൾ — അല്ല എന്ന് പറയുന്നവയും. എന്തെങ്കിലും വ്യക്തമല്ലെങ്കിൽ social@imotara.com-ൽ എഴുതുക.",
         items: [
             {
                 id: "is-therapy",
@@ -573,7 +573,7 @@ export const LANG_FAQ: Record<string, LangFaq> = {
         description:
             "ਇਮੋਤਾਰਾ ਥੈਰੇਪੀ ਹੈ? ਨਿੱਜੀ ਹੈ? ਪੰਜਾਬੀ ਵਿੱਚ ਗੱਲ ਹੋ ਸਕਦੀ ਹੈ? ਸਿੱਧੇ ਜਵਾਬ — ਨਾਂਹ ਕਹਿਣ ਵਾਲੇ ਵੀ।",
         intro:
-            "ਸਿੱਧੇ ਜਵਾਬ — ਨਾਂਹ ਕਹਿਣ ਵਾਲੇ ਵੀ। ਕੁਝ ਸਾਫ਼ ਨਾ ਲੱਗੇ ਤਾਂ info@imotara.com ਉੱਤੇ ਲਿਖੋ।",
+            "ਸਿੱਧੇ ਜਵਾਬ — ਨਾਂਹ ਕਹਿਣ ਵਾਲੇ ਵੀ। ਕੁਝ ਸਾਫ਼ ਨਾ ਲੱਗੇ ਤਾਂ social@imotara.com ਉੱਤੇ ਲਿਖੋ।",
         items: [
             {
                 id: "is-therapy",
@@ -630,7 +630,7 @@ export const LANG_FAQ: Record<string, LangFaq> = {
         description:
             "ଇମୋତାରା କ’ଣ ଥେରାପି? ବ୍ୟକ୍ତିଗତ କି? ଓଡ଼ିଆରେ କଥା ହୋଇପାରିବ? ସିଧାସଳଖ ଉତ୍ତର — ନାହିଁ କହିବା ଉତ୍ତରଗୁଡ଼ିକ ମଧ୍ୟ।",
         intro:
-            "ସିଧାସଳଖ ଉତ୍ତର — ନାହିଁ କହିବା ଉତ୍ତରଗୁଡ଼ିକ ମଧ୍ୟ। କିଛି ସ୍ପଷ୍ଟ ନ ଲାଗିଲେ info@imotara.com କୁ ଲେଖ।",
+            "ସିଧାସଳଖ ଉତ୍ତର — ନାହିଁ କହିବା ଉତ୍ତରଗୁଡ଼ିକ ମଧ୍ୟ। କିଛି ସ୍ପଷ୍ଟ ନ ଲାଗିଲେ social@imotara.com କୁ ଲେଖ।",
         items: [
             {
                 id: "is-therapy",
@@ -687,7 +687,7 @@ export const LANG_FAQ: Record<string, LangFaq> = {
         description:
             "کیا اموتارا تھیراپی ہے؟ کیا یہ نجی ہے؟ کیا اردو میں بات ہو سکتی ہے؟ سیدھے جواب — وہ بھی جن کا جواب نہیں ہے۔",
         intro:
-            "سیدھے جواب — وہ بھی جن کا جواب نہیں ہے۔ کچھ واضح نہ لگے تو info@imotara.com پر لکھو۔",
+            "سیدھے جواب — وہ بھی جن کا جواب نہیں ہے۔ کچھ واضح نہ لگے تو social@imotara.com پر لکھو۔",
         items: [
             {
                 id: "is-therapy",
@@ -742,7 +742,7 @@ export const LANG_FAQ: Record<string, LangFaq> = {
         description:
             "Ist Imotara eine Therapie? Ist es privat? Kann ich auf Deutsch schreiben? Klare Antworten, auch dort, wo die Antwort Nein lautet.",
         intro:
-            "Klare Antworten, auch dort, wo die Antwort Nein lautet. Wenn etwas unklar bleibt, schreib an info@imotara.com.",
+            "Klare Antworten, auch dort, wo die Antwort Nein lautet. Wenn etwas unklar bleibt, schreib an social@imotara.com.",
         items: [
             { id: "is-therapy", q: "Ist Imotara eine Therapie?", a: "Nein. Imotara ist keine Therapie, kein Therapeut und kein Notdienst. Es ist ein Ort, an dem du an einem gewöhnlich schweren Tag in Ruhe denken kannst. Wenn es ernst wird, verweist es dich an eine Fachperson, statt dich hier zu behalten." },
             { id: "talk-in-my-language", q: "Kann ich mit Imotara auf Deutsch schreiben?", a: "Ja, und in 21 weiteren Sprachen. Die Antwort kommt in der Sprache, in der du geschrieben hast. Die meisten Menschen können ihr Problem auf Englisch erklären, aber nur in ihrer eigenen Sprache genau sagen, was sie meinen." },
@@ -765,7 +765,7 @@ export const LANG_FAQ: Record<string, LangFaq> = {
         description:
             "Imotara est-il une thérapie ? Est-ce privé ? Puis-je écrire en français ? Des réponses directes, y compris quand la réponse est non.",
         intro:
-            "Des réponses directes, y compris quand la réponse est non. Si quelque chose reste flou, écrivez à info@imotara.com.",
+            "Des réponses directes, y compris quand la réponse est non. Si quelque chose reste flou, écrivez à social@imotara.com.",
         items: [
             { id: "is-therapy", q: "Imotara est-il une thérapie ?", a: "Non. Imotara n'est ni une thérapie, ni un thérapeute, ni un service d'urgence. C'est un endroit où réfléchir tranquillement un jour ordinairement difficile. Si les choses deviennent graves, il vous oriente vers un professionnel au lieu de vous garder ici." },
             { id: "talk-in-my-language", q: "Puis-je écrire à Imotara en français ?", a: "Oui, et dans vingt et une autres langues. La réponse arrive dans la langue où vous avez écrit. La plupart des gens peuvent expliquer leur problème en anglais, mais ne peuvent dire exactement ce qu'ils veulent dire que dans leur propre langue." },
@@ -788,7 +788,7 @@ export const LANG_FAQ: Record<string, LangFaq> = {
         description:
             "¿Imotara es terapia? ¿Es privado? ¿Puedo escribir en español? Respuestas directas, también cuando la respuesta es no.",
         intro:
-            "Respuestas directas, también cuando la respuesta es no. Si algo no queda claro, escribe a info@imotara.com.",
+            "Respuestas directas, también cuando la respuesta es no. Si algo no queda claro, escribe a social@imotara.com.",
         items: [
             { id: "is-therapy", q: "¿Imotara es terapia?", a: "No. Imotara no es terapia, no es un terapeuta y no es un servicio de emergencia. Es un lugar donde pensar con calma en un día corrientemente difícil. Si la cosa se pone seria, te dirige a un profesional en lugar de retenerte aquí." },
             { id: "talk-in-my-language", q: "¿Puedo escribirle a Imotara en español?", a: "Sí, y en otros veintiún idiomas. La respuesta llega en el idioma en que escribiste. Casi todo el mundo puede explicar su problema en inglés, pero solo en su propio idioma puede decir exactamente lo que quiere decir." },
@@ -811,7 +811,7 @@ export const LANG_FAQ: Record<string, LangFaq> = {
         description:
             "O Imotara é terapia? É privado? Posso escrever em português? Respostas diretas, inclusive quando a resposta é não.",
         intro:
-            "Respostas diretas, inclusive quando a resposta é não. Se algo não ficar claro, escreva para info@imotara.com.",
+            "Respostas diretas, inclusive quando a resposta é não. Se algo não ficar claro, escreva para social@imotara.com.",
         items: [
             { id: "is-therapy", q: "O Imotara é terapia?", a: "Não. O Imotara não é terapia, não é um terapeuta e não é um serviço de emergência. É um lugar para pensar com calma num dia comumente difícil. Se a coisa ficar séria, ele encaminha você a um profissional em vez de manter você aqui." },
             { id: "talk-in-my-language", q: "Posso escrever para o Imotara em português?", a: "Sim, e em mais vinte e um idiomas. A resposta chega no idioma em que você escreveu. Quase todo mundo consegue explicar o problema em inglês, mas só na própria língua consegue dizer exatamente o que quer dizer." },
@@ -834,7 +834,7 @@ export const LANG_FAQ: Record<string, LangFaq> = {
         description:
             "Apakah Imotara itu terapi? Apakah privat? Bisakah saya menulis dalam bahasa Indonesia? Jawaban langsung, termasuk ketika jawabannya tidak.",
         intro:
-            "Jawaban langsung, termasuk ketika jawabannya tidak. Jika ada yang kurang jelas, tulis ke info@imotara.com.",
+            "Jawaban langsung, termasuk ketika jawabannya tidak. Jika ada yang kurang jelas, tulis ke social@imotara.com.",
         items: [
             { id: "is-therapy", q: "Apakah Imotara itu terapi?", a: "Bukan. Imotara bukan terapi, bukan terapis, dan bukan layanan darurat. Ini tempat untuk berpikir dengan tenang pada hari yang biasa-biasa saja beratnya. Kalau keadaan menjadi serius, Imotara mengarahkanmu ke tenaga profesional, bukan menahanmu di sini." },
             { id: "talk-in-my-language", q: "Bisakah saya menulis kepada Imotara dalam bahasa Indonesia?", a: "Bisa, dan dalam dua puluh satu bahasa lain. Jawaban datang dalam bahasa yang kamu pakai menulis. Kebanyakan orang bisa menjelaskan masalahnya dalam bahasa Inggris, tetapi hanya dalam bahasanya sendiri bisa mengatakan persis apa yang dimaksud." },
@@ -857,7 +857,7 @@ export const LANG_FAQ: Record<string, LangFaq> = {
         description:
             "Imotara — это терапия? Это приватно? Можно ли писать по-русски? Прямые ответы, в том числе там, где ответ — нет.",
         intro:
-            "Прямые ответы, в том числе там, где ответ — нет. Если что-то осталось непонятным, напишите на info@imotara.com.",
+            "Прямые ответы, в том числе там, где ответ — нет. Если что-то осталось непонятным, напишите на social@imotara.com.",
         items: [
             { id: "is-therapy", q: "Imotara — это терапия?", a: "Нет. Imotara — не терапия, не психотерапевт и не экстренная служба. Это место, где можно спокойно подумать в обычно трудный день. Если дело становится серьёзным, он направит вас к специалисту, а не станет удерживать вас здесь." },
             { id: "talk-in-my-language", q: "Можно ли писать Imotara по-русски?", a: "Да, и ещё на двадцати одном языке. Ответ приходит на том языке, на котором вы написали. Почти каждый может объяснить свою проблему по-английски, но сказать точно то, что имеет в виду, получается только на своём языке." },
@@ -880,7 +880,7 @@ export const LANG_FAQ: Record<string, LangFaq> = {
         description:
             "イモタラは治療ですか。内容は非公開ですか。日本語で書けますか。答えが「いいえ」の場合も含めて、率直にお答えします。",
         intro:
-            "答えが「いいえ」の場合も含めて、率直にお答えします。はっきりしない点があれば info@imotara.com までご連絡ください。",
+            "答えが「いいえ」の場合も含めて、率直にお答えします。はっきりしない点があれば social@imotara.com までご連絡ください。",
         items: [
             { id: "is-therapy", q: "イモタラは治療ですか？", a: "いいえ。イモタラは治療でも、治療者でも、緊急サービスでもありません。ふつうにつらい一日に、落ち着いて考えるための場所です。深刻な状態になれば、ここに引き留めるのではなく、専門家につなぎます。" },
             { id: "talk-in-my-language", q: "イモタラに日本語で書いてもいいですか？", a: "はい。ほかに二十一の言語にも対応しています。返事は、あなたが書いた言語で返ってきます。多くの人は困りごとを英語でも説明できますが、言いたいことを正確に言えるのは自分の言語だけです。" },
@@ -903,7 +903,7 @@ export const LANG_FAQ: Record<string, LangFaq> = {
         description:
             "Imotara 是治疗吗？内容是否私密？可以用中文书写吗？直接的回答，包括答案是否定的时候。",
         intro:
-            "直接的回答，包括答案是否定的时候。如果还有不清楚的地方，请写信到 info@imotara.com。",
+            "直接的回答，包括答案是否定的时候。如果还有不清楚的地方，请写信到 social@imotara.com。",
         items: [
             { id: "is-therapy", q: "Imotara 是治疗吗？", a: "不是。Imotara 不是治疗，不是治疗师，也不是紧急服务。它是一个在普通的难熬日子里安静思考的地方。如果情况变得严重，它会把您引向专业人士，而不是把您留在这里。" },
             { id: "talk-in-my-language", q: "我可以用中文和 Imotara 写字吗？", a: "可以，另外还支持二十一种语言。回答会用您书写时所用的语言返回。多数人能用英语说明自己的问题，但只有用自己的语言，才能把想说的说准确。" },
@@ -926,7 +926,7 @@ export const LANG_FAQ: Record<string, LangFaq> = {
         description:
             "هل إيموتارا علاج نفسي؟ هل هو خاص؟ هل يمكنني الكتابة بالعربية؟ إجابات مباشرة، حتى حين تكون الإجابة لا.",
         intro:
-            "إجابات مباشرة، حتى حين تكون الإجابة لا. إن بقي شيء غير واضح، اكتب إلى info@imotara.com.",
+            "إجابات مباشرة، حتى حين تكون الإجابة لا. إن بقي شيء غير واضح، اكتب إلى social@imotara.com.",
         items: [
             { id: "is-therapy", q: "هل إيموتارا علاج نفسي؟", a: "لا. إيموتارا ليس علاجًا نفسيًا، وليس معالجًا، وليس خدمة طوارئ. إنه مكان للتفكير بهدوء في يوم صعب بالقدر المعتاد. وإذا صار الأمر جادًا، فإنه يوجهك إلى مختص بدل أن يبقيك هنا." },
             { id: "talk-in-my-language", q: "هل أستطيع الكتابة إلى إيموتارا بالعربية؟", a: "نعم، وبإحدى وعشرين لغة أخرى. يصلك الرد باللغة التي كتبت بها. معظم الناس يستطيعون شرح مشكلتهم بالإنجليزية، لكنهم لا يستطيعون قول ما يقصدونه بدقة إلا بلغتهم." },
@@ -949,7 +949,7 @@ export const LANG_FAQ: Record<string, LangFaq> = {
         description:
             "האם אימוטרה היא טיפול? האם זה פרטי? אפשר לכתוב בעברית? תשובות ישירות, גם כשהתשובה היא לא.",
         intro:
-            "תשובות ישירות, גם כשהתשובה היא לא. אם משהו נשאר לא ברור, כתבו ל-info@imotara.com.",
+            "תשובות ישירות, גם כשהתשובה היא לא. אם משהו נשאר לא ברור, כתבו ל-social@imotara.com.",
         items: [
             { id: "is-therapy", q: "האם אימוטרה היא טיפול?", a: "לא. אימוטרה אינה טיפול, אינה מטפלת ואינה שירות חירום. זהו מקום לחשוב בו בשקט ביום קשה בדרך הרגילה. אם המצב נעשה רציני, היא מפנה אתכם לאיש מקצוע במקום להחזיק אתכם כאן." },
             { id: "talk-in-my-language", q: "אפשר לכתוב לאימוטרה בעברית?", a: "כן, וגם בעשרים ואחת שפות נוספות. התשובה מגיעה בשפה שבה כתבתם. רוב האנשים יכולים להסביר את הבעיה שלהם באנגלית, אבל רק בשפה שלהם הם מצליחים לומר בדיוק למה התכוונו." },
@@ -963,32 +963,32 @@ export const LANG_FAQ: Record<string, LangFaq> = {
     },
 };
 
-// ── #302 (owner 21 Dec 2026): "How is Imotara different from an ordinary chatbot?" ──
+// ── #302 (owner 21 Dec 2026): "How is Imotara different from a general Q&A app?" (owner 26 Dec: never "chatbot") ──
 // The question people put to assistants. ⛔ The ANSWER is not written here: it is the owner-approved
 // #214 welcome-screen line (imotaraDifferentStrings.ts, same register as this page), so the two can
 // never drift. Never names another product, never the word "AI".
 const HOW_DIFFERENT_Q: Record<string, string> = {
-    hi: "इमोतारा किसी आम चैटबॉट से अलग कैसे है?",
-    bn: "ইমোতারা সাধারণ চ্যাটবট থেকে কীভাবে আলাদা?",
-    ta: "இமோதாரா ஒரு சாதாரண சாட்பாட்டிலிருந்து எப்படி வேறுபடுகிறது?",
-    mr: "इमोतारा सामान्य चॅटबॉटपेक्षा वेगळा कसा आहे?",
-    te: "ఇమోతారా సాధారణ చాట్‌బాట్ కంటే ఎలా భిన్నమైనది?",
-    gu: "ઇમોતારા સામાન્ય ચેટબોટથી કેવી રીતે અલગ છે?",
-    kn: "ಇಮೋತಾರಾ ಸಾಮಾನ್ಯ ಚಾಟ್‌ಬಾಟ್‌ಗಿಂತ ಹೇಗೆ ಭಿನ್ನ?",
-    ml: "ഇമോതാര ഒരു സാധാരണ ചാറ്റ്ബോട്ടിൽ നിന്ന് എങ്ങനെ വ്യത്യസ്തമാണ്?",
-    pa: "ਇਮੋਤਾਰਾ ਆਮ ਚੈਟਬੋਟ ਤੋਂ ਕਿਵੇਂ ਵੱਖਰਾ ਹੈ?",
-    or: "ଇମୋତାରା ସାଧାରଣ ଚାଟବଟ୍‌ଠାରୁ କିପରି ଅଲଗା?",
-    ur: "اموتارا عام چیٹ بوٹ سے کیسے مختلف ہے؟",
-    de: "Was unterscheidet Imotara von einem gewöhnlichen Chatbot?",
-    fr: "En quoi Imotara est-il différent d'un chatbot ordinaire ?",
-    es: "¿En qué se diferencia Imotara de un chatbot cualquiera?",
-    pt: "Em que o Imotara é diferente de um chatbot comum?",
-    id: "Apa yang membuat Imotara berbeda dari chatbot biasa?",
-    ru: "Чем Imotara отличается от обычного чат-бота?",
-    ja: "イモタラはふつうのチャットボットと何がちがいますか？",
-    zh: "Imotara 和普通聊天机器人有什么不同？",
-    ar: "بماذا تختلف إيموتارا عن روبوت الدردشة العادي؟",
-    he: "במה אימוטרה שונה מצ׳אטבוט כללי?",
+    hi: "इमोतारा किसी आम सवाल-जवाब ऐप से अलग कैसे है?",
+    bn: "ইমোতারা সাধারণ প্রশ্নোত্তর অ্যাপ থেকে কীভাবে আলাদা?",
+    ta: "இமோதாரா ஒரு சாதாரண கேள்வி-பதில் செயலியிலிருந்து எப்படி வேறுபடுகிறது?",
+    mr: "इमोतारा सामान्य प्रश्नोत्तर ॲपपेक्षा वेगळा कसा आहे?",
+    te: "ఇమోతారా సాధారణ ప్రశ్న-జవాబు యాప్ కంటే ఎలా భిన్నమైనది?",
+    gu: "ઇમોતારા સામાન્ય પ્રશ્નોત્તર ઍપથી કેવી રીતે અલગ છે?",
+    kn: "ಇಮೋತಾರಾ ಸಾಮಾನ್ಯ ಪ್ರಶ್ನೋತ್ತರ ಆ್ಯಪ್‌ಗಿಂತ ಹೇಗೆ ಭಿನ್ನ?",
+    ml: "ഇമോതാര ഒരു സാധാരണ ചോദ്യോത്തര ആപ്പിൽ നിന്ന് എങ്ങനെ വ്യത്യസ്തമാണ്?",
+    pa: "ਇਮੋਤਾਰਾ ਆਮ ਸਵਾਲ-ਜਵਾਬ ਐਪ ਤੋਂ ਕਿਵੇਂ ਵੱਖਰਾ ਹੈ?",
+    or: "ଇମୋତାରା ସାଧାରଣ ପ୍ରଶ୍ନୋତ୍ତର ଆପ୍‌ଠାରୁ କିପରି ଅଲଗା?",
+    ur: "اموتارا عام سوال جواب ایپ سے کیسے مختلف ہے؟",
+    de: "Was unterscheidet Imotara von einer gewöhnlichen Frage-Antwort-App?",
+    fr: "En quoi Imotara est-il différent d'une appli ordinaire de questions-réponses ?",
+    es: "¿En qué se diferencia Imotara de una app cualquiera de preguntas y respuestas?",
+    pt: "Em que o Imotara é diferente de uma app comum de perguntas e respostas?",
+    id: "Apa yang membuat Imotara berbeda dari aplikasi tanya-jawab biasa?",
+    ru: "Чем Imotara отличается от обычного приложения вопросов и ответов?",
+    ja: "イモタラはふつうの質問応答アプリと何がちがいますか？",
+    zh: "Imotara 和普通问答应用有什么不同？",
+    ar: "بماذا تختلف إيموتارا عن تطبيق الأسئلة والأجوبة العادي؟",
+    he: "במה אימוטרה שונה מאפליקציה כללית של שאלות ותשובות?",
 };
 for (const [code, faq] of Object.entries(LANG_FAQ)) {
     const a = DIFFERENT[code]?.welcome;

@@ -126,4 +126,4 @@ If voice isn't working, check:
 3. **On Android**, the language's voice is installed on your device, or you're signed in.
 4. **The companion gender/language** settings match what you expect to hear.
 
-Still stuck? Write to **info@imotara.com** and we'll help.
+Still stuck? Write to **social@imotara.com** and we'll help.

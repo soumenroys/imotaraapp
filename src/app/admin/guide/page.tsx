@@ -534,7 +534,7 @@ function SuperAdminSection() {
       </Step>
       <Step n={3} title='Click "Create organisation"'>
         <p>The org appears in the list. All org members&apos; licenses in the <code className="bg-white/8 px-1.5 rounded text-zinc-300">licenses</code> table are upserted to the new tier automatically.</p>
-        <Tip>Corporate customers email info@imotara.com via the /pricing/corporate page. After confirming their Razorpay payment, create their org manually here with status=<strong>active</strong> and the agreed seat count.</Tip>
+        <Tip>Corporate customers email social@imotara.com via the /pricing/corporate page. After confirming their Razorpay payment, create their org manually here with status=<strong>active</strong> and the agreed seat count.</Tip>
       </Step>
 
       <H3>Editing an existing organisation</H3>
@@ -1177,7 +1177,7 @@ function FaqSection() {
   const faqs = [
     {
       q: "A corporate customer sent an enquiry but their org is not set up yet — what do I do?",
-      a: "When a customer clicks 'Get started' on /pricing/corporate, a pre-filled email is sent to info@imotara.com. Reply with a Razorpay payment link for the quoted amount. Once payment is confirmed, go to Admin panel → 🏢 Orgs tab → click '+ New Org' → fill in their details and set Status to 'active'. The customer then receives access to /org/dashboard.",
+      a: "When a customer clicks 'Get started' on /pricing/corporate, a pre-filled email is sent to social@imotara.com. Reply with a Razorpay payment link for the quoted amount. Once payment is confirmed, go to Admin panel → 🏢 Orgs tab → click '+ New Org' → fill in their details and set Status to 'active'. The customer then receives access to /org/dashboard.",
     },
     {
       q: "How do I handle a request for more seats after the initial purchase?",
@@ -1205,7 +1205,7 @@ function FaqSection() {
     },
     {
       q: "An NGO customer says they didn't get the 60% discount — what do we do?",
-      a: "The /pricing/corporate page shows the discounted price when NGO type is selected. The customer emails info@imotara.com with the pre-filled quote. If the wrong type was selected, simply reply with a Razorpay payment link at the correct discounted price — no payment has been taken yet at the enquiry stage.",
+      a: "The /pricing/corporate page shows the discounted price when NGO type is selected. The customer emails social@imotara.com with the pre-filled quote. If the wrong type was selected, simply reply with a Razorpay payment link at the correct discounted price — no payment has been taken yet at the enquiry stage.",
     },
     {
       q: "How do I set up 2FA on my super-admin account?",
@@ -1477,7 +1477,7 @@ export default function AdminGuidePage() {
 
           <div className="mt-16 border-t border-white/8 pt-6 text-center text-xs text-zinc-600">
             Imotara Admin Guide · June 2026 ·{" "}
-            <a href="mailto:info@imotara.com" className="underline hover:text-zinc-400">info@imotara.com</a>
+            <a href="mailto:social@imotara.com" className="underline hover:text-zinc-400">social@imotara.com</a>
           </div>
         </main>
       </div>

@@ -1,6 +1,6 @@
 /**
  * #241 (owner OK'd the exact text, 12 Dec 2026): the privacy policy names a Grievance Officer.
- * Official number only (never the owner's personal one), info@ with "Grievance" subject,
+ * Official number only (never the owner's personal one), social@ (owner 26 Dec; was info@) with "Grievance" subject,
  * no "AI" word, placed just above Contact.
  */
 import { describe, it, expect } from "vitest";
@@ -24,7 +24,7 @@ describe("#241 Grievance Officer on /privacy", () => {
   });
 
   it("uses only the official contact details", () => {
-    expect(section).toContain('href="mailto:info@imotara.com?subject=Grievance"');
+    expect(section).toContain('href="mailto:social@imotara.com?subject=Grievance"');
     expect(section).toContain('href="tel:+917003969936"');
     expect(section).not.toMatch(/9007310248/);
   });

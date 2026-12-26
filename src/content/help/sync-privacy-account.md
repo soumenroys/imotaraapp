@@ -76,7 +76,7 @@ On mobile, Imotara keeps working with no internet: an on-device reply engine giv
 
 1. **On web:** **Settings → Export data → Download JSON** downloads your local chat history. A fuller export lives on the **History** page via **Export JSON** (the complete emotion history export comes with **Imotara Plus**).
 2. **On mobile:** **Settings → Privacy & safety** offers **Export JSON**, **Export CSV**, and **Export Journal** — each opens your phone's share sheet.
-3. A complete, machine-readable copy of all data held about your account is available to everyone on request — if you can't get what you need in-app, email **info@imotara.com**.
+3. A complete, machine-readable copy of all data held about your account is available to everyone on request — if you can't get what you need in-app, email **social@imotara.com**.
 
 ## Clear local data
 
@@ -90,7 +90,7 @@ Deletion is available on every plan, including Free, and removes your cloud-stor
 1. **On web:** **Settings → Delete account**. When signed in, the button is **Delete my account** ("Permanently delete your Imotara account and all associated cloud data — conversations, memories, and settings. This cannot be undone."). When signed out, the same spot offers **Clear all local data** instead.
 2. **On mobile:** sign in, then use the delete-account control in Settings; or use **Clear Remote Data** if you only want to remove cloud history while keeping the account.
 3. Local data on your devices is cleared separately (see "Clear local data" above) or by uninstalling the app.
-4. **This cannot be undone.** If you hit any trouble completing a deletion or data request in-app, email **info@imotara.com** and we'll take care of it.
+4. **This cannot be undone.** If you hit any trouble completing a deletion or data request in-app, email **social@imotara.com** and we'll take care of it.
 
 ## Emails from Imotara
 

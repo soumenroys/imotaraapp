@@ -63,3 +63,40 @@ describe("bigger map", () => {
     expect(mapStrings("xx")).toEqual(mapStrings("en"));
   });
 });
+
+describe("Satellite (owner 27 Dec 2026: Google, loaded by the browser only after the switch)", () => {
+  const map = () => read("src/components/astro/PlaceMap.tsx");
+  const form = () => read("src/components/astro/BirthForm.tsx");
+  const sat = () => read("src/lib/astro/satellite.ts");
+  it("no key ⇒ no switch; nothing goes to Google before the person presses Satellite", () => {
+    expect(form()).toMatch(/const satOn = Boolean\(satelliteKey\(\)\)/);
+    expect(form()).toMatch(/\{satOn && \(/);
+    expect(form()).toMatch(/useState<string \| null>\(null\)/); // starts on the street map
+    expect(form()).not.toMatch(/useEffect\([^)]*satelliteSession/);
+  });
+  it("hybrid labels, India borders, page language; the street map still goes through our server", () => {
+    expect(sat()).toMatch(/mapType: "satellite", language: lang \|\| "en", region: "IN", layerTypes: \["layerRoadmap"\]/);
+    expect(map()).toMatch(/satSession \? satelliteTileUrl\(satSession, z, wx, ty\) : tileUrl\(z, wx, ty\)/);
+    expect(map()).toMatch(/const tileUrl = \(z: number, x: number, y: number\) => `\/api\/astro\/tile\//);
+  });
+  it("Google's mark + copyright on the map; our app sign-in never goes to Google; origin-only referrer", () => {
+    expect(map()).toMatch(/data-testid="sat-mark" aria-label="Google Maps"/);
+    expect(map()).toMatch(/satelliteCopyright\(satSession/);
+    expect(map()).toMatch(/appToken\(\) && !external \? null : src/);
+    expect(map()).toMatch(/if \(!tok \|\| external\) return;/);
+    expect(map()).toMatch(/referrerPolicy=\{external \? "origin" : undefined\}/);
+  });
+  it("back to the street map from zoom 19–20 asks our server for nothing it can't serve", () => {
+    expect(map()).toMatch(/if \(z <= maxZ\) for \(let ty/);
+  });
+  it("the browser may call Google (CSP) and /privacy carries the owner-approved line only when the key exists", () => {
+    expect(read("next.config.ts")).toMatch(/connect-src 'self' https:\/\/tile\.googleapis\.com/);
+    const p = read("src/app/privacy/page.tsx");
+    expect(p).toMatch(/process\.env\.NEXT_PUBLIC_GOOGLE_MAP_TILES_KEY && \(/);
+    expect(p).toMatch(/map pictures load directly from a map imagery provider, which then sees your device&apos;s internet address/);
+    expect(p).not.toMatch(/>[^<]*Google Maps[^<]*</); // category only on /privacy (owner 21 Dec)
+  });
+  it("Map / Satellite labels in all 22 languages", () => {
+    for (const l of MAP_STRING_LANGS) { expect(mapStrings(l).street.length).toBeGreaterThan(1); expect(mapStrings(l).satellite.length).toBeGreaterThan(1); }
+  });
+});

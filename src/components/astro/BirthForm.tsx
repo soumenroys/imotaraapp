@@ -13,6 +13,7 @@ import type { Round3Strings, WindowKey, EventKey, SignKey } from "@/lib/astro/st
 import { SOCIAL_LANGUAGE_CODES } from "@/lib/social/languages";
 import { signNameOf } from "@/lib/astro/signNames";
 import { mapStrings } from "@/lib/astro/mapStrings";
+import { satelliteKey, satelliteSession } from "@/lib/astro/satellite";
 
 const PlaceMap = dynamic(() => import("@/components/astro/PlaceMap"), { ssr: false });
 
@@ -243,6 +244,15 @@ function MapPicker({ t3, lang, place, headers, onUse, onClose }: {
   // Owner 26 Dec 2026 (mock-up "Birthplace map — bigger"): opens big; ⛶ fills the whole screen; Esc closes.
   const [full, setFull] = useState(false);
   const ms = mapStrings(lang);
+  // Owner 27 Dec 2026: Map | Satellite (Google's pictures, loaded by the browser only after this switch).
+  const satOn = Boolean(satelliteKey());
+  const [satSession, setSatSession] = useState<string | null>(null);
+  const [satBusy, setSatBusy] = useState(false);
+  const chooseSat = async (want: boolean) => {
+    if (!want) { setSatSession(null); return; }
+    setSatBusy(true);
+    try { setSatSession(await satelliteSession(lang)); } finally { setSatBusy(false); }
+  };
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", k);
@@ -262,8 +272,15 @@ function MapPicker({ t3, lang, place, headers, onUse, onClose }: {
           </div>
         </div>
         <p className="mb-2 text-xs text-zinc-500">{t3.mapHint}</p>
-        <div className="min-h-[260px] flex-1">
-          <PlaceMap start={start} zoomStart={place ? 14 : 4} pin={pin} onPick={(p) => void pick(p)} labels={{ zoomIn: t3.zoomIn, zoomOut: t3.zoomOut }} />
+        <div className="relative min-h-[260px] flex-1">
+          <PlaceMap start={start} zoomStart={place ? 14 : 4} pin={pin} onPick={(p) => void pick(p)} labels={{ zoomIn: t3.zoomIn, zoomOut: t3.zoomOut }} satSession={satSession} />
+          {satOn && (
+            <div className="absolute bottom-7 start-2 z-10 flex overflow-hidden rounded-lg border border-zinc-400/60 bg-white text-xs font-semibold text-zinc-800 shadow" role="group" data-testid="map-layer">
+              <button type="button" aria-pressed={!satSession} onClick={() => void chooseSat(false)} className={`px-2.5 py-1.5 ${!satSession ? "bg-violet-600 text-white" : ""}`}>{ms.street}</button>
+              <button type="button" aria-pressed={Boolean(satSession)} disabled={satBusy} onClick={() => void chooseSat(true)} data-testid="map-satellite"
+                className={`px-2.5 py-1.5 disabled:opacity-60 ${satSession ? "bg-violet-600 text-white" : ""}`}>{satBusy ? "…" : ms.satellite}</button>
+            </div>
+          )}
         </div>
         <p className="mt-2 min-h-[1.5rem] text-sm" data-testid="map-found">
           {!pin ? t3.tapToPin : loading ? t3.mapLoading : found

@@ -33,7 +33,7 @@ const CSP = [
   // ad_storage denied and google signals off, matching the privacy policy's
   // "no ad-tech" line, and the same reasoning that keeps lumberjack.razorpay.com
   // out of this list.
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://accounts.google.com/gsi/ https://www.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com",
+  "connect-src 'self' https://tile.googleapis.com https://*.supabase.co wss://*.supabase.co https://accounts.google.com/gsi/ https://www.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com",
   "img-src 'self' data: blob: https:",
   "font-src 'self'",
   "media-src 'self' blob:",

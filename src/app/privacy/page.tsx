@@ -267,6 +267,12 @@ export default function PrivacyPage() {
                 so you can read them again and a later answer can be compared with an earlier one;
                 they are deleted together with your birth details.
               </p>
+              {/* Owner-approved line (27 Dec 2026) — only once the Satellite switch exists (its browser key is set). */}
+              {process.env.NEXT_PUBLIC_GOOGLE_MAP_TILES_KEY && (
+                <p className="mt-3 text-sm leading-7 text-zinc-300" data-testid="privacy-satellite">
+                  If you switch the birthplace map to Satellite, the map pictures load directly from a map imagery provider, which then sees your device&apos;s internet address and the area you are looking at. The normal street map loads through our own server, as before.
+                </p>
+              )}
             </section>
           )}
 
@@ -487,6 +493,11 @@ export default function PrivacyPage() {
               <li>
                 <strong>Voice</strong>: a speech-to-text service provider based in India transcribes recordings in the 11 Indian languages, and one based in the USA transcribes other languages (or steps in when the first cannot answer), for recordings you choose to make in the app or in a voice conversation on the website. A speech service provider turns replies into audio when you ask Imotara to read them aloud. Recordings are not kept once the text comes back.
               </li>
+              {process.env.IMOTARA_ASTROLOGY === "on" && process.env.NEXT_PUBLIC_GOOGLE_MAP_TILES_KEY && (
+                <li>
+                  <strong>Satellite map (Your stars)</strong>: If you switch the birthplace map to Satellite, the map pictures load directly from a map imagery provider, which then sees your device&apos;s internet address and the area you are looking at. The normal street map loads through our own server, as before.
+                </li>
+              )}
               <li>
                 <strong>Translation in Connect</strong>: if you turn on automatic translation, the message being translated is sent to the same service providers that generate replies (above), only to be translated.
               </li>

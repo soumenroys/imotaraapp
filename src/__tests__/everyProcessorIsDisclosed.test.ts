@@ -106,6 +106,9 @@ const PROCESSOR_HOSTS: Record<string, string> = {
     // provider: the org's IdP metadata link/XML and its email domains. Same company as our
     // database, already named. ⇒ lib/auth/companySso.ts, api/admin/organizations/[orgId]/sso
     "api.supabase.com": "a cloud database provider",
+    // #334 Satellite on the birthplace map (owner 27 Dec 2026: Google's pictures, loaded by the visitor's browser
+    // after they switch to Satellite) ⇒ lib/astro/satellite.ts. Owner-approved line, category only.
+    "tile.googleapis.com": "a map imagery provider",
 };
 
 /**

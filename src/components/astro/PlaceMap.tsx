@@ -8,6 +8,7 @@
 // OpenStreetMap, so they never see a visitor's IP address or the area being looked at.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { appToken } from "@/lib/astro/inApp";
+import { SAT_MAX_Z, satelliteTileUrl, satelliteCopyright } from "@/lib/astro/satellite";
 
 const TILE = 256;
 const MIN_Z = 2, MAX_Z = 18;
@@ -25,13 +26,16 @@ const yToLat = (y: number, z: number) => (Math.atan(Math.sinh(Math.PI * (1 - (2 
 
 export interface MapPick { lat: number; lon: number }
 
-export default function PlaceMap({ start, zoomStart, pin, onPick, labels }: {
+export default function PlaceMap({ start, zoomStart, pin, onPick, labels, satSession = null }: {
   start: { lat: number; lon: number };
   zoomStart: number;
   pin: MapPick | null;
   onPick: (p: MapPick) => void;
   labels: { zoomIn: string; zoomOut: string };
+  /** Satellite (owner 27 Dec 2026): a Google session ⇒ the browser loads Google's pictures; null ⇒ street map. */
+  satSession?: string | null;
 }) {
+  const maxZ = satSession ? SAT_MAX_Z : MAX_Z;
   const box = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState({ w: 600, h: 340 });
   const [z, setZ] = useState(Math.max(MIN_Z, Math.min(MAX_Z, zoomStart)));
@@ -53,25 +57,39 @@ export default function PlaceMap({ start, zoomStart, pin, onPick, labels }: {
   }, []);
 
   const zoomTo = useCallback((nz: number, at?: { x: number; y: number }) => {
-    nz = Math.max(MIN_Z, Math.min(MAX_Z, nz));
+    nz = Math.max(MIN_Z, Math.min(maxZ, nz));
     if (nz === z) return;
     // Keep the point under the cursor (or the centre) still while zooming.
     const ax = at ? c.x - size.w / 2 + at.x : c.x, ay = at ? c.y - size.h / 2 + at.y : c.y;
     const k = 2 ** (nz - z);
     setC({ x: ax * k - (ax - c.x), y: ay * k - (ay - c.y) });
     setZ(nz);
-  }, [z, c.x, c.y, size.w, size.h]);
+  }, [z, c.x, c.y, size.w, size.h, maxZ]);
 
   const left = c.x - size.w / 2, top = c.y - size.h / 2;
   const n = 2 ** z;
   const tiles: { key: string; src: string; l: number; t: number }[] = [];
-  for (let ty = Math.floor(top / TILE); ty <= Math.floor((top + size.h) / TILE); ty++) {
+  // z above this layer's closest zoom (just switched back from Satellite) ⇒ no pictures until it steps out.
+  if (z <= maxZ) for (let ty = Math.floor(top / TILE); ty <= Math.floor((top + size.h) / TILE); ty++) {
     if (ty < 0 || ty >= n) continue;
     for (let tx = Math.floor(left / TILE); tx <= Math.floor((left + size.w) / TILE); tx++) {
       const wx = ((tx % n) + n) % n;
-      tiles.push({ key: `${z}/${tx}/${ty}`, src: tileUrl(z, wx, ty), l: tx * TILE - left, t: ty * TILE - top });
+      tiles.push({ key: `${satSession ? "s" : "m"}${z}/${tx}/${ty}`, src: satSession ? satelliteTileUrl(satSession, z, wx, ty) : tileUrl(z, wx, ty), l: tx * TILE - left, t: ty * TILE - top });
     }
   }
+  // Back to the street map from a closer satellite zoom ⇒ step out to the street map's closest zoom.
+  useEffect(() => { if (z > maxZ) { const id = window.setTimeout(() => zoomTo(maxZ), 0); return () => window.clearTimeout(id); } }, [z, maxZ, zoomTo]);
+  // Google asks for the copyright text of the area in view (asked again after the map settles).
+  const [copyright, setCopyright] = useState("");
+  const north = yToLat(top, z), south = yToLat(top + size.h, z), west = xToLon(left, z), east = xToLon(left + size.w, z);
+  useEffect(() => {
+    if (!satSession) return;
+    let live = true;
+    const id = window.setTimeout(() => {
+      void satelliteCopyright(satSession, z, { north, south, east: Math.min(180, east), west: Math.max(-180, west) }).then((c) => { if (live) setCopyright(c); });
+    }, 400);
+    return () => { live = false; window.clearTimeout(id); };
+  }, [satSession, z, north, south, east, west]);
   const pinPos = pin ? { l: lonToX(pin.lon, z) - left, t: latToY(pin.lat, z) - top } : null;
 
   return (
@@ -119,34 +137,44 @@ export default function PlaceMap({ start, zoomStart, pin, onPick, labels }: {
         onDoubleClick={(e) => { const r = box.current!.getBoundingClientRect(); zoomTo(z + 1, { x: e.clientX - r.left, y: e.clientY - r.top }); }}
       >
         {tiles.map((t) => (
-          <TileImg key={t.key} src={t.src} l={t.l} t={t.t} />
+          <TileImg key={t.key} src={t.src} l={t.l} t={t.t} external={Boolean(satSession)} />
         ))}
         {pinPos && <span className="pointer-events-none absolute -translate-x-1/2 -translate-y-full text-3xl drop-shadow" style={{ left: pinPos.l, top: pinPos.t }} aria-hidden>📍</span>}
         <div className="absolute end-2 top-2 flex flex-col overflow-hidden rounded-lg border border-zinc-400/60 bg-white/90 text-lg text-zinc-800 shadow">
           <button type="button" aria-label={labels.zoomIn} onPointerDown={(e) => e.stopPropagation()} onClick={() => zoomTo(z + 1)} className="h-9 w-9 border-b border-zinc-300 hover:bg-zinc-100">+</button>
           <button type="button" aria-label={labels.zoomOut} onPointerDown={(e) => e.stopPropagation()} onClick={() => zoomTo(z - 1)} className="h-9 w-9 hover:bg-zinc-100">−</button>
         </div>
-        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" onPointerDown={(e) => e.stopPropagation()}
-          className="absolute bottom-0 end-0 bg-white/80 px-1.5 text-[10px] text-zinc-700">© OpenStreetMap contributors · Place data: GeoNames</a>
+        {satSession ? (
+          <>
+            {/* Google's rule: the "Google Maps" mark + the data copyright, not covered by anything else. */}
+            <span data-testid="sat-mark" aria-label="Google Maps" className="pointer-events-none absolute bottom-1 start-2 rounded bg-white/85 px-1.5 text-[12px] font-semibold text-zinc-800">Google Maps</span>
+            <span data-testid="sat-copyright" className="pointer-events-none absolute bottom-0 end-0 max-w-[70%] truncate bg-white/80 px-1.5 text-[10px] text-zinc-700">{copyright}</span>
+          </>
+        ) : (
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" onPointerDown={(e) => e.stopPropagation()}
+            className="absolute bottom-0 end-0 bg-white/80 px-1.5 text-[10px] text-zinc-700">© OpenStreetMap contributors · Place data: GeoNames</a>
+        )}
       </div>
     </div>
   );
 }
 
 /** One map picture. Inside the Android app (no cookies) the picture is fetched with the app's sign-in. */
-function TileImg({ src, l, t }: { src: string; l: number; t: number }) {
-  const [url, setUrl] = useState<string | null>(appToken() ? null : src);
+function TileImg({ src, l, t, external = false }: { src: string; l: number; t: number; external?: boolean }) {
+  // Satellite pictures come straight from Google — never with our app sign-in.
+  const [url, setUrl] = useState<string | null>(appToken() && !external ? null : src);
   useEffect(() => {
     const tok = appToken();
-    if (!tok) return;
+    if (!tok || external) return;
     let live = true, made = "";
     fetch(src, { headers: { Authorization: `Bearer ${tok}` }, credentials: "omit" })
       .then((r) => (r.ok ? r.blob() : null))
       .then((b) => { if (b && live) { made = URL.createObjectURL(b); setUrl(made); } })
       .catch(() => {});
     return () => { live = false; if (made) URL.revokeObjectURL(made); };
-  }, [src]);
+  }, [src, external]);
   if (!url) return null;
   // eslint-disable-next-line @next/next/no-img-element -- map pictures: plain images, positioned by hand
-  return <img src={url} alt="" draggable={false} width={TILE} height={TILE} className="pointer-events-none absolute max-w-none" style={{ left: l, top: t }} />;
+  // referrerPolicy: the key only works on imotara.com pages, so Google must see our site's address (origin only).
+  return <img src={url} alt="" draggable={false} width={TILE} height={TILE} referrerPolicy={external ? "origin" : undefined} className="pointer-events-none absolute max-w-none" style={{ left: l, top: t }} />;
 }

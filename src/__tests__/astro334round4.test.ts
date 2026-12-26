@@ -6,7 +6,7 @@ import fs from "fs";
 import path from "path";
 import { buildChart } from "@/lib/astro/chart";
 import { localToUtc } from "@/lib/astro/time";
-import { kpChart, kpLords, kpAyanamsa } from "@/lib/astro/kp";
+import { kpChart, kpLords, kpAyanamsa, kpNow } from "@/lib/astro/kp";
 import { ashtakavarga, AV_PLANETS, vargaSign } from "@/lib/astro/vargas";
 import { trendsFor, AREAS } from "@/lib/astro/trends";
 import { round4Strings, ROUND4_LANGS } from "@/lib/astro/strings4";
@@ -53,6 +53,18 @@ describe("KP", () => {
     expect(kp.planets).toHaveLength(9);
     for (let h = 1; h <= 12; h++) expect(Array.isArray(kp.significators[h])).toBe(true);
     expect(kpChart(unknown, 22.5726, 88.3639)).toBeNull();
+  });
+  it("KP calculation panel is built on the KP chart: Placidus cusps, cusp-to-cusp houses, transits by KP house (owner 26 Dec)", () => {
+    const kp = kpChart(known, 22.5726, 88.3639)!;
+    const n = kpNow(kp, now);
+    expect(n).toHaveLength(9);
+    for (const p of n) { expect(p.house).toBeGreaterThanOrEqual(1); expect(p.house).toBeLessThanOrEqual(12); expect(p.sub).toBeTruthy(); }
+    expect(read("src/app/api/astro/reading/route.ts")).toMatch(/now: kpNow\(kp, now\)/);
+    const s = read("src/app/stars/StarsClient.tsx");
+    expect(s).toMatch(/system === "kp" && kpPanel\s*\? <KpCalcPanel/);
+    const panel = s.slice(s.indexOf("function KpCalcPanel"), s.indexOf("function KpTables"));
+    expect(panel).toMatch(/kp\.cusps\.map/);
+    expect(panel).not.toMatch(/b\.houses/); // never the whole-sign Vedic houses
   });
   it("routes accept kp and refuse it without a time; the live check rule has kp", () => {
     for (const f of ["reading", "ask", "trends"]) {
@@ -124,6 +136,16 @@ describe("22 languages", () => {
     expect(planetName("Jupiter", "bn")).not.toBe("Jupiter");
     expect(num(10, "bn")).toBe("১০");
     expect(term("Taurus", "en")).toBe("Taurus");
+  });
+});
+
+describe("professional astrologer line (owner 26 Dec)", () => {
+  it("every language has it with the address placeholder once; shown under the reading and every answer, using social@", () => {
+    for (const code of SOCIAL_LANGUAGE_CODES) expect(round4Strings(code).proContact.split("{email}")).toHaveLength(2);
+    const s = read("src/app/stars/StarsClient.tsx");
+    expect(s.match(/<ProContact /g)?.length).toBe(2);
+    expect(s).toMatch(/mailto:\$\{BUSINESS\.email\}/);
+    expect(read("src/lib/imotara/businessIdentity.ts")).toMatch(/email: "social@imotara\.com"/);
   });
 });
 

@@ -72,5 +72,7 @@ export const fr: Round4Strings = {
   rulingTitle: "Planètes gouvernantes en ce moment (à votre lieu de naissance)",
   ruling: { day: "Maître du jour", moonSign: "Maître du signe de la Lune", moonStar: "Maître d'étoile de la Lune", moonSub: "Sous-maître de la Lune", ascSign: "Maître du signe ascendant", ascStar: "Maître d'étoile de l'ascendant", ascSub: "Sous-maître de l'ascendant" },
   kpAyanamsaLabel: "Ayanamsa KP",
+  kpHousesNote: "Les maisons vont d'une cuspide Placidus à la suivante, sur l'ayanamsa KP — elles n'ont donc pas toutes la même taille, contrairement aux signes entiers.",
+  proContact: "Vous souhaitez parler en personne à un astrologue professionnel ? Écrivez à {email}",
   loadingTrends: "Calcul de vos tendances…",
 };

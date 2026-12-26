@@ -58,7 +58,7 @@ export const pa: Round4Strings = {
   tAntar: (m, a) => `${m}–${a} ਅੰਤਰਦਸ਼ਾ ਸ਼ੁਰੂ`,
   tSign: (p, s, h) => `${p} ${s} ਵਿੱਚ ਦਾਖ਼ਲ (${h})`,
   tHouse: (p, h) => `${p} ${h} ਵਿੱਚ ਦਾਖ਼ਲ`,
-  houseN: (n) => `${n}ਵਾਂ ਘਰ`,
+  houseN: (n) => `ਘਰ ${n}`,
   aspectKinds: { conjunction: "ਨਾਲ ਜੁੜਿਆ", sextile: "ਨੂੰ ਸਹਾਰਾ ਦੇ ਰਿਹਾ", square: "'ਤੇ ਦਬਾਅ ਪਾ ਰਿਹਾ", trine: "ਨਾਲ ਸਹਿਜ ਮੇਲ", opposition: "ਦੇ ਸਾਹਮਣੇ" },
   kpCusps: "ਕਸਪ (ਪਲਾਸੀਡਸ, KP ਅਯਨਾਂਸ਼)",
   kpPlanets: "ਗ੍ਰਹਿ",
@@ -67,5 +67,7 @@ export const pa: Round4Strings = {
   rulingTitle: "ਹੁਣ ਦੇ ਰੂਲਿੰਗ ਗ੍ਰਹਿ (ਤੁਹਾਡੇ ਜਨਮ ਸਥਾਨ 'ਤੇ)",
   ruling: { day: "ਵਾਰ ਦਾ ਸੁਆਮੀ", moonSign: "ਚੰਦਰ ਰਾਸ਼ੀ ਦਾ ਸੁਆਮੀ", moonStar: "ਚੰਦਰਮਾ ਦਾ ਨਛੱਤਰ-ਸੁਆਮੀ", moonSub: "ਚੰਦਰਮਾ ਦਾ ਉਪ-ਸੁਆਮੀ", ascSign: "ਲਗਨ ਰਾਸ਼ੀ ਦਾ ਸੁਆਮੀ", ascStar: "ਲਗਨ ਦਾ ਨਛੱਤਰ-ਸੁਆਮੀ", ascSub: "ਲਗਨ ਦਾ ਉਪ-ਸੁਆਮੀ" },
   kpAyanamsaLabel: "KP ਅਯਨਾਂਸ਼",
+  kpHousesNote: "ਘਰ ਇੱਕ ਪਲਾਸਿਡਸ ਕਸਪ ਤੋਂ ਅਗਲੇ ਕਸਪ ਤੱਕ, KP ਅਯਨਾਂਸ਼ 'ਤੇ ਗਿਣੇ ਜਾਂਦੇ ਹਨ — ਇਸ ਲਈ ਪੂਰੀ ਰਾਸ਼ੀ ਵਾਂਗ ਸਾਰੇ ਘਰ ਬਰਾਬਰ ਨਹੀਂ ਹੁੰਦੇ।",
+  proContact: "ਕਿਸੇ ਪੇਸ਼ੇਵਰ ਜੋਤਸ਼ੀ ਨਾਲ ਆਹਮੋ-ਸਾਹਮਣੇ ਗੱਲ ਕਰਨੀ ਹੈ? {email} 'ਤੇ ਲਿਖੋ",
   loadingTrends: "ਤੁਹਾਡੇ ਰੁਝਾਨ ਗਿਣ ਰਹੀ ਹਾਂ…",
 };

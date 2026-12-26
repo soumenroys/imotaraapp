@@ -192,7 +192,8 @@ describe("#334 show the full calculation", () => {
 
   it("the page wires the panel and the big Talk button; the reading route sends the breakdown", () => {
     const src = read("src/app/stars/StarsClient.tsx");
-    expect(src).toMatch(/<CalcPanel t=\{t\} t4=\{t4\} lang=\{lang\} b=\{breakdown\}/);
+    expect(src).toMatch(/<CalcPanel t=\{t\} lang=\{lang\} b=\{breakdown\}/);
+    expect(src).toMatch(/<KpCalcPanel t=\{t\} t4=\{t4\} lang=\{lang\} b=\{breakdown\} kp=\{kpPanel\}/);
     expect(src).toMatch(/onClick=\{startTalking\}/);
     expect(src).toMatch(/endVoiceRef\.current\(\), 20_000/);
     expect(read("src/app/api/astro/reading/route.ts")).toMatch(/breakdownFor\(chart, baseSystem\(system\), now\)/);

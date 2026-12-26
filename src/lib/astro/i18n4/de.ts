@@ -67,5 +67,7 @@ export const de: Round4Strings = {
   rulingTitle: "Herrschende Planeten jetzt (an deinem Geburtsort)",
   ruling: { day: "Tagesherrscher", moonSign: "Herrscher des Mondzeichens", moonStar: "Sternherrscher des Mondes", moonSub: "Sub-Herrscher des Mondes", ascSign: "Herrscher des Aszendentenzeichens", ascStar: "Sternherrscher des Aszendenten", ascSub: "Sub-Herrscher des Aszendenten" },
   kpAyanamsaLabel: "KP-Ayanamsa",
+  kpHousesNote: "Die Häuser reichen von einer Placidus-Spitze zur nächsten, auf dem KP-Ayanamsa — daher sind sie unterschiedlich groß, anders als ganze Zeichen.",
+  proContact: "Du möchtest persönlich mit einem professionellen Astrologen sprechen? Schreib an {email}",
   loadingTrends: "Deine Trends werden berechnet…",
 };

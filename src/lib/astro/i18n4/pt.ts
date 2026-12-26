@@ -67,5 +67,7 @@ export const pt: Round4Strings = {
   rulingTitle: "Planetas regentes agora (no seu local de nascimento)",
   ruling: { day: "Regente do dia", moonSign: "Regente do signo da Lua", moonStar: "Regente da estrela da Lua", moonSub: "Sub-regente da Lua", ascSign: "Regente do signo ascendente", ascStar: "Regente da estrela do ascendente", ascSub: "Sub-regente do ascendente" },
   kpAyanamsaLabel: "Ayanamsa KP",
+  kpHousesNote: "As casas vão de uma cúspide Placidus à seguinte, no ayanamsa KP — por isso não têm o mesmo tamanho, ao contrário dos signos inteiros.",
+  proContact: "Quer falar pessoalmente com um astrólogo profissional? Escreva para {email}",
   loadingTrends: "Calculando suas tendências…",
 };

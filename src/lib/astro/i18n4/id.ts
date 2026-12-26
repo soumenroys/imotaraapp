@@ -67,5 +67,7 @@ export const id: Round4Strings = {
   rulingTitle: "Planet penguasa saat ini (di tempat lahirmu)",
   ruling: { day: "Penguasa hari", moonSign: "Penguasa zodiak Bulan", moonStar: "Penguasa nakshatra Bulan", moonSub: "Penguasa sub Bulan", ascSign: "Penguasa zodiak ascendant", ascStar: "Penguasa nakshatra ascendant", ascSub: "Penguasa sub ascendant" },
   kpAyanamsaLabel: "Ayanamsa KP",
+  kpHousesNote: "Rumah dihitung dari satu cusp Placidus ke cusp berikutnya, dengan ayanamsa KP — jadi ukurannya tidak sama, tidak seperti tanda utuh.",
+  proContact: "Ingin bicara langsung dengan astrolog profesional? Tulis ke {email}",
   loadingTrends: "Menghitung kecenderunganmu…",
 };

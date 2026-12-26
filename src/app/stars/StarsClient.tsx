@@ -18,16 +18,17 @@ import { RTL_LANGUAGES } from "@/lib/social/languages";
 import { signName } from "@/lib/astro/signNames";
 import { round3Strings, type Round3Strings, type TopicKey } from "@/lib/astro/strings3";
 import BirthForm, { type Profile, type TimeInfo, type SavedPayload } from "@/components/astro/BirthForm";
+import { BUSINESS } from "@/lib/imotara/businessIdentity";
 import TrendsCard from "@/components/astro/TrendsCard";
 import { round4Strings, type Round4Strings } from "@/lib/astro/strings4";
 import { term, num, nakshatraName } from "@/lib/astro/names";
-import type { KpCusp, KpPlanet } from "@/lib/astro/kp";
+import type { KpCusp, KpPlanet, KpNow } from "@/lib/astro/kp";
 
 const RASHIS = ["Mesha", "Vrishabha", "Mithuna", "Karka", "Simha", "Kanya", "Tula", "Vrischika", "Dhanu", "Makara", "Kumbha", "Meena"];
 
 type System = "western" | "vedic" | "kp";
 /** Round 4: KP tables + significators + ruling planets, all calculated on the server. */
-interface KpPanelData { cusps: KpCusp[]; planets: KpPlanet[]; significators: Record<string, string[]>; ayanamsa: number; ruling: Record<string, string> }
+interface KpPanelData { cusps: KpCusp[]; planets: KpPlanet[]; significators: Record<string, string[]>; ayanamsa: number; ruling: Record<string, string>; now?: KpNow[] }
 type Period = "today" | "week" | "month";
 interface DashaNow { maha: string; antar: string; until: string }
 interface Ref { at: string; question: string; said: string; status: "same" | "changed" }
@@ -342,7 +343,10 @@ export default function StarsClient() {
                   )}
                 </div>
               )}
-              {reading && breakdown && showCalc && <CalcPanel t={t} t4={t4} lang={lang} b={breakdown} kp={system === "kp" ? kpPanel : null} />}
+              {reading && breakdown && showCalc && (system === "kp" && kpPanel
+                ? <KpCalcPanel t={t} t4={t4} lang={lang} b={breakdown} kp={kpPanel} />
+                : <CalcPanel t={t} lang={lang} b={breakdown} />)}
+              {reading && <ProContact t4={t4} className="mt-3 border-t border-dashed border-zinc-500/40 pt-2" />}
             </div>
             {reading && canMic && (
               <div className="mt-3">
@@ -384,6 +388,7 @@ export default function StarsClient() {
                       <p className="text-[15px] leading-7 text-zinc-100">{x.answer}</p>
                       {x.offer && <p className="mt-2 text-[15px] leading-7 text-amber-700 dark:text-amber-200">{x.offer}</p>}
                       <ListenButton t={t} on={speakingId === `qa-${i}`} onClick={() => speakingId === `qa-${i}` ? stopSpeaking() : void speak(`qa-${i}`, `${x.answer} ${x.offer}`.trim())} />
+                      <ProContact t4={t4} className="mt-2" />
                     </div>
                   )}
                   {x.kind === "care" && (
@@ -490,7 +495,7 @@ function ListenButton({ t, on, onClick }: { t: StarsStrings; on: boolean; onClic
 /** "Show the full calculation" — every number straight from breakdownFor (server), nothing written by a model.
  *  Round 4: every planet, sign, rashi and nakshatra in the page language (term), numbers in its digits (num);
  *  KP adds its significators and ruling planets. */
-function CalcPanel({ t, t4, lang, b, kp }: { t: StarsStrings; t4: Round4Strings; lang: string; b: Breakdown; kp: KpPanelData | null }) {
+function CalcPanel({ t, lang, b }: { t: StarsStrings; lang: string; b: Breakdown }) {
   const th = "border-b border-zinc-500/30 px-1.5 py-1 text-start font-semibold text-zinc-400";
   const td = "border-b border-zinc-500/15 px-1.5 py-1 align-top text-zinc-200";
   const fromLine = b.housesFrom === "lagna" ? t.housesFromLagna : b.housesFrom === "moon" ? t.housesFromMoon : b.housesFrom === "rising" ? t.housesFromRising : t.noHouses;
@@ -552,29 +557,110 @@ function CalcPanel({ t, t4, lang, b, kp }: { t: StarsStrings; t4: Round4Strings;
         </>
       )}
 
-      {kp && (
-        <>
-          <p className={step}>{t4.kpSignificators}</p>
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse" data-testid="kp-significators">
-              <tbody>
-                {Object.entries(kp.significators).map(([h, list]) => (
-                  <tr key={h}><td className={`${td} w-16 font-bold`}>{N(Number(h))}</td><td className={td}>{list.map(T).join(", ")}</td><td className={`${td} text-zinc-400`}>{t.houseAreas[Number(h) - 1]}</td></tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className={step}>{t4.rulingTitle}</p>
-          <p className="text-zinc-200" data-testid="kp-ruling">
-            {(Object.keys(t4.ruling) as (keyof Round4Strings["ruling"])[]).map((k) => kp.ruling[k] ? <span key={k} className="me-3 inline-block">{t4.ruling[k]}: <b>{T(kp.ruling[k])}</b></span> : null)}
-          </p>
-        </>
-      )}
-
       <p className={step}>{t.calcNow}</p>
       <ul className="list-disc rounded-lg border border-teal-400/40 bg-teal-400/10 py-2 ps-6 pe-2 text-zinc-200">
         {moving.map((p) => (
           <li key={p.name}>{T(p.name)}: {T(p.nowSign!)}{p.nowHouse ? ` → ${hl} ${N(p.nowHouse)} (${t.houseAreas[p.nowHouse - 1]})` : ""}</li>
+        ))}
+        {b.moonNowNakshatra && <li>{t.moonNakNow}: {T(b.moonNowNakshatra)}</li>}
+        {b.dasha && <li>{t.runningPeriod}: {T(b.dasha.maha)} → {T(b.dasha.antar)}</li>}
+      </ul>
+      <p className="mt-2 text-[11px] text-zinc-500">{t.skyAsOf} {new Date(b.asOf).toLocaleString(lang)} · {t.calcNote}</p>
+    </div>
+  );
+}
+
+/** Owner 26 Dec 2026 (approved mock-up): under every prediction — for anyone who wants a real astrologer. */
+function ProContact({ t4, className = "" }: { t4: Round4Strings; className?: string }) {
+  const [before, after = ""] = t4.proContact.split("{email}");
+  return (
+    <p className={`text-[12.5px] leading-5 text-zinc-300 ${className}`} data-testid="astro-pro-contact">
+      🧑‍🏫 {before}<a href={`mailto:${BUSINESS.email}`} className="text-teal-700 underline dark:text-teal-300">{BUSINESS.email}</a>{after}
+    </p>
+  );
+}
+
+/** Round 4 (owner 26 Dec 2026, approved mock-up): the KP tab's full calculation — every step on the KP chart
+ *  (Placidus cusps on the KP ayanamsa, houses counted cusp to cusp), never the whole-sign Vedic houses. */
+function KpCalcPanel({ t, t4, lang, b, kp }: { t: StarsStrings; t4: Round4Strings; lang: string; b: Breakdown; kp: KpPanelData }) {
+  const th = "border-b border-zinc-500/30 px-1.5 py-1 text-start font-semibold text-zinc-400";
+  const td = "border-b border-zinc-500/15 px-1.5 py-1 align-top text-zinc-200";
+  const step = "mt-3 mb-1 text-xs font-bold text-teal-700 dark:text-teal-300";
+  const T = (w: string) => term(w, lang);
+  const N = (n: number) => num(n, lang);
+  const pos = (sign: string, deg: number) => `${T(sign)} ${N(Math.floor(deg))}°${N(Math.floor((deg % 1) * 60)).padStart(2, N(0))}′`;
+  const owns = (p: string) => kp.cusps.filter((c) => c.lord === p).map((c) => N(c.house)).join(", ") || "—";
+  const hl = t.colHouse.toLowerCase();
+  const now = kp.now ?? [];
+  const ay = kp.ayanamsa.toFixed(2).split(".");
+  return (
+    <div className="mt-3 rounded-xl border border-violet-400/40 bg-black/10 p-3 text-xs leading-5" data-testid="astro-calc-kp">
+      <p className={step}>{t.calcBasics}</p>
+      <p className="text-zinc-200">
+        <span className="me-3 inline-block">{t.basicLabels.lagna} ({t4.colCusp} {N(1)}): <b>{pos(kp.cusps[0].sign, kp.cusps[0].deg)}</b></span>
+        <span className="me-3 inline-block">{t4.kpAyanamsaLabel}: <b>{N(Number(ay[0]))}.{ay[1].split("").map((d) => N(Number(d))).join("")}°</b></span>
+        <span className="me-3 inline-block">{t.basicLabels.houseSystem}: <b>KP · Placidus</b></span>
+        {b.dasha && <span className="inline-block">{t.runningPeriod}: <b>{T(b.dasha.maha)} → {T(b.dasha.antar)}</b> ({t.until} {b.dasha.until})</span>}
+      </p>
+
+      <p className={step}>{t.calcHouses}</p>
+      <p className="mb-1 text-zinc-400">{t4.kpHousesNote}</p>
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse" data-testid="kp-calc-houses">
+          <thead><tr><th className={th}>{t.colHouse}</th><th className={th}>{t4.colCusp}°</th><th className={th}>{t.colRuledBy}</th><th className={th}>{t4.colStar}</th><th className={th}>{t4.colSub}</th><th className={th}>{t.colPlanetsIn}</th><th className={th}>{t.colArea}</th></tr></thead>
+          <tbody>
+            {kp.cusps.map((c) => (
+              <tr key={c.house}>
+                <td className={`${td} font-bold`}>{N(c.house)}</td><td className={td}>{pos(c.sign, c.deg)}</td><td className={td}>{T(c.lord)}</td>
+                <td className={td}>{T(c.star)}</td><td className={`${td} font-semibold`}>{T(c.sub)}</td>
+                <td className={td}>{kp.planets.filter((p) => p.house === c.house).map((p) => T(p.name)).join(", ") || "—"}</td>
+                <td className={`${td} text-zinc-400`}>{t.houseAreas[c.house - 1]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <p className={step}>{t.calcPlanets}</p>
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse" data-testid="kp-calc-planets">
+          <thead><tr><th className={th}>{t.colPlanet}</th><th className={th}>{t.colBirthSign}</th><th className={th}>{t.colInHouse}</th><th className={th}>{t.colRules}</th><th className={th}>{t4.colStar}</th><th className={th}>{t4.colSub}</th><th className={th}>{t.colNow}</th></tr></thead>
+          <tbody>
+            {kp.planets.map((p) => {
+              const n = now.find((x) => x.name === p.name);
+              return (
+                <tr key={p.name}>
+                  <td className={`${td} font-bold`}>{T(p.name)}</td>
+                  <td className={td}>{pos(p.sign, p.deg)}{p.retro && p.name !== "Rahu" && p.name !== "Ketu" ? ` (${t.retro})` : ""}</td>
+                  <td className={td}>{N(p.house)}</td><td className={td}>{owns(p.name)}</td>
+                  <td className={td}>{T(p.star)}</td><td className={`${td} font-semibold`}>{T(p.sub)}</td>
+                  <td className={td}>{n ? `${T(n.sign)} · ${hl} ${N(n.house)}` : "—"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <p className={step}>{t4.kpSignificators}</p>
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse" data-testid="kp-significators">
+          <tbody>
+            {Object.entries(kp.significators).map(([h, list]) => (
+              <tr key={h}><td className={`${td} w-16 font-bold`}>{N(Number(h))}</td><td className={td}>{list.map(T).join(", ")}</td><td className={`${td} text-zinc-400`}>{t.houseAreas[Number(h) - 1]}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className={step}>{t4.rulingTitle}</p>
+      <p className="text-zinc-200" data-testid="kp-ruling">
+        {(Object.keys(t4.ruling) as (keyof Round4Strings["ruling"])[]).map((k) => kp.ruling[k] ? <span key={k} className="me-3 inline-block">{t4.ruling[k]}: <b>{T(kp.ruling[k])}</b></span> : null)}
+      </p>
+
+      <p className={step}>{t.calcNow}</p>
+      <ul className="list-disc rounded-lg border border-teal-400/40 bg-teal-400/10 py-2 ps-6 pe-2 text-zinc-200">
+        {now.map((p) => (
+          <li key={p.name}>{T(p.name)}: {pos(p.sign, p.deg)} → {hl} {N(p.house)} ({t.houseAreas[p.house - 1]}) · {t4.colStar} {T(p.star)} · {t4.colSub} {T(p.sub)}</li>
         ))}
         {b.moonNowNakshatra && <li>{t.moonNakNow}: {T(b.moonNowNakshatra)}</li>}
         {b.dasha && <li>{t.runningPeriod}: {T(b.dasha.maha)} → {T(b.dasha.antar)}</li>}

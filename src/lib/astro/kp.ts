@@ -9,7 +9,7 @@
 //   • what a cusp's SUB LORD promises: the houses its star lord occupies and owns, plus its own
 //   • ruling planets for a moment: day lord, Moon's sign/star/sub lord, ascendant's sign/star/sub lord
 import * as A from "astronomy-engine";
-import { DASHA_ORDER, DASHA_YEARS, SIGNS, norm, lahiri, placidus, ascendantMc, tropicalLon, type Chart, type PlanetName } from "@/lib/astro/chart";
+import { DASHA_ORDER, DASHA_YEARS, SIGNS, norm, lahiri, placidus, ascendantMc, tropicalLon, meanNode, type Chart, type PlanetName } from "@/lib/astro/chart";
 import { SIGN_LORD } from "@/lib/astro/breakdown";
 
 type Lord = (typeof DASHA_ORDER)[number];
@@ -109,6 +109,21 @@ export function subLordPromise(kp: KpChart, house: number): { sub: string; star:
     return [...(p ? [p.house] : []), ...owned];
   };
   return { sub, star, houses: [...new Set([...housesOf(star), ...housesOf(sub)])].sort((a, b) => a - b) };
+}
+
+export interface KpNow { name: PlanetName; lon: number; sign: string; deg: number; house: number; star: Lord; sub: Lord }
+
+/** Where the 9 KP bodies are at a moment, on the KP zodiac, and which BIRTH house (cusp to cusp) each is passing. */
+export function kpNow(kp: KpChart, when: Date): KpNow[] {
+  const t = A.MakeTime(when);
+  const ay = kpAyanamsa(t);
+  const cl = kp.cusps.map((c) => c.lon);
+  const B: Partial<Record<PlanetName, A.Body>> = { Sun: A.Body.Sun, Moon: A.Body.Moon, Mercury: A.Body.Mercury, Venus: A.Body.Venus, Mars: A.Body.Mars, Jupiter: A.Body.Jupiter, Saturn: A.Body.Saturn };
+  const node = meanNode(t);
+  return KP_BODIES.map((name) => {
+    const lon = name === "Rahu" ? norm(node - ay) : name === "Ketu" ? norm(node + 180 - ay) : norm(tropicalLon(B[name]!, t) - ay);
+    return { name, lon, sign: SIGNS[Math.floor(lon / 30)], deg: lon % 30, house: kpHouse(lon, cl), ...kpLords(lon) };
+  });
 }
 
 const DAY_LORD = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"]; // Sunday = 0

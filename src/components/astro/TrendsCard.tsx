@@ -27,7 +27,7 @@ export function reasonText(r: Reason, t: Round4Strings, lang: string): string {
   switch (r.k) {
     case "dasha": return t.rDasha(t.levels[r.level], term(r.lord, lang), Hs(r.houses));
     case "varga": return r.hora ? t.rHora(term(r.lord, lang), term(r.hora, lang)) : t.rVarga(term(r.lord, lang), r.house ? H(r.house) : "—", r.varga);
-    case "transit": return `${t.rTransit(term(r.planet, lang), H(r.house), t.from[r.from])}${r.points !== undefined ? ` · ${t.rPoints(num(r.points, lang))}` : ""}`;
+    case "transit": return `${t.rTransit(term(r.planet, lang), H(r.house), t.from[r.from])}${r.points !== undefined ? ` · ${t.rPoints(num(r.points, lang)).replace("8", num(8, lang))}` : ""}`;
     case "aspect": return t.rAspect(term(r.planet, lang), t.aspectKinds[r.kind], term(r.natal, lang), H(r.rules));
     case "prog": return t.rProg(term(r.planet, lang), H(r.house));
     case "kpDasha": return t.rKpDasha(t.levels[r.level], term(r.lord, lang), Hs(r.houses));

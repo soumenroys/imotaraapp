@@ -79,6 +79,9 @@ export interface Round4Strings {
   rulingTitle: string;
   ruling: { day: string; moonSign: string; moonStar: string; moonSub: string; ascSign: string; ascStar: string; ascSub: string };
   kpAyanamsaLabel: string;
+  kpHousesNote: string;
+  /** owner 26 Dec: under every prediction; {email} becomes the social@ link */
+  proContact: string;
   loadingTrends: string;
 }
 
@@ -149,6 +152,8 @@ const en: Round4Strings = {
   rulingTitle: "Ruling planets now (at your birthplace)",
   ruling: { day: "Day lord", moonSign: "Moon sign lord", moonStar: "Moon star lord", moonSub: "Moon sub lord", ascSign: "Ascendant sign lord", ascStar: "Ascendant star lord", ascSub: "Ascendant sub lord" },
   kpAyanamsaLabel: "KP ayanamsa",
+  kpHousesNote: "Houses run from one Placidus cusp to the next, on the KP ayanamsa — so they differ in size, unlike whole signs.",
+  proContact: "Want to talk to a professional astrologer in person? Write to {email}",
   loadingTrends: "Calculating your trends…",
 };
 
@@ -224,6 +229,8 @@ const bn: Round4Strings = {
   rulingTitle: "এখনকার রুলিং গ্রহ (তোমার জন্মস্থানে)",
   ruling: { day: "বারের অধিপতি", moonSign: "চন্দ্ররাশির অধিপতি", moonStar: "চন্দ্রের নক্ষত্রপতি", moonSub: "চন্দ্রের উপপতি", ascSign: "লগ্নরাশির অধিপতি", ascStar: "লগ্নের নক্ষত্রপতি", ascSub: "লগ্নের উপপতি" },
   kpAyanamsaLabel: "KP অয়নাংশ",
+  kpHousesNote: "ঘর গোনা হয় এক প্লাসিডাস কাস্প থেকে পরের কাস্প পর্যন্ত, KP অয়নাংশে — তাই ঘরগুলো সমান মাপের নয়, পুরো রাশির মতো নয়।",
+  proContact: "কোনো পেশাদার জ্যোতিষীর সঙ্গে সামনাসামনি কথা বলতে চাও? লেখো {email}-এ",
   loadingTrends: "তোমার প্রবণতা হিসেব করছি…",
 };
 
@@ -278,15 +285,15 @@ const hi: Round4Strings = {
   rHora: (lord, hora) => `${lord} ${hora} की होरा में (D2)`,
   rTransit: (p, h, f) => `${p} ${f ? `${f} ` : ""}${h} से गुज़र रहा है`,
   rPoints: (n) => `8 में से ${n} बिंदु`,
-  rAspect: (p, k, n, h) => `${p} आपके ${n} को ${k} (${h} का स्वामी)`,
+  rAspect: (p, k, n, h) => `${p} — आपके जन्म के ${n}: ${k} (${h} का स्वामी)`,
   rProg: (p, h) => `प्रोग्रेस्ड ${p} ${h} में`,
   rKpDasha: (l, lord, h) => `${l} स्वामी ${lord} कारक: ${h}`,
   rKpPromise: (c, s, h) => `कस्प ${c} का उप-स्वामी ${s} कारक: ${h}`,
   tAntar: (m, a) => `${m}–${a} अंतर्दशा शुरू`,
   tSign: (p, s, h) => `${p} ${s} में प्रवेश (${h})`,
   tHouse: (p, h) => `${p} ${h} में प्रवेश`,
-  houseN: (n) => `${n}वाँ भाव`,
-  aspectKinds: { conjunction: "से जुड़ा", sextile: "को सहारा दे रहा", square: "पर दबाव डाल रहा", trine: "से सहज मेल", opposition: "के सामने" },
+  houseN: (n) => `भाव ${n}`,
+  aspectKinds: { conjunction: "युति", sextile: "सहायक दृष्टि", square: "दबाव की दृष्टि", trine: "सहज मेल की दृष्टि", opposition: "आमने-सामने की दृष्टि" },
   kpCusps: "कस्प (प्लेसिडस, KP अयनांश)",
   kpPlanets: "ग्रह",
   colCusp: "कस्प", colStar: "नक्षत्र-स्वामी", colSub: "उप-स्वामी",
@@ -294,6 +301,8 @@ const hi: Round4Strings = {
   rulingTitle: "अभी के रूलिंग ग्रह (आपके जन्मस्थान पर)",
   ruling: { day: "वार का स्वामी", moonSign: "चंद्र राशि का स्वामी", moonStar: "चंद्र का नक्षत्र-स्वामी", moonSub: "चंद्र का उप-स्वामी", ascSign: "लग्न राशि का स्वामी", ascStar: "लग्न का नक्षत्र-स्वामी", ascSub: "लग्न का उप-स्वामी" },
   kpAyanamsaLabel: "KP अयनांश",
+  kpHousesNote: "भाव एक प्लासिडस कस्प से अगले कस्प तक गिने जाते हैं, KP अयनांश पर — इसलिए पूरी राशि की तरह सब भाव बराबर नहीं होते।",
+  proContact: "किसी पेशेवर ज्योतिषी से आमने-सामने बात करना चाहते हैं? {email} पर लिखिए",
   loadingTrends: "आपके रुझान गणना हो रहे हैं…",
 };
 

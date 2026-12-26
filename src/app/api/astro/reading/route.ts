@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { astrologyOn, astroGate, chartFor, kpFor, systemFacts, type AstroProfileRow } from "@/lib/astro/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { periodKey, writeReading, baseSystem, type Period, type System } from "@/lib/astro/reading";
-import { rulingPlanets } from "@/lib/astro/kp";
+import { rulingPlanets, kpNow } from "@/lib/astro/kp";
 import { breakdownFor } from "@/lib/astro/breakdown";
 import { isSupportedLanguage } from "@/lib/social/languages";
 import crypto from "crypto";
@@ -42,7 +42,7 @@ export async function GET(req: NextRequest) {
   // "Show the full calculation": calculated fresh each time (no model, no cost).
   const breakdown = breakdownFor(chart, baseSystem(system), now);
   // KP: the cusp/planet tables, significators and the ruling planets (for now, at the birthplace) — calculated.
-  const kpPanel = kp ? { cusps: kp.cusps, planets: kp.planets, significators: kp.significators, ayanamsa: kp.ayanamsa, ruling: rulingPlanets(now, profile.lat, profile.lon, profile.tz) } : null;
+  const kpPanel = kp ? { cusps: kp.cusps, planets: kp.planets, significators: kp.significators, ayanamsa: kp.ayanamsa, now: kpNow(kp, now), ruling: rulingPlanets(now, profile.lat, profile.lon, profile.tz) } : null;
   if (cached && cached.chart_hash === hash) return NextResponse.json({ reading: cached.body, periodKey: key, cached: true, breakdown, kp: kpPanel });
 
   // Round 3: a rough / estimated birth time adds a note. Round 4: KP adds its own facts on the Vedic base.

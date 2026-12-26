@@ -67,5 +67,7 @@ export const ja: Round4Strings = {
   rulingTitle: "今のルーリング・プラネット（生まれた場所で）",
   ruling: { day: "曜日の支配星", moonSign: "月の星座の支配星", moonStar: "月のスターロード", moonSub: "月のサブロード", ascSign: "アセンダント星座の支配星", ascStar: "アセンダントのスターロード", ascSub: "アセンダントのサブロード" },
   kpAyanamsaLabel: "KP アヤナムシャ",
+  kpHousesNote: "ハウスはプラシーダスのカスプから次のカスプまでで、KP アヤナムシャを使います。そのため、サイン単位とは違い、大きさがそろいません。",
+  proContact: "プロの占星術師と直接話したいですか？ {email} までご連絡ください",
   loadingTrends: "あなたの傾向を計算しています…",
 };

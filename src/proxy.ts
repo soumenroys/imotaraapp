@@ -6,6 +6,8 @@ import type { NextRequest } from "next/server";
 // httpOnly must NOT be reintroduced.
 import { SUPABASE_COOKIE_OPTIONS } from "@/lib/supabase/cookieOptions";
 import { canonicalRedirect } from "@/lib/seo/canonicalHost";
+import { astroAllowedFor, isStarsPath } from "@/lib/astro/mode";
+import { isInternalAccount } from "@/lib/analytics/internalVisitor";
 
 
 function isProd() {
@@ -56,7 +58,13 @@ export async function middleware(req: NextRequest) {
         }
     );
 
-    await supabase.auth.getUser();
+    const { data } = await supabase.auth.getUser();
+
+    // #334: /stars is a real 404 (status + the site's not-found page) unless the switch allows this
+    // account — decided here, before the page streams, so nothing about it shows (not even its title).
+    if (isStarsPath(req.nextUrl.pathname) && !astroAllowedFor(isInternalAccount(data?.user))) {
+        return NextResponse.rewrite(new URL("/__not-found", req.url), { status: 404 });
+    }
 
     return response;
 }

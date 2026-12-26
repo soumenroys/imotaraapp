@@ -225,6 +225,16 @@ describe("#334 switch", () => {
     expect((await ask.POST(askReq("t-internal"))).status).not.toBe(404);
   });
 
+  it("the proxy answers /stars with a real 404 unless the switch allows this account", async () => {
+    const M = await import("@/lib/astro/mode");
+    expect(M.isStarsPath("/stars")).toBe(true);
+    expect(M.isStarsPath("/stars/x")).toBe(true);
+    expect(M.isStarsPath("/starsx")).toBe(false);
+    const px = read("src/proxy.ts");
+    expect(px).toMatch(/isStarsPath\(req\.nextUrl\.pathname\) && !astroAllowedFor\(isInternalAccount\(data\?\.user\)\)/);
+    expect(px).toMatch(/NextResponse\.rewrite\(new URL\("\/__not-found", req\.url\), \{ status: 404 \}\)/);
+  });
+
   it("every astro route and the page go through the internal-account gate", () => {
     for (const r of ["places", "profile", "reading", "ask"]) {
       expect(read(`src/app/api/astro/${r}/route.ts`)).toMatch(/const g = await astroGate\(req\);\s+if \(!g\.ok\) return g\.res;/);

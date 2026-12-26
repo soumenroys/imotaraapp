@@ -6,23 +6,12 @@ import { buildChart, dashaAt, type Chart } from "@/lib/astro/chart";
 import { localToUtc } from "@/lib/astro/time";
 import { isInternalAccount } from "@/lib/analytics/internalVisitor";
 
-/**
- * IMOTARA_ASTROLOGY: "on" = everyone · "internal" = only accounts flagged
- * app_metadata.imotara_internal (owner 26 Dec: test on live before users see it) · anything else = off.
- */
-export type AstroMode = "off" | "internal" | "on";
-export function astrologyMode(): AstroMode {
-  const v = (process.env.IMOTARA_ASTROLOGY ?? "").trim();
-  return v === "on" ? "on" : v === "internal" ? "internal" : "off";
-}
+import { astrologyMode, astroAllowedFor } from "@/lib/astro/mode";
+export { astrologyMode, astroAllowedFor, type AstroMode } from "@/lib/astro/mode";
+
 /** Not off (fully on, or internal accounts only). Each caller still passes astroGate / the page check. */
 export function astrologyOn(): boolean {
   return astrologyMode() !== "off";
-}
-/** May this signed-in user (or nobody) see astrology right now? */
-export function astroAllowedFor(isInternal: boolean): boolean {
-  const m = astrologyMode();
-  return m === "on" || (m === "internal" && isInternal);
 }
 
 /**

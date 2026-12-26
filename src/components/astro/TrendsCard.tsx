@@ -8,11 +8,23 @@ import { useEffect, useMemo, useState } from "react";
 import type { Trends, Reason, Area, TurningPoint } from "@/lib/astro/trends";
 import type { Round4Strings } from "@/lib/astro/strings4";
 import { term, num } from "@/lib/astro/names";
+import { loveStrings } from "@/lib/astro/loveStrings";
 
+// #334 (owner 26 Dec 2026): every line a clearly different colour, checked in BOTH themes. Light (deeper
+// shades, ≥3.3:1 on white) is the base; dark (the site default) gets brighter shades, ≥4.7:1 on the dark card.
+// Smallest colour gap between any two lines ≈46 ΔE in either theme. Literal class names (Tailwind rule).
+const TREND_COLOURS =
+  "[--tr-career:#7c3aed] [--tr-money:#16a34a] [--tr-relationships:#db2777] [--tr-love:#dc2626] [--tr-education:#0284c7] [--tr-home:#a16207] " +
+  "dark:[--tr-career:#a78bfa] dark:[--tr-money:#4ade80] dark:[--tr-relationships:#f472b6] dark:[--tr-love:#ef4444] dark:[--tr-education:#38bdf8] dark:[--tr-home:#facc15]";
 const AREAS: { key: Area; color: string }[] = [
-  { key: "career", color: "#8b5cf6" }, { key: "money", color: "#22c55e" }, { key: "relationships", color: "#f472b6" },
-  { key: "education", color: "#38bdf8" }, { key: "home", color: "#f59e0b" },
+  { key: "career", color: "var(--tr-career)" }, { key: "money", color: "var(--tr-money)" },
+  { key: "relationships", color: "var(--tr-relationships)" }, { key: "love", color: "var(--tr-love)" },
+  { key: "education", color: "var(--tr-education)" }, { key: "home", color: "var(--tr-home)" },
 ];
+/** Area name in the person's language ("love" was added 26 Dec and lives in loveStrings). */
+export function areaName(a: Area, t: Round4Strings, lang: string): string {
+  return a === "love" ? loveStrings(lang).love : t.areas[a];
+}
 
 type HeadersFn = () => Promise<Record<string, string>>;
 
@@ -32,6 +44,7 @@ export function reasonText(r: Reason, t: Round4Strings, lang: string): string {
     case "prog": return t.rProg(term(r.planet, lang), H(r.house));
     case "kpDasha": return t.rKpDasha(t.levels[r.level], term(r.lord, lang), Hs(r.houses));
     case "kpPromise": return t.rKpPromise(num(r.cusp, lang), term(r.sub, lang), Hs(r.houses));
+    case "karaka": return loveStrings(lang).rKaraka(term(r.planet, lang), t.levels[r.level]);
   }
 }
 
@@ -110,7 +123,7 @@ export default function TrendsCard({ system, lang, t, headers, onTalk }: {
 
   const card = "rounded-2xl border border-zinc-500/25 bg-black/10 p-3";
   return (
-    <div className="imotara-glass-soft rounded-2xl p-4" data-testid="stars-trends">
+    <div className={`${TREND_COLOURS} imotara-glass-soft rounded-2xl p-4`} data-testid="stars-trends">
       <h2 className="text-base font-semibold text-zinc-50">📈 {t.trendsTitle}</h2>
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         {AREAS.map((a) => {
@@ -119,7 +132,7 @@ export default function TrendsCard({ system, lang, t, headers, onTalk }: {
             <button key={a.key} type="button" aria-pressed={!off}
               onClick={() => setHidden((h) => { const s = new Set(h); if (s.has(a.key)) s.delete(a.key); else s.add(a.key); return s; })}
               className={`rounded-full border px-2.5 py-0.5 text-xs ${off ? "opacity-40" : ""}`} style={{ borderColor: a.color, color: a.color }}>
-              ● {t.areas[a.key]}
+              ● {areaName(a.key, t, lang)}
             </button>
           );
         })}
@@ -173,7 +186,7 @@ export default function TrendsCard({ system, lang, t, headers, onTalk }: {
             const rs = data.months[sel].reasons[a.key];
             return (
               <div key={a.key} className="mb-1.5 text-xs leading-5">
-                <span className="font-semibold" style={{ color: a.color }}>{t.areas[a.key]} · {num(data.months[sel].scores[a.key], lang)}</span>
+                <span className="font-semibold" style={{ color: a.color }}>{areaName(a.key, t, lang)} · {num(data.months[sel].scores[a.key], lang)}</span>
                 {rs.length === 0 ? <span className="ms-2 text-zinc-500">{t.noReasons}</span> : (
                   <ul className="ms-4 list-disc text-zinc-300">
                     {rs.map((r, j) => <li key={j}><span className={r.v > 0 ? "text-emerald-400" : "text-amber-400"}>{r.v > 0 ? "▲" : "▼"} {r.v > 0 ? t.lifts : t.weighs}</span> — {reasonText(r, t, lang)}</li>)}
@@ -191,7 +204,7 @@ export default function TrendsCard({ system, lang, t, headers, onTalk }: {
           <div className="mt-2 space-y-2" data-testid="trends-bars">
             {AREAS.map((a) => (
               <div key={a.key} className="flex items-center gap-2 text-xs">
-                <span className="w-28 shrink-0 text-zinc-300">{t.areas[a.key]}</span>
+                <span className="w-28 shrink-0 text-zinc-300">{areaName(a.key, t, lang)}</span>
                 <div className="h-4 flex-1 rounded bg-white/5"><div className="h-4 rounded" style={{ width: `${now.scores[a.key]}%`, background: a.color }} /></div>
                 <span className="w-7 text-end text-zinc-200">{num(now.scores[a.key], lang)}</span>
               </div>
@@ -205,21 +218,21 @@ export default function TrendsCard({ system, lang, t, headers, onTalk }: {
               {arcs.map((a) => <path key={a.key} d={a.d} fill={a.color} />)}
             </svg>
             <ul className="space-y-1 text-xs text-zinc-300">
-              {share.map((s) => <li key={s.key}><span style={{ color: s.color }}>■</span> {t.areas[s.key]} {num(Math.round(s.f * 100), lang)}%</li>)}
+              {share.map((s) => <li key={s.key}><span style={{ color: s.color }}>■</span> {areaName(s.key, t, lang)} {num(Math.round(s.f * 100), lang)}%</li>)}
             </ul>
           </div>
           <p className="mt-2 text-xs font-semibold text-zinc-200">{t.strongest}</p>
           <ul className="text-xs leading-5 text-zinc-300">
             {AREAS.map((a) => {
               const top = [...ahead].sort((x, y) => y.scores[a.key] - x.scores[a.key]).slice(0, 2);
-              return <li key={a.key}><span style={{ color: a.color }}>{t.areas[a.key]}</span>: {top.map((m) => monthText(m.month, lang)).join(" · ")}</li>;
+              return <li key={a.key}><span style={{ color: a.color }}>{areaName(a.key, t, lang)}</span>: {top.map((m) => monthText(m.month, lang)).join(" · ")}</li>;
             })}
           </ul>
         </div>
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button type="button" data-testid="trends-talk" onClick={() => onTalk(t.talkQuestion(mLabel(talkIdx), t.areas[talkArea]))}
+        <button type="button" data-testid="trends-talk" onClick={() => onTalk(t.talkQuestion(mLabel(talkIdx), areaName(talkArea, t, lang)))}
           className="rounded-full bg-gradient-to-r from-violet-500 to-teal-400 px-4 py-2 text-sm font-semibold text-white hover:opacity-95">
           💬 {t.talkAbout(mLabel(talkIdx))}
         </button>

@@ -77,7 +77,7 @@ describe("KP", () => {
 });
 
 describe("life trends", () => {
-  it("25 months, 5 areas, scores 15–95, reasons and a basis, for all three systems", () => {
+  it("25 months, 6 areas (love added 26 Dec), scores 15–95, reasons and a basis, for all three systems", () => {
     const kp = kpChart(known, 22.5726, 88.3639);
     for (const sys of ["vedic", "kp", "western"] as const) {
       const t = trendsFor(known, sys, now, kp)!;

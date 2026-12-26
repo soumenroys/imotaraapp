@@ -1,4 +1,4 @@
-// #334 round 4 "Life trends" (owner-approved mock-up 26 Dec 2026): career · money · relationships ·
+// #334 round 4 "Life trends" (owner-approved mock-up 26 Dec 2026): career · money · relationships · love (26 Dec) ·
 // education · home, 12 months back and 12 ahead, for Western, Vedic or KP — all CALCULATED from the saved
 // birth details (lib/astro/trends.ts), no model, no cost, nothing stored. The past months are shown so
 // people can see for themselves whether it matched their life.

@@ -104,6 +104,7 @@ describe("wired into /api/chat-reply", () => {
   });
 
   it("counted in the timing line (labels only)", () => {
-    expect(route).toContain("checks: checkMs, shortTurn }");
+    // #295 (26 Dec): the switch tags (sw) follow it on the same line — still labels only.
+    expect(route).toMatch(/checks: checkMs, shortTurn(, sw: swTags)? \}/);
   });
 });

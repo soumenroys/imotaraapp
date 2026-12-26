@@ -3,6 +3,8 @@
 // with local-script names and other spellings (owner 26 Dec 2026: "as many places as possible").
 // Trimmed and gzipped into data/cities.tsv.gz (see the header line for the columns).
 // ⚠️ The page must show the credit line "Place data: GeoNames" (licence condition).
+// + data/in_villages.tsv.gz (owner 26 Dec 2026: "Daspur showed as Ghatal"): ≈550,000 more Indian villages from
+// GeoNames IN (same licence), built by scripts/build-in-villages.py — names a map pin and fills typed search.
 import "server-only";
 import fs from "fs";
 import path from "path";
@@ -116,8 +118,40 @@ export function searchPlaces(query: string, limit = 8, country?: string): Place[
     const have = new Set(found);
     found = [...found, ...skeletonSearch(head ?? "", limit).filter((r) => !have.has(r) && (!t || fold(r.near).startsWith(t)) && (!country || r.country === country))];
   }
-  return found.slice(0, limit).map(out);
+  let res = found.slice(0, limit).map(out);
+  // Few hits ⇒ the Indian village list too (exact name first, then names that start with it).
+  if (res.length < limit && (!country || country === "IN")) {
+    const v = loadVillages();
+    const ex: Place[] = [], st: Place[] = [];
+    for (let i = 0; i < v.lat.length && ex.length < limit; i++) {
+      if (t && t !== "in" && !fold(v.near[i]).startsWith(t)) continue;
+      const a = v.ascii[i], loc = v.local[i];
+      const isEx = a === q || (loc !== "" && loc.split("|").some((n) => fold(n) === q));
+      if (isEx) ex.push(villageOut(v, i));
+      else if (q.length >= 3 && st.length < limit && a.startsWith(q)) st.push(villageOut(v, i));
+    }
+    res = [...res, ...ex, ...st].slice(0, limit);
+  }
+  return res;
 }
+
+interface Villages { name: string[]; ascii: string[]; near: string[]; local: string[]; lat: Float64Array; lon: Float64Array }
+let villageCache: Villages | null = null;
+function loadVillages(): Villages {
+  if (villageCache) return villageCache;
+  const file = path.join(process.cwd(), "src", "lib", "astro", "data", "in_villages.tsv.gz");
+  const lines = zlib.gunzipSync(fs.readFileSync(file)).toString("utf8").split("\n").filter((l) => l && !l.startsWith("#"));
+  const v: Villages = { name: [], ascii: [], near: [], local: [], lat: new Float64Array(lines.length), lon: new Float64Array(lines.length) };
+  lines.forEach((line, i) => {
+    const [name, ascii, lat, lon, near, local] = line.split("\t");
+    v.name.push(name); v.ascii.push(fold(ascii)); v.near.push(near ?? ""); v.local.push(local ?? "");
+    v.lat[i] = +lat; v.lon[i] = +lon;
+  });
+  villageCache = v;
+  return v;
+}
+const villageOut = (v: Villages, i: number): Place =>
+  ({ name: v.name[i], country: "IN", admin1: "", near: v.near[i], lat: v.lat[i], lon: v.lon[i], tz: "Asia/Kolkata", pop: 0 });
 
 /** The nearest town to a map pin (for its name and time zone; the chart uses the pin itself). */
 export function nearestPlace(lat: number, lon: number): (Place & { km: number }) | null {
@@ -132,5 +166,19 @@ export function nearestPlace(lat: number, lon: number): (Place & { km: number })
     if (d < bd) { bd = d; best = r; }
   }
   if (!best) return null;
+  // In India, a closer village from the fuller list names the pin (its time zone is the same: India has one).
+  // Only when the nearest town is Indian — a pin across a border must never take India's time zone.
+  if (best.country === "IN") {
+    const v = loadVillages();
+    let vi = -1, vd = bd;
+    for (let i = 0; i < v.lat.length; i++) {
+      const dLat = v.lat[i] - lat;
+      if (dLat > 0.5 || dLat < -0.5) continue;
+      const dLon = (v.lon[i] - lon) * c;
+      const d = dLat * dLat + dLon * dLon;
+      if (d < vd) { vd = d; vi = i; }
+    }
+    if (vi >= 0) return { ...villageOut(v, vi), km: Math.round(Math.sqrt(vd) * 111) };
+  }
   return { ...out(best), km: Math.round(Math.sqrt(bd) * 111) };
 }

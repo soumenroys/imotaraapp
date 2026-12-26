@@ -12,6 +12,7 @@ import type { StarsStrings } from "@/lib/astro/strings";
 import type { Round3Strings, WindowKey, EventKey, SignKey } from "@/lib/astro/strings3";
 import { SOCIAL_LANGUAGE_CODES } from "@/lib/social/languages";
 import { signNameOf } from "@/lib/astro/signNames";
+import { mapStrings } from "@/lib/astro/mapStrings";
 
 const PlaceMap = dynamic(() => import("@/components/astro/PlaceMap"), { ssr: false });
 
@@ -239,13 +240,31 @@ function MapPicker({ t3, lang, place, headers, onUse, onClose }: {
     const name = found.km <= 3 ? found.name : `${found.name} (${pin.lat.toFixed(3)}, ${pin.lon.toFixed(3)})`;
     onUse({ name, country: found.country, near: found.near, lat: pin.lat, lon: pin.lon, tz: found.tz });
   };
+  // Owner 26 Dec 2026 (mock-up "Birthplace map — bigger"): opens big; ⛶ fills the whole screen; Esc closes.
+  const [full, setFull] = useState(false);
+  const ms = mapStrings(lang);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
   // Drawn on the page body: the form's glass background would otherwise trap a fixed layer inside it.
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3" role="dialog" aria-modal="true" aria-label={t3.mapTitle}>
-      <div className="w-full max-w-2xl rounded-2xl bg-white p-3 text-zinc-800 shadow-xl dark:bg-zinc-900 dark:text-zinc-100">
-        <p className="mb-1 font-semibold">📍 {t3.mapTitle}</p>
+    <div className={`fixed inset-0 z-50 flex items-center justify-center bg-black/60 ${full ? "p-0" : "p-3"}`} role="dialog" aria-modal="true" aria-label={t3.mapTitle}>
+      <div data-testid="map-dialog" data-full={full ? "1" : "0"}
+        className={`flex flex-col bg-white p-3 text-zinc-800 shadow-xl dark:bg-zinc-900 dark:text-zinc-100 ${full ? "h-full w-full" : "h-[92vh] w-full max-w-5xl rounded-2xl"}`}>
+        <div className="mb-1 flex items-start justify-between gap-2">
+          <p className="font-semibold">📍 {t3.mapTitle}</p>
+          <div className="flex shrink-0 gap-1">
+            <button type="button" data-testid="map-full" onClick={() => setFull((f) => !f)}
+              className="rounded-lg border border-zinc-400/60 px-2 py-1 text-xs font-semibold">{full ? `↙ ${ms.exitFull}` : `⛶ ${ms.full}`}</button>
+            <button type="button" onClick={onClose} aria-label={t3.cancel} className="rounded-lg border border-zinc-400/60 px-2 py-1 text-xs">✕</button>
+          </div>
+        </div>
         <p className="mb-2 text-xs text-zinc-500">{t3.mapHint}</p>
-        <PlaceMap start={start} zoomStart={place ? 12 : 4} pin={pin} onPick={(p) => void pick(p)} labels={{ zoomIn: t3.zoomIn, zoomOut: t3.zoomOut }} />
+        <div className="min-h-[260px] flex-1">
+          <PlaceMap start={start} zoomStart={place ? 14 : 4} pin={pin} onPick={(p) => void pick(p)} labels={{ zoomIn: t3.zoomIn, zoomOut: t3.zoomOut }} />
+        </div>
         <p className="mt-2 min-h-[1.5rem] text-sm" data-testid="map-found">
           {!pin ? t3.tapToPin : loading ? t3.mapLoading : found
             ? <>📍 {pin.lat.toFixed(4)}, {pin.lon.toFixed(4)} · <b>{found.name}</b>{found.near ? ` (${found.near})` : ""}, {countryName(found.country, lang)} · {found.tz}</>

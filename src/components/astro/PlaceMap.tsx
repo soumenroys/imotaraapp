@@ -38,6 +38,11 @@ export default function PlaceMap({ start, zoomStart, pin, onPick, labels }: {
   // The map centre in world pixels at zoom z.
   const [c, setC] = useState(() => ({ x: lonToX(start.lon, zoomStart), y: latToY(start.lat, zoomStart) }));
   const drag = useRef<{ x: number; y: number; cx: number; cy: number; moved: boolean } | null>(null);
+  // Two-finger pinch (owner 26 Dec 2026): fingers on the map, and the pinch that started with two of them.
+  const fingers = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ d0: number; z0: number } | null>(null);
+  const pinched = useRef(false); // a pinch never drops the pin when the fingers lift
+  const spread = () => { const [a, b] = [...fingers.current.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
 
   useEffect(() => {
     const el = box.current;
@@ -70,12 +75,29 @@ export default function PlaceMap({ start, zoomStart, pin, onPick, labels }: {
   const pinPos = pin ? { l: lonToX(pin.lon, z) - left, t: latToY(pin.lat, z) - top } : null;
 
   return (
-    <div className="relative">
+    <div className="relative h-full">
       <div ref={box} data-testid="place-map"
-        className="relative h-[340px] w-full touch-none select-none overflow-hidden rounded-xl border border-zinc-500/40 bg-[#e8eef3]"
+        className="relative h-full w-full touch-none select-none overflow-hidden rounded-xl border border-zinc-500/40 bg-[#e8eef3]"
         style={{ cursor: "crosshair" }}
-        onPointerDown={(e) => { (e.target as HTMLElement).setPointerCapture?.(e.pointerId); drag.current = { x: e.clientX, y: e.clientY, cx: c.x, cy: c.y, moved: false }; }}
+        onPointerDown={(e) => {
+          try { (e.target as HTMLElement).setPointerCapture?.(e.pointerId); } catch { /* pointer already gone */ }
+          fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (fingers.current.size === 2) { drag.current = null; pinched.current = true; pinch.current = { d0: spread(), z0: z }; return; }
+          if (fingers.current.size === 1) pinched.current = false;
+          drag.current = { x: e.clientX, y: e.clientY, cx: c.x, cy: c.y, moved: false };
+        }}
         onPointerMove={(e) => {
+          if (fingers.current.has(e.pointerId)) fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          const p = pinch.current;
+          if (p && fingers.current.size === 2 && box.current) {
+            const want = p.z0 + Math.round(Math.log2(Math.max(0.01, spread() / Math.max(1, p.d0))));
+            if (want !== z) {
+              const [a, b] = [...fingers.current.values()];
+              const r = box.current.getBoundingClientRect();
+              zoomTo(want, { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top });
+            }
+            return;
+          }
           const d = drag.current;
           if (!d) return;
           const dx = e.clientX - d.x, dy = e.clientY - d.y;
@@ -83,14 +105,16 @@ export default function PlaceMap({ start, zoomStart, pin, onPick, labels }: {
           if (d.moved) setC({ x: d.cx - dx, y: Math.max(0, Math.min(world(z), d.cy - dy)) });
         }}
         onPointerUp={(e) => {
+          fingers.current.delete(e.pointerId);
+          if (fingers.current.size < 2) pinch.current = null;
           const d = drag.current; drag.current = null;
-          if (!d || d.moved || !box.current) return;
+          if (!d || d.moved || pinched.current || !box.current) return;
           const r = box.current.getBoundingClientRect();
           const px = left + (e.clientX - r.left), py = top + (e.clientY - r.top);
           let lon = xToLon(px, z); lon = ((((lon + 180) % 360) + 360) % 360) - 180;
           onPick({ lat: +yToLat(py, z).toFixed(5), lon: +lon.toFixed(5) });
         }}
-        onPointerCancel={() => { drag.current = null; }}
+        onPointerCancel={(e) => { fingers.current.delete(e.pointerId); pinch.current = null; drag.current = null; }}
         onWheel={(e) => { const r = box.current!.getBoundingClientRect(); zoomTo(z + (e.deltaY < 0 ? 1 : -1), { x: e.clientX - r.left, y: e.clientY - r.top }); }}
         onDoubleClick={(e) => { const r = box.current!.getBoundingClientRect(); zoomTo(z + 1, { x: e.clientX - r.left, y: e.clientY - r.top }); }}
       >
@@ -103,7 +127,7 @@ export default function PlaceMap({ start, zoomStart, pin, onPick, labels }: {
           <button type="button" aria-label={labels.zoomOut} onPointerDown={(e) => e.stopPropagation()} onClick={() => zoomTo(z - 1)} className="h-9 w-9 hover:bg-zinc-100">−</button>
         </div>
         <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" onPointerDown={(e) => e.stopPropagation()}
-          className="absolute bottom-0 end-0 bg-white/80 px-1.5 text-[10px] text-zinc-700">© OpenStreetMap contributors</a>
+          className="absolute bottom-0 end-0 bg-white/80 px-1.5 text-[10px] text-zinc-700">© OpenStreetMap contributors · Place data: GeoNames</a>
       </div>
     </div>
   );

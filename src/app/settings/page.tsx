@@ -2763,6 +2763,8 @@ export default function SettingsPage() {
     // when it is false is deliberate: a personal user should never be shown a
     // control implying someone could be watching them.
     const [reportConsentApplicable, setReportConsentApplicable] = useState(false);
+    // #311 (owner 26 Dec): every organisation member is told what the organisation sees.
+    const [orgMember, setOrgMember] = useState(false);
     const [reportConsent, setReportConsent] = useState(false);
     const [reportConsentOrg, setReportConsentOrg] = useState<string | null>(null);
     const [reportConsentSaving, setReportConsentSaving] = useState(false);
@@ -2776,6 +2778,7 @@ export default function SettingsPage() {
                 const j = await r.json();
                 if (cancelled) return;
                 setReportConsentApplicable(!!j.applicable);
+                setOrgMember(!!j.member);
                 setReportConsent(!!j.consent);
                 setReportConsentOrg(j.orgName ?? null);
             } catch { /* not signed in, or no membership — leave it hidden */ }
@@ -5428,6 +5431,13 @@ export default function SettingsPage() {
                         No ads, nothing sold — and you can delete your account and everything
                         in it below.
                     </p>
+
+{orgMember && !reportConsentApplicable && (
+                        <p className="mt-4 rounded-xl border border-white/10 bg-white/4 px-4 py-3 text-[11px] leading-5 text-zinc-400">
+                            {reportConsentOrg ?? "Your organisation"} sees only weekly totals of how its teams feel, for groups of
+                            10 or more people — never your words, and never your own mood.
+                        </p>
+                    )}
 
 {reportConsentApplicable && (
                         <div className="mt-4 flex items-start justify-between rounded-xl border border-sky-500/20 bg-sky-500/6 px-4 py-3">

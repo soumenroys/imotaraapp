@@ -42,8 +42,10 @@ describe("🔴 the aggregate counts EVERYONE, including those who opted out", ()
   });
 
   it("the aggregate still selects members by status alone", () => {
-    const s = AGGREGATE();
-    expect(s).toContain('.eq("status", "active")');
+    // #311 (26 Dec): the member selection moved into the database function (no member list in a URL).
+    const sql = read("docs/sql/org_v311_wellbeing_weekly.sql");
+    expect(sql).toContain("om.status = 'active'");
+    expect(sql).not.toContain("report_consent");
   });
 
   it("individual and aggregate are genuinely two separate routes", () => {

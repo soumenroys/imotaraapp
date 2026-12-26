@@ -56,6 +56,7 @@ export async function GET(req: NextRequest) {
   // specified. A personal user is never individually visible to anyone.
   if (!membership) {
     return NextResponse.json({
+      member: false,
       applicable: false,
       consent: false,
       orgName: null,
@@ -66,6 +67,8 @@ export async function GET(req: NextRequest) {
     { name?: string; billing_type?: string } | null;
 
   return NextResponse.json({
+    // #311 (26 Dec): ANY active membership — the member is told what the organisation can see (weekly team totals).
+    member: true,
     // Only EDU/NGO orgs have individual reporting at all, so only they should
     // show a control that claims to govern it.
     applicable: ["edu", "ngo"].includes(org?.billing_type ?? ""),

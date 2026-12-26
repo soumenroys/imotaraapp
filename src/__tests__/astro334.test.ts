@@ -200,6 +200,77 @@ describe("#334 show the full calculation", () => {
   });
 });
 
+describe("#334 richer facts for the reading (point 4)", () => {
+  const sample = () => buildChart(localToUtc("1985-08-15", "05:30", "Asia/Kolkata")!, 22.5726, 88.3639, true);
+  const now = new Date("2026-12-26T10:00:00Z");
+
+  it("navamsa follows the rule (movable signs start from themselves): Karka 28° → Meena", async () => {
+    const { navamsaSign } = await import("@/lib/astro/deepFacts");
+    expect(navamsaSign(0)).toBe(0);            // Mesha 0° → Mesha
+    expect(navamsaSign(90 + 28)).toBe(11);     // Karka 28° (9th part) → Meena
+    expect(navamsaSign(120 + 1)).toBe(0);      // Simha 1° (fixed sign starts from 9th = Mesha)
+    expect(navamsaSign(30 + 1)).toBe(9);       // Vrishabha 1° → Makara
+  });
+
+  it("Vedic facts: house lords and where they sit, dasha lords' rulership, transits from lagna and Moon", async () => {
+    const { deepFacts } = await import("@/lib/astro/deepFacts");
+    const f = deepFacts(sample(), "vedic", now, "today");
+    expect(f).toContain("1 Simha (self, body, how you come across): lord Sun sits in house 12");
+    expect(f).toContain("10 Vrishabha (career, reputation): lord Venus sits in house 11");
+    expect(f).toMatch(/RUNNING PERIOD: Venus \(sits in house 11, rules 3\+10\) mahadasha/);
+    expect(f).toMatch(/TRANSITS \(sidereal\): Sun in \w+ \(house \d+, house \d+ from Moon\)/);
+    expect(f).toMatch(/MOON TODAY: \w+, house \d+ from lagna, nakshatra/);
+    expect(f).not.toMatch(/undefined|NaN/);
+    const wk = deepFacts(sample(), "vedic", now, "week");
+    expect(wk).toMatch(/PERIOD: 2026-12-26 to 2027-01-02/);
+    expect(wk).toMatch(/MOON THIS WEEK: starts in \w+ \(house \d+\)/);
+    expect(deepFacts(sample(), "vedic", now, "month")).not.toMatch(/MOON (TODAY|THIS WEEK)/);
+  });
+
+  it("Western facts: rulers, transits by Placidus house, exact transit aspects with the peak day", async () => {
+    const { deepFacts, transitAspects } = await import("@/lib/astro/deepFacts");
+    const f = deepFacts(sample(), "western", now, "month");
+    expect(f).toContain("1 Leo (self, body, how you come across): ruler Sun in house 12");
+    expect(f).toMatch(/TRANSITS: Sun in Capricorn \(house \d+\)/);
+    const asp = transitAspects(sample(), now, "month");
+    expect(asp.length).toBeGreaterThan(0);
+    for (const a of asp) expect(a).toMatch(/\(orb [01]\.\d°, closest 20\d\d-\d\d-\d\d\)$/);
+    expect(f).not.toMatch(/undefined|NaN/);
+  });
+
+  it("time unknown: no houses claimed", async () => {
+    const { deepFacts } = await import("@/lib/astro/deepFacts");
+    const c = buildChart(localToUtc("1990-03-01", "12:00", "Europe/London")!, 51.5, -0.12, false);
+    expect(deepFacts(c, "western", now, "today")).toContain("birth time unknown — do not mention houses");
+    expect(deepFacts(c, "vedic", now, "today")).toContain("from the Moon sign (birth time unknown)");
+  });
+
+  it("language rules from the paid test: planet names in the language, Bengali তুমি only; long drafts rewritten once", async () => {
+    const R = await import("@/lib/astro/reading");
+    expect(R.languageRules("en")).toBe("");
+    expect(R.languageRules("hi")).toMatch(/शुक्र, शनि, लग्न/);
+    expect(R.languageRules("bn")).toMatch(/তুমি forms/);
+    expect(R.languageRules("bn")).toMatch(/never আপনি forms/);
+    expect(R.wordCount("one two  three\nfour")).toBe(4);
+    expect(R.WORD_CAP).toBeLessThanOrEqual(120);
+    const src = read("src/lib/astro/reading.ts");
+    expect(src).toMatch(/wordCount\(r\.text\) <= WORD_CAP \|\| attempt === 2/);
+    expect(src).toMatch(/never base it on the Moon's position/);
+    expect(read("src/lib/astro/ask.ts")).toMatch(/wordCount\(r\.answer\) <= WORD_CAP \|\| attempt === 2/);
+    expect(askPrompt("bn", "vedic")).toMatch(/তুমি forms/);
+  });
+
+  it("the reading and the answers are given these facts and told how to use them; old readings are replaced once", () => {
+    const rr = read("src/app/api/astro/reading/route.ts");
+    expect(rr).toMatch(/deepFacts\(chart, system, now, period\)/);
+    expect(rr).toContain(`"facts-v2"`);
+    expect(read("src/app/api/astro/ask/route.ts")).toMatch(/deepFacts\(chart, system, now, "month"\)/);
+    expect(read("src/lib/astro/reading.ts")).toContain("HOW TO READ THE FACTS");
+    expect(askPrompt("en", "vedic")).toContain("HOW TO READ THE FACTS");
+    expect(askPrompt("en", "western")).toMatch(/never write a bare house number/);
+  });
+});
+
 describe("#334 words on the page", () => {
   it("en/bn/hi complete, no 'AI' / chatbot, disclaimer everywhere", () => {
     expect(STARS_LANGS_DONE.sort()).toEqual(["bn", "en", "hi"]);

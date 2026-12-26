@@ -23,6 +23,20 @@ export const FORBIDDEN: readonly string[] = [
   "मृत्यु", "मौत", "बीमारी", "रोग", "दुर्घटना", "तलाक", "दोष", "श्राप", "शाप", "रत्न", "उपाय", "मांगलिक", "साढ़ेसाती", "साढ़े साती", "दुर्भाग्य", "खतरा", "ख़तरा",
 ];
 
+/** Words, by spaces (works for en / bn / hi). The writer is told 110; above WORD_CAP it is rewritten once. */
+export const WORD_CAP = 115;
+export const wordCount = (s: string) => s.split(/\s+/).filter(Boolean).length;
+
+/**
+ * Language rules found in the 26 Dec paid test: Hindi kept "Venus", "Saturn", "Ascendant" in English;
+ * Bengali mixed তুমি with আপনি verbs (দিন, করুন). Imotara speaks Bengali with তুমি.
+ */
+export function languageRules(lang: string): string {
+  const base = lang === "en" ? "" : `Write planet, sign, house and nakshatra names in ${languageName(lang)} words as people there say them (e.g. Hindi शुक्र, शनि, लग्न; Bengali শুক্র, শনি, লগ্ন) — never in English letters.`;
+  const bn = lang === "bn" ? ` In Bengali always use তুমি forms (তুমি, তোমার, দাও, করো, ভাবো, পারো) — never আপনি forms (দিন, করুন, ভাবুন, পারেন).` : "";
+  return `${base}${bn}`;
+}
+
 export function forbiddenHits(text: string): string[] {
   const t = ` ${text.toLowerCase()} `;
   return FORBIDDEN.filter((w) => t.includes(w));
@@ -74,12 +88,17 @@ export function readingPrompt(lang: string, period: Period, system: System, firm
   return [
     `You write a short ${system === "vedic" ? "Vedic (Jyotish)" : "Western"} astrology reading for ${PERIOD_WORDS[period]}, inside Imotara, a private companion for how people feel.`,
     `Write in ${languageName(lang)}, warm and plain, like a kind friend who knows astrology — address the person as "you". 70–110 words (never more than 110), one or two short paragraphs, no headings, no lists, no emoji.`,
-    `Use ONLY the chart facts given. Never invent a position, sign, house, aspect or period. You may name one or two of the given facts so the reading is clearly about this chart.`,
+    `Use ONLY the chart facts given. Never invent a position, sign, house, aspect, period or date. You may name one or two of the given facts so the reading is clearly about this chart.`,
+    `HOW TO READ THE FACTS (this is what makes it about THIS person): ${system === "vedic"
+      ? "start from the running period — which houses its lords rule and where they sit — then which houses the slow planets (Jupiter, Saturn, Rahu) and, for today, the Moon are passing through, counted from lagna and from the Moon; a sign change inside the period is a turning point."
+      : "start from the exact transit aspects (the closest orbs matter most; the day given is when it peaks), then which houses the transiting planets pass through and which house the ruler of that area sits in."} Turn house numbers into the area of life given in brackets — never write a bare house number. Prefer 2–3 strong facts over many weak ones.`,
     `Frame everything as gentle tendencies and invitations to reflect ("a good time to…", "you may feel…"), never as certain events or fate.`,
     `NEVER mention or hint at: death, illness or health problems, accidents, divorce or break-ups, losing money, "bad" or "difficult" years, doshas (incl. Manglik), Sade Sati, curses, bad luck, danger.`,
     `NEVER suggest remedies, gemstones, pujas, rituals, mantras or anything to buy. Never give medical, money, legal or relationship decisions advice. Never use the words "AI" or "chatbot".`,
     `End with one small, kind, practical suggestion for ${PERIOD_WORDS[period]}.`,
-    firmer ? `IMPORTANT: your previous draft broke the rules above. Keep it light and fully positive-neutral.` : "",
+    period !== "today" ? `This is a reading for ${PERIOD_WORDS[period]}: never base it on the Moon's position in THE SKY NOW (the Moon changes sign every two or three days).` : "",
+    languageRules(lang),
+    firmer ? `IMPORTANT: your previous draft broke the rules above (too long, or a topic that is never discussed). Keep it under 100 words, light and fully positive-neutral.` : "",
     `Reply with JSON only: {"reading": "..."}`,
   ].filter(Boolean).join("\n");
 }
@@ -130,10 +149,12 @@ export async function writeReading(facts: string, lang: string, period: Period, 
     const r = await askOnce(facts, lang, period, system, attempt > 1);
     if (!r) return null;
     inT += r.inputTokens; outT += r.outputTokens;
-    if (r.text && r.text.length <= 1500 && forbiddenHits(r.text).length === 0) {
+    const clean = Boolean(r.text) && r.text.length <= 1500 && forbiddenHits(r.text).length === 0;
+    // Too long ⇒ rewritten once; a clean second draft is kept even if still a little long.
+    if (clean && (wordCount(r.text) <= WORD_CAP || attempt === 2)) {
       return { text: r.text, model: r.model, inputTokens: inT, outputTokens: outT, attempts: attempt };
     }
-    console.warn(`[astro] reading refused by word check attempt=${attempt} hits=${forbiddenHits(r.text).length}`);
+    console.warn(`[astro] reading rewritten attempt=${attempt} hits=${forbiddenHits(r.text).length} words=${wordCount(r.text)}`);
   }
   return null;
 }

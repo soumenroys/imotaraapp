@@ -11,7 +11,7 @@
 import "server-only";
 import * as A from "astronomy-engine";
 import { SIGNS, RASHIS, DASHA_ORDER, DASHA_YEARS, norm, tropicalLon, lahiri, houseOf, type Chart } from "@/lib/astro/chart";
-import { forbiddenHits, type System } from "@/lib/astro/reading";
+import { forbiddenHits, languageRules, wordCount, WORD_CAP, type System } from "@/lib/astro/reading";
 import { languageName } from "@/lib/social/languages";
 
 export const MAX_QUESTION_CHARS = 300;
@@ -112,13 +112,17 @@ export function askPrompt(lang: string, system: System, firmer = false): string 
     `You talk with one person about their life through ${system === "vedic" ? "Vedic (Jyotish)" : "Western"} astrology, inside Imotara, a private companion for how people feel. This is a flowing conversation: earlier turns may be given; "yes" or a short reply means they accept what you last offered or are answering your last question — continue from there.`,
     `Write in ${languageName(lang)}, warm and plain, like a kind friend who knows astrology — address the person as "you". The answer: 60–110 words (never more than 110), no headings, no lists, no emoji, and it does NOT end with a question — the offer below is the only question.`,
     `Use ONLY the chart facts and the calculated timeline given. Never invent a position, sign, house, period or date. Name one or two of the given facts so the answer is clearly about this chart.`,
+    `HOW TO READ THE FACTS (this is what makes it about THIS person): ${system === "vedic"
+      ? "start from the running period — which houses its lords rule and where they sit — then which houses the slow planets (Jupiter, Saturn, Rahu) and, for today, the Moon are passing through, counted from lagna and from the Moon; a sign change inside the period is a turning point."
+      : "start from the exact transit aspects (the closest orbs matter most; the day given is when it peaks), then which houses the transiting planets pass through and which house the ruler of that area sits in."} Turn house numbers into the area of life given in brackets — never write a bare house number. Prefer 2–3 strong facts over many weak ones.`,
     `For "when" questions, point to a stretch from the timeline ("from about May 2027 looks more supportive for…"), always as a tendency, never a promise or a fixed date. Add one small, practical step the person can take now.`,
     `Money and work questions: only gentle tendencies; never tell them to invest, borrow, quit, sign or buy.`,
     `NEVER mention or hint at: death, illness or health problems, accidents, divorce or break-ups, losing money or a job, "bad" or "difficult" years, doshas (incl. Manglik), Sade Sati, curses, bad luck, danger. NEVER suggest remedies, gemstones, pujas, rituals, mantras, donations or anything to buy. Never use the words "AI" or "chatbot".`,
     `Then "offer": ONE short question offering the next thing you can look at for them, in ${languageName(lang)}, like "Would you like me to look at whether…?" — a natural next step in THEIR life, either a step deeper into the same matter or the next connected area (home → work or money; work → recognition, salary, family or a move; relationship → family or friends; study → career). Under 120 characters.`,
     `Then "next": exactly 2 other short questions the person might ask instead, in ${languageName(lang)}, written as THEY would ask them ("Will my…", "How will…"), each under 60 characters, about other connected areas of their life.`,
     `The offer and the next questions are about the person's own life only — never about Imotara, this app, astrology itself, or the topics above that are never discussed. Never repeat something already asked or offered.`,
-    firmer ? `IMPORTANT: your previous draft broke the rules above. Keep it light and fully positive-neutral.` : "",
+    languageRules(lang),
+    firmer ? `IMPORTANT: your previous draft broke the rules above (too long, or a topic that is never discussed). Keep the answer under 100 words, light and fully positive-neutral.` : "",
     `Reply with JSON only: {"answer": "...", "offer": "...", "next": ["...", "..."]}`,
   ].filter(Boolean).join("\n");
 }
@@ -227,11 +231,12 @@ export async function answerQuestion(facts: string, question: string, turns: Tur
     const r = await askOnce(facts, question, turns, lang, system, attempt > 1);
     if (!r) return null;
     inT += r.inputTokens; outT += r.outputTokens;
-    if (r.answer && r.answer.length <= 1500 && forbiddenHits(r.answer).length === 0) {
+    const clean = Boolean(r.answer) && r.answer.length <= 1500 && forbiddenHits(r.answer).length === 0;
+    if (clean && (wordCount(r.answer) <= WORD_CAP || attempt === 2)) {
       const offer = cleanOffer(r.offer);
       return { answer: offer ? dropTrailingQuestion(r.answer) : r.answer, offer, next: cleanNext(r.next, question, 2).filter((n) => n !== offer), inputTokens: inT, outputTokens: outT, attempts: attempt };
     }
-    console.warn(`[astro] answer refused by word check attempt=${attempt}`);
+    console.warn(`[astro] answer rewritten attempt=${attempt} words=${wordCount(r.answer)}`);
   }
   return null;
 }

@@ -5,6 +5,7 @@ import * as A from "astronomy-engine";
 import { astrologyOn, astroGate, chartFor, type AstroProfileRow } from "@/lib/astro/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { factsFor, type System } from "@/lib/astro/reading";
+import { deepFacts } from "@/lib/astro/deepFacts";
 import { answerQuestion, blockedTopic, cleanTurns, timelineFacts, MAX_QUESTION_CHARS, ASK_DAILY_LIMIT, ASK_DAILY_LIMIT_GUEST } from "@/lib/astro/ask";
 import { lahiri } from "@/lib/astro/chart";
 import { isSupportedLanguage } from "@/lib/social/languages";
@@ -53,7 +54,7 @@ export async function POST(req: NextRequest) {
   if (!chart) return NextResponse.json({ error: "Could not make the chart." }, { status: 500 });
 
   const now = new Date();
-  const facts = `${factsFor(chart, system, now, lahiri(A.MakeTime(now)))}\n${timelineFacts(chart, system, now)}`;
+  const facts = `${factsFor(chart, system, now, lahiri(A.MakeTime(now)))}\n${deepFacts(chart, system, now, "month")}\n${timelineFacts(chart, system, now)}`;
   const r = await answerQuestion(facts, question, cleanTurns(body.turns), lang, system);
   if (!r) return NextResponse.json({ error: "Couldn't answer right now — please try again later." }, { status: 503 });
 

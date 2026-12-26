@@ -7,6 +7,7 @@ import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { factsFor, periodKey, writeReading, type Period, type System } from "@/lib/astro/reading";
 import { lahiri } from "@/lib/astro/chart";
 import { breakdownFor } from "@/lib/astro/breakdown";
+import { deepFacts } from "@/lib/astro/deepFacts";
 import { isSupportedLanguage } from "@/lib/social/languages";
 import crypto from "crypto";
 
@@ -33,7 +34,8 @@ export async function GET(req: NextRequest) {
   const now = new Date();
   const key = periodKey(period, now, profile.tz);
   const hash = crypto.createHash("sha256")
-    .update([profile.birth_date, profile.birth_time, profile.time_known, profile.lat, profile.lon, profile.tz].join("|"))
+    // "facts-v2" (26 Dec, point 4): readings written with the richer facts replace older ones once.
+    .update(["facts-v2", profile.birth_date, profile.birth_time, profile.time_known, profile.lat, profile.lon, profile.tz].join("|"))
     .digest("hex").slice(0, 16);
   const { data: cached } = await db.from("astro_readings").select("body, chart_hash")
     .eq("user_id", uid).eq("period", period).eq("period_key", key).eq("lang", lang).eq("system", system).maybeSingle();
@@ -41,7 +43,7 @@ export async function GET(req: NextRequest) {
   const breakdown = breakdownFor(chart, system, now);
   if (cached && cached.chart_hash === hash) return NextResponse.json({ reading: cached.body, periodKey: key, cached: true, breakdown });
 
-  const facts = factsFor(chart, system, now, lahiri(A.MakeTime(now)));
+  const facts = `${factsFor(chart, system, now, lahiri(A.MakeTime(now)))}\n${deepFacts(chart, system, now, period)}`;
   const r = await writeReading(facts, lang, period, system);
   if (!r) return NextResponse.json({ error: "Couldn't write a reading right now — please try again later." }, { status: 503 });
   await db.from("astro_readings").upsert(

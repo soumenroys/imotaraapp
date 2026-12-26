@@ -21,6 +21,7 @@ import BirthForm, { type Profile, type TimeInfo, type SavedPayload } from "@/com
 import { BUSINESS } from "@/lib/imotara/businessIdentity";
 import { appToken, askApp, inApp } from "@/lib/astro/inApp";
 import TrendsCard from "@/components/astro/TrendsCard";
+import TodaySky from "@/components/astro/TodaySky";
 import { round4Strings, type Round4Strings } from "@/lib/astro/strings4";
 import { term, num, nakshatraName } from "@/lib/astro/names";
 import type { KpCusp, KpPlanet, KpNow } from "@/lib/astro/kp";
@@ -316,6 +317,9 @@ export default function StarsClient() {
                   ? <WesternWheel chart={chart} label={`${t.western} chart`} />
                   : <NorthIndianChart chart={chart} label={`${t.vedic} chart`} firstLabel={chart.vedic.lagna !== null ? t.lagna : t.moon} lang={lang} />}
               </div>
+            )}
+            {chart && system !== "western" && (
+              <TodaySky chart={chart} lang={lang} headers={authHeaders} firstLabel={chart.vedic.lagna !== null ? t.lagna : t.moon} />
             )}
             {chart && <KeyFacts t={t} chart={chart} system={system} dashaNow={dashaNow} lang={lang} />}
             <button type="button" onClick={() => setEditing(true)} className="mt-2 text-xs text-zinc-400 underline hover:text-zinc-200">{t.editDetails}</button>

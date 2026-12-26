@@ -10,7 +10,7 @@ export function formatReplyTimingLine(
   path: "stream" | "json",
   t: { start: number; model: number; first: number; end: number },
   usage?: { promptTokens: number; cachedTokens: number } | null,
-  extra?: { spoken?: boolean; stage?: SpokenStage | null; replyChars?: number; checks?: CheckTimings | null; shortTurn?: boolean } | null,
+  extra?: { spoken?: boolean; stage?: SpokenStage | null; replyChars?: number; checks?: CheckTimings | null; shortTurn?: boolean; sw?: readonly string[] } | null,
 ): string {
   return (
     `[chat-reply] timing path=${path} before_model_ms=${t.model - t.start}` +
@@ -20,7 +20,8 @@ export function formatReplyTimingLine(
     (extra
       ? ` spoken=${extra.spoken ? 1 : 0} spoken_stage=${extra.stage ?? "none"}` +
         (typeof extra.replyChars === "number" ? ` reply_chars=${extra.replyChars}` : "") +
-        (extra.shortTurn ? " short_turn=1" : "") // #254: counts only
+        (extra.shortTurn ? " short_turn=1" : "") + // #254: counts only
+        (extra.sw && extra.sw.length ? ` sw=${extra.sw.join(",")}` : "") // #295: which switches shaped this reply
       : "") +
     formatCheckTimings(extra?.checks)
   );
@@ -45,4 +46,18 @@ export function timedCheck<T>(p: Promise<T>, done: (ms: number) => void): Promis
   const t0 = Date.now();
   p.then(() => done(Date.now() - t0), () => done(Date.now() - t0));
   return p;
+}
+
+/**
+ * #295 (owner, 26 Dec 2026): which reply-quality switches actually shaped THIS reply — names only, never the
+ * words, never who. Lets the logs count, per switch, how many live replies it touched. Fixed order, only the
+ * known names (a typo cannot leak anything else into the line).
+ */
+export const SWITCH_TAGS = [
+  "variety", "finish", "first_turn", "story_fit", "story_hard", "quality", "round2", "natural2", "ar_dialect", "roman2", "safe_fix",
+] as const;
+export type SwitchTag = (typeof SWITCH_TAGS)[number];
+
+export function switchTags(flags: Partial<Record<SwitchTag, boolean>>): SwitchTag[] {
+  return SWITCH_TAGS.filter((k) => flags[k] === true);
 }

@@ -77,6 +77,25 @@ describe("reply timing line (#229/#231)", () => {
     expect(src).toMatch(/checkMs\.quotaMs = ms/);
     expect(src).toMatch(/checkMs\.secondRoundMs = Date\.now\(\) - tSecond/);
     const calls = src.match(/logReplyTiming\([^;]*\);/g) ?? [];
-    for (const c of calls) expect(c).toMatch(/checks: checkMs(, shortTurn)? \}/);
+    for (const c of calls) expect(c).toMatch(/checks: checkMs(, shortTurn)?(, sw: swTags)? \}/);
+  });
+
+  it("#295: the line names the switches that shaped the reply — known names only, no words", async () => {
+    const { formatReplyTimingLine, switchTags, SWITCH_TAGS } = await import("@/lib/imotara/replyTiming");
+    const t = { start: 0, model: 10, first: 0, end: 50 };
+    const tags = switchTags({ finish: true, round2: true, roman2: false, nonsense: true } as never);
+    expect(tags).toEqual(["finish", "round2"]);
+    const line = formatReplyTimingLine("json", t, null, { spoken: false, stage: null, replyChars: 9, sw: tags });
+    expect(line).toMatch(/ sw=finish,round2$/);
+    // nothing on ⇒ no sw field at all (old shape kept)
+    expect(formatReplyTimingLine("json", t, null, { spoken: false, stage: null, replyChars: 9, sw: [] })).not.toMatch(/sw=/);
+    for (const k of SWITCH_TAGS) expect(k).toMatch(/^[a-z0-9_]+$/);
+  });
+
+  it("#295: both route log calls pass the switch names", () => {
+    const src = fs.readFileSync(path.join(process.cwd(), "src/app/api/chat-reply/route.ts"), "utf8");
+    const calls = src.match(/logReplyTiming\("(stream|json)"[^;]*\);/g) ?? [];
+    expect(calls.length).toBe(2);
+    for (const c of calls) expect(c).toMatch(/sw: swTags/);
   });
 });

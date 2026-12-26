@@ -33,7 +33,7 @@ import { isReplyRhythmOn, shortTurnDue, SHORT_TURN_LENGTH, SHORT_TURN_NOTE } fro
 import { isMoodOn, isMoveOn, knowFinalLines, momentOf, moodPhrase, noStoryMoment } from "@/lib/imotara/replyKnow";
 import { QUOTE_FIT_FREQUENCY, STORY_FIT_HEADER, STORY_FIT_LINE, storyFitOk } from "@/lib/imotara/storyFit";
 import { CASUAL_CHAT_RULE_FIXED, FIRST_TURN_FINAL_LINE, firstTurnFixOk, genderNeutralLine, genderNeutralOk } from "@/lib/imotara/replyFirstTurn";
-import { replyQualityLangOk, userGenderLine, fixFinalReply, isLightLengthOn, isLongReplyR2, isNatural2On, isStoryOnceOn, round2FinalLines, toldCheckedStoryText, withoutQuotes } from "@/lib/imotara/replyRound2";
+import { replyQualityLangOk, userGenderLine, fixFinalReply, isLightLengthOn, isLongReplyR2, isNatural2On, isStoryOnceOn, round2FinalLines, safeFixOk, toldCheckedStoryText, withoutQuotes } from "@/lib/imotara/replyRound2";
 import { isNaturalBengaliOn, NATURAL_BN_INSTRUCTION, applyNaturalBengali } from "@/lib/imotara/naturalBengali";
 import { isNaturalSpeechOn, naturalSpeechInstruction, naturalSpeechFinalCheck, NATURAL_GREETING_LINE, storiesOffFor, noStoryLine } from "@/lib/imotara/naturalSpeech";
 import { storyNamesLine, storyFinalCheck } from "@/lib/imotara/storyNames";
@@ -41,7 +41,8 @@ import { nativeStoryTexts, storiesInLanguageLine, nativeStoryFinalCheck } from "
 import { countWords } from "@/lib/imotara/wordCount";
 import { isBereaved } from "@/lib/imotara/bereavement";
 import { addressLevelLine } from "@/lib/imotara/addressLevel";
-import { formatReplyTimingLine, timedCheck, type CheckTimings } from "@/lib/imotara/replyTiming";
+import { formatReplyTimingLine, switchTags, timedCheck, type CheckTimings } from "@/lib/imotara/replyTiming";
+import { AR_DIALECT_LINE } from "@/lib/imotara/arDialect";
 import { verifiedUserFromToken, verifiedUserFromCookieClient } from "@/lib/auth/verifiedUser";
 import { deriveAnalyticsEmotion } from "@/lib/emotion/analyticsEmotion";
 
@@ -343,7 +344,7 @@ function edgeCountry(req: Request): string | null {
 function logReplyTiming(
   path: "stream" | "json", tStart: number, tModel: number, tFirst: number, tEnd: number,
   usage?: { promptTokens: number; cachedTokens: number } | null,
-  extra?: { spoken?: boolean; stage?: SpokenStage | null; replyChars?: number; checks?: CheckTimings | null; shortTurn?: boolean } | null,
+  extra?: { spoken?: boolean; stage?: SpokenStage | null; replyChars?: number; checks?: CheckTimings | null; shortTurn?: boolean; sw?: readonly string[] } | null,
 ): void {
   try {
     if (process.env.NODE_ENV === "test") return;
@@ -4013,6 +4014,20 @@ export async function POST(req: Request) {
     };
     const romanizedLangName = ROMANIZED_LANG_NAMES[romanLang] ?? romanLang.toUpperCase();
     const romanizedExample = (roman2 ? ROMAN2_EXAMPLES[romanLang] : undefined) ?? ROMANIZED_EXAMPLES[romanLang] ?? "";
+    // #295 (owner, 26 Dec): names of the switches that shaped this reply, for the timing line — counts only.
+    const swTags = switchTags({
+      variety: varietyOn,
+      finish: replyFinish,
+      first_turn: isLightCasual && firstTurnFix,
+      story_fit: storyFit,
+      story_hard: storyHardMoment,
+      quality: replyQualityLangOk(resolvedLang),
+      round2: !!round2Tail,
+      natural2: rqNatural2,
+      ar_dialect: Object.values(AR_DIALECT_LINE).some((l) => !!l && round2Tail.includes(l)),
+      roman2: roman2 && !!romanEnLang,
+      safe_fix: !isCrisisAdjacent && isNatural2On() && !replyQualityLangOk(resolvedLang) && safeFixOk(resolvedLang),
+    });
     const romanizedPrompt = isRomanInput
       ? [
           `You are ${effectiveCompanionName} — a warm, caring emotional companion.`,
@@ -4171,7 +4186,7 @@ export async function POST(req: Request) {
               );
             }
           } catch { /* stream ended or model error — client will use what arrived */ }
-          logReplyTiming("stream", tStart, tModel, tFirst, Date.now(), usage, { spoken: body?.spoken === true, stage: spokenOpening, replyChars: streamed.length, checks: checkMs, shortTurn });
+          logReplyTiming("stream", tStart, tModel, tFirst, Date.now(), usage, { spoken: body?.spoken === true, stage: spokenOpening, replyChars: streamed.length, checks: checkMs, shortTurn, sw: swTags });
           let finalStreamed = streamed;
           if (truncated && streamed.trim()) {
             const clean = endCleanly(streamed);
@@ -4210,7 +4225,7 @@ export async function POST(req: Request) {
       clientBudgetMs: clientBudgetFrom(req),
       onUsage: (u) => { usageJson = u; },
     });
-    logReplyTiming("json", tStart, tModelJson, 0, Date.now(), usageJson, { spoken: body?.spoken === true, stage: spokenOpening, replyChars: (ai?.text ?? "").length, checks: checkMs, shortTurn });
+    logReplyTiming("json", tStart, tModelJson, 0, Date.now(), usageJson, { spoken: body?.spoken === true, stage: spokenOpening, replyChars: (ai?.text ?? "").length, checks: checkMs, shortTurn, sw: swTags });
 
     // ✅ ROOT-CAUSE FIX:
     // If the AI client returns a placeholder/failure string, do NOT pass it through as a valid reply.

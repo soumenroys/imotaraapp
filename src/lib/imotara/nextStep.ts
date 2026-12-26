@@ -30,13 +30,35 @@ const NOT_ABOUT = { test: (s: string) => NOT_ABOUT_ANYCASE.test(s) || /\bAI\b/.t
 /** Grief or a health scare: never suggest Your stars (owner's limit). */
 const GRIEF_OR_HEALTH = /\b(died|passed away|funeral|grief|grieving|cancer|diagnos|hospital|surgery|tumou?r)\b|মারা গে|মৃত্যু|হাসপাতাল|ক্যান্সার|मर गय|मृत्यु|अस्पताल|कैंसर/i;
 
+/** Script each language is written in (22-language test 26 Dec: the small model slipped into English / Roman
+ *  letters for or, he, mr, ur, pa, ml) — named in the prompt AND checked in code; a line in the wrong script is dropped. */
+const SCRIPT: Record<string, { name: string; re: RegExp }> = {
+  hi: { name: "Devanagari", re: /[\u0900-\u097F]/ }, mr: { name: "Devanagari", re: /[\u0900-\u097F]/ },
+  bn: { name: "Bengali", re: /[\u0980-\u09FF]/ }, gu: { name: "Gujarati", re: /[\u0A80-\u0AFF]/ },
+  pa: { name: "Gurmukhi", re: /[\u0A00-\u0A7F]/ }, or: { name: "Odia", re: /[\u0B00-\u0B7F]/ },
+  ta: { name: "Tamil", re: /[\u0B80-\u0BFF]/ }, te: { name: "Telugu", re: /[\u0C00-\u0C7F]/ },
+  kn: { name: "Kannada", re: /[\u0C80-\u0CFF]/ }, ml: { name: "Malayalam", re: /[\u0D00-\u0D7F]/ },
+  ur: { name: "Urdu (Arabic letters)", re: /[\u0600-\u06FF]/ }, ar: { name: "Arabic", re: /[\u0600-\u06FF]/ },
+  he: { name: "Hebrew", re: /[\u0590-\u05FF]/ }, ru: { name: "Cyrillic", re: /[\u0400-\u04FF]/ },
+  zh: { name: "Chinese characters", re: /[\u4E00-\u9FFF]/ }, ja: { name: "Japanese", re: /[\u3040-\u30FF\u4E00-\u9FFF]/ },
+};
+/** True when the line is written in the language's own script (Latin-script languages always pass). */
+export function inOwnScript(lang: string, s: string): boolean {
+  const sc = SCRIPT[lang];
+  return !sc || sc.re.test(s);
+}
+/** The companion's reply already ends by asking them something ⇒ no extra offer (22-lang test: the prompt rule alone failed 44/44). */
+export function replyEndsWithQuestion(reply: string): boolean {
+  return /[?？؟]\s*["'”’»)]*$/.test(reply.trim());
+}
+
 export function nextStepPrompt(lang: string, links: { stars: boolean; connect: boolean }): string {
   const linkRule = links.stars || links.connect
     ? `Then "link": ${[links.stars ? `"stars" ONLY when the person is wondering about timing, the future, their career, love or a decision ahead (an astrology page they can open)` : "", links.connect ? `"connect" ONLY when they say they have nobody to talk to, feel alone, or keep carrying the same weight and might like a real person to talk with (peer support)` : ""].filter(Boolean).join("; or ")}; otherwise null. Most turns: null.`
     : `Then "link": null.`;
   return [
     `You help a caring companion keep a conversation going gently. You get the person's last message and the companion's reply. Do NOT rewrite the reply.`,
-    `Write in ${languageName(lang)} only, using the same way of addressing the person that the reply uses (e.g. তুমি/আপনি, tu/vous, du/Sie). No emoji.`,
+    `Write in ${languageName(lang)} only${SCRIPT[lang] ? `, in ${SCRIPT[lang].name} script` : ""} — never English${SCRIPT[lang] ? ", never Roman/Latin letters" : ""} — using the same way of addressing the person that the reply uses (e.g. তুমি/আপনি, tu/vous, du/Sie). No emoji.`,
     `"offer": ONE short question offering the next helpful thing to do together about the person's OWN life — a small step deeper into what they shared or the next connected part of their life (like "Would you like to work out one sentence you could say to your manager?"). Under 120 characters. If the reply already ends by asking them something, or the person is saying goodbye, or nothing fits, give "".`,
     `"next": exactly 2 other short things the person might want to ask next, written as THEY would say them ("Why do I…", "How can I…"), each under 60 characters, about their own life.`,
     linkRule,
@@ -46,9 +68,9 @@ export function nextStepPrompt(lang: string, links: { stars: boolean; connect: b
 }
 
 /** Keep only short, new, on-topic lines; anything doubtful is dropped (the reply still stands alone). */
-export function cleanStep(raw: { offer?: unknown; next?: unknown; link?: unknown }, links: { stars: boolean; connect: boolean }, prior: string[], userText: string): NextStep {
+export function cleanStep(raw: { offer?: unknown; next?: unknown; link?: unknown }, links: { stars: boolean; connect: boolean }, prior: string[], userText: string, lang = "en", reply = ""): NextStep {
   const seen = new Set(prior.map((p) => p.trim().toLowerCase()));
-  const ok = (s: string, max: number) => s && s.length <= max && !NOT_ABOUT.test(s) && !seen.has(s.toLowerCase());
+  const ok = (s: string, max: number) => s && s.length <= max && !NOT_ABOUT.test(s) && !seen.has(s.toLowerCase()) && inOwnScript(lang, s);
   const offer = String(raw.offer ?? "").replace(/\s+/g, " ").trim();
   const next: string[] = [];
   if (Array.isArray(raw.next)) {
@@ -61,7 +83,7 @@ export function cleanStep(raw: { offer?: unknown; next?: unknown; link?: unknown
   let link: CrossLink | null = raw.link === "stars" || raw.link === "connect" ? raw.link : null;
   if (link && !links[link]) link = null;
   if (link === "stars" && GRIEF_OR_HEALTH.test(userText)) link = null;
-  return { offer: ok(offer, 160) ? offer : "", next, link };
+  return { offer: ok(offer, 160) && !replyEndsWithQuestion(reply) ? offer : "", next, link };
 }
 
 function openAIBaseUrl(): string {
@@ -95,7 +117,7 @@ export async function writeNextStep(input: { lang: string; userText: string; rep
     if (u) console.info(`[chat-next] tokens in=${u.prompt_tokens} out=${u.completion_tokens}`);
     let parsed: { offer?: unknown; next?: unknown; link?: unknown } = {};
     try { parsed = JSON.parse(String(j?.choices?.[0]?.message?.content ?? "{}")); } catch { return EMPTY_STEP; }
-    return cleanStep(parsed, input.links, input.prior, input.userText);
+    return cleanStep(parsed, input.links, input.prior, input.userText, input.lang, input.reply);
   } catch {
     return EMPTY_STEP;
   } finally {

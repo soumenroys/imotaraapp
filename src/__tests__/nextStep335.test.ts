@@ -3,7 +3,7 @@
 import { describe, it, expect, afterEach } from "vitest";
 import fs from "fs";
 import path from "path";
-import { cleanStep, nextStepMode, nextStepAllowedFor, nextStepPrompt } from "@/lib/imotara/nextStep";
+import { cleanStep, nextStepMode, nextStepAllowedFor, nextStepPrompt, inOwnScript, replyEndsWithQuestion } from "@/lib/imotara/nextStep";
 import { nextStepStrings, NEXT_STEP_LANGS } from "@/lib/imotara/nextStepStrings";
 import { cleanClientStep, contentWithOffer } from "@/lib/imotara/nextStepClient";
 
@@ -140,5 +140,25 @@ describe("page side", () => {
     const s = read("src/app/settings/page.tsx");
     expect(s).toMatch(/fetch\("\/api\/chat-next"/);
     expect(s).toMatch(/\{nextStepAvailable && \(/);
+  });
+});
+
+// 22-language paid test 26 Dec 2026 (≈₹15 in total, own test chats): the small model slipped into English/Roman letters
+// for some scripts and ignored "no offer if the reply already asks" (44/44) ⇒ both are now checked in code.
+describe("#335 code checks from the 22-language test", () => {
+  it("drops lines that are not in the language's own script", () => {
+    expect(inOwnScript("bn", "তুমি কি চাও?")).toBe(true);
+    expect(inOwnScript("mr", "Kya tum plan banaoge?")).toBe(false);
+    expect(inOwnScript("he", "Would you like to?")).toBe(false);
+    expect(inOwnScript("fr", "Veux-tu en parler ?")).toBe(true);
+    const r = cleanStep({ offer: "Would you like to plan?", next: ["How can I?", "কীভাবে শুরু করব?"], link: null }, { stars: false, connect: false }, [], "x", "bn", "ঠিক আছে।");
+    expect(r.offer).toBe("");
+    expect(r.next).toEqual(["কীভাবে শুরু করব?"]);
+  });
+  it("no offer when the reply already ends with a question (any script)", () => {
+    for (const q of ["What goes through your head?", "তোমার মনে কী আসে?", "ما الذي يدور في ذهنك؟", "你在想什么？", "C'est quoi ?\"", "Ok?  "]) expect(replyEndsWithQuestion(q)).toBe(true);
+    for (const q of ["That makes sense.", "এটা খুব স্বাভাবিক।", "Ok? Then rest."]) expect(replyEndsWithQuestion(q)).toBe(false);
+    const r = cleanStep({ offer: "তুমি কি একটা পরিকল্পনা করতে চাও?", next: [], link: null }, { stars: false, connect: false }, [], "x", "bn", "তোমার মনে কী আসে?");
+    expect(r.offer).toBe("");
   });
 });

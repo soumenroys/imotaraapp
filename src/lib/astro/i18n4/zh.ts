@@ -67,7 +67,7 @@ export const zh: Round4Strings = {
   rulingTitle: "此刻的主事行星（在您的出生地）",
   ruling: { day: "日主星", moonSign: "月亮星座主星", moonStar: "月亮星宿主", moonSub: "月亮副主", ascSign: "上升星座主星", ascStar: "上升星宿主", ascSub: "上升副主" },
   kpAyanamsaLabel: "KP 岁差值",
-  kpHousesNote: "宫位从一个普拉西度斯宫头到下一个宫头，用 KP 岁差值计算——所以各宫大小不一，不同于整宫制。",
+  kpHousesNote: "宫位从一个普拉西度宫头到下一个宫头，用 KP 岁差值计算——所以各宫大小不一，不同于整宫制。",
   proContact: "想和专业占星师当面交流？请写信至 {email}",
   loadingTrends: "正在计算您的趋势…",
 };

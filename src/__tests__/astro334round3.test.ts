@@ -20,7 +20,7 @@ describe("③ places worldwide", () => {
     expect(searchPlaces("हलदिया", 3)[0].name).toBe("Haldia");
     expect(searchPlaces("東京", 3)[0].name).toBe("Tokyo");
     expect(searchPlaces("Arambagh", 3)[0].near).toBeTruthy(); // "near" tells same-name places apart
-  });
+  }, 30_000); // first call loads the town + village lists (~1 s locally, ~5 s on CI)
   it("narrows by the nearby city after a comma", () => {
     const r = searchPlaces("Bishnupur, Bankura", 5);
     expect(r.length).toBeGreaterThan(0);

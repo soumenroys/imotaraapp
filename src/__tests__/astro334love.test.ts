@@ -22,7 +22,7 @@ describe("love & romance area", () => {
   it("is a separate area next to relationships", () => {
     expect(AREAS).toContain("love");
     expect(AREAS).toContain("relationships");
-    expect(AREAS).toHaveLength(6);
+    expect(AREAS).toHaveLength(7); // + health (26 Dec, safe version)
   });
   it("uses the 5th house for love and 7th + 11th for relationships", () => {
     const src = read("src/lib/astro/trends.ts");
@@ -64,8 +64,8 @@ describe("love & romance area", () => {
     const src = read("src/components/astro/TrendsCard.tsx");
     const light = [...src.matchAll(/(?<!dark:)\[--tr-(\w+):(#[0-9a-f]{6})\]/g)].map((m) => m[2]);
     const dark = [...src.matchAll(/dark:\[--tr-(\w+):(#[0-9a-f]{6})\]/g)].map((m) => m[2]);
-    expect(new Set(light).size).toBe(6);
-    expect(new Set(dark).size).toBe(6);
+    expect(new Set(light).size).toBe(7);
+    expect(new Set(dark).size).toBe(7);
     for (const a of AREAS) expect(src).toContain(`var(--tr-${a})`);
   });
 });

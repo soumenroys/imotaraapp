@@ -13,7 +13,8 @@
 //   Western— transits by Placidus house (solar houses when the time is unknown) · transit aspects to the
 //            rulers of each area's houses · secondary progressions (Sun, Moon, Venus)
 // Scores are scaled within the person's own 25 months × 6 areas to 15–95 — "compared with your own range".
-// Tendencies to reflect on, never predictions. No health, death or legal areas, by design.
+// Tendencies to reflect on, never predictions. No death or legal areas, by design. "health" (owner 26 Dec,
+// safe version) = energy, rest and routine only: 1st + 6th house, Sun/Moon; the 8th house is NEVER used for it.
 import * as A from "astronomy-engine";
 import { DASHA_ORDER, DASHA_YEARS, SIGNS, RASHIS, norm, lahiri, houseOf, tropicalPositions, dashaAt, type Chart, type DashaPeriod, type Aspect } from "@/lib/astro/chart";
 import { SIGN_LORD } from "@/lib/astro/breakdown";
@@ -22,7 +23,7 @@ import { vargaSign, ashtakavarga, AV_PLANETS, type Varga, type AvPlanet, type As
 
 // 26 Dec (owner, approved mock-up Reports/334_Love_Marriage_Mockup_26Dec2026): + "love" (love & romance — 5th house
 // and Venus); "relationships" is now partner, friends and people around you (7th + 11th), so the two differ.
-export const AREAS = ["career", "money", "relationships", "love", "education", "home"] as const;
+export const AREAS = ["career", "money", "relationships", "love", "education", "home", "health"] as const;
 export type Area = (typeof AREAS)[number];
 export type TrendSystem = "western" | "vedic" | "kp";
 type Lvl = "maha" | "antar" | "prat";
@@ -36,7 +37,8 @@ export type Reason =
   | { k: "prog"; planet: string; house: number; v: number }
   | { k: "kpDasha"; level: Lvl; lord: string; houses: number[]; v: number }
   | { k: "kpPromise"; cusp: number; sub: string; houses: number[]; v: number }
-  | { k: "karaka"; planet: string; level: Lvl; v: number };
+  | { k: "karaka"; planet: string; level: Lvl; v: number }
+  | { k: "vital"; planet: string; level: Lvl; v: number };
 
 export interface TrendMonth { month: string; scores: Record<Area, number>; reasons: Record<Area, Reason[]> }
 export interface TurningPoint { month: string; kind: "antar" | "sign" | "house"; planet: string; to: string; house?: number }
@@ -51,17 +53,22 @@ export interface Trends {
   houseFrom: "lagna" | "moon" | "asc" | "sun";
 }
 
-const VEDIC_HOUSES: Record<Area, number[]> = { career: [10, 6, 11], money: [2, 11], relationships: [7, 11], love: [5, 11], education: [4, 5, 9], home: [4, 2] };
-const AREA_VARGA: Record<Area, Varga> = { career: "D10", money: "D2", relationships: "D9", love: "D9", education: "D24", home: "D4" };
+/** Health line (safe version): drop anything that touches the 8th house (death, accidents) — never shown, never counted. */
+function withoutEighth(rs: Reason[]): Reason[] {
+  return rs.filter((r) => !(("house" in r && r.house === 8) || ("houses" in r && r.houses.includes(8)) || ("rules" in r && r.rules === 8)));
+}
+const VEDIC_HOUSES: Record<Area, number[]> = { career: [10, 6, 11], money: [2, 11], relationships: [7, 11], love: [5, 11], education: [4, 5, 9], home: [4, 2], health: [1, 6] };
+const AREA_VARGA: Record<Area, Varga> = { career: "D10", money: "D2", relationships: "D9", love: "D9", education: "D24", home: "D4", health: "D1" };
 const KP_HOUSES: Record<Area, { yes: number[]; no: number[]; cusp: number }> = {
   career: { yes: [2, 6, 10, 11], no: [5, 8, 12], cusp: 10 },
   money: { yes: [2, 6, 11], no: [5, 8, 12], cusp: 2 },
   relationships: { yes: [2, 7, 11], no: [1, 6, 10], cusp: 7 },
   love: { yes: [5, 11], no: [1, 6, 10], cusp: 5 },
+  health: { yes: [1, 5, 11], no: [6, 12], cusp: 1 }, // the 8th house is never used for health
   education: { yes: [4, 9, 11], no: [3, 8, 12], cusp: 4 },
   home: { yes: [2, 4, 11], no: [3, 8, 12], cusp: 4 },
 };
-const WEST_HOUSES: Record<Area, number[]> = { career: [10, 6], money: [2, 8], relationships: [7, 11], love: [5], education: [9, 3], home: [4] };
+const WEST_HOUSES: Record<Area, number[]> = { career: [10, 6], money: [2, 8], relationships: [7, 11], love: [5], education: [9, 3], home: [4], health: [1, 6] };
 
 const NATURAL_BENEFIC = new Set(["Jupiter", "Venus", "Mercury", "Moon"]);
 const LEVEL_W: Record<Lvl, number> = { maha: 1, antar: 0.8, prat: 0.5 };
@@ -163,6 +170,8 @@ function vedicTrends(chart: Chart, dates: Date[]): Omit<Trends, "todayIndex"> {
         }
         // Venus is the natural significator (karaka) of love: its own periods lift the love line
         if (area === "love" && lord === "Venus") rs.push({ k: "karaka", planet: "Venus", level, v: w * 0.6 });
+        // Sun (vitality) and Moon (mind, rest) look after the health line
+        if (area === "health" && (lord === "Sun" || lord === "Moon")) rs.push({ k: "vital", planet: lord, level, v: w * 0.5 });
         // the area's divisional chart
         const vg = AREA_VARGA[area];
         const vs = vargaSign(natalSid(lord), vg);
@@ -192,8 +201,9 @@ function vedicTrends(chart: Chart, dates: Date[]): Omit<Trends, "todayIndex"> {
           if (val) rs.push({ k: "transit", planet: pl, house: h, from, ...(pts !== null ? { points: pts } : {}), v: val });
         }
       }
-      out.raw[area] = rs.reduce((n, r) => n + r.v, 0);
-      out.reasons[area] = topReasons(rs);
+      const use = area === "health" ? withoutEighth(rs) : rs;
+      out.raw[area] = use.reduce((n, r) => n + r.v, 0);
+      out.reasons[area] = topReasons(use);
     }
     return out;
   });
@@ -247,8 +257,9 @@ function kpTrends(chart: Chart, kp: KpChart, dates: Date[]): Omit<Trends, "today
         const vm = transitValue(pl, hm, yes) * 0.7 * weight;
         if (vm) rs.push({ k: "transit", planet: pl, house: hm, from: "moon", ...(pts !== null ? { points: pts } : {}), v: vm });
       }
-      out.raw[area] = rs.reduce((n, r) => n + r.v, 0);
-      out.reasons[area] = topReasons(rs);
+      const use = area === "health" ? withoutEighth(rs) : rs;
+      out.raw[area] = use.reduce((n, r) => n + r.v, 0);
+      out.reasons[area] = topReasons(use);
     }
     return out;
   });
@@ -298,6 +309,7 @@ function westernTrends(chart: Chart, dates: Date[]): Omit<Trends, "todayIndex"> 
       // slow transits aspecting the rulers of this area's houses and the natal planets IN those houses (orb 5°)
       const targets = new Map<string, number>();
       if (area === "love") targets.set("Venus", 5); // Venus = love, whatever house it is in
+      if (area === "health") { targets.set("Sun", 1); targets.set("Moon", 1); } // vitality + rest
       for (const h of hs) {
         targets.set(ruler(h), h);
         if (hasHouses) for (const p of w.planets) if (p.house === h && !["Rahu", "Ketu"].includes(p.name)) targets.set(p.name, h);
@@ -319,8 +331,9 @@ function westernTrends(chart: Chart, dates: Date[]): Omit<Trends, "todayIndex"> 
         const h = houseOf(prog[pl], cusps);
         if (hs.includes(h)) rs.push({ k: "prog", planet: pl, house: h, v: wt });
       }
-      out.raw[area] = rs.reduce((n, r) => n + r.v, 0);
-      out.reasons[area] = topReasons(rs);
+      const use = area === "health" ? withoutEighth(rs) : rs;
+      out.raw[area] = use.reduce((n, r) => n + r.v, 0);
+      out.reasons[area] = topReasons(use);
     }
     return out;
   });

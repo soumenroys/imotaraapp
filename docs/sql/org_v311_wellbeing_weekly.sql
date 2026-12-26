@@ -89,5 +89,5 @@ revoke all on function public.org_wellbeing_eligible(uuid, uuid, integer)       
 grant  execute on function public.org_wellbeing_weekly(uuid, timestamptz, uuid, integer) to service_role;
 grant  execute on function public.org_wellbeing_eligible(uuid, uuid, integer)            to service_role;
 
--- Speeds the weekly count (usage_events is the largest table). Safe to re-run.
-create index if not exists usage_events_user_created_idx on public.usage_events (user_id, created_at);
+-- No new index: live already has usage_events_user_day_idx (user_id, created_at desc) and
+-- usage_events_emotion_idx (user_id, emotion, created_at desc) where emotion is not null — checked 26 Dec.

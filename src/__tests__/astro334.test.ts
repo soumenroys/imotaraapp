@@ -1,0 +1,250 @@
+// #334 "Your stars" — the chart is calculated (never guessed), the safeguards hold, the switch hides it.
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import fs from "fs";
+import path from "path";
+import * as A from "astronomy-engine";
+import { buildChart, lahiri, tropicalPositions, dashaAt, RASHIS, NAKSHATRAS } from "@/lib/astro/chart";
+import { localToUtc, tzOffsetMinutes } from "@/lib/astro/time";
+import { forbiddenHits, periodKey } from "@/lib/astro/reading";
+import { blockedTopic, cleanNext, cleanOffer, cleanTurns, dropTrailingQuestion, timelineFacts, askPrompt } from "@/lib/astro/ask";
+import { starsStrings, STARS_LANGS_DONE } from "@/lib/astro/strings";
+
+// Accounts for the internal-mode test: one flagged internal, one ordinary, no cookie session.
+vi.mock("@/lib/supabaseServer", () => {
+  const users: Record<string, unknown> = {
+    "t-internal": { id: "u-int", is_anonymous: false, app_metadata: { imotara_internal: true } },
+    "t-normal": { id: "u-norm", is_anonymous: false, app_metadata: {} },
+  };
+  const getUser = async (tok?: string) => ({ data: { user: (tok && users[tok]) || null } });
+  return {
+    getSupabaseAdmin: () => ({ auth: { getUser } }),
+    getSupabaseUserServerClient: async () => ({ auth: { getUser: () => getUser() } }),
+  };
+});
+
+const read = (p: string) => fs.readFileSync(path.join(process.cwd(), p), "utf8");
+const near = (a: number, b: number, tol: number) => Math.abs(((a - b + 540) % 360) - 180) <= tol;
+
+describe("#334 chart maths", () => {
+  it("J2000 positions match published values", () => {
+    const p = tropicalPositions(new Date("2000-01-01T12:00:00Z"));
+    const at = (n: string) => p.find((x) => x.name === n)!.lon;
+    expect(near(at("Sun"), 280.369, 0.05)).toBe(true);
+    expect(near(at("Moon"), 223.324, 0.3)).toBe(true);
+    expect(near(at("Mars"), 327.964, 0.1)).toBe(true);
+    expect(near(at("Jupiter"), 25.254, 0.1)).toBe(true);
+    expect(near(at("Saturn"), 40.396, 0.1)).toBe(true);
+  });
+
+  it("Lahiri ayanamsa for 1985 ≈ 23.66°", () => {
+    expect(lahiri(A.MakeTime(new Date("1985-08-15T00:00:00Z")))).toBeCloseTo(23.656, 1);
+  });
+
+  it("sample birth: Kolkata 15 Aug 1985 05:30 → Leo rising, Simha lagna, Karka rashi, Pushya pada 3", () => {
+    const utc = localToUtc("1985-08-15", "05:30", "Asia/Kolkata")!;
+    const c = buildChart(utc, 22.5626, 88.363, true);
+    expect(Math.floor(c.western.ascendant! / 30)).toBe(4);
+    expect(RASHIS[Math.floor(c.vedic.lagna! / 30)]).toBe("Simha");
+    expect(RASHIS[c.vedic.rashi]).toBe("Karka");
+    expect(NAKSHATRAS[c.vedic.nakshatra]).toBe("Pushya");
+    expect(c.vedic.pada).toBe(3);
+    const d = dashaAt(c.vedic.dasha, new Date("2026-12-26T06:00:00Z"))!;
+    expect([d.maha.lord, d.antar.lord]).toEqual(["Venus", "Rahu"]);
+    expect(c.western.cusps).toHaveLength(12);
+  });
+
+  it("unknown birth time: no rising sign, no lagna, no houses", () => {
+    const utc = localToUtc("1990-03-01", "12:00", "Europe/London")!;
+    const c = buildChart(utc, 51.5, -0.12, false);
+    expect(c.western.ascendant).toBeNull();
+    expect(c.western.cusps).toBeNull();
+    expect(c.vedic.lagna).toBeNull();
+    expect(c.western.planets.every((p) => p.house === null)).toBe(true);
+  });
+});
+
+describe("#334 time zones", () => {
+  it("uses historical offsets (Kolkata 1943 war time +6:30)", () => {
+    expect(tzOffsetMinutes("Asia/Kolkata", Date.parse("1943-06-01T00:00:00Z"))).toBe(390);
+  });
+  it("refuses impossible dates", () => {
+    expect(localToUtc("1990-02-31", "10:00", "Asia/Kolkata")).toBeNull();
+  });
+  it("period keys follow the person's own date", () => {
+    const now = new Date("2026-12-26T20:00:00Z"); // already 27 Dec in Kolkata
+    expect(periodKey("today", now, "Asia/Kolkata")).toBe("2026-12-27");
+    expect(periodKey("today", now, "America/New_York")).toBe("2026-12-26");
+    expect(periodKey("month", now, "Asia/Kolkata")).toBe("2026-12");
+  });
+});
+
+describe("#334 safeguards", () => {
+  it("never answers health, death, accidents, legal or gambling questions (en/bn/hi)", () => {
+    for (const q of ["When will I die?", "Will my health improve?", "Will I win my court case?", "which lottery number",
+      "আমি কবে মারা যাব?", "আমার অসুখ কবে সারবে", "मेरी मौत कब होगी", "क्या मैं मुकदमा जीतूँगा"]) {
+      expect(blockedTopic(q), q).toBe(true);
+    }
+    for (const q of ["When will I get a promotion at work?", "Will my salary go up?", "How will things be at home this year?",
+      "Is my diet plan a good idea this month?", "আমার চাকরিতে প্রমোশন কবে হবে?", "मेरी तनख़्वाह कब बढ़ेगी?"]) {
+      expect(blockedTopic(q), q).toBe(false);
+    }
+  });
+
+  it("next questions: only the person's own life, never blocked topics, Imotara, or a repeat", () => {
+    const asked = "When will I get a promotion at work?";
+    const out = cleanNext([
+      "When will I get a promotion at work?", "Will my health get better?", "Is Imotara right about this?",
+      "Will my salary go up with it?", "How will things be at home this year?", "Is 2027 a good year to buy a house?", "Extra one?",
+    ], asked);
+    expect(out).toEqual(["Will my salary go up with it?", "How will things be at home this year?", "Is 2027 a good year to buy a house?"]);
+    expect(cleanNext("nope", asked)).toEqual([]);
+  });
+
+  it("each answer ends with ONE offered next step in THEIR life (owner 26 Dec, like AstroSage), plus 2 other questions", () => {
+    const p = askPrompt("en", "vedic");
+    expect(p).toMatch(/"offer": ONE short question offering the next thing/);
+    expect(p).toMatch(/a step deeper into the same matter or the next connected area/);
+    expect(p).toMatch(/"next": exactly 2 other short questions/);
+    expect(p).toMatch(/"yes" or a short reply means they accept what you last offered/);
+    expect(p).toMatch(/never about Imotara/);
+    expect(p).toMatch(/never a promise/);
+    expect(p).toMatch(/donations/);
+  });
+
+  it("an answer never ends with its own question (paid test 26 Dec: Hindi repeated the offer)", () => {
+    expect(dropTrailingQuestion("बचत की आदत डालें। क्या आप चाहेंगे कि मैं करियर देखूं?")).toBe("बचत की आदत डालें।");
+    expect(dropTrailingQuestion("Track small expenses. Would you like me to look at work?")).toBe("Track small expenses.");
+    expect(dropTrailingQuestion("A calm week for you.")).toBe("A calm week for you.");
+    expect(dropTrailingQuestion("Why?")).toBe("Why?");
+  });
+
+  it("the offer is dropped if it strays into a blocked topic; turns are capped", () => {
+    expect(cleanOffer("Would you like me to look at whether the coming months bring more recognition at work?")).toMatch(/recognition/);
+    expect(cleanOffer("Would you like me to check your health this year?")).toBe("");
+    expect(cleanOffer("Shall I suggest a gemstone remedy?")).toBe("");
+    expect(cleanOffer(42)).toBe("42");
+    const many = Array.from({ length: 9 }, (_, i) => ({ q: `q${i}`, a: `a${i}` }));
+    expect(cleanTurns(many)).toHaveLength(4);
+    expect(cleanTurns(many)[0].q).toBe("q5");
+    expect(cleanTurns([{ q: "", a: "x" }, { q: "y" }])).toEqual([]);
+    expect(cleanTurns("nope")).toEqual([]);
+  });
+
+  it("the word check catches remedies and scares", () => {
+    expect(forbiddenHits("Wear a gemstone to fix your Manglik dosha")).not.toHaveLength(0);
+    expect(forbiddenHits("A good week to finish one small task.")).toHaveLength(0);
+  });
+
+  it("timing answers come from a calculated 24-month timeline", () => {
+    const utc = localToUtc("1985-08-15", "05:30", "Asia/Kolkata")!;
+    const c = buildChart(utc, 22.5626, 88.363, true);
+    const v = timelineFacts(c, "vedic", new Date("2026-12-26T00:00:00Z"));
+    expect(v).toMatch(/Jupiter now in/);
+    expect(v).toMatch(/moves into/);
+    expect(v).toMatch(/Venus–Rahu/);
+    expect(timelineFacts(c, "western", new Date("2026-12-26T00:00:00Z"))).toMatch(/Saturn now in \w+ \(house \d+\)/);
+  });
+});
+
+describe("#334 words on the page", () => {
+  it("en/bn/hi complete, no 'AI' / chatbot, disclaimer everywhere", () => {
+    expect(STARS_LANGS_DONE.sort()).toEqual(["bn", "en", "hi"]);
+    const keys = Object.keys(starsStrings("en"));
+    for (const l of STARS_LANGS_DONE) {
+      const s = starsStrings(l);
+      expect(Object.keys(s)).toEqual(keys);
+      const all = Object.values(s).filter((v) => typeof v === "string").join(" ");
+      expect(all).not.toMatch(/\bAI\b|chatbot|\bbot\b|OpenAI|Azure/);
+    }
+    expect(starsStrings("xx")).toBe(starsStrings("en"));
+  });
+
+  it("the page shows the disclaimer on every screen and never asks name or gender", () => {
+    const src = read("src/app/stars/StarsClient.tsx");
+    // the Yes chip + turns sent back + mic opens again after the answer in voice mode
+    expect(src).toMatch(/t\.yesLook/);
+    expect(src).toMatch(/JSON\.stringify\(\{ question: q, system, lang, turns \}\)/);
+    expect(src).toMatch(/if \(voiceModeRef\.current\) listenRef\.current\(\)/);
+    expect((src.match(/\{Disclaimer\}/g) ?? []).length).toBeGreaterThanOrEqual(2);
+    expect(src).not.toMatch(/name="(name|gender)"|id="(name|gender)"/);
+    // the words go to chat through this tab's storage, never the URL
+    expect(src).toMatch(/saveLandingDraft/);
+    expect(src).not.toMatch(/\/chat\?[^"]*text=/);
+  });
+});
+
+describe("#334 switch", () => {
+  const before = process.env.IMOTARA_ASTROLOGY;
+  beforeEach(() => { delete process.env.IMOTARA_ASTROLOGY; });
+  afterEach(() => { if (before === undefined) delete process.env.IMOTARA_ASTROLOGY; else process.env.IMOTARA_ASTROLOGY = before; });
+
+  it("every route says 404 while the switch is off", async () => {
+    const { NextRequest } = await import("next/server");
+    const req = (u: string, init?: RequestInit) => new NextRequest(new URL(u, "http://localhost"), init as never);
+    const places = await import("@/app/api/astro/places/route");
+    const profile = await import("@/app/api/astro/profile/route");
+    const reading = await import("@/app/api/astro/reading/route");
+    const ask = await import("@/app/api/astro/ask/route");
+    expect((await places.GET(req("/api/astro/places?q=kol"))).status).toBe(404);
+    expect((await profile.GET(req("/api/astro/profile"))).status).toBe(404);
+    expect((await profile.PUT(req("/api/astro/profile", { method: "PUT", body: "{}" }))).status).toBe(404);
+    expect((await profile.DELETE(req("/api/astro/profile", { method: "DELETE" }))).status).toBe(404);
+    expect((await reading.GET(req("/api/astro/reading?period=today&system=vedic&lang=en"))).status).toBe(404);
+    expect((await ask.POST(req("/api/astro/ask", { method: "POST", body: "{}" }))).status).toBe(404);
+  });
+
+  it("the switch reads on / internal / off (anything else is off)", async () => {
+    const S = await import("@/lib/astro/server");
+    for (const [v, m] of [["on", "on"], ["internal", "internal"], [" internal ", "internal"], ["ON", "off"], ["yes", "off"], ["", "off"]] as const) {
+      process.env.IMOTARA_ASTROLOGY = v;
+      expect(S.astrologyMode()).toBe(m);
+    }
+    process.env.IMOTARA_ASTROLOGY = "internal";
+    expect(S.astroAllowedFor(true)).toBe(true);
+    expect(S.astroAllowedFor(false)).toBe(false);
+    process.env.IMOTARA_ASTROLOGY = "on";
+    expect(S.astroAllowedFor(false)).toBe(true);
+  });
+
+  it("internal mode: only a flagged internal account gets past any route; others see 404 as if off", async () => {
+    process.env.IMOTARA_ASTROLOGY = "internal";
+    const { NextRequest } = await import("next/server");
+    const req = (u: string, tok?: string) =>
+      new NextRequest(new URL(u, "http://localhost"), tok ? { headers: { authorization: `Bearer ${tok}` } } : undefined);
+    const places = await import("@/app/api/astro/places/route");
+    const ask = await import("@/app/api/astro/ask/route");
+    expect((await places.GET(req("/api/astro/places?q=kol"))).status).toBe(404);
+    expect((await places.GET(req("/api/astro/places?q=kol", "t-normal"))).status).toBe(404);
+    const ok = await places.GET(req("/api/astro/places?q=kol", "t-internal"));
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get("cache-control")).toBe("private, no-store");
+    const askReq = (tok?: string) => new NextRequest(new URL("/api/astro/ask", "http://localhost"),
+      { method: "POST", body: "{}", headers: tok ? { authorization: `Bearer ${tok}` } : {} });
+    expect((await ask.POST(askReq())).status).toBe(404);
+    expect((await ask.POST(askReq("t-normal"))).status).toBe(404);
+    expect((await ask.POST(askReq("t-internal"))).status).not.toBe(404);
+  });
+
+  it("every astro route and the page go through the internal-account gate", () => {
+    for (const r of ["places", "profile", "reading", "ask"]) {
+      expect(read(`src/app/api/astro/${r}/route.ts`)).toMatch(/const g = await astroGate\(req\);\s+if \(!g\.ok\) return g\.res;/);
+    }
+    expect((read("src/app/api/astro/profile/route.ts").match(/astroGate\(req\)/g) ?? []).length).toBe(3);
+    expect(read("src/app/stars/page.tsx")).toMatch(/if \(!\(await astroPageAllowed\(\)\)\) notFound\(\)/);
+  });
+
+  it("the page and the privacy paragraph are behind the same switch", () => {
+    expect(read("src/app/stars/page.tsx")).toMatch(/if \(!astrologyOn\(\)\) notFound\(\)/);
+    const priv = read("src/app/privacy/page.tsx");
+    expect(priv).toMatch(/process\.env\.IMOTARA_ASTROLOGY === "on" && \(/);
+    expect(priv).toContain("never used for ads and never sold");
+  });
+
+  it("nothing of a question or answer is logged", () => {
+    const src = read("src/app/api/astro/ask/route.ts");
+    const logs = src.match(/console\.\w+\([^;]*\);/g) ?? [];
+    const values = logs.flatMap((l) => l.match(/\$\{[^}]*\}/g) ?? []);
+    expect(values.length).toBeGreaterThan(0);
+    for (const v of values) expect(v).not.toMatch(/question|r\.answer|\br\.next\}|facts|body/);
+  });
+});

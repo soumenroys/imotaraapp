@@ -253,6 +253,20 @@ export default function PrivacyPage() {
             </p>
           </section>
 
+          {/* #334 Astrology — owner-approved text (26 Dec 2026). Shown only while the feature is on.
+              Read when the page is built: turning the switch on needs a new deployment for this line. */}
+          {process.env.IMOTARA_ASTROLOGY === "on" && (
+            <section className="imotara-glass-soft rounded-2xl p-6 shadow-md backdrop-blur-md">
+              <h2 className="text-xl font-medium text-zinc-50">Astrology (optional)</h2>
+              <p className="mt-3 text-sm leading-7 text-zinc-300">
+                If you use Your stars, we keep the birth date, time and place you enter with your
+                account, only to calculate your chart and readings. They are never shown to anyone
+                else (including any organisation you belong to), never used for ads and never sold.
+                You can delete them at any time on the Your stars page, or by deleting your account.
+              </p>
+            </section>
+          )}
+
           {/* Cloud sync */}
           <section className="imotara-glass-soft rounded-2xl p-6 shadow-md backdrop-blur-md">
             <h2 className="text-xl font-medium text-zinc-50">Your Account Copy</h2>

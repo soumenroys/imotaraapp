@@ -1,0 +1,482 @@
+"use client";
+// #334 "Your stars" — owner-approved mock-up (26 Dec 2026): birth form → Western wheel / Vedic chart →
+// today / this week / this month → "Ask about your chart" (type or speak, answer read aloud, next
+// questions to tap) → "Talk about this with Imotara". The disclaimer is on every screen.
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import type { Chart } from "@/lib/astro/chart";
+import { starsStrings, type StarsStrings } from "@/lib/astro/strings";
+import { WesternWheel, NorthIndianChart, SIGN_GLYPHS } from "@/components/astro/ChartViews";
+import { getImotaraProfile } from "@/lib/imotara/profile";
+import { guestChatToken } from "@/lib/imotara/guestChatIdentity";
+import { saveLandingDraft } from "@/lib/imotara/landingDraft";
+import { serverVoiceTurnsSupported, startVoiceTurnRecorder, type VoiceTurnRecorder } from "@/lib/imotara/voiceTurnRecorder";
+
+const SIGNS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"];
+const RASHIS = ["Mesha", "Vrishabha", "Mithuna", "Karka", "Simha", "Kanya", "Tula", "Vrischika", "Dhanu", "Makara", "Kumbha", "Meena"];
+const NAKSHATRAS = ["Ashwini", "Bharani", "Krittika", "Rohini", "Mrigashira", "Ardra", "Punarvasu", "Pushya", "Ashlesha", "Magha", "Purva Phalguni", "Uttara Phalguni", "Hasta", "Chitra", "Swati", "Vishakha", "Anuradha", "Jyeshtha", "Mula", "Purva Ashadha", "Uttara Ashadha", "Shravana", "Dhanishta", "Shatabhisha", "Purva Bhadrapada", "Uttara Bhadrapada", "Revati"];
+
+type System = "western" | "vedic";
+type Period = "today" | "week" | "month";
+interface Place { name: string; country: string; admin1: string; lat: number; lon: number; tz: string; pop: number }
+interface Profile { birth_date: string; birth_time: string | null; time_known: boolean; place_name: string; country: string | null; lat: number; lon: number; tz: string }
+interface DashaNow { maha: string; antar: string; until: string }
+type QA =
+  | { q: string; kind: "answer"; answer: string; offer: string; next: string[]; system: System }
+  | { q: string; kind: "care"; helpline: string }
+  | { q: string; kind: "not_here" | "limit" | "error" | "pending" };
+
+async function authHeaders(): Promise<Record<string, string>> {
+  const g = await guestChatToken();
+  return g ? { "x-imotara-guest-token": g } : {};
+}
+
+const fmtMonth = (iso: string, lang: string) => {
+  try { return new Date(iso).toLocaleDateString(lang, { month: "short", year: "numeric" }); } catch { return iso.slice(0, 7); }
+};
+
+export default function StarsClient() {
+  const router = useRouter();
+  const [lang, setLang] = useState("en");
+  const t: StarsStrings = starsStrings(lang);
+  const [loaded, setLoaded] = useState(false);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [chart, setChart] = useState<Chart | null>(null);
+  const [dashaNow, setDashaNow] = useState<DashaNow | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [system, setSystem] = useState<System>("western");
+  const [period, setPeriod] = useState<Period>("today");
+  const [reading, setReading] = useState<{ text: string; key: string } | null>(null);
+  const [readingState, setReadingState] = useState<"idle" | "loading" | "failed">("idle");
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      const pref = String(getImotaraProfile()?.user?.preferredLang ?? "").trim().toLowerCase();
+      if (pref && pref !== "auto") setLang(pref);
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, []);
+
+  useEffect(() => {
+    let gone = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/astro/profile", { headers: await authHeaders(), cache: "no-store" });
+        const j = await res.json().catch(() => ({}));
+        if (gone) return;
+        if (res.ok && j.profile) { setProfile(j.profile); setChart(j.chart); setDashaNow(j.dashaNow); }
+      } finally { if (!gone) setLoaded(true); }
+    })();
+    return () => { gone = true; };
+  }, []);
+
+  // The reading for the chosen system + period (cached on the server: one paid write per period).
+  useEffect(() => {
+    if (!profile || editing) return;
+    let gone = false;
+    const id = window.setTimeout(async () => {
+      setReadingState("loading"); setReading(null);
+      try {
+        const qs = new URLSearchParams({ period, system, lang });
+        const res = await fetch(`/api/astro/reading?${qs}`, { headers: await authHeaders(), cache: "no-store" });
+        const j = await res.json().catch(() => ({}));
+        if (gone) return;
+        if (res.ok && j.reading) { setReading({ text: j.reading, key: j.periodKey }); setReadingState("idle"); }
+        else setReadingState("failed");
+      } catch { if (!gone) setReadingState("failed"); }
+    }, 0);
+    return () => { gone = true; window.clearTimeout(id); };
+  }, [profile, editing, period, system, lang]);
+
+  // ── read aloud ──
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [speakingId, setSpeakingId] = useState<string | null>(null);
+  const stopSpeaking = useCallback(() => {
+    const a = audioRef.current; audioRef.current = null;
+    if (a) { a.pause(); try { URL.revokeObjectURL(a.src); } catch { /* gone */ } }
+    setSpeakingId(null);
+  }, []);
+  /** `onDone` runs when the voice finished playing (voice mode then opens the mic again). */
+  const speak = useCallback(async (id: string, text: string, onDone?: () => void) => {
+    stopSpeaking();
+    setSpeakingId(id);
+    try {
+      const res = await fetch("/api/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+        body: JSON.stringify({ text, lang, chunkIndex: 0 }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      const url = URL.createObjectURL(await res.blob());
+      const audio = new Audio(url);
+      audioRef.current = audio;
+      audio.onended = () => { if (audioRef.current === audio) { stopSpeaking(); onDone?.(); } };
+      audio.onerror = () => { if (audioRef.current === audio) stopSpeaking(); };
+      await audio.play();
+    } catch {
+      setSpeakingId(null);
+      setError(t.voiceFailed);
+    }
+  }, [lang, stopSpeaking, t.voiceFailed]);
+  useEffect(() => () => stopSpeaking(), [stopSpeaking]);
+
+  // ── questions ──
+  const [qa, setQa] = useState<QA[]>([]);
+  const [draft, setDraft] = useState("");
+  const asking = qa.some((x) => x.kind === "pending");
+  // Voice conversation (owner 26 Dec 2026, like AstroSage): a spoken question is answered aloud,
+  // then the mic opens by itself so they can just say "yes" to the offered next step.
+  const voiceModeRef = useRef(false);
+  const listenRef = useRef<() => void>(() => {});
+  const ask = useCallback(async (question: string, readAloud: boolean) => {
+    const q = question.replace(/\s+/g, " ").trim().slice(0, 300);
+    if (!q || asking) return;
+    const idx = qa.length;
+    // The last few turns go back with the question so "yes" makes sense — kept on this page only.
+    const turns = qa.flatMap((x) => (x.kind === "answer" ? [{ q: x.q, a: `${x.answer} ${x.offer}`.trim() }] : [])).slice(-4);
+    setDraft("");
+    setQa((list) => [...list, { q, kind: "pending" }]);
+    let item: QA;
+    try {
+      const res = await fetch("/api/astro/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+        body: JSON.stringify({ question: q, system, lang, turns }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (res.ok && j.kind === "answer") item = { q, kind: "answer", answer: j.answer, offer: j.offer ?? "", next: j.next ?? [], system };
+      else if (res.ok && j.kind === "care") item = { q, kind: "care", helpline: j.helpline };
+      else if (res.ok && (j.kind === "not_here" || j.kind === "limit")) item = { q, kind: j.kind };
+      else item = { q, kind: "error" };
+    } catch { item = { q, kind: "error" }; }
+    setQa((list) => [...list.slice(0, -1), item]);
+    if (readAloud && item.kind === "answer") {
+      void speak(`qa-${idx}`, `${item.answer} ${item.offer}`.trim(), () => { if (voiceModeRef.current) listenRef.current(); });
+    }
+  }, [asking, qa, system, lang, speak]);
+
+  // ── speak the question ──
+  const [listening, setListening] = useState(false);
+  const recRef = useRef<VoiceTurnRecorder | null>(null);
+  const [canMic, setCanMic] = useState(false);
+  useEffect(() => { const id = window.setTimeout(() => setCanMic(serverVoiceTurnsSupported()), 0); return () => window.clearTimeout(id); }, []);
+  const transcribe = useCallback(async (blob: Blob) => {
+    if (blob.size < 1200) return;
+    try {
+      const fd = new FormData();
+      fd.append("file", blob, "voice");
+      if (lang !== "en") fd.append("lang", lang);
+      const res = await fetch("/api/voice/transcribe", { method: "POST", body: fd, headers: await authHeaders() });
+      const j = await res.json().catch(() => ({}));
+      const text = String(j?.text ?? "").trim();
+      if (res.ok && text) void ask(text, true);
+      else setError(t.micDenied);
+    } catch { setError(t.micDenied); }
+  }, [ask, lang, t.micDenied]);
+  const quietTimerRef = useRef<number | null>(null);
+  const closeMic = useCallback((sendWhatWasSaid: boolean) => {
+    if (quietTimerRef.current) { window.clearTimeout(quietTimerRef.current); quietTimerRef.current = null; }
+    recRef.current?.stop({ sendWhatWasSaid });
+    recRef.current = null;
+    setListening(false);
+  }, []);
+  const startListening = useCallback(async () => {
+    if (recRef.current) return;
+    stopSpeaking();
+    try {
+      setListening(true);
+      recRef.current = await startVoiceTurnRecorder({
+        shouldListen: () => true,
+        onTurn: (blob) => { closeMic(false); void transcribe(blob); },
+      });
+      // Nobody speaks for 20 s ⇒ the mic closes (nothing is recorded or billed while quiet).
+      quietTimerRef.current = window.setTimeout(() => closeMic(false), 20_000);
+    } catch { setListening(false); recRef.current = null; voiceModeRef.current = false; setError(t.micDenied); }
+  }, [stopSpeaking, transcribe, closeMic, t.micDenied]);
+  useEffect(() => { listenRef.current = () => { void startListening(); }; }, [startListening]);
+  const toggleMic = useCallback(() => {
+    if (recRef.current) { closeMic(true); return; } // "I'm done talking": what was said is sent
+    voiceModeRef.current = true;
+    void startListening();
+  }, [closeMic, startListening]);
+  useEffect(() => () => closeMic(false), [closeMic]);
+
+  // ── hand-off to chat (the words go through this tab's storage, never the URL; they press send) ──
+  const talk = useCallback((label: string, text: string) => {
+    const first = text.split(/(?<=[.!?।])\s/)[0]?.slice(0, 220) ?? "";
+    saveLandingDraft(first ? t.chatDraft(label, first) : "");
+    router.push("/chat");
+  }, [router, t]);
+
+  const del = useCallback(async () => {
+    if (!window.confirm(t.deleteConfirm)) return;
+    const res = await fetch("/api/astro/profile", { method: "DELETE", headers: await authHeaders() });
+    if (res.ok) { setProfile(null); setChart(null); setDashaNow(null); setReading(null); setQa([]); setEditing(false); }
+  }, [t.deleteConfirm]);
+
+  const periodLabel = { today: t.today, week: t.week, month: t.month }[period];
+  const sysLabel = system === "vedic" ? t.vedic : t.western;
+  const placeLine = profile ? `${profile.place_name} · ${profile.birth_date.split("-").reverse().join(" / ")} · ${profile.time_known && profile.birth_time ? profile.birth_time.slice(0, 5) : t.unknownTime}` : t.subtitle;
+
+  const Disclaimer = <p className="my-3 rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-xs leading-5 text-amber-800 dark:text-amber-200">ⓘ {t.disclaimer}</p>;
+  const Foot = (
+    <p className="mt-4 text-center text-[11px] leading-5 text-zinc-500">
+      {profile && <>{t.privateFoot} · <button type="button" onClick={del} className="underline hover:text-zinc-300">{t.deleteDetails}</button><br /></>}
+      {t.placeCredit}
+    </p>
+  );
+
+  return (
+    <main className="mx-auto w-full max-w-5xl px-4 pb-16 pt-6">
+      <header className="mb-3">
+        <h1 className="text-2xl font-semibold text-zinc-50">✨ {t.title}</h1>
+        <p className="text-sm text-zinc-400">{placeLine}</p>
+      </header>
+      {error && (
+        <div role="status" className="mb-3 flex items-start justify-between gap-3 rounded-xl border border-rose-400/40 bg-rose-400/10 px-3 py-2 text-sm text-rose-800 dark:text-rose-200">
+          <span>{error}</span><button type="button" onClick={() => setError(null)} aria-label="close">✕</button>
+        </div>
+      )}
+
+      {!loaded ? null : !profile || editing ? (
+        <div className="mx-auto max-w-md">
+          {Disclaimer}
+          <BirthForm t={t} lang={lang} initial={profile} onSaved={(j) => { setProfile(j.profile); setChart(j.chart); setDashaNow(j.dashaNow); setEditing(false); setQa([]); }} onCancel={profile ? () => setEditing(false) : undefined} />
+          {Foot}
+        </div>
+      ) : (
+        <div className="grid gap-6 md:grid-cols-2">
+          <section>
+            <Tabs t={t} system={system} setSystem={setSystem} />
+            {chart && (
+              <div className="my-3 flex justify-center">
+                {system === "western"
+                  ? <WesternWheel chart={chart} label={`${t.western} chart`} />
+                  : <NorthIndianChart chart={chart} label={`${t.vedic} chart`} firstLabel={chart.vedic.lagna !== null ? t.lagna : t.moon} />}
+              </div>
+            )}
+            {chart && <KeyFacts t={t} chart={chart} system={system} dashaNow={dashaNow} lang={lang} />}
+            <button type="button" onClick={() => setEditing(true)} className="mt-2 text-xs text-zinc-400 underline hover:text-zinc-200">{t.editDetails}</button>
+          </section>
+
+          <section>
+            <div className="mb-2 flex gap-2" role="tablist">
+              {(["today", "week", "month"] as Period[]).map((p) => (
+                <button key={p} type="button" role="tab" aria-selected={period === p} onClick={() => setPeriod(p)}
+                  className={`rounded-full border px-3 py-1.5 text-sm ${period === p ? "border-indigo-500 bg-indigo-500 text-white" : "border-zinc-500/40 text-zinc-300"}`}>
+                  {{ today: t.today, week: t.week, month: t.month }[p]}
+                </button>
+              ))}
+            </div>
+            <div className="imotara-glass-soft rounded-2xl p-4">
+              <p className="mb-1 text-xs text-indigo-600 dark:text-indigo-300">{sysLabel} · {periodLabel}</p>
+              {readingState === "loading" && <p className="text-sm text-zinc-400">{t.loading}</p>}
+              {readingState === "failed" && <p className="text-sm text-zinc-300">{t.readingFailed}</p>}
+              {reading && <p className="whitespace-pre-line text-[15px] leading-7 text-zinc-100">{reading.text}</p>}
+              {reading && <ListenButton t={t} on={speakingId === "reading"} onClick={() => speakingId === "reading" ? stopSpeaking() : void speak("reading", reading.text)} />}
+            </div>
+            {reading && (
+              <button type="button" onClick={() => talk(`${periodLabel} · ${sysLabel}`, reading.text)}
+                className="mt-3 w-full rounded-2xl border border-indigo-400/50 bg-indigo-500/15 px-4 py-3 text-sm font-medium text-indigo-900 hover:bg-indigo-500/25 dark:text-zinc-100">
+                💬 {t.talk}
+              </button>
+            )}
+
+            <div className="imotara-glass-soft mt-4 rounded-2xl p-4">
+              <p className="mb-2 text-xs text-zinc-400">{t.askTitle}</p>
+              {qa.map((x, i) => (
+                <div key={i} className="mb-3">
+                  <p className="ml-auto mb-2 w-fit max-w-[85%] rounded-2xl bg-indigo-500/35 px-3 py-2 text-sm text-zinc-50">{x.q}</p>
+                  {x.kind === "pending" && <p className="text-sm text-zinc-400">…</p>}
+                  {x.kind === "answer" && (
+                    <div className="rounded-2xl border border-zinc-500/30 bg-black/20 px-3 py-2">
+                      <p className="mb-1 text-xs text-indigo-600 dark:text-indigo-300">{x.system === "vedic" ? t.vedic : t.western} · {t.fromYourChart}</p>
+                      <p className="text-[15px] leading-7 text-zinc-100">{x.answer}</p>
+                      {x.offer && <p className="mt-2 text-[15px] leading-7 text-amber-700 dark:text-amber-200">{x.offer}</p>}
+                      <ListenButton t={t} on={speakingId === `qa-${i}`} onClick={() => speakingId === `qa-${i}` ? stopSpeaking() : void speak(`qa-${i}`, `${x.answer} ${x.offer}`.trim())} />
+                    </div>
+                  )}
+                  {x.kind === "care" && (
+                    <div className="rounded-2xl border border-rose-400/40 bg-rose-400/10 px-3 py-2 text-sm text-rose-800 dark:text-rose-100">
+                      <p>{t.care}</p><p className="mt-1 font-medium">{x.helpline}</p>
+                      <button type="button" onClick={() => talk(t.title, x.q)} className="mt-2 underline">💬 {t.talk}</button>
+                    </div>
+                  )}
+                  {x.kind === "not_here" && <p className="rounded-2xl border border-zinc-500/30 px-3 py-2 text-sm text-zinc-300">{t.notHere}</p>}
+                  {x.kind === "limit" && <p className="text-sm text-zinc-300">{t.limit}</p>}
+                  {x.kind === "error" && <p className="text-sm text-zinc-300">{t.askFailed}</p>}
+                  {x.kind === "answer" && i === qa.length - 1 && (x.offer || x.next.length > 0) && (
+                    <div className="mt-3">
+                      <p className="mb-1.5 text-xs text-zinc-400">{t.alsoAsk}</p>
+                      <div className="flex flex-col gap-1.5">
+                        {x.offer && (
+                          <button type="button" disabled={asking} onClick={() => void ask(t.yesLook, voiceModeRef.current)}
+                            className="w-fit rounded-xl border border-amber-400/60 bg-amber-400/15 px-3 py-2 text-left text-sm font-semibold text-amber-800 hover:bg-amber-400/25 disabled:opacity-50 dark:text-amber-200">
+                            ✓ {t.yesLook}
+                          </button>
+                        )}
+                        {x.next.map((n) => (
+                          <button key={n} type="button" disabled={asking} onClick={() => void ask(n, voiceModeRef.current)}
+                            className="w-fit rounded-xl border border-indigo-400/50 bg-indigo-500/10 px-3 py-2 text-left text-sm text-indigo-800 hover:bg-indigo-500/20 disabled:opacity-50 dark:text-indigo-100">
+                            💬 {n}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+              <form className="mt-2 flex items-center gap-2 rounded-xl border border-zinc-500/40 px-3 py-1.5"
+                onSubmit={(e) => { e.preventDefault(); voiceModeRef.current = false; void ask(draft, false); }}>
+                <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={300} placeholder={listening ? t.listening : t.askPlaceholder}
+                  aria-label={t.askPlaceholder} className="min-w-0 flex-1 bg-transparent py-1.5 text-sm text-zinc-100 outline-none placeholder:text-zinc-500" />
+                {canMic && (
+                  <button type="button" onClick={toggleMic} aria-pressed={listening} aria-label="mic"
+                    className={`rounded-full px-2 py-1 text-lg ${listening ? "animate-pulse bg-teal-400/40" : "bg-teal-400/15"}`}>🎤</button>
+                )}
+                <button type="submit" disabled={asking || !draft.trim()} aria-label={t.send} className="px-1 text-lg text-zinc-300 disabled:opacity-40">➤</button>
+              </form>
+              {canMic && <p className="mt-1.5 text-xs text-teal-700 dark:text-teal-300">{listening ? t.listening : t.askHint}</p>}
+            </div>
+            <p className="mt-2 text-[11px] leading-5 text-zinc-400">{t.notAnswered}</p>
+            {Disclaimer}
+          </section>
+          <div className="md:col-span-2">{Foot}</div>
+        </div>
+      )}
+    </main>
+  );
+}
+
+function Tabs({ t, system, setSystem }: { t: StarsStrings; system: System; setSystem: (s: System) => void }) {
+  return (
+    <div className="grid grid-cols-2 gap-1 rounded-xl bg-black/25 p-1" role="tablist">
+      {(["western", "vedic"] as System[]).map((s) => (
+        <button key={s} type="button" role="tab" aria-selected={system === s} onClick={() => setSystem(s)}
+          className={`rounded-lg py-2 text-sm ${system === s ? "bg-indigo-500 text-white" : "text-zinc-400"}`}>
+          {s === "western" ? t.western : t.vedic}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function ListenButton({ t, on, onClick }: { t: StarsStrings; on: boolean; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="mt-2 rounded-full border border-teal-500/60 px-3 py-1 text-xs text-teal-700 hover:bg-teal-400/10 dark:text-teal-200">
+      {on ? `⏹ ${t.stop}` : `🔊 ${t.listen}`}
+    </button>
+  );
+}
+
+function Tile({ k, v }: { k: string; v: string }) {
+  return <div className="rounded-xl border border-zinc-500/30 bg-black/20 px-2 py-2 text-center"><p className="text-[11px] text-zinc-400">{k}</p><p className="text-sm text-zinc-100">{v}</p></div>;
+}
+
+function KeyFacts({ t, chart, system, dashaNow, lang }: { t: StarsStrings; chart: Chart; system: System; dashaNow: DashaNow | null; lang: string }) {
+  if (system === "western") {
+    const sun = chart.western.planets.find((p) => p.name === "Sun")!;
+    const moon = chart.western.planets.find((p) => p.name === "Moon")!;
+    const asc = chart.western.ascendant;
+    const f = (lon: number) => `${SIGN_GLYPHS[Math.floor(lon / 30)]} ${SIGNS[Math.floor(lon / 30)]} ${Math.floor(lon % 30)}°`;
+    return (
+      <div className="grid grid-cols-3 gap-2">
+        <Tile k={t.sun} v={f(sun.lon)} /><Tile k={t.moon} v={f(moon.lon)} /><Tile k={t.rising} v={asc === null ? "—" : f(asc)} />
+      </div>
+    );
+  }
+  const v = chart.vedic;
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <Tile k={t.lagna} v={v.lagna === null ? "—" : RASHIS[Math.floor(v.lagna / 30)]} />
+      <Tile k={t.rashi} v={RASHIS[v.rashi]} />
+      <Tile k={t.nakshatra} v={`${NAKSHATRAS[v.nakshatra]} · ${t.pada} ${v.pada}`} />
+      <Tile k={t.dashaNow} v={dashaNow ? `${dashaNow.maha} → ${dashaNow.antar} (${t.until} ${fmtMonth(dashaNow.until, lang)})` : "—"} />
+    </div>
+  );
+}
+
+/** "IN" → "India" (or ভারত / भारत), from the browser's own country names. */
+function countryName(cc: string, lang: string): string {
+  try { return new Intl.DisplayNames([lang, "en"], { type: "region" }).of(cc) ?? cc; } catch { return cc; }
+}
+
+function BirthForm({ t, lang, initial, onSaved, onCancel }: {
+  t: StarsStrings; lang: string; initial: Profile | null;
+  onSaved: (j: { profile: Profile; chart: Chart; dashaNow: DashaNow | null }) => void; onCancel?: () => void;
+}) {
+  const [date, setDate] = useState(initial?.birth_date ?? "");
+  const [time, setTime] = useState(initial?.birth_time?.slice(0, 5) ?? "");
+  const [noTime, setNoTime] = useState(initial ? !initial.time_known : false);
+  const [query, setQuery] = useState(initial?.place_name ?? "");
+  const [place, setPlace] = useState<Place | null>(initial ? { name: initial.place_name, country: initial.country ?? "", admin1: "", lat: initial.lat, lon: initial.lon, tz: initial.tz, pop: 0 } : null);
+  const [options, setOptions] = useState<Place[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2 || (place && q === place.name)) { const id = window.setTimeout(() => setOptions([]), 0); return () => window.clearTimeout(id); }
+    const id = window.setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/astro/places?q=${encodeURIComponent(q)}`);
+        const j = await res.json().catch(() => ({}));
+        setOptions(Array.isArray(j.places) ? j.places : []);
+      } catch { setOptions([]); }
+    }, 250);
+    return () => window.clearTimeout(id);
+  }, [query, place]);
+
+  const save = async () => {
+    setErr(null);
+    if (!place) { setErr(t.placeHint); return; }
+    setBusy(true);
+    try {
+      const res = await fetch("/api/astro/profile", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+        body: JSON.stringify({ birthDate: date, birthTime: noTime ? null : time, timeKnown: !noTime && Boolean(time), placeName: place.name, country: place.country, lat: place.lat, lon: place.lon, tz: place.tz }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (res.ok && j.profile) onSaved(j); else setErr(j.error ?? t.askFailed);
+    } finally { setBusy(false); }
+  };
+
+  const label = "mb-1 mt-3 block text-xs text-zinc-400";
+  const input = "w-full rounded-xl border border-zinc-500/40 bg-black/25 px-3 py-2.5 text-zinc-100 outline-none focus:border-indigo-400";
+  return (
+    <form className="imotara-glass-soft rounded-2xl p-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <label className={label} htmlFor="dob">{t.dob}</label>
+      <input id="dob" type="date" required value={date} max={new Date().toISOString().slice(0, 10)} min="1800-01-01" onChange={(e) => setDate(e.target.value)} className={input} />
+      <label className={label} htmlFor="tob">{t.tob}</label>
+      <input id="tob" type="time" value={time} disabled={noTime} required={!noTime} onChange={(e) => setTime(e.target.value)} className={`${input} disabled:opacity-40`} />
+      <label className="mt-2 flex items-center gap-2 text-sm text-zinc-200">
+        <input type="checkbox" checked={noTime} onChange={(e) => setNoTime(e.target.checked)} /> {t.noTime}
+      </label>
+      <p className="mt-1 text-xs leading-5 text-zinc-400">{t.noTimeHint}</p>
+      <label className={label} htmlFor="pob">{t.place}</label>
+      <input id="pob" value={query} placeholder={t.placeHint} autoComplete="off" onChange={(e) => { setQuery(e.target.value); setPlace(null); }} className={input} />
+      {options.length > 0 && (
+        <ul className="mt-1 overflow-hidden rounded-xl border border-zinc-500/40" role="listbox">
+          {options.map((o) => (
+            <li key={`${o.name}-${o.lat}-${o.lon}`}>
+              <button type="button" onClick={() => { setPlace(o); setQuery(o.name); setOptions([]); }}
+                className="flex w-full justify-between border-b border-zinc-500/20 px-3 py-2 text-left text-sm text-zinc-100 hover:bg-indigo-500/20">
+                <span>{o.name}, {countryName(o.country, lang)}</span><span className="text-[11px] text-zinc-500">{o.tz}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {err && <p className="mt-2 text-sm text-rose-700 dark:text-rose-300">{err}</p>}
+      <button type="submit" disabled={busy || !date || !place || (!noTime && !time)}
+        className="mt-4 w-full rounded-2xl bg-gradient-to-r from-indigo-500 to-emerald-400 py-3 font-semibold text-white disabled:opacity-50">
+        {t.make}
+      </button>
+      {onCancel && <button type="button" onClick={onCancel} className="mt-2 w-full text-sm text-zinc-400 underline">✕</button>}
+      <p className="mt-3 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-3 py-2 text-xs leading-5 text-emerald-800 dark:text-emerald-200">🔒 {t.noNameLine}</p>
+      <p className="mt-2 text-xs leading-5 text-zinc-400">{t.keptLine}</p>
+    </form>
+  );
+}

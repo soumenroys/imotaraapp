@@ -6,6 +6,7 @@ import { astrologyOn, astroGate, chartFor, type AstroProfileRow } from "@/lib/as
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { factsFor, periodKey, writeReading, type Period, type System } from "@/lib/astro/reading";
 import { lahiri } from "@/lib/astro/chart";
+import { breakdownFor } from "@/lib/astro/breakdown";
 import { isSupportedLanguage } from "@/lib/social/languages";
 import crypto from "crypto";
 
@@ -36,7 +37,9 @@ export async function GET(req: NextRequest) {
     .digest("hex").slice(0, 16);
   const { data: cached } = await db.from("astro_readings").select("body, chart_hash")
     .eq("user_id", uid).eq("period", period).eq("period_key", key).eq("lang", lang).eq("system", system).maybeSingle();
-  if (cached && cached.chart_hash === hash) return NextResponse.json({ reading: cached.body, periodKey: key, cached: true });
+  // "Show the full calculation": calculated fresh each time (no model, no cost).
+  const breakdown = breakdownFor(chart, system, now);
+  if (cached && cached.chart_hash === hash) return NextResponse.json({ reading: cached.body, periodKey: key, cached: true, breakdown });
 
   const facts = factsFor(chart, system, now, lahiri(A.MakeTime(now)));
   const r = await writeReading(facts, lang, period, system);
@@ -47,5 +50,5 @@ export async function GET(req: NextRequest) {
   );
   // Counts only, never the words (owner rule: no reply text in logs).
   console.log(`[astro] reading written system=${system} period=${period} lang=${lang} in=${r.inputTokens} out=${r.outputTokens} attempts=${r.attempts}`);
-  return NextResponse.json({ reading: r.text, periodKey: key, cached: false });
+  return NextResponse.json({ reading: r.text, periodKey: key, cached: false, breakdown });
 }

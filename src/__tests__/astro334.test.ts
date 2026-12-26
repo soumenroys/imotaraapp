@@ -146,6 +146,60 @@ describe("#334 safeguards", () => {
   });
 });
 
+describe("#334 show the full calculation", () => {
+  it("Vedic sample: whole-sign houses from Simha lagna, rulers, planets per house", async () => {
+    const { breakdownFor } = await import("@/lib/astro/breakdown");
+    const c = buildChart(localToUtc("1985-08-15", "05:30", "Asia/Kolkata")!, 22.5726, 88.3639, true);
+    const b = breakdownFor(c, "vedic", new Date("2026-12-26T06:00:00Z"));
+    expect(b.housesFrom).toBe("lagna");
+    expect(b.houses.map((h) => h.sign)[0]).toBe("Simha");
+    expect(b.houses[0].lord).toBe("Sun");
+    expect(b.houses[11].planets.sort()).toEqual(["Mars", "Mercury", "Moon", "Sun"]);
+    const by = Object.fromEntries(b.planets.map((p) => [p.name, p]));
+    expect(by.Sun.rules).toEqual([1]);
+    expect(by.Venus.rules).toEqual([3, 10]);
+    expect(by.Venus.house).toBe(11);
+    expect(by.Rahu.rules).toEqual([]);
+    for (const p of b.planets) if (p.nowSign) expect(p.nowHouse).toBeGreaterThanOrEqual(1);
+    expect(b.dasha?.maha).toBeTruthy();
+    expect(b.moonNowNakshatra).toBeTruthy();
+    // every planet in a house row is also in that house in the planet table
+    for (const h of b.houses) for (const n of h.planets) expect(by[n].house).toBe(h.house);
+  });
+
+  it("time unknown: Vedic counts houses from the Moon; Western shows signs only", async () => {
+    const { breakdownFor } = await import("@/lib/astro/breakdown");
+    const c = buildChart(localToUtc("1990-03-01", "12:00", "Europe/London")!, 51.5, -0.12, false);
+    const v = breakdownFor(c, "vedic", new Date());
+    expect(v.housesFrom).toBe("moon");
+    expect(v.houses[0].sign).toBe(RASHIS[c.vedic.rashi]);
+    const w = breakdownFor(c, "western", new Date());
+    expect(w.housesFrom).toBeNull();
+    expect(w.houses).toEqual([]);
+    expect(w.planets.every((p) => p.nowHouse === null)).toBe(true);
+  });
+
+  it("Western sample: Placidus houses, rulers by cusp sign, aspects with orbs", async () => {
+    const { breakdownFor } = await import("@/lib/astro/breakdown");
+    const c = buildChart(localToUtc("1985-08-15", "05:30", "Asia/Kolkata")!, 22.5726, 88.3639, true);
+    const w = breakdownFor(c, "western", new Date());
+    expect(w.housesFrom).toBe("rising");
+    expect(w.houses).toHaveLength(12);
+    expect(w.houses[0].sign).toBe("Leo");
+    expect(w.aspects.length).toBeGreaterThan(0);
+    for (const a of w.aspects) expect(a.orb).toBeLessThanOrEqual(10);
+  });
+
+  it("the page wires the panel and the big Talk button; the reading route sends the breakdown", () => {
+    const src = read("src/app/stars/StarsClient.tsx");
+    expect(src).toMatch(/<CalcPanel t=\{t\} b=\{breakdown\} \/>/);
+    expect(src).toMatch(/onClick=\{startTalking\}/);
+    expect(src).toMatch(/endVoiceRef\.current\(\), 20_000/);
+    expect(read("src/app/api/astro/reading/route.ts")).toMatch(/breakdownFor\(chart, system, now\)/);
+    for (const l of STARS_LANGS_DONE) expect(starsStrings(l).houseAreas).toHaveLength(12);
+  });
+});
+
 describe("#334 words on the page", () => {
   it("en/bn/hi complete, no 'AI' / chatbot, disclaimer everywhere", () => {
     expect(STARS_LANGS_DONE.sort()).toEqual(["bn", "en", "hi"]);

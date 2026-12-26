@@ -14,6 +14,16 @@ export interface StarsStrings {
   askTitle: string; askPlaceholder: string; askHint: string; listening: string; send: string;
   alsoAsk: string; yesLook: string; notAnswered: string; notHere: string; care: string; limit: string; askFailed: string;
   voiceFailed: string; micDenied: string; chatDraft: (label: string, text: string) => string;
+  // big Talk button + voice mode (owner-approved mock-up 26 Dec)
+  talkStars: string; talkStarsHint: string; listeningBig: string; speakingBig: string; thinkingBig: string;
+  quietHint: string; stopVoice: string; typeInstead: string;
+  // "Show the full calculation"
+  showCalc: string; hideCalc: string; calcBasics: string; calcHouses: string; calcPlanets: string; calcAspects: string; calcNow: string;
+  colHouse: string; colSign: string; colRuledBy: string; colPlanetsIn: string; colArea: string;
+  colPlanet: string; colBirthSign: string; colInHouse: string; colRules: string; colNow: string;
+  houseAreas: string[]; housesFromLagna: string; housesFromMoon: string; housesFromRising: string; noHouses: string;
+  retro: string; moonNakNow: string; runningPeriod: string; skyAsOf: string; calcNote: string;
+  basicLabels: Record<string, string>; aspectWords: Record<string, string>;
 }
 
 const en: StarsStrings = {
@@ -45,6 +55,21 @@ const en: StarsStrings = {
   limit: "That's all the questions for today — more tomorrow.",
   askFailed: "Couldn't answer right now — please try again later.",
   voiceFailed: "Couldn't play the voice right now.", micDenied: "The microphone isn't available — you can type instead.",
+  talkStars: "Talk about your stars", talkStarsHint: "Tap and just speak — Imotara answers aloud, then listens again. Say \"yes\" to go deeper.",
+  listeningBig: "Listening… say \"yes\" or ask anything", speakingBig: "Speaking…", thinkingBig: "Looking at your chart…",
+  quietHint: "Closes by itself after 20 seconds of quiet", stopVoice: "Stop", typeInstead: "Type instead",
+  showCalc: "Show the full calculation", hideCalc: "Hide the calculation",
+  calcBasics: "Step 1 · Your chart basics", calcHouses: "Step 2 · House by house", calcPlanets: "Step 3 · Planet by planet",
+  calcAspects: "Closest aspects at birth", calcNow: "Step 4 · What this reading looks at",
+  colHouse: "House", colSign: "Sign", colRuledBy: "Ruled by", colPlanetsIn: "Planets in it", colArea: "Area of life",
+  colPlanet: "Planet", colBirthSign: "Birth sign", colInHouse: "In house", colRules: "Rules houses", colNow: "Moving through now",
+  houseAreas: ["you, body, how you come across", "money you earn, family, speech", "courage, effort, siblings, short trips", "home, mother, inner peace", "children, creativity, learning", "daily work, routines, service", "partner, marriage, business partners", "big changes, shared money", "luck, teachers, faith, long journeys", "career, reputation", "gains, friends, wishes", "rest, spending, letting go, abroad"],
+  housesFromLagna: "Houses counted from your lagna (whole signs).", housesFromMoon: "Birth time unknown — houses counted from your Moon sign.",
+  housesFromRising: "Placidus houses from your rising sign.", noHouses: "Birth time unknown — houses can't be worked out, so only signs are shown.",
+  retro: "retrograde", moonNakNow: "Moon's nakshatra now", runningPeriod: "Running period", skyAsOf: "The sky as of",
+  calcNote: "All numbers come straight from the calculation. The area-of-life lines are fixed short labels, not predictions.",
+  basicLabels: { lagna: "Lagna", rashi: "Rashi (Moon)", nakshatra: "Nakshatra · pada", ayanamsa: "Ayanamsa", sun: "Sun", moon: "Moon", rising: "Rising", houseSystem: "Houses" },
+  aspectWords: { conjunction: "conjunct", sextile: "sextile", square: "square", trine: "trine", opposition: "opposite" },
   chatDraft: (label, text) => `My stars (${label}) said: "${text}" — `,
 };
 
@@ -77,6 +102,21 @@ const bn: StarsStrings = {
   limit: "আজকের প্রশ্ন শেষ — কাল আবার।",
   askFailed: "এখন উত্তর দেওয়া গেল না — পরে আবার চেষ্টা করো।",
   voiceFailed: "এখন আওয়াজটা চালানো গেল না।", micDenied: "মাইক পাওয়া যাচ্ছে না — লিখে জিজ্ঞেস করতে পারো।",
+  talkStars: "তোমার তারা নিয়ে কথা বলো", talkStarsHint: "ট্যাপ করে শুধু বলো — ইমোতারা জোরে উত্তর দেবে, তারপর আবার শুনবে। আরও জানতে বলো \"হ্যাঁ\"।",
+  listeningBig: "শুনছি… \"হ্যাঁ\" বলো বা যা খুশি জিজ্ঞেস করো", speakingBig: "বলছি…", thinkingBig: "তোমার চার্ট দেখছি…",
+  quietHint: "২০ সেকেন্ড চুপ থাকলে নিজেই বন্ধ হয়ে যাবে", stopVoice: "থামাও", typeInstead: "লিখে জিজ্ঞেস করো",
+  showCalc: "পুরো হিসাবটা দেখাও", hideCalc: "হিসাবটা লুকাও",
+  calcBasics: "ধাপ ১ · তোমার চার্টের মূল কথা", calcHouses: "ধাপ ২ · ঘর ধরে ধরে", calcPlanets: "ধাপ ৩ · গ্রহ ধরে ধরে",
+  calcAspects: "জন্মের সময়ের সবচেয়ে কাছের দৃষ্টি", calcNow: "ধাপ ৪ · এই রিডিং কী কী দেখছে",
+  colHouse: "ঘর", colSign: "রাশি", colRuledBy: "অধিপতি", colPlanetsIn: "যে গ্রহ আছে", colArea: "জীবনের দিক",
+  colPlanet: "গ্রহ", colBirthSign: "জন্মের রাশি", colInHouse: "কোন ঘরে", colRules: "যে ঘরের অধিপতি", colNow: "এখন যেখান দিয়ে যাচ্ছে",
+  houseAreas: ["তুমি নিজে, শরীর, তোমাকে কেমন দেখায়", "রোজগার, পরিবার, কথা", "সাহস, চেষ্টা, ভাইবোন, ছোট যাত্রা", "বাড়ি, মা, মনের শান্তি", "সন্তান, সৃষ্টিশীলতা, পড়াশোনা", "রোজকার কাজ, অভ্যাস, সেবা", "সঙ্গী, বিয়ে, ব্যবসার অংশীদার", "বড় পরিবর্তন, যৌথ টাকা", "ভাগ্য, গুরু, বিশ্বাস, দূরের যাত্রা", "কেরিয়ার, সুনাম", "লাভ, বন্ধু, ইচ্ছে", "বিশ্রাম, খরচ, ছেড়ে দেওয়া, বিদেশ"],
+  housesFromLagna: "ঘরগুলো তোমার লগ্ন থেকে গোনা (পুরো রাশি ধরে)।", housesFromMoon: "জন্মের সময় জানা নেই — ঘরগুলো তোমার চন্দ্র রাশি থেকে গোনা।",
+  housesFromRising: "তোমার লগ্ন থেকে প্লাসিডাস ঘর।", noHouses: "জন্মের সময় জানা নেই — ঘর বের করা যায় না, তাই শুধু রাশি দেখানো হলো।",
+  retro: "বক্রী", moonNakNow: "এখন চাঁদের নক্ষত্র", runningPeriod: "চলতি দশা", skyAsOf: "আকাশের অবস্থা",
+  calcNote: "সব সংখ্যা সরাসরি হিসাব থেকে। 'জীবনের দিক' লাইনগুলো ছোট নির্দিষ্ট লেবেল, ভবিষ্যদ্বাণী নয়।",
+  basicLabels: { lagna: "লগ্ন", rashi: "রাশি (চন্দ্র)", nakshatra: "নক্ষত্র · পদ", ayanamsa: "অয়নাংশ", sun: "সূর্য", moon: "চন্দ্র", rising: "লগ্ন", houseSystem: "ঘর" },
+  aspectWords: { conjunction: "যুতি", sextile: "ষষ্ঠ দৃষ্টি", square: "কেন্দ্র দৃষ্টি", trine: "ত্রিকোণ দৃষ্টি", opposition: "সম্মুখ দৃষ্টি" },
   chatDraft: (label, text) => `আমার তারা (${label}) বলছে: "${text}" — `,
 };
 
@@ -109,6 +149,21 @@ const hi: StarsStrings = {
   limit: "आज के सवाल पूरे हो गए — कल फिर।",
   askFailed: "अभी जवाब नहीं दिया जा सका — बाद में फिर कोशिश करें।",
   voiceFailed: "अभी आवाज़ नहीं चल सकी।", micDenied: "माइक नहीं मिल रहा — आप लिखकर पूछ सकते हैं।",
+  talkStars: "अपने सितारों के बारे में बात कीजिए", talkStarsHint: "टैप करके बस बोलिए — इमोतारा जवाब बोलकर देगी, फिर दोबारा सुनेगी। आगे जानने के लिए \"हाँ\" कहिए।",
+  listeningBig: "सुन रही हूँ… \"हाँ\" कहिए या कुछ भी पूछिए", speakingBig: "बोल रही हूँ…", thinkingBig: "आपका चार्ट देख रही हूँ…",
+  quietHint: "20 सेकंड चुप रहने पर अपने आप बंद हो जाएगा", stopVoice: "रोकें", typeInstead: "लिखकर पूछें",
+  showCalc: "पूरी गणना दिखाएँ", hideCalc: "गणना छिपाएँ",
+  calcBasics: "चरण 1 · आपके चार्ट की मूल बातें", calcHouses: "चरण 2 · भाव दर भाव", calcPlanets: "चरण 3 · ग्रह दर ग्रह",
+  calcAspects: "जन्म के समय सबसे नज़दीकी दृष्टियाँ", calcNow: "चरण 4 · यह रीडिंग क्या-क्या देखती है",
+  colHouse: "भाव", colSign: "राशि", colRuledBy: "स्वामी", colPlanetsIn: "इसमें ग्रह", colArea: "जीवन का क्षेत्र",
+  colPlanet: "ग्रह", colBirthSign: "जन्म राशि", colInHouse: "किस भाव में", colRules: "किन भावों का स्वामी", colNow: "अभी कहाँ से गुज़र रहा है",
+  houseAreas: ["आप, शरीर, आप कैसे दिखते हैं", "कमाई, परिवार, वाणी", "साहस, मेहनत, भाई-बहन, छोटी यात्राएँ", "घर, माँ, मन की शांति", "संतान, रचनात्मकता, पढ़ाई", "रोज़ का काम, दिनचर्या, सेवा", "साथी, विवाह, व्यापार साझेदार", "बड़े बदलाव, साझा धन", "भाग्य, गुरु, आस्था, लंबी यात्राएँ", "करियर, प्रतिष्ठा", "लाभ, दोस्त, इच्छाएँ", "आराम, ख़र्च, छोड़ना, विदेश"],
+  housesFromLagna: "भाव आपके लग्न से गिने गए हैं (पूरी राशि)।", housesFromMoon: "जन्म समय नहीं पता — भाव आपकी चंद्र राशि से गिने गए हैं।",
+  housesFromRising: "आपके लग्न से प्लासिडस भाव।", noHouses: "जन्म समय नहीं पता — भाव नहीं निकाले जा सकते, इसलिए सिर्फ़ राशियाँ दिखाई गई हैं।",
+  retro: "वक्री", moonNakNow: "अभी चंद्रमा का नक्षत्र", runningPeriod: "चल रही दशा", skyAsOf: "आकाश की स्थिति",
+  calcNote: "सभी अंक सीधे गणना से हैं। 'जीवन का क्षेत्र' वाली पंक्तियाँ छोटे तय लेबल हैं, भविष्यवाणी नहीं।",
+  basicLabels: { lagna: "लग्न", rashi: "राशि (चंद्र)", nakshatra: "नक्षत्र · पद", ayanamsa: "अयनांश", sun: "सूर्य", moon: "चंद्र", rising: "लग्न", houseSystem: "भाव" },
+  aspectWords: { conjunction: "युति", sextile: "षष्ठ दृष्टि", square: "केंद्र दृष्टि", trine: "त्रिकोण दृष्टि", opposition: "सम्मुख दृष्टि" },
   chatDraft: (label, text) => `मेरे सितारों (${label}) ने कहा: "${text}" — `,
 };
 

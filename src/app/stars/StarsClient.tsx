@@ -2,6 +2,8 @@
 // #334 "Your stars" — owner-approved mock-up (26 Dec 2026): birth form → Western wheel / Vedic chart →
 // today / this week / this month → "Ask about your chart" (type or speak, answer read aloud, next
 // questions to tap) → "Talk about this with Imotara". The disclaimer is on every screen.
+// 26 Dec (2nd mock-up, approved): a big "Talk about your stars" button + voice mode with a big mic, and
+// "Show the full calculation" (house by house, planet by planet — calculated, never written by a model).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Chart } from "@/lib/astro/chart";
@@ -11,6 +13,7 @@ import { getImotaraProfile } from "@/lib/imotara/profile";
 import { guestChatToken } from "@/lib/imotara/guestChatIdentity";
 import { saveLandingDraft } from "@/lib/imotara/landingDraft";
 import { serverVoiceTurnsSupported, startVoiceTurnRecorder, type VoiceTurnRecorder } from "@/lib/imotara/voiceTurnRecorder";
+import type { Breakdown } from "@/lib/astro/breakdown";
 
 const SIGNS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"];
 const RASHIS = ["Mesha", "Vrishabha", "Mithuna", "Karka", "Simha", "Kanya", "Tula", "Vrischika", "Dhanu", "Makara", "Kumbha", "Meena"];
@@ -48,6 +51,8 @@ export default function StarsClient() {
   const [period, setPeriod] = useState<Period>("today");
   const [reading, setReading] = useState<{ text: string; key: string } | null>(null);
   const [readingState, setReadingState] = useState<"idle" | "loading" | "failed">("idle");
+  const [breakdown, setBreakdown] = useState<Breakdown | null>(null);
+  const [showCalc, setShowCalc] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -82,7 +87,7 @@ export default function StarsClient() {
         const res = await fetch(`/api/astro/reading?${qs}`, { headers: await authHeaders(), cache: "no-store" });
         const j = await res.json().catch(() => ({}));
         if (gone) return;
-        if (res.ok && j.reading) { setReading({ text: j.reading, key: j.periodKey }); setReadingState("idle"); }
+        if (res.ok && j.reading) { setReading({ text: j.reading, key: j.periodKey }); setBreakdown(j.breakdown ?? null); setReadingState("idle"); }
         else setReadingState("failed");
       } catch { if (!gone) setReadingState("failed"); }
     }, 0);
@@ -128,7 +133,9 @@ export default function StarsClient() {
   // Voice conversation (owner 26 Dec 2026, like AstroSage): a spoken question is answered aloud,
   // then the mic opens by itself so they can just say "yes" to the offered next step.
   const voiceModeRef = useRef(false);
+  const [voiceOn, setVoiceOn] = useState(false); // shows the big-mic panel
   const listenRef = useRef<() => void>(() => {});
+  const endVoiceRef = useRef<() => void>(() => {});
   const ask = useCallback(async (question: string, readAloud: boolean) => {
     const q = question.replace(/\s+/g, " ").trim().slice(0, 300);
     if (!q || asking) return;
@@ -191,15 +198,33 @@ export default function StarsClient() {
         onTurn: (blob) => { closeMic(false); void transcribe(blob); },
       });
       // Nobody speaks for 20 s ⇒ the mic closes (nothing is recorded or billed while quiet).
-      quietTimerRef.current = window.setTimeout(() => closeMic(false), 20_000);
-    } catch { setListening(false); recRef.current = null; voiceModeRef.current = false; setError(t.micDenied); }
+      quietTimerRef.current = window.setTimeout(() => endVoiceRef.current(), 20_000);
+    } catch { setListening(false); recRef.current = null; voiceModeRef.current = false; setVoiceOn(false); setError(t.micDenied); }
   }, [stopSpeaking, transcribe, closeMic, t.micDenied]);
   useEffect(() => { listenRef.current = () => { void startListening(); }; }, [startListening]);
   const toggleMic = useCallback(() => {
     if (recRef.current) { closeMic(true); return; } // "I'm done talking": what was said is sent
     voiceModeRef.current = true;
+    setVoiceOn(true);
     void startListening();
   }, [closeMic, startListening]);
+  /** Voice mode off: mic closed (nothing sent), voice stopped, panel hidden. */
+  const endVoice = useCallback(() => {
+    voiceModeRef.current = false;
+    setVoiceOn(false);
+    closeMic(false);
+    stopSpeaking();
+  }, [closeMic, stopSpeaking]);
+  useEffect(() => { endVoiceRef.current = endVoice; }, [endVoice]);
+  const askRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  /** The big "Talk about your stars" button: straight into voice mode. */
+  const startTalking = useCallback(() => {
+    askRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    voiceModeRef.current = true;
+    setVoiceOn(true);
+    void startListening();
+  }, [startListening]);
   useEffect(() => () => closeMic(false), [closeMic]);
 
   // ── hand-off to chat (the words go through this tab's storage, never the URL; they press send) ──
@@ -274,8 +299,28 @@ export default function StarsClient() {
               {readingState === "loading" && <p className="text-sm text-zinc-400">{t.loading}</p>}
               {readingState === "failed" && <p className="text-sm text-zinc-300">{t.readingFailed}</p>}
               {reading && <p className="whitespace-pre-line text-[15px] leading-7 text-zinc-100">{reading.text}</p>}
-              {reading && <ListenButton t={t} on={speakingId === "reading"} onClick={() => speakingId === "reading" ? stopSpeaking() : void speak("reading", reading.text)} />}
+              {reading && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <ListenButton t={t} on={speakingId === "reading"} onClick={() => speakingId === "reading" ? stopSpeaking() : void speak("reading", reading.text)} />
+                  {breakdown && (
+                    <button type="button" onClick={() => setShowCalc((v) => !v)} aria-expanded={showCalc}
+                      className="mt-2 rounded-full border border-violet-500/60 bg-violet-500/10 px-3 py-1 text-xs font-medium text-violet-800 hover:bg-violet-500/20 dark:text-violet-200">
+                      🔍 {showCalc ? t.hideCalc : t.showCalc}
+                    </button>
+                  )}
+                </div>
+              )}
+              {reading && breakdown && showCalc && <CalcPanel t={t} b={breakdown} />}
             </div>
+            {reading && canMic && (
+              <div className="mt-3">
+                <button type="button" onClick={startTalking}
+                  className="flex w-full items-center justify-center gap-3 rounded-full bg-gradient-to-r from-violet-400 to-teal-300 px-4 py-3.5 text-base font-semibold text-white shadow-md hover:opacity-95">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/25 text-xl">🎙️</span>{t.talkStars}
+                </button>
+                <p className="mt-1.5 text-center text-xs text-zinc-500">{t.talkStarsHint}</p>
+              </div>
+            )}
             {reading && (
               <button type="button" onClick={() => talk(`${periodLabel} · ${sysLabel}`, reading.text)}
                 className="mt-3 w-full rounded-2xl border border-indigo-400/50 bg-indigo-500/15 px-4 py-3 text-sm font-medium text-indigo-900 hover:bg-indigo-500/25 dark:text-zinc-100">
@@ -283,7 +328,7 @@ export default function StarsClient() {
               </button>
             )}
 
-            <div className="imotara-glass-soft mt-4 rounded-2xl p-4">
+            <div ref={askRef} className="imotara-glass-soft mt-4 scroll-mt-20 rounded-2xl p-4">
               <p className="mb-2 text-xs text-zinc-400">{t.askTitle}</p>
               {qa.map((x, i) => (
                 <div key={i} className="mb-3">
@@ -327,9 +372,23 @@ export default function StarsClient() {
                   )}
                 </div>
               ))}
+              {voiceOn && (
+                <div className="my-3 flex flex-col items-center gap-2 py-3" role="status" aria-live="polite">
+                  <button type="button" onClick={() => { if (listening) closeMic(true); else if (!asking && !speakingId) void startListening(); }}
+                    aria-label={t.talkStars}
+                    className={`flex h-24 w-24 items-center justify-center rounded-full bg-[radial-gradient(circle,#5eead4,#a78bfa)] text-4xl text-white shadow-[0_0_0_14px_rgba(94,234,212,0.2),0_0_0_28px_rgba(167,139,250,0.12)] ${listening ? "animate-pulse" : ""}`}>🎙️</button>
+                  <p className="text-center text-sm font-semibold text-zinc-100">
+                    {listening ? t.listeningBig : asking ? t.thinkingBig : speakingId?.startsWith("qa-") ? t.speakingBig : t.talkStars}
+                  </p>
+                  <p className="text-center text-xs text-zinc-500">
+                    {t.quietHint} · <button type="button" onClick={endVoice} className="underline">✕ {t.stopVoice}</button>
+                    {" · "}<button type="button" onClick={() => { endVoice(); inputRef.current?.focus(); }} className="underline">⌨️ {t.typeInstead}</button>
+                  </p>
+                </div>
+              )}
               <form className="mt-2 flex items-center gap-2 rounded-xl border border-zinc-500/40 px-3 py-1.5"
-                onSubmit={(e) => { e.preventDefault(); voiceModeRef.current = false; void ask(draft, false); }}>
-                <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={300} placeholder={listening ? t.listening : t.askPlaceholder}
+                onSubmit={(e) => { e.preventDefault(); endVoice(); void ask(draft, false); }}>
+                <input ref={inputRef} value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={300} placeholder={listening && !voiceOn ? t.listening : t.askPlaceholder}
                   aria-label={t.askPlaceholder} className="min-w-0 flex-1 bg-transparent py-1.5 text-sm text-zinc-100 outline-none placeholder:text-zinc-500" />
                 {canMic && (
                   <button type="button" onClick={toggleMic} aria-pressed={listening} aria-label="mic"
@@ -337,7 +396,7 @@ export default function StarsClient() {
                 )}
                 <button type="submit" disabled={asking || !draft.trim()} aria-label={t.send} className="px-1 text-lg text-zinc-300 disabled:opacity-40">➤</button>
               </form>
-              {canMic && <p className="mt-1.5 text-xs text-teal-700 dark:text-teal-300">{listening ? t.listening : t.askHint}</p>}
+              {canMic && !voiceOn && <p className="mt-1.5 text-xs text-teal-700 dark:text-teal-300">{listening ? t.listening : t.askHint}</p>}
             </div>
             <p className="mt-2 text-[11px] leading-5 text-zinc-400">{t.notAnswered}</p>
             {Disclaimer}
@@ -367,6 +426,77 @@ function ListenButton({ t, on, onClick }: { t: StarsStrings; on: boolean; onClic
     <button type="button" onClick={onClick} className="mt-2 rounded-full border border-teal-500/60 px-3 py-1 text-xs text-teal-700 hover:bg-teal-400/10 dark:text-teal-200">
       {on ? `⏹ ${t.stop}` : `🔊 ${t.listen}`}
     </button>
+  );
+}
+
+/** "Show the full calculation" — every number straight from breakdownFor (server), nothing written by a model. */
+function CalcPanel({ t, b }: { t: StarsStrings; b: Breakdown }) {
+  const th = "border-b border-zinc-500/30 px-1.5 py-1 text-left font-semibold text-zinc-400";
+  const td = "border-b border-zinc-500/15 px-1.5 py-1 align-top text-zinc-200";
+  const fromLine = b.housesFrom === "lagna" ? t.housesFromLagna : b.housesFrom === "moon" ? t.housesFromMoon : b.housesFrom === "rising" ? t.housesFromRising : t.noHouses;
+  const step = "mt-3 mb-1 text-xs font-bold text-teal-700 dark:text-teal-300";
+  const moving = b.planets.filter((p) => p.nowSign);
+  return (
+    <div className="mt-3 rounded-xl border border-violet-400/40 bg-black/10 p-3 text-xs leading-5" data-testid="astro-calc">
+      <p className={step}>{t.calcBasics}</p>
+      <p className="text-zinc-200">
+        {b.basics.map((x) => <span key={x.label} className="mr-3 inline-block">{t.basicLabels[x.label] ?? x.label}: <b>{x.value}</b></span>)}
+        {b.dasha && <span className="inline-block">{t.runningPeriod}: <b>{b.dasha.maha} → {b.dasha.antar}</b> ({t.until} {b.dasha.until})</span>}
+      </p>
+
+      <p className={step}>{t.calcHouses}</p>
+      <p className="mb-1 text-zinc-400">{fromLine}</p>
+      {b.houses.length > 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse">
+            <thead><tr><th className={th}>{t.colHouse}</th><th className={th}>{t.colSign}</th><th className={th}>{t.colRuledBy}</th><th className={th}>{t.colPlanetsIn}</th><th className={th}>{t.colArea}</th></tr></thead>
+            <tbody>
+              {b.houses.map((h) => (
+                <tr key={h.house}>
+                  <td className={`${td} font-bold`}>{h.house}</td><td className={td}>{h.sign}</td><td className={td}>{h.lord}</td>
+                  <td className={td}>{h.planets.join(", ") || "—"}</td><td className={`${td} text-zinc-400`}>{t.houseAreas[h.house - 1]}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <p className={step}>{t.calcPlanets}</p>
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse">
+          <thead><tr><th className={th}>{t.colPlanet}</th><th className={th}>{t.colBirthSign}</th><th className={th}>{t.colInHouse}</th><th className={th}>{t.colRules}</th><th className={th}>{t.colNow}</th></tr></thead>
+          <tbody>
+            {b.planets.map((p) => (
+              <tr key={p.name}>
+                <td className={`${td} font-bold`}>{p.name}</td>
+                <td className={td}>{p.sign} {Math.floor(p.deg)}°{p.retro && p.name !== "Rahu" && p.name !== "Ketu" ? ` (${t.retro})` : ""}</td>
+                <td className={td}>{p.house ?? "—"}</td>
+                <td className={td}>{p.rules.join(", ") || "—"}</td>
+                <td className={td}>{p.nowSign ? `${p.nowSign}${p.nowHouse ? ` · ${t.colHouse.toLowerCase()} ${p.nowHouse}` : ""}` : "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {b.aspects.length > 0 && (
+        <>
+          <p className={step}>{t.calcAspects}</p>
+          <p className="text-zinc-200">{b.aspects.map((a) => `${a.a} ${t.aspectWords[a.kind] ?? a.kind} ${a.b} (${a.orb}°)`).join(" · ")}</p>
+        </>
+      )}
+
+      <p className={step}>{t.calcNow}</p>
+      <ul className="list-disc rounded-lg border border-teal-400/40 bg-teal-400/10 py-2 pl-6 pr-2 text-zinc-200">
+        {moving.map((p) => (
+          <li key={p.name}>{p.name}: {p.nowSign}{p.nowHouse ? ` → ${t.colHouse.toLowerCase()} ${p.nowHouse} (${t.houseAreas[p.nowHouse - 1]})` : ""}</li>
+        ))}
+        {b.moonNowNakshatra && <li>{t.moonNakNow}: {b.moonNowNakshatra}</li>}
+        {b.dasha && <li>{t.runningPeriod}: {b.dasha.maha} → {b.dasha.antar}</li>}
+      </ul>
+      <p className="mt-2 text-[11px] text-zinc-500">{t.skyAsOf} {new Date(b.asOf).toLocaleString()} · {t.calcNote}</p>
+    </div>
   );
 }
 

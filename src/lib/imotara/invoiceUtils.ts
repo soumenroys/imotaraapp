@@ -207,7 +207,7 @@ export function renderInvoiceHtml(invoice: {
     <div class="row"><span class="label">Description</span><span class="value">${esc(invoice.description)}</span></div>
     ${periodText ? `<div class="row"><span class="label">Period</span><span class="value">${periodText}</span></div>` : ""}
     <div class="row"><span class="label">${due ? "Pay by" : "Payment via"}</span><span class="value">${gatewayLabel}</span></div>
-    ${due ? `<div class="row"><span class="label">How to pay</span><span class="value">Bank details from ${esc(BUSINESS.email)} — quote ${esc(invoice.invoice_number)}</span></div>` : `<div class="row"><span class="label">Reference</span><span class="value" style="font-family:monospace;font-size:12px">${esc(invoice.gateway_ref)}</span></div>`}
+    ${due ? `<div class="row"><span class="label">How to pay</span><span class="value">Bank details from ${esc(BUSINESS.billingEmail)} — quote ${esc(invoice.invoice_number)}</span></div>` : `<div class="row"><span class="label">Reference</span><span class="value" style="font-family:monospace;font-size:12px">${esc(invoice.gateway_ref)}</span></div>`}
     <hr class="divider"/>
     <div class="amount-row">
       <span class="amount-label">${due ? "Amount due" : "Total paid"}</span>
@@ -215,7 +215,7 @@ export function renderInvoiceHtml(invoice: {
     </div>
   </div>
   <div class="footer">
-    ${BUSINESS.legalName} (${BUSINESS.brand}) · 6/B, Kalipada Mukherjee Road, Kolkata, West Bengal – 700008, India · ${BUSINESS.email}<br/>
+    ${BUSINESS.legalName} (${BUSINESS.brand}) · 6/B, Kalipada Mukherjee Road, Kolkata, West Bengal – 700008, India · ${BUSINESS.billingEmail}<br/>
     This is a computer-generated ${due ? "invoice" : "receipt"} and does not require a signature.
   </div>
 </div>

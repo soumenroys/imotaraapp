@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 const EFFECTIVE = "6 June 2026";
-const SUPPORT   = "social@imotara.com";
+const SUPPORT   = "info@imotara.com";
 
 export default function WalletTermsPage() {
   return (

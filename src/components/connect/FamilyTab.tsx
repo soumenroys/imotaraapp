@@ -22,7 +22,7 @@ export const FAMILY_REQUEST_SENT =
 
 export function removeBalanceNote(amount: string): string {
   // #332 F8 (owner 26 Dec: admin decides each time): the balance is held safely and reviewed — never lost.
-  return `Your shared balance of ${amount} stays safe. Our team will review it and contact you about a refund within 7 working days. Questions: ${BUSINESS.email}.`;
+  return `Your shared balance of ${amount} stays safe. Our team will review it and contact you about a refund within 7 working days. Questions: ${BUSINESS.billingEmail}.`;
 }
 
 type LinkState = "waiting_for_elder" | "waiting_for_approval" | "not_approved" | "live" | "declined" | "removed";

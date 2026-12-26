@@ -137,7 +137,7 @@ If it arrives at an odd hour, open **Settings** once while signed in — that is
 
 1. Wait a few seconds and refresh your plan (**Settings → Your plan → Refresh** on web; reopen the upgrade sheet on mobile).
 2. On mobile, tap **Restore previous purchases** (iOS) / **Restore previous plan** (Android).
-3. Still stuck after a few minutes? Email **social@imotara.com** with your payment reference. Full details in the Plans & Payments article.
+3. Still stuck after a few minutes? Email **info@imotara.com** with your payment reference. Full details in the Plans & Payments article.
 
 ## "My account / data disappeared"
 

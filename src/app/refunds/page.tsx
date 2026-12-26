@@ -200,10 +200,10 @@ export default function RefundsPage() {
         <p>
           Email{" "}
           <a
-            href={`mailto:${BUSINESS.email}?subject=Refund%20request`}
+            href={`mailto:${BUSINESS.billingEmail}?subject=Refund%20request`}
             className="underline decoration-indigo-300/70 underline-offset-4 hover:text-indigo-200"
           >
-            {BUSINESS.email}
+            {BUSINESS.billingEmail}
           </a>{" "}
           from the address on your Imotara account, with the payment or order ID
           from your receipt. That is all we need.

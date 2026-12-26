@@ -71,7 +71,7 @@ Ideal for "everyone with a school/organization email can join" setups.
 4. The link is **reusable** — any number of eligible people can use it, unlike a one-person invite. People joining this way always join as regular members.
 
 ### When seats run out
-Every path is capped by your seat count. If you see **"No seats available"**, your org needs more seats — contact **social@imotara.com** and we'll raise your seat limit. Org owners and admins can't change their own seat count.
+Every path is capped by your seat count. If you see **"No seats available"**, your org needs more seats — contact **info@imotara.com** and we'll raise your seat limit. Org owners and admins can't change their own seat count.
 
 ## Giving members the right plan
 
@@ -84,7 +84,7 @@ A member's effective plan is worked out like this, from highest priority to lowe
 
 In plain terms:
 
-- **Org default plan:** every member automatically gets your org's plan just by being a member — nothing for them to activate. (Your org's plan and seat count are set by Imotara at activation; to change them, contact **social@imotara.com**.)
+- **Org default plan:** every member automatically gets your org's plan just by being a member — nothing for them to activate. (Your org's plan and seat count are set by Imotara at activation; to change them, contact **info@imotara.com**.)
 - **Per-member override:** in **Org dashboard → Members**, you can give one person a different plan than the org default (say, one higher-tier seat inside your org). Clearing the override returns them to the default.
 - **License pools:** a pool is a batch of licenses of a specific plan that Imotara issues to your org (e.g. "50 Imotara Plus licenses"). Your admins then hand out individual licenses from the pool on the **Org dashboard → Pool** page, and can withdraw them again. When a member leaves, their pool license is freed up automatically.
 - **Checking someone's plan:** the **Org dashboard → Licenses** page shows seat counts (purchased / used / available), each member's effective plan, and recent activity.

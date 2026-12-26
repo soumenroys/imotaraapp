@@ -1997,7 +1997,7 @@ const FEATURES: Record<string, Feature[]> = {
         "Once active, go to Settings → Family Profiles to create profiles for each family member.",
         "Enable Child-safe Mode for any profile that belongs to a younger user.",
       ],
-      tiers: { free: false, plus: false, ent: true, note: "Family plan is a sub-tier of Enterprise. Contact social@imotara.com for pricing." },
+      tiers: { free: false, plus: false, ent: true, note: "Family plan is a sub-tier of Enterprise. Contact info@imotara.com for pricing." },
     },
     {
       icon: "🏢",

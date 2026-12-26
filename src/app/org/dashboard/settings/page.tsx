@@ -214,7 +214,7 @@ export default function SettingsPage() {
             )}
           </div>
           {org.tier !== "enterprise" ? (
-            <p className="text-xs text-zinc-500">API access requires Enterprise plan. Contact <a href="mailto:social@imotara.com" className="underline">social@imotara.com</a>.</p>
+            <p className="text-xs text-zinc-500">API access requires Enterprise plan. Contact <a href="mailto:info@imotara.com" className="underline">info@imotara.com</a>.</p>
           ) : (
             <>
               <p className="text-xs text-zinc-500">Use API keys to access <code className="rounded bg-white/8 px-1">/api/v1/org/stats</code> and <code className="rounded bg-white/8 px-1">/api/v1/org/members</code> programmatically.</p>
@@ -270,7 +270,7 @@ export default function SettingsPage() {
             )}
           </div>
           {!["enterprise","edu"].includes(orgTier) ? (
-            <p className="text-xs text-zinc-500">Custom branding is available on EDU and Enterprise plans. Contact <a href="mailto:social@imotara.com" className="underline">social@imotara.com</a>.</p>
+            <p className="text-xs text-zinc-500">Custom branding is available on EDU and Enterprise plans. Contact <a href="mailto:info@imotara.com" className="underline">info@imotara.com</a>.</p>
           ) : (
             <form onSubmit={handleBrandSave} className="space-y-4">
               <div>

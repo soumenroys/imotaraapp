@@ -44,8 +44,12 @@ export const BUSINESS = {
     // `info@` is: Google, BillDesk and Razorpay all write to it and we read it.
     // Owner, 2026-09-18: "info@ everywhere". The sweep covered /terms, settings,
     // the Connect wallet pages and every wallet/Connect mailer.
-    /** The one public mailbox. Support, billing, privacy, legal — all of it. */
+    /** Public mailbox for everything users read EXCEPT payments (owner 26 Dec 2026: social@). */
     email: "social@imotara.com",
+
+    /** 💳 Payments mailbox — invoices, refunds, pricing, wallet, seats, payment problems (owner 26 Dec 2026:
+     *  "payment related everything will be with info@"). Razorpay, Play and the firm filings also carry it. */
+    billingEmail: "info@imotara.com",
 
     /** E.164 for tel: links. */
     phone: "+917003969936",

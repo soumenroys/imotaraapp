@@ -34,7 +34,7 @@ Occasionally a payment window closes at the wrong moment. Don't worry:
 
 - If your payment **succeeded**, our payment confirmation completes it automatically — your minutes appear without you doing anything.
 - If your payment **didn't go through**, the pending recharge clears itself within about **30 minutes**, after which you can start a fresh one.
-- If money left your account but minutes never arrived after that, email **social@imotara.com** with your payment reference and we'll put it right.
+- If money left your account but minutes never arrived after that, email **info@imotara.com** with your payment reference and we'll put it right.
 
 ## Starting a session
 
@@ -94,7 +94,7 @@ Your money stays yours:
 
 1. Unused wallet balance can be refunded on request. Submit the request in-app from the wallet section, providing either **bank details** (account number, IFSC, account holder name) or a **UPI ID**.
 2. You'll receive a confirmation with a reference number, and the refund is processed to your bank/UPI within about **7 business days**.
-3. Minutes already used in sessions aren't refundable — a real person was paid for that time. If you believe you were over-charged for a session, email **social@imotara.com** and we'll review it.
+3. Minutes already used in sessions aren't refundable — a real person was paid for that time. If you believe you were over-charged for a session, email **info@imotara.com** and we'll review it.
 
 ### Wallet inactivity policy
 - Since top-ups are no longer available, an existing balance just sits untouched until you request a refund — no need to wait for any particular status.

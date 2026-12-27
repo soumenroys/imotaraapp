@@ -87,8 +87,9 @@ export default function Content({ lang: _lang }: { lang?: "en" } = {}) {
         and emergency numbers for their own country, and one tap on Call puts
         them through. It never pretends to be a person, a doctor or therapy.
         There are no ads, and nothing about them is ever sold. Conversations
-        stay on their own device unless they choose a backup, and everything
-        can be deleted at any time.
+        stay on their own device unless they choose a backup (to write a reply,
+        messages go to our service providers), and everything can be deleted
+        at any time.
       </p>
 
       <h2 className={h2}>For families and old-age homes</h2>

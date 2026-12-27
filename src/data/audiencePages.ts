@@ -131,7 +131,7 @@ const institutionPlans = (seatLine: string, seatCost: string): PlanRow[] => [
 ];
 
 const SHARED_PRIVACY =
-    "Your history is kept on your device, and cloud backup is off unless you switch it on (it is stored securely when it is on). No ads, no data selling, no tracking. What you say is never shown to your family or your employer.";
+    "Your history is kept on your device, and cloud backup is off unless you switch it on (it is stored securely when it is on). No ads and no data selling. What you say is never shown to your family or your employer.";
 
 const SHARED_LIMITS =
     "Not therapy, and it does not diagnose. If something feels truly heavy, it gently shares a helpline and encourages you to reach a real person. Prefer a human? Imotara Connect offers verified companions by the minute.";
@@ -242,7 +242,7 @@ export const AUDIENCE_PAGES: Record<AudienceSlug, AudiencePage> = {
     ],
     cardsHeading: "Why people keep it on their phone",
     cards: [
-      { title: "Private in a way social media never is", body: "Your history is kept on your device, and cloud backup is off unless you switch it on (it is stored securely when it is on). No ads, no data selling, no tracking. Nothing you say ends up in a feed, a group chat or an HR file." },
+      { title: "Private in a way social media never is", body: "Your history is kept on your device, and cloud backup is off unless you switch it on (it is stored securely when it is on). No ads and no data selling. Nothing you say ends up in a feed, a group chat or an HR file." },
       { title: "Built for the in-between", body: "Not a breakdown, not a breakthrough — just a Wednesday when work was brutal and there’s no one to tell. You don’t need a “real problem” to open it." },
       { title: "Yours to shape", body: "Name your companion and give it a personality — a calm older sibling, a straight-talking friend, a coach — and change it as your life changes." },
       { title: "Knows its limits", body: SHARED_LIMITS },
@@ -372,12 +372,12 @@ export const AUDIENCE_PAGES: Record<AudienceSlug, AudiencePage> = {
     cardsHeading: "What we want you, as a parent, to know",
     cards: [
       { title: "Made for teenagers", body: "Imotara adapts its tone for young people — extra-sensitive, patient, never preachy, and never romantic or adult. Exams, friendships, feeling left out, who they are becoming." },
-      { title: "Private — and that is the point", body: "Your child’s conversations are private. No ads, no data selling, no tracking. You will not be able to read their chats, and they are never shown to anyone else. A teenager only opens up somewhere that is truly theirs." },
+      { title: "Private — and that is the point", body: "Your child’s conversations are private. No ads and no data selling. You will not be able to read their chats, and no other person ever sees them. To write a reply, messages pass through our reply service, and they are never sold. A teenager only opens up somewhere that is truly theirs." },
       { title: "It points them back to you", body: "Imotara consistently encourages young people to talk to a trusted adult — a parent, a teacher, an elder. It is a bridge to real people, not a replacement for them." },
       { title: "Safe by design — and not therapy", body: "If a conversation turns serious, Imotara shows the helpline and emergency numbers for your child’s own country, in their language — one tap calls — and urges them to reach out to someone they trust. It does not diagnose and does not replace a counsellor or doctor." },
     ],
     afterCards:
-      "Real tools for the ordinary hard days: two-minute breathing before an exam, a mood tracker that helps them see their own patterns, gentle check-ins that notice when they have gone quiet — built on approaches used by psychologists, in everyday language.",
+      "Real tools for the ordinary hard days: two-minute breathing before an exam, a mood tracker that helps them see their own patterns, gentle check-ins that notice when they have gone quiet — simple breathing and reflection exercises, in everyday language.",
     momentsHeading: "How to introduce it — without another argument",
     moments: [
       ["Try it yourself first,", "so you know what it is and what it is not before you mention it."],
@@ -417,7 +417,7 @@ export const AUDIENCE_PAGES: Record<AudienceSlug, AudiencePage> = {
     cards: [
       { title: "Works where your people are", body: "It works on the phones your people already own, in their own language, at any hour — by typing or simply speaking. Their history is kept on their device, and any cloud backup is their choice." },
       { title: "Truly in their language", body: "Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Punjabi, Kannada, Malayalam, Odia, Urdu, English and ten more — with natural, correctly gendered replies, not translated English." },
-      { title: "Safe by design", body: "No ads, no data selling, no tracking. In a moment of crisis, Imotara gently surfaces local helplines — with care, not alarm. Tone adapts for teens and elders." },
+      { title: "Safe by design", body: "No ads and no data selling. In a moment of crisis, Imotara gently surfaces local helplines — with care, not alarm. Tone adapts for teens and elders." },
       { title: "Simple for you to run", body: "An organisation dashboard lets you invite beneficiaries, staff or volunteers and see anonymised wellbeing trends across your community — never anyone’s private words." },
     ],
     afterCards:
@@ -510,7 +510,7 @@ export const AUDIENCE_PAGES: Record<AudienceSlug, AudiencePage> = {
       { title: "Patients and their families", body: "Pre-surgery anxiety, long admissions, chronic-illness fatigue, the caregiver on a plastic chair at 2 a.m. A companion in their own language, at any hour." },
       { title: "Nurses, doctors and residents", body: "The people who give the most are often the last to be heard. A private space to decompress after a hard shift — with no HR record and no stigma." },
       { title: "Medical and nursing students", body: "Exam pressure, first deaths on the ward, life away from home. Tone adapts for young adults; students can be grouped by batch or hostel with a companion tone per group." },
-      { title: "Privacy your compliance team will appreciate", body: "History is kept on the device; any cloud backup is stored securely and is the person’s choice. No ads, no data selling, no tracking. Admins see anonymised aggregate trends — never an individual’s words." },
+      { title: "Privacy your compliance team will appreciate", body: "History is kept on the device; any cloud backup is stored securely and is the person’s choice. No ads and no data selling. Admins see anonymised aggregate trends — never an individual’s words." },
     ],
     afterCards:
       "Grounded in 70 counselling techniques from evidence-informed approaches including CBT, DBT, ACT and mindfulness. In a moment of crisis, Imotara gently surfaces local helplines — with care, not alarm — and can point people back to your counselling desk.",
@@ -556,7 +556,7 @@ export const AUDIENCE_PAGES: Record<AudienceSlug, AudiencePage> = {
       { title: "Patient and unhurried", body: "Imotara adapts its tone for seniors — slow, warm, never rushed, never condescending. It remembers a resident’s late husband’s name, their village, their grandchildren." },
       { title: "A voice, not just a screen", body: "Residents can speak instead of type and hear replies read aloud in Bengali, Hindi, Tamil, Telugu, Marathi and 17 more languages — a real comfort for tired eyes and unsteady hands." },
       { title: "Comfort from familiar roots", body: "Stories, wisdom, mythology and gentle practices drawn from the traditions your residents grew up with — not imported self-help." },
-      { title: "Safe, private, simple to run", body: "No ads, no data selling, no tracking. A dashboard lets a small team invite residents and staff and see anonymised wellbeing trends across the home — never anyone’s private words." },
+      { title: "Safe, private, simple to run", body: "No ads and no data selling. A dashboard lets a small team invite residents and staff and see anonymised wellbeing trends across the home — never anyone’s private words." },
     ],
     afterCards:
       "In a moment of distress, Imotara gently surfaces local helplines — with care, not alarm — and its daily check-ins and mood trends can tell your team when a resident may need a human visit.",

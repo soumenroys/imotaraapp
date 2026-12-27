@@ -95,8 +95,9 @@ export default function Content({ lang: _lang }: { lang?: "en" } = {}) {
       <p>
         Imotara is for ages 13 and over, and anyone under 18 uses it with a
         parent's or guardian's consent (see our <Link href="/terms" className="text-sky-300 hover:underline">terms</Link>).
-        Your teen's conversations stay private. They are never shared with
-        anyone, not even you, and that privacy is exactly why teens open up.
+        Your teen's conversations stay private. No other person sees them, not
+        even you, and that privacy is exactly why teens open up. To write a
+        reply, messages pass through our reply service, and they are never sold.
         Instead of gifting another social app, you can set Imotara up together,
         choose the language, and give the companion a name.
       </p>
@@ -107,6 +108,10 @@ export default function Content({ lang: _lang }: { lang?: "en" } = {}) {
         <Link href="/for/parents" className="text-sky-300 hover:underline">Imotara for parents</Link>.
         Schools can write to us at{" "}
         <a href="mailto:social@imotara.com" className="text-sky-300 hover:underline">social@imotara.com</a>.
+      </p>
+      <p>
+        Imotara is a wellness companion, not therapy and not a crisis
+        service. In an emergency, call your local emergency number.
       </p>
     </div>
   );

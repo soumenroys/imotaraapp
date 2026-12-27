@@ -103,6 +103,10 @@ export default function Content({ lang: _lang }: { lang?: "en" } = {}) {
         <Link href="/for/ngos" className="text-sky-300 hover:underline">NGOs</Link> and{" "}
         <Link href="/for/hospitals" className="text-sky-300 hover:underline">hospitals</Link>.
       </p>
+      <p>
+        Imotara is a wellness companion, not therapy and not a crisis
+        service. In an emergency, call your local emergency number.
+      </p>
     </div>
   );
 }

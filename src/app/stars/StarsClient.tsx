@@ -10,7 +10,7 @@ import type { Chart } from "@/lib/astro/chart";
 import { starsStrings, type StarsStrings } from "@/lib/astro/strings";
 import { WesternWheel, NorthIndianChart, SIGN_GLYPHS } from "@/components/astro/ChartViews";
 import { getImotaraProfile } from "@/lib/imotara/profile";
-import { guestChatToken } from "@/lib/imotara/guestChatIdentity";
+import { existingGuestChatToken, guestChatToken } from "@/lib/imotara/guestChatIdentity";
 import { saveLandingDraft } from "@/lib/imotara/landingDraft";
 import { serverVoiceTurnsSupported, startVoiceTurnRecorder, type VoiceTurnRecorder } from "@/lib/imotara/voiceTurnRecorder";
 import type { Breakdown } from "@/lib/astro/breakdown";
@@ -52,6 +52,18 @@ async function authHeaders(): Promise<Record<string, string>> {
   const app = appToken(); // inside the Android app (/embed/stars): the app's own sign-in
   if (app) return { Authorization: `Bearer ${app}` };
   const g = await guestChatToken();
+  return g ? { "x-imotara-guest-token": g } : {};
+}
+
+/**
+ * #352 (owner 27 Dec 2026): reads made just because the page OPENED never create a guest identity —
+ * an identity is made only by a real action (save birth details, ask, mic, read aloud). Opening the
+ * page used to make an empty guest account for every visitor, which inflated the user count.
+ */
+async function peekHeaders(): Promise<Record<string, string>> {
+  const app = appToken();
+  if (app) return { Authorization: `Bearer ${app}` };
+  const g = await existingGuestChatToken();
   return g ? { "x-imotara-guest-token": g } : {};
 }
 
@@ -115,7 +127,7 @@ export default function StarsClient() {
     let gone = false;
     (async () => {
       try {
-        const res = await fetch("/api/astro/profile", { headers: await authHeaders(), cache: "no-store" });
+        const res = await fetch("/api/astro/profile", { headers: await peekHeaders(), cache: "no-store" });
         const j = await res.json().catch(() => ({}));
         if (gone) return;
         if (res.ok && j.profile) applySaved(j);
@@ -133,7 +145,7 @@ export default function StarsClient() {
       setReadingState("loading"); setReading(null);
       try {
         const qs = new URLSearchParams({ period, system, lang });
-        const res = await fetch(`/api/astro/reading?${qs}`, { headers: await authHeaders(), cache: "no-store" });
+        const res = await fetch(`/api/astro/reading?${qs}`, { headers: await peekHeaders(), cache: "no-store" });
         const j = await res.json().catch(() => ({}));
         if (gone) return;
         if (res.ok && j.reading) { setReading({ text: j.reading, key: j.periodKey }); setBreakdown(j.breakdown ?? null); setKpPanel(j.kp ?? null); setReadingState("idle"); }
@@ -406,7 +418,7 @@ export default function StarsClient() {
 
   const del = useCallback(async () => {
     if (!window.confirm(t.deleteConfirm)) return;
-    const res = await fetch("/api/astro/profile", { method: "DELETE", headers: await authHeaders() });
+    const res = await fetch("/api/astro/profile", { method: "DELETE", headers: await peekHeaders() });
     if (res.ok) { setProfile(null); setChart(null); setDashaNow(null); setReading(null); setQa([]); setEditing(false); setTimeInfo(null); setProfileLang(null); setShowHistory(false); }
   }, [t.deleteConfirm]);
 
@@ -947,7 +959,7 @@ function History({ t, t3, lang, onClose }: { t: StarsStrings; t3: Round3Strings;
     let gone = false;
     (async () => {
       try {
-        const res = await fetch("/api/astro/history", { headers: await authHeaders(), cache: "no-store" });
+        const res = await fetch("/api/astro/history", { headers: await peekHeaders(), cache: "no-store" });
         const j = await res.json().catch(() => ({}));
         if (!gone) setItems(res.ok && Array.isArray(j.items) ? j.items : []);
       } catch { if (!gone) setItems([]); }

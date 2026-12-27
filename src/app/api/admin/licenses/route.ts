@@ -91,6 +91,22 @@ export async function GET(req: NextRequest) {
   // v7 (owner, 27 Nov 2026): admin_v7 adds reply_count (cloud replies — the honest activity number
   // while backup is off by default) and guests = 'chatted'. Until docs/sql/admin_v7_replies_and_guests.sql
   // is run, fall back to v6: no reply counts, and 'chatted' acts as 'none' (guests hidden, as before).
+  // v8 (#352, owner 27 Dec 2026): our own test + team accounts are left out unless showTest=1.
+  // Until docs/sql/admin_v8_hide_test_accounts.sql is run, fall back to v7 (test accounts listed, as before).
+  const hideTest = req.nextUrl.searchParams.get("showTest") !== "1";
+  {
+    const v8 = await supabase.rpc("admin_search_users_v8", { ...baseArgs, f_msgs_min: filters.msgMin, f_msgs_max: filters.msgMax, guests, hide_test: hideTest });
+    if (!v8.error) {
+      const users = await withPayments(supabase, v8.data ?? []);
+      const total = users.length > 0 && users[0]?.total_count != null ? Number(users[0].total_count) : users.length === 0 && page === 0 ? 0 : null;
+      return NextResponse.json({ users, total, page, limit, filterUnavailable: false, activityUnavailable: false, messageFilterUnavailable: false, repliesUnavailable: false, testHidden: hideTest });
+    }
+    if (!MISSING_FN.test(`${v8.error.message} ${v8.error.code ?? ""}`)) {
+      console.error("[admin/licenses GET v8]", v8.error.message);
+      return NextResponse.json({ error: v8.error.message }, { status: 500 });
+    }
+    console.warn("[admin/licenses GET] admin_v8 not applied — falling back to v7 (test accounts listed)");
+  }
   {
     const v7 = await supabase.rpc("admin_search_users_v7", { ...baseArgs, f_msgs_min: filters.msgMin, f_msgs_max: filters.msgMax, guests });
     if (!v7.error) {

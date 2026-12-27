@@ -38,10 +38,12 @@ describe("the page inside the app", () => {
   it("uses the app's token for every call, else the website guest", () => {
     const sc = strip(read("src/app/stars/StarsClient.tsx"));
     expect(sc).toMatch(/const app = appToken\(\);[^\n]*\n\s*if \(app\) return \{ Authorization: `Bearer \$\{app\}` \};/);
-    // no astro call skips the shared headers
+    // no astro call skips the shared headers (#352: page-open reads use peekHeaders, which also
+    // sends the app's token first — it only never CREATES a website guest)
+    expect(sc).toMatch(/async function peekHeaders\(\)[^\n]*\n\s*const app = appToken\(\);\s*\n\s*if \(app\) return \{ Authorization: `Bearer \$\{app\}` \};/);
     for (const m of sc.matchAll(/fetch\("(\/api\/[^"?`]+)/g)) {
       const at = sc.indexOf(m[0]);
-      expect(sc.slice(at, at + 260), m[1]).toMatch(/authHeaders\(\)/);
+      expect(sc.slice(at, at + 260), m[1]).toMatch(/(authHeaders|peekHeaders)\(\)/);
     }
   });
   it("map pictures carry the app's sign-in (no cookies in the app)", () => {

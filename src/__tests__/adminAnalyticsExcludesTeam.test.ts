@@ -13,7 +13,7 @@ import { NextRequest } from "next/server";
 
 const state = {
   setting: null as unknown,
-  users: [] as { id: string; email: string }[],
+  users: [] as { id: string; email: string | null; app_metadata?: Record<string, unknown> }[],
   rows: [] as { user_id: string; event_type: string; emotion: null; platform: string; created_at: string }[],
 };
 
@@ -78,6 +78,22 @@ describe("Admin → Analytics leaves team accounts out", () => {
     expect(j.totals.events).toBe(1);
     expect(j.totals.activeUsers).toBe(1);
     expect(j.meta.teamExcluded).toEqual({ accounts: 1, events: 2 });
+  });
+
+  it("#352: a flagged internal (test) account is left out even when it is not on the email list", async () => {
+    state.users = [...state.users, { id: "test-1", email: null, app_metadata: { imotara_internal: true } }];
+    state.rows = [...state.rows, row("test-1"), row("test-1")];
+    const j = await run();
+    expect(j.totals.events).toBe(3); // team-1 ×2 + real-1 — test-1 gone
+    expect(j.totals.activeUsers).toBe(2);
+    expect(j.meta.teamExcluded).toEqual({ accounts: 1, events: 2 });
+  });
+
+  it("#352: a flag that is not exactly true does not hide anyone", async () => {
+    state.users = [...state.users, { id: "x-1", email: null, app_metadata: { imotara_internal: "yes" } }];
+    state.rows = [...state.rows, row("x-1")];
+    const j = await run();
+    expect(j.totals.activeUsers).toBe(3);
   });
 
   it("⛔ no list ⇒ everyone counted, exactly as before", async () => {

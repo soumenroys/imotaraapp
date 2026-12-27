@@ -6,7 +6,13 @@ import { readFileSync } from "node:fs";
 
 const rpc = vi.fn();
 vi.mock("@/app/api/admin/_auth", () => ({ adminAuthorized: async () => true }));
-vi.mock("@/lib/supabaseServer", () => ({ getSupabaseAdmin: () => ({ rpc }) }));
+// #352: v8 (hide our test accounts) is tried first; here it is "not run yet", so the older paths answer
+// exactly as before (v8 is tested in adminUserSummary352.test.ts).
+vi.mock("@/lib/supabaseServer", () => ({ getSupabaseAdmin: () => ({
+  rpc: (name: string, args: unknown) => name === "admin_search_users_v8"
+    ? Promise.resolve({ data: null, error: { message: "Could not find the function public.admin_search_users_v8", code: "PGRST202" } })
+    : rpc(name, args),
+}) }));
 
 import { GET } from "@/app/api/admin/licenses/route";
 import { formatIST, istDayStart, parseGuestMode, parseUserListFilters } from "@/lib/admin/userListFilters";

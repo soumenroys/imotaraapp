@@ -2944,6 +2944,10 @@ function LicensesSection({ token, myRole }: { token: string; myRole: string | nu
   // Leaving them in means the page you are looking at is mostly noise.
   // v7 (owner, 27 Nov 2026): a middle choice — guests who chatted at least once.
   const [guestMode, setGuestMode]     = useState<GuestMode>("none");
+  // #352 (owner 27 Dec 2026): our own test + team accounts are hidden unless this is ticked.
+  const [showTest, setShowTest]       = useState(false);
+  const [testHidden, setTestHidden]   = useState(false);
+  const [summary, setSummary]         = useState<{ real: number; neverReplied: number; test: number } | null>(null);
   const [repliesUnavailable, setRepliesUnavailable] = useState(false);
   const [filterUnavailable, setFilterUnavailable] = useState(false);
   // Task #86: plan / status / platform / last-active / joined-date filters and
@@ -2959,11 +2963,12 @@ function LicensesSection({ token, myRole }: { token: string; myRole: string | nu
   const [loading, setLoading]         = useState(false);
   const [error, setError]             = useState("");
 
-  const fetchUsers = useCallback(async (q: string, p: number, g: GuestMode, f: UserFilterState) => {
+  const fetchUsers = useCallback(async (q: string, p: number, g: GuestMode, f: UserFilterState, t: boolean) => {
     setLoading(true); setError("");
     try {
       const params = new URLSearchParams({ limit: String(PAGE_SIZE), page: String(p) });
       if (q) params.set("search", q);
+      if (t) params.set("showTest", "1");
       params.set("guests", g);
       if (g !== "all") params.set("excludeAnonymous", "1");
       for (const [k, v] of Object.entries(f)) if (v) params.set(k, v);
@@ -2978,6 +2983,7 @@ function LicensesSection({ token, myRole }: { token: string; myRole: string | nu
       setActivityUnavailable(!!json.activityUnavailable);
       setMessageFilterUnavailable(!!json.messageFilterUnavailable);
       setRepliesUnavailable(!!json.repliesUnavailable);
+      setTestHidden(json.testHidden === true);
     } catch { setError("Network error."); }
     finally { setLoading(false); }
   }, [token]);
@@ -2997,12 +3003,23 @@ function LicensesSection({ token, myRole }: { token: string; myRole: string | nu
   // Any change to what is being asked for puts you back on the first page —
   // otherwise narrowing a search while on page 4 lands on an empty screen that
   // looks like "no results".
-  useEffect(() => { setPage(0); }, [search, guestMode, licTab, filters]);
+  useEffect(() => { setPage(0); }, [search, guestMode, licTab, filters, showTest]);
 
   useEffect(() => {
-    if (licTab === "users") fetchUsers(search, page, guestMode, filters);
+    if (licTab === "users") fetchUsers(search, page, guestMode, filters, showTest);
     else fetchHistory();
-  }, [licTab, search, page, guestMode, filters, fetchUsers, fetchHistory]);
+  }, [licTab, search, page, guestMode, filters, showTest, fetchUsers, fetchHistory]);
+
+  // #352: the three honest numbers (counts only), once per visit to the Users tab.
+  useEffect(() => {
+    if (licTab !== "users") return;
+    let gone = false;
+    fetch("/api/admin/users/summary", adminFetchOpts(token))
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (!gone && j?.ok) setSummary({ real: j.real, neverReplied: j.neverReplied, test: j.test }); })
+      .catch(() => { /* cards stay hidden */ });
+    return () => { gone = true; };
+  }, [licTab, token]);
 
   return (
     <div>
@@ -3052,6 +3069,22 @@ function LicensesSection({ token, myRole }: { token: string; myRole: string | nu
           {/* Guest accounts. Anonymous sign-in is the mobile app's default, so
               these rows grow without bound and cannot be licensed — hidden by
               default, but never silently: the toggle says which way it is. */}
+          {summary && (
+            <div data-testid="user-summary" className="mb-4 grid grid-cols-3 gap-2.5">
+              <div className="rounded-xl border border-white/8 bg-white/[0.03] px-3 py-2.5">
+                <p className="text-xl font-semibold text-emerald-300">{summary.real.toLocaleString("en-IN")}</p>
+                <p className="text-[11px] text-zinc-400">Real people who got at least 1 reply</p>
+              </div>
+              <div className="rounded-xl border border-white/8 bg-white/[0.03] px-3 py-2.5">
+                <p className="text-xl font-semibold text-zinc-50">{summary.neverReplied.toLocaleString("en-IN")}</p>
+                <p className="text-[11px] text-zinc-400">Accounts that never got a reply (app opens, empty guests)</p>
+              </div>
+              <div className="rounded-xl border border-white/8 bg-white/[0.03] px-3 py-2.5">
+                <p className="text-xl font-semibold text-zinc-50">{summary.test.toLocaleString("en-IN")}</p>
+                <p className="text-[11px] text-zinc-400">Our own test &amp; team accounts</p>
+              </div>
+            </div>
+          )}
           <div className="mb-4 flex items-center justify-between gap-3">
             <label className="flex items-center gap-2 text-xs text-zinc-500">
               Guest accounts
@@ -3067,6 +3100,10 @@ function LicensesSection({ token, myRole }: { token: string; myRole: string | nu
                 Guest filter needs the admin_v4 migration — showing everyone
               </span>
             )}
+            <label className="flex items-center gap-1.5 text-xs text-zinc-500">
+              <input type="checkbox" data-testid="show-test" checked={showTest} onChange={(e) => setShowTest(e.target.checked)} />
+              Show our test accounts
+            </label>
           </div>
 
           {/* Filters + sort (task #86). Times are India time (IST). */}
@@ -3164,7 +3201,7 @@ function LicensesSection({ token, myRole }: { token: string; myRole: string | nu
             <div className="space-y-3">
               {users.map((u) => (
                 <UserLicenseRow key={u.user_id} user={u} token={token} myRole={myRole}
-                  onUpdated={() => fetchUsers(search, page, guestMode, filters)} />
+                  onUpdated={() => fetchUsers(search, page, guestMode, filters, showTest)} />
               ))}
               {/* Pager. `total` comes from count(*) OVER () and is absent on
                   the pre-migration fallback path, so "Next" falls back to
@@ -3185,6 +3222,7 @@ function LicensesSection({ token, myRole }: { token: string; myRole: string | nu
                   {filtersOn && !activityUnavailable ? " · filtered" : ""}
                   {guestMode === "none" && !filterUnavailable ? " · guests hidden" : ""}
                   {guestMode === "chatted" && !filterUnavailable ? " · only guests who chatted" : ""}
+                  {testHidden ? " · test accounts hidden" : ""}
                 </p>
 
                 <button type="button"

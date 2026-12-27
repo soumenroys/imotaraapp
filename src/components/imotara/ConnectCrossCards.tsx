@@ -3,7 +3,7 @@
 // live call — "Between sessions, Imotara is here any time" and (only for people Your stars is open to) "Your stars".
 import { useEffect, useState } from "react";
 import { getImotaraProfile } from "@/lib/imotara/profile";
-import { guestChatToken } from "@/lib/imotara/guestChatIdentity";
+import { existingGuestChatToken } from "@/lib/imotara/guestChatIdentity";
 import { nextStepStrings } from "@/lib/imotara/nextStepStrings";
 
 export default function ConnectCrossCards({ className = "" }: { className?: string }) {
@@ -13,7 +13,8 @@ export default function ConnectCrossCards({ className = "" }: { className?: stri
     setLang(getImotaraProfile()?.user?.preferredLang ?? "en");
     void (async () => {
       try {
-        const guest = await guestChatToken();
+        // #352: never make a guest identity just because this page opened (peek only).
+        const guest = await existingGuestChatToken();
         const r = await fetch("/api/astro/access", { headers: guest ? { "x-imotara-guest-token": guest } : {} });
         setStars(r.ok);
       } catch { /* stays hidden */ }

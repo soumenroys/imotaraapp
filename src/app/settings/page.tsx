@@ -16,7 +16,7 @@ import useFeatureGate from "@/hooks/useFeatureGate";
 import { onLicenseRefresh } from "@/lib/imotara/licenseRefresh";
 import { readGuidance, writeGuidance, readVoiceStatusOn, writeVoiceStatus } from "@/lib/imotara/guidance";
 import { readShowConnect, writeShowConnect } from "@/lib/imotara/connectVisibility";
-import { guestChatToken } from "@/lib/imotara/guestChatIdentity";
+import { existingGuestChatToken } from "@/lib/imotara/guestChatIdentity";
 import { nextStepEnabled, setNextStepEnabled } from "@/lib/imotara/nextStepClient";
 import { nextStepStrings } from "@/lib/imotara/nextStepStrings";
 import { useDonationPresets } from "@/hooks/useDonationPresets";
@@ -2331,7 +2331,8 @@ export default function SettingsPage() {
         setNextStepOn(nextStepEnabled());
         void (async () => {
             try {
-                const guest = await guestChatToken();
+                // #352: opening Settings never makes a guest identity (peek only).
+                const guest = await existingGuestChatToken();
                 const r = await fetch("/api/chat-next", { headers: guest ? { "x-imotara-guest-token": guest } : {} });
                 setNextStepAvailable(r.ok);
             } catch { /* stays hidden */ }

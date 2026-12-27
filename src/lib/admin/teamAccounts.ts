@@ -7,10 +7,15 @@
 // in the database: app_settings, key "team_accounts", value { "emails": [...] }.
 // Edit that row to add or remove an account — no deploy needed.
 //
+// #352 (owner, 27 Dec 2026): accounts flagged app_metadata.imotara_internal (our test accounts,
+// e.g. the 101 made on 25 Dec for the reply-quality test) are left out too — before this only the
+// emails above were, so ~19% of the replies Analytics showed were our own tests.
+//
 // ⚠️ Read-only for the admin dashboard. Nothing here touches the reply path,
 // quotas or what any user sees.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { isInternalAccount } from "@/lib/analytics/internalVisitor";
 
 export const TEAM_ACCOUNTS_KEY = "team_accounts";
 
@@ -24,21 +29,28 @@ export function teamEmailsFrom(value: unknown): string[] {
     .filter((e) => e.includes("@"));
 }
 
+/** Team email OR flagged internal account (#352). */
+export function isTeamOrTestAccount(
+  u: { email?: string | null; app_metadata?: Record<string, unknown> | null },
+  emails: Set<string>,
+): boolean {
+  return isInternalAccount(u) || Boolean(u.email && emails.has(u.email.toLowerCase()));
+}
+
 /**
- * The user ids behind the team emails. ⛔ Any failure ⇒ an empty set: the
- * dashboard then shows everyone, exactly as before — never an error page.
+ * The user ids behind the team emails and every flagged internal account. ⛔ Any failure ⇒ an
+ * empty set: the dashboard then shows everyone, exactly as before — never an error page.
  */
 export async function teamUserIds(db: SupabaseClient): Promise<Set<string>> {
   const ids = new Set<string>();
   try {
     const { data } = await db.from("app_settings").select("value").eq("key", TEAM_ACCOUNTS_KEY).maybeSingle();
     const emails = new Set(teamEmailsFrom(data?.value));
-    if (emails.size === 0) return ids;
     for (let page = 1; page <= 50; page++) {
       const { data: list, error } = await db.auth.admin.listUsers({ page, perPage: 1000 });
       if (error || !list) break;
       for (const u of list.users) {
-        if (u.email && emails.has(u.email.toLowerCase())) ids.add(u.id);
+        if (isTeamOrTestAccount(u, emails)) ids.add(u.id);
       }
       if (list.users.length < 1000) break;
     }

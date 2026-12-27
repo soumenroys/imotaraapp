@@ -15,8 +15,10 @@ const nothing = () => NextResponse.json(EMPTY_STEP, { headers: { "Cache-Control"
 /** Settings asks whether to show its switch: 200 only when the next step is on for this person. */
 export async function GET(req: NextRequest) {
   if (nextStepMode() === "off") return NextResponse.json({ error: "not found" }, { status: 404 });
+  // #352: a visitor with no identity yet may still SEE the setting (on for everyone) — the page no longer
+  // makes a guest account just to ask. Internal-only mode still needs a flagged account.
   const caller = await astroCallerUser(req);
-  if (!caller || !nextStepAllowedFor(caller.isInternal)) return NextResponse.json({ error: "not found" }, { status: 404 });
+  if (!nextStepAllowedFor(Boolean(caller?.isInternal))) return NextResponse.json({ error: "not found" }, { status: 404 });
   return NextResponse.json({ on: true }, { headers: { "Cache-Control": "no-store" } });
 }
 

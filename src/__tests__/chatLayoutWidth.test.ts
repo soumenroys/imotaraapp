@@ -106,13 +106,11 @@ describe("the chat ends at the bottom of the window", () => {
         expect(slot).not.toMatch(/import SiteFooter/);
     });
 
-    it("clears the tab-bar padding only where the tab bar does not exist", () => {
-        // MobileTabBar is sm:hidden, so pb-24 reserves room for nothing at
-        // 640px+. Below that it is real and must stay.
-        expect(css).toMatch(/@media \(min-width: 640px\) \{[\s\S]*?body\.app-screen \{[\s\S]*?padding-bottom: 0;/);
-        const tabbar = fs.readFileSync(
-            path.join(__dirname, "..", "components", "imotara", "MobileTabBar.tsx"), "utf8");
-        expect(tabbar).toMatch(/sm:hidden/);
+    it("#354: no bottom bar, so body reserves no bottom padding for one", () => {
+        const root = fs.readFileSync(path.join(__dirname, "..", "app", "layout.tsx"), "utf8");
+        const body = root.slice(root.indexOf("<body"), root.indexOf(">", root.indexOf("<body")));
+        expect(body).not.toMatch(/pb-24/);
+        expect(css).not.toMatch(/body\.app-screen \{[\s\S]*?padding-bottom/);
     });
 
     it("removes the body class again when leaving the route", () => {

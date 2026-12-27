@@ -33,12 +33,8 @@ export default function SiteFooterSlot({ children }: { children: React.ReactNode
     const pathname = usePathname();
     const appScreen = isAppScreen(pathname);
 
-    // body carries pb-24 to keep content clear of MobileTabBar — which is
-    // `sm:hidden`, so above 640px that padding reserves room for a bar that
-    // does not exist. Harmless on a document that scrolls anyway; on a screen
-    // meant to end at the fold it is 96px of pure scroll. Cleared by class
-    // rather than by editing the body className, so every other route keeps
-    // exactly what it had.
+    // Marks the full-height app screen (/chat) on <body>; no footer there.
+    // #354: the 96px bottom-bar padding this once cleared is gone with the bar itself.
     useEffect(() => {
         const cls = "app-screen";
         document.body.classList.toggle(cls, appScreen);

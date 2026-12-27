@@ -20,7 +20,7 @@ describe("embed pages are bare — no site pieces, no analytics", () => {
   it("the root layout hides header, tab bar, banners, consent, sign-in, worker, analytics, tally and footer on embed", () => {
     const l = read("src/app/layout.tsx");
     const hidden = l.split("<HideOnEmbed>").slice(1).map((b) => b.split("</HideOnEmbed>")[0]).join("\n");
-    for (const c of ["<SiteHeader", "<MobileTabBar", "<ConsentGateMount", "<FirstVisitBanner", "<SignInPanel", "<ServiceWorkerRegistration", "<GoogleAnalytics", "<VisitTally", "<SiteFooter", "<OnboardingTour", "<PWAInstallPrompt", "<LocalDataNotice"]) {
+    for (const c of ["<SiteHeader", "<ConsentGateMount", "<FirstVisitBanner", "<SignInPanel", "<ServiceWorkerRegistration", "<GoogleAnalytics", "<VisitTally", "<SiteFooter", "<OnboardingTour", "<PWAInstallPrompt", "<LocalDataNotice"]) {
       expect(hidden, c).toContain(c);
     }
   });

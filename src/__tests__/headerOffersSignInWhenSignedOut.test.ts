@@ -71,18 +71,21 @@ describe("🔴 the header offers Sign in when signed out", () => {
 
     it("⚠️ both states stay behind `mounted` — no SSR flicker", () => {
         const slot = SRC.slice(SRC.indexOf("{mounted && (user ?"));
-        expect(slot.slice(0, 900)).toContain("Sign out");
-        expect(slot.slice(0, 900)).toContain("Sign in");
+        // #354: the slot now sits in the ☰ menu with an icon per row, so it is longer.
+        expect(slot.slice(0, 1600)).toContain("Sign out");
+        expect(slot.slice(0, 1600)).toContain("Sign in");
     });
 
-    it("the mobile drawer mirrors it", () => {
-        const drawer = SRC.slice(SRC.indexOf("Sign in / Sign out — mobile drawer"));
+    it("the ☰ menu (computer + phone, #354) carries it, first", () => {
+        const drawer = SRC.slice(SRC.indexOf("Sign in / Sign out — menu"));
+        expect(SRC.indexOf("Sign in / Sign out — menu")).toBeGreaterThan(-1);
+        expect(drawer.indexOf("Sign in")).toBeLessThan(drawer.indexOf("{renderMenu()}"));
         expect(drawer).toMatch(/mounted && \(/);
         expect(drawer).toMatch(/Sign out/);
         expect(drawer).toMatch(/Sign in/);
         // Tapping must close the drawer, or it stays open over the page while
         // the OAuth redirect happens underneath it.
-        expect(drawer).toMatch(/setMobileOpen\(false\)/);
+        expect(drawer).toMatch(/setMenuOpen\(false\)/);
     });
 });
 

@@ -150,10 +150,10 @@ describe("professional astrologer line (owner 26 Dec)", () => {
 });
 
 describe("menu + page", () => {
-  it("'Your stars' joins the menu after Grow only when the access check says yes", () => {
+  it("'Stars' joins the header switch only when the access check says yes (#354)", () => {
     const h = read("src/components/SiteHeader.tsx");
     expect(h).toMatch(/fetch\("\/api\/astro\/access"/);
-    expect(h).toMatch(/l\.href === "\/grow" && showStars/);
+    expect(h).toMatch(/l\.href !== "\/stars" \|\| showStars/);
     const a = read("src/app/api/astro/access/route.ts");
     expect(a).toMatch(/astroGate\(req\)/);
     expect(a).toMatch(/private, no-store/);

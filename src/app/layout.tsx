@@ -4,7 +4,6 @@ import { BUSINESS } from "@/lib/imotara/businessIdentity";
 import { Inter } from "next/font/google";
 import type { Metadata, Viewport } from "next";
 import SiteHeader from "@/components/SiteHeader";
-import MobileTabBar from "@/components/imotara/MobileTabBar";
 import SiteFooter from "@/components/SiteFooter";
 import SiteFooterSlot from "@/components/SiteFooterSlot";
 import HideOnEmbed from "@/components/layout/HideOnEmbed";
@@ -414,12 +413,11 @@ export default function RootLayout({
         />
       </head>
       <body
-        className={`${inter.className} flex min-h-screen flex-col overflow-x-hidden pb-24 text-zinc-900 dark:text-zinc-100`}
+        className={`${inter.className} flex min-h-screen flex-col overflow-x-hidden text-zinc-900 dark:text-zinc-100`}
       >
         {/* #281: /embed/ pages open inside the phone app — bare page only. */}
         <HideOnEmbed>
           <SiteHeader />
-          <MobileTabBar />
         </HideOnEmbed>
 
         <main id="main-content" className="mx-auto w-full max-w-5xl flex-1 px-4 py-4 pb-8 sm:px-6 sm:py-10">

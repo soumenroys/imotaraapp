@@ -55,9 +55,10 @@ describe("one search, one shortcut", () => {
 });
 
 describe("the app routes keep what they need", () => {
-  it("the mobile tab bar is mounted once, globally", () => {
+  it("#354 design C: no bottom tab bar anywhere — everything is in the header's ☰ menu", () => {
     const mounting = SOURCES.filter((f) => /<MobileTabBar\s*\/?>/.test(fs.readFileSync(f, "utf8")));
-    expect(mounting.map((f) => path.relative(process.cwd(), f))).toEqual(["src/app/layout.tsx"]);
+    expect(mounting).toEqual([]);
+    expect(fs.existsSync(path.join(process.cwd(), "src/components/imotara/MobileTabBar.tsx"))).toBe(false);
   });
 
   it("every app route has a heading element", () => {

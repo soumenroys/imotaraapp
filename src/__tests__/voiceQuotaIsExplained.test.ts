@@ -70,12 +70,12 @@ describe("🔴 which account am I on?", () => {
     it("…and the narrow-screen drawer does too", () => {
         // The desktop slot hides below md, so without this a phone user
         // could never see it — which is the case that caused the confusion.
-        const drawer = h.slice(h.indexOf("mobile drawer"));
+        const drawer = h.slice(h.indexOf("Sign in / Sign out — menu"));
         expect(drawer).toMatch(/\{user\.email\}/);
     });
 
     it("a long address cannot push the controls off the header", () => {
-        expect(h).toMatch(/max-w-\[180px\] truncate/);
+        expect(h).toMatch(/max-w-\[\d+px\] truncate/);
     });
 
     it("⚠️ it stays behind `mounted`, like the sign-in buttons", () => {

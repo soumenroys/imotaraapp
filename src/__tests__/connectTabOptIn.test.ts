@@ -48,11 +48,11 @@ describe("Show Connect — off by default", () => {
 });
 
 describe("every place that INVITES people to Connect follows the switch", () => {
-  it("header: the Connect tab is filtered out unless switched on (desktop + mobile drawer)", () => {
+  it("header: the Connect row is filtered out of the ☰ menu unless switched on", () => {
     const h = src("src/components/SiteHeader.tsx");
     expect(h).toContain('PRIMARY_LINKS.filter((l) => l.href !== "/connect" || showConnect)');
     expect(h).not.toMatch(/PRIMARY_LINKS\.map\(/);
-    expect((h.match(/primaryLinks\.map\(/g) ?? []).length).toBe(2);
+    expect((h.match(/primaryLinks\.map\(/g) ?? []).length).toBe(1);
     expect(h).toMatch(/const \[showConnect, setShowConnect\] = useState\(false\)/);
   });
 

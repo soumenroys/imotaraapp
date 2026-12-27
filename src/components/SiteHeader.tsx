@@ -14,86 +14,91 @@ import { prettyTier } from "@/types/license";
 import { readShowConnect, SHOW_CONNECT_EVENT, SHOW_CONNECT_KEY } from "@/lib/imotara/connectVisibility";
 import { shareCopy, shareImotara } from "@/lib/growth/shareImotara";
 import { tallyFunnel } from "@/lib/analytics/visitTallyClient";
+import {
+  BookOpen, Briefcase, Building2, CircleHelp, FileText, HandHeart, History as HistoryIcon, House, Info, Lock,
+  LogIn, LogOut, Menu, MessageCircle, Newspaper, Settings as SettingsIcon, Share2, Shield, Smile, Sparkles, Sprout, Users, X,
+  type LucideIcon,
+} from "lucide-react";
 
-// Primary nav — always visible on desktop (daily actions only)
-const PRIMARY_LINKS = [
-  { href: "/", label: "Home", accent: false },
-  { href: "/chat", label: "Chat", accent: true },
-  { href: "/history", label: "History", accent: false },
-  { href: "/grow", label: "Grow", accent: true },
-  { href: "/connect", label: "Connect", accent: false },
+// #354 (owner 28 Dec 2026, design C): the bar shows ONLY a Chat | Stars switch. Everything else sits in one
+// ☰ menu (same menu on computer and phone). The phone-browser bottom bar is gone.
+const SWITCH_LINKS: { href: string; label: string; icon: LucideIcon }[] = [
+  { href: "/chat", label: "Chat", icon: MessageCircle },
+  { href: "/stars", label: "Stars", icon: Sparkles },
 ];
 
-// Overflow nav — behind "···" on desktop / included in mobile drawer.
-// Owner 21 Dec 2026 (option A): small groups — you first (sign in · organisation · settings), then
-// Help, Share & join, About Imotara, then legal; Admin last and faint. Same order in the phone drawer.
-type MoreLink = { href: string; label: string; faint?: boolean } | { share: true; label: string };
+// "Your space" — the person's own screens, first group of the ☰ menu.
+const PRIMARY_LINKS: { href: string; label: string; icon: LucideIcon }[] = [
+  { href: "/", label: "Home", icon: House },
+  { href: "/history", label: "History", icon: HistoryIcon },
+  { href: "/feel", label: "Feel", icon: Smile },
+  { href: "/grow", label: "Grow", icon: Sprout },
+  { href: "/connect", label: "Connect", icon: Users },
+];
+
+// The rest of the ☰ menu. Owner 21 Dec 2026 (option A): small groups — you first (organisation · settings),
+// then Help, Share & join, About Imotara, then legal; Admin last and faint. #354: every row has an icon.
+type MoreLink = { href: string; label: string; icon: LucideIcon; faint?: boolean } | { share: true; label: string; icon: LucideIcon };
 type MoreSection = { heading?: string; items: MoreLink[] };
 
-export function buildMoreSections(opts: { signedOut: boolean; orgHref: string | null; shareLabel: string }): MoreSection[] {
+export function buildMoreSections(opts: { orgHref: string | null; shareLabel: string }): MoreSection[] {
   return [
     {
       items: [
-        ...(opts.signedOut ? [{ href: "/settings", label: "🔑 Sign in" }] : []),
-        ...(opts.orgHref ? [{ href: opts.orgHref, label: "🏢 Organisation" }] : []),
-        { href: "/settings", label: "⚙️ Settings" },
+        ...(opts.orgHref ? [{ href: opts.orgHref, label: "Organisation", icon: Building2 }] : []),
+        { href: "/settings", label: "Settings", icon: SettingsIcon },
       ],
     },
     {
       heading: "Help",
       items: [
-        { href: "/tutorial", label: "📘 Tutorial" },
-        { href: "/help", label: "❓ Help" },
+        { href: "/tutorial", label: "Tutorial", icon: BookOpen },
+        { href: "/help", label: "Help", icon: CircleHelp },
       ],
     },
     {
       heading: "Share & join",
       items: [
         // #196 (owner, 1 Dec 2026): always here — share without being asked
-        { share: true, label: `💌 ${opts.shareLabel}` },
-        { href: "/connect/register", label: "🤝 Join as Wellness Companion" },
+        { share: true, label: opts.shareLabel, icon: Share2 },
+        { href: "/connect/register", label: "Join as Wellness Companion", icon: HandHeart },
       ],
     },
     {
       heading: "About Imotara",
       items: [
-        { href: "/about", label: "About" },
-        { href: "/blog", label: "Blog" },
-        { href: "/careers", label: "Careers" },
+        { href: "/about", label: "About", icon: Info },
+        { href: "/blog", label: "Blog", icon: Newspaper },
+        { href: "/careers", label: "Careers", icon: Briefcase },
       ],
     },
     {
       items: [
-        { href: "/privacy", label: "Privacy" },
-        { href: "/terms", label: "Terms" },
-        { href: "/admin", label: "🔒 Admin", faint: true },
+        { href: "/privacy", label: "Privacy", icon: Shield },
+        { href: "/terms", label: "Terms", icon: FileText },
+        { href: "/admin", label: "Admin", icon: Lock, faint: true },
       ],
     },
   ];
 }
 
-const NAV_CLASS =
-  "hidden sm:flex flex-1 mx-3 items-center gap-1 text-xs sm:gap-2 sm:text-sm text-zinc-600 dark:text-zinc-300";
+const isOn = (pathname: string, href: string) =>
+  href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 
-const BASE_LINK_CLASS =
-  "inline-flex whitespace-nowrap rounded-full px-2.5 py-1 transition-colors";
-
-const ACTIVE_LINK_CLASS =
-  "imotara-nav-active im-site-active bg-zinc-900/90 text-zinc-50 shadow-sm ring-1 ring-white/25 dark:bg-zinc-100 dark:text-zinc-900";
-
-const INACTIVE_LINK_CLASS =
-  "text-zinc-700 hover:bg-white/60 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-900/70 dark:hover:text-zinc-50";
+const MENU_ROW_CLASS = "flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-start text-sm transition-colors";
+const MENU_ROW_ACTIVE = "bg-zinc-900/10 font-semibold text-zinc-900 dark:bg-white/10 dark:text-zinc-50";
+const MENU_ROW_IDLE = "text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-white/5";
+const MENU_ROW_FAINT = "text-xs text-zinc-400 hover:bg-zinc-100 dark:text-zinc-500 dark:hover:bg-white/5";
 
 export default function SiteHeader() {
   const pathname = usePathname();
   const onAppRoute = APP_ROUTES.some((r) => (pathname ?? "") === r || (pathname ?? "").startsWith(`${r}/`));
   const [mounted, setMounted] = useState(false);
-  // Desktop ··· dropdown — separate from mobile
-  const [moreOpen, setMoreOpen] = useState(false);
-  // Mobile hamburger drawer — separate state to avoid mousedown race condition
-  const [mobileOpen, setMobileOpen] = useState(false);
+  // #354: ONE ☰ menu for computer and phone (button + panel share one ref, so the outside-click
+  // check never races the button's own click).
+  const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const moreRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   const [isMac, setIsMac] = useState(false);
   const [user, setUser] = useState<any>(null);
@@ -118,11 +123,10 @@ export default function SiteHeader() {
       window.removeEventListener("storage", onStorage);
     };
   }, []);
-  // #334 round 4 (owner 26 Dec 2026, option A): "✨ Your stars" after Grow — only when this account may see
-  // the page (the same switch rule as /stars: internal accounts now, everyone once it is "on").
+  // #334: "Stars" in the switch only when this account may see the page (same rule as /stars).
   const [showStars, setShowStars] = useState(false);
-  const primaryLinks = PRIMARY_LINKS.filter((l) => l.href !== "/connect" || showConnect)
-    .flatMap((l) => (l.href === "/grow" && showStars ? [l, { href: "/stars", label: "✨ Your stars", accent: false }] : [l]));
+  const switchLinks = SWITCH_LINKS.filter((l) => l.href !== "/stars" || showStars);
+  const primaryLinks = PRIMARY_LINKS.filter((l) => l.href !== "/connect" || showConnect);
 
   useEffect(() => {
     setMounted(true);
@@ -204,8 +208,7 @@ export default function SiteHeader() {
         setSearchOpen((v) => !v);
       }
       if (e.key === "Escape") {
-        setMoreOpen(false);
-        setMobileOpen(false);
+        setMenuOpen(false);
         setSearchOpen(false);
       }
     }
@@ -213,23 +216,22 @@ export default function SiteHeader() {
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
-  // Close desktop ··· dropdown when clicking outside its ref
+  // Close the ☰ menu when clicking/tapping outside it
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
-      if (moreRef.current && !moreRef.current.contains(e.target as Node)) {
-        setMoreOpen(false);
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
       }
     }
-    if (moreOpen) {
+    if (menuOpen) {
       document.addEventListener("mousedown", handleClickOutside);
       return () => document.removeEventListener("mousedown", handleClickOutside);
     }
-  }, [moreOpen]);
+  }, [menuOpen]);
 
-  // Close both menus on route change
+  // Close the menu on route change
   useEffect(() => {
-    setMoreOpen(false);
-    setMobileOpen(false);
+    setMenuOpen(false);
   }, [pathname]);
 
   // #196: the friend's message in the visitor's language when we have it (English otherwise); a toast when the link is copied.
@@ -242,61 +244,50 @@ export default function SiteHeader() {
   }
 
   const moreSections = buildMoreSections({
-    signedOut: mounted && !user,
     orgHref,
     shareLabel: shareCopy("en").menu,
   });
 
-  const isMoreActive = moreSections.some((s) =>
-    s.items.some((item) => "href" in item && pathname.startsWith(item.href))
-  );
+  const close = () => setMenuOpen(false);
+  const menuRow = (key: string, href: string, label: string, Icon: LucideIcon, faint?: boolean) => {
+    const active = isOn(pathname ?? "", href);
+    return (
+      <Link key={key} href={href} onClick={close} aria-current={active ? "page" : undefined}
+        className={`${MENU_ROW_CLASS} ${active ? MENU_ROW_ACTIVE : faint ? MENU_ROW_FAINT : MENU_ROW_IDLE}`}>
+        <Icon aria-hidden className={faint ? "h-3.5 w-3.5 shrink-0" : "h-4 w-4 shrink-0 opacity-80"} />
+        <span>{label}</span>
+      </Link>
+    );
+  };
+  const divider = <div className="my-1 border-t border-zinc-200/70 dark:border-zinc-700/40" />;
 
-  // One renderer for both the desktop ··· dropdown and the phone drawer (same order, owner 21 Dec).
-  function renderMoreSections(mobile: boolean) {
-    const close = () => (mobile ? setMobileOpen(false) : setMoreOpen(false));
-    const rowClass = (active: boolean, faint?: boolean) =>
-      mobile
-        ? `block rounded-xl px-3 py-2 text-start text-sm transition-colors ${
-            active ? "bg-zinc-900/10 font-semibold text-zinc-900 dark:bg-white/10 dark:text-zinc-50"
-                   : faint ? "text-xs text-zinc-400 hover:bg-zinc-100 dark:text-zinc-500 dark:hover:bg-white/5"
-                   : "text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-white/5"
-          }`
-        : `block w-full whitespace-nowrap px-4 py-1.5 text-start text-xs transition-colors ${
-            active ? "font-semibold text-zinc-900 dark:text-zinc-50"
-                   : faint ? "text-[11px] text-zinc-400 hover:text-zinc-700 dark:text-zinc-500 dark:hover:text-zinc-300"
-                   : "text-zinc-700 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-50"
-          }`;
-    return moreSections.map((section, sIdx) => (
-      <div key={sIdx}>
-        {sIdx > 0 && (
-          <div className={mobile ? "my-1 border-t border-white/10 dark:border-zinc-700/40"
-                                 : "my-1 mx-3 border-t border-zinc-100 dark:border-zinc-700/40"} />
-        )}
-        {section.heading && (
-          <p className={`${mobile ? "px-3" : "px-4"} pb-0.5 pt-1.5 text-[10px] font-semibold uppercase tracking-widest text-zinc-400 dark:text-zinc-500`}>
-            {section.heading}
-          </p>
-        )}
-        {section.items.map((item, iIdx) => {
-          if ("share" in item) {
-            return (
-              <button key={`share-${iIdx}`} type="button"
-                onClick={() => { close(); void shareFromMenu(); }}
-                className={rowClass(false)}>
-                {item.label}
-              </button>
-            );
-          }
-          const active = pathname.startsWith(item.href);
-          return (
-            <Link key={`${sIdx}-${iIdx}-${item.href}`} href={item.href} onClick={close}
-              className={rowClass(active, item.faint)}>
-              {item.label}
-            </Link>
-          );
-        })}
-      </div>
-    ));
+  // The ☰ panel — one renderer, one order, computer and phone (owner 21 Dec order kept; #354 icons).
+  function renderMenu() {
+    return (
+      <nav className="flex flex-col gap-0.5" aria-label="Site menu">
+        {primaryLinks.map((l) => menuRow(l.href, l.href, l.label, l.icon))}
+        {moreSections.map((section, sIdx) => (
+          <div key={sIdx}>
+            {divider}
+            {section.heading && (
+              <p className="px-3 pb-0.5 pt-1.5 text-[10px] font-semibold uppercase tracking-widest text-zinc-400 dark:text-zinc-500">
+                {section.heading}
+              </p>
+            )}
+            {section.items.map((item, iIdx) =>
+              "share" in item ? (
+                <button key={`share-${iIdx}`} type="button"
+                  onClick={() => { close(); void shareFromMenu(); }}
+                  className={`${MENU_ROW_CLASS} ${MENU_ROW_IDLE}`}>
+                  <item.icon aria-hidden className="h-4 w-4 shrink-0 opacity-80" />
+                  <span>{item.label}</span>
+                </button>
+              ) : menuRow(`${sIdx}-${iIdx}-${item.href}`, item.href, item.label, item.icon, item.faint),
+            )}
+          </div>
+        ))}
+      </nav>
+    );
   }
 
   return (
@@ -308,15 +299,6 @@ export default function SiteHeader() {
         </div>
       )}
 
-      {/* Mobile backdrop — sits behind the drawer, tap it to close */}
-      {mobileOpen && (
-        <div
-          className="fixed inset-0 z-30 sm:hidden"
-          onClick={() => setMobileOpen(false)}
-          aria-hidden="true"
-        />
-      )}
-
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-white focus:text-zinc-900 focus:rounded"
@@ -324,8 +306,9 @@ export default function SiteHeader() {
         Skip to main content
       </a>
       <header className="sticky top-0 z-40 w-full border-b border-white/12 bg-white/75 bg-[radial-gradient(circle_at_0%_0%,rgba(129,140,248,0.16),transparent_55%),radial-gradient(circle_at_100%_0%,rgba(45,212,191,0.16),transparent_55%)] backdrop-blur-xl transition-colors dark:border-zinc-800/80 dark:bg-black/70">
-        <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between px-4 sm:px-6">
+        <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-2 px-3 sm:px-6">
           {/* LEFT: Logo / brand */}
+          <div className="flex min-w-0 flex-1 items-center">
           <Link
             href="/"
             className="flex items-center gap-2 text-sm font-semibold tracking-tight text-zinc-900 transition hover:text-zinc-700 dark:text-zinc-50 dark:hover:text-zinc-200"
@@ -340,54 +323,42 @@ export default function SiteHeader() {
                 ' class="rounded-xl shadow-[0_10px_25px_rgba(15,23,42,0.8)]" decoding="async" />'
               }}
             />
-            <span className="hidden sm:inline">Imotara</span>
+            <span className="hidden md:inline">Imotara</span>
           </Link>
           {/* #214b ③ (owner 21 Dec 2026): ⓘ beside the name → "Why Imotara is different" (all 6 points) */}
-          <span className="ms-1.5 me-auto sm:me-0"><WhyDifferentInfo fixedLang={/^\/(bn|hi|ta)(\/|$)/.exec(pathname ?? "")?.[1]} /></span>
+          <span className="ms-1.5"><WhyDifferentInfo fixedLang={/^\/(bn|hi|ta)(\/|$)/.exec(pathname ?? "")?.[1]} /></span>
+          </div>
 
-          {/* CENTER: Primary navigation (desktop only) */}
-          <nav className={NAV_CLASS} aria-label="Main navigation">
-            {/* Render nav links only after hydration to prevent structural mismatches
-                caused by stale Turbopack SSR cache during development. */}
-            {mounted && primaryLinks.map((l) => {
-              const active =
-                l.href === "/" ? pathname === "/" : pathname.startsWith(l.href);
-              const accentInactive = l.accent
-                ? "text-indigo-600 hover:bg-indigo-50/60 hover:text-indigo-700 dark:text-indigo-300 dark:hover:bg-indigo-900/40 dark:hover:text-indigo-200 font-medium"
-                : INACTIVE_LINK_CLASS;
-              return (
-                <Link
-                  key={l.href}
-                  href={l.href}
-                  aria-current={active ? "page" : undefined}
-                  className={`${BASE_LINK_CLASS} ${active ? ACTIVE_LINK_CLASS : accentInactive}`}
-                >
-                  {l.label}
-                </Link>
-              );
-            })}
-
-            {/* Desktop ··· dropdown */}
-            {mounted && <div className="relative" ref={moreRef}>
-              <button
-                onClick={() => setMoreOpen((v) => !v)}
-                aria-label="More pages"
-                aria-expanded={moreOpen}
-                className={`${BASE_LINK_CLASS} ${isMoreActive ? ACTIVE_LINK_CLASS : INACTIVE_LINK_CLASS} select-none`}
-              >
-                ···
-              </button>
-
-              {moreOpen && (
-                <div className="absolute end-0 top-full mt-1.5 min-w-[210px] rounded-2xl border border-zinc-200 bg-white py-1.5 shadow-lg dark:border-zinc-700/60 dark:bg-zinc-900/90">
-                  {renderMoreSections(false)}
-                </div>
-              )}
-            </div>}
+          {/* CENTER: #354 design C — the Chat | Stars switch, the only thing in the bar (computer + phone).
+              Rendered after hydration only, like the old links (stale SSR cache mismatches). */}
+          <nav aria-label="Main navigation" className="flex shrink-0 justify-center">
+            {mounted && (
+              <div className="inline-flex rounded-full bg-zinc-900/[0.06] p-0.5 ring-1 ring-zinc-900/5 dark:bg-white/[0.07] dark:ring-white/10">
+                {switchLinks.map((l) => {
+                  const active = isOn(pathname ?? "", l.href);
+                  const Icon = l.icon;
+                  return (
+                    <Link
+                      key={l.href}
+                      href={l.href}
+                      aria-current={active ? "page" : undefined}
+                      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-sm transition-colors sm:px-4 ${
+                        active
+                          ? "imotara-nav-active im-site-active bg-zinc-900/90 font-medium text-zinc-50 shadow-sm dark:bg-zinc-100 dark:text-zinc-900"
+                          : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-50"
+                      }`}
+                    >
+                      <Icon aria-hidden className="h-4 w-4" />
+                      {l.label}
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
           </nav>
 
-          {/* RIGHT: plan + search + conflicts + sign in/out + mobile hamburger */}
-          <div className="flex items-center gap-2">
+          {/* RIGHT: plan + search + conflicts + ☰ menu */}
+          <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
             {/* Current plan — desktop, left of the search box.
                 🔑 Reuses useLicense() and prettyTier() rather than mapping tiers
                 here. A second mapping is how "edu" once rendered as two
@@ -452,129 +423,72 @@ export default function SiteHeader() {
               </div>
             )}
 
-            {/* Sign in / Sign out — desktop only, immediately right of the
-                conflict capsule.
-
-                🔑 This slot used to render ONLY when signed in, so a signed-out
-                visitor had no way into the app from the header at all — they had
-                to find the capsule buried in Settings. Both states now occupy the
-                same slot, so the header never silently loses a control.
-
-                ⚠️ Both are behind `mounted`. `user` is resolved client-side from
-                the Supabase session, so rendering either label during SSR would
-                guess wrong half the time and hydrate into a flicker — briefly
-                offering "Sign in" to someone who is already signed in. */}
             {/* 🔴 WHICH ACCOUNT IS THIS? Owner, 2026-10-10: "imotara should show
                 the emil address in which the user is logged in somewhere.
-                otherwise user will get confused."
-
-                Not cosmetic: signed-in vs anonymous changes the VOICE (the
-                neural voice is rationed for anonymous identities), the reply
-                quota and whether anything syncs. A whole investigation went
-                into "the speech got worse" before the answer turned out to be
-                "that device is signed out", with nothing on screen saying so.
-
-                ⚠️ Behind `mounted` for the same hydration reason as the
-                buttons, and truncated — a long address must not push the
-                controls off the header. */}
+                otherwise user will get confused." Wide screens show it here; the ☰ menu
+                shows it at the top on every screen. Truncated so it never pushes the controls. */}
             {mounted && user?.email && (
               <span
                 title={user.email}
-                className="hidden md:inline-block max-w-[180px] truncate text-xs text-zinc-500 dark:text-zinc-400"
+                className="hidden lg:inline-block max-w-[160px] truncate text-xs text-zinc-500 dark:text-zinc-400"
               >
                 {user.email}
               </span>
             )}
 
-            {mounted && (user ? (
+            {/* ☰ — the one menu (computer + phone). Button and panel share menuRef. */}
+            <div className="relative" ref={menuRef}>
               <button
                 type="button"
-                onClick={handleSignOut}
-                aria-label="Sign out"
-                className="hidden sm:inline-flex items-center rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-zinc-500 transition hover:bg-white/10 hover:text-zinc-300 dark:border-zinc-700/60"
+                onClick={() => setMenuOpen((v) => !v)}
+                aria-label={menuOpen ? "Close menu" : "Open menu"}
+                aria-expanded={menuOpen}
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/5 text-zinc-600 transition hover:bg-white/10 hover:text-zinc-900 dark:border-zinc-700/60 dark:text-zinc-300 dark:hover:text-zinc-50"
               >
-                Sign out
+                {menuOpen ? <X aria-hidden className="h-4 w-4" /> : <Menu aria-hidden className="h-4 w-4" />}
               </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleSignIn}
-                disabled={signingIn}
-                aria-label="Sign in"
-                className="hidden sm:inline-flex items-center rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-zinc-500 transition hover:bg-white/10 hover:text-zinc-300 disabled:opacity-60 dark:border-zinc-700/60"
-              >
-                {signingIn ? "Signing in…" : "Sign in"}
-              </button>
-            ))}
 
-            {/* Mobile hamburger — sm:hidden so only appears on small screens */}
-            <button
-              type="button"
-              onClick={() => setMobileOpen((v) => !v)}
-              aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
-              aria-expanded={mobileOpen}
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/5 text-zinc-500 transition hover:bg-white/10 hover:text-zinc-300 sm:hidden"
-            >
-              <span className="text-base leading-none">{mobileOpen ? "✕" : "☰"}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Mobile drawer — controlled by mobileOpen, independent of desktop state */}
-        {mobileOpen && (
-          <div className="border-t border-white/10 bg-white/90 px-4 py-3 backdrop-blur-xl dark:bg-zinc-900/95 sm:hidden">
-            <nav className="flex flex-col gap-0.5" aria-label="Mobile navigation">
-              {/* Primary links */}
-              {primaryLinks.map((l) => {
-                const active = l.href === "/" ? pathname === "/" : pathname.startsWith(l.href);
-                return (
-                  <Link key={l.href} href={l.href} onClick={() => setMobileOpen(false)}
-                    className={`rounded-xl px-3 py-2 text-sm transition-colors ${
-                      active ? "bg-zinc-900/10 font-semibold text-zinc-900 dark:bg-white/10 dark:text-zinc-50"
-                             : "text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-white/5"
-                    }`}>
-                    {l.label}
-                  </Link>
-                );
-              })}
-              <div className="my-1 border-t border-white/10 dark:border-zinc-700/40" />
-              {renderMoreSections(true)}
-              {/* Sign in / Sign out — mobile drawer. Mirrors the desktop slot:
-                  the drawer previously offered nothing to a signed-out visitor. */}
-              {mounted && (
-                <>
-                  <div className="my-1 border-t border-white/10 dark:border-zinc-700/40" />
-                  {/* The drawer is the narrow-screen header, and the desktop
-                      slot hides the address below md — so without this, phone
-                      users could never see which account they are on. */}
-                  {user?.email && (
-                    <div className="truncate px-3 py-1 text-xs text-zinc-500 dark:text-zinc-400">
-                      {user.email}
-                    </div>
-                  )}
-                  {user ? (
-                    <button
-                      type="button"
-                      onClick={() => { setMobileOpen(false); handleSignOut(); }}
-                      className="w-full rounded-xl px-3 py-2 text-start text-sm text-zinc-500 transition-colors hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-white/5"
-                    >
-                      Sign out
-                    </button>
+              {menuOpen && (
+                <div className="absolute end-0 top-full z-50 mt-2 max-h-[calc(100vh-5rem)] w-[min(17rem,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl border border-zinc-200 bg-white/95 p-1.5 shadow-lg backdrop-blur-xl dark:border-zinc-700/60 dark:bg-zinc-900/95">
+                  {/* Sign in / Sign out — menu. First thing in the menu, so nobody has to hunt for it.
+                      Behind `mounted` (user is resolved client-side; no SSR guess). Tapping closes the
+                      menu first, or it stays open over the page while the sign-in panel opens. */}
+                  {mounted && (user ? (
+                    <>
+                      {user?.email && (
+                        <div className="truncate px-3 pb-1 pt-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+                          {user.email}
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => { setMenuOpen(false); handleSignOut(); }}
+                        aria-label="Sign out"
+                        className={`${MENU_ROW_CLASS} ${MENU_ROW_IDLE}`}
+                      >
+                        <LogOut aria-hidden className="h-4 w-4 shrink-0 opacity-80" />
+                        <span>Sign out</span>
+                      </button>
+                    </>
                   ) : (
                     <button
                       type="button"
-                      onClick={() => { setMobileOpen(false); handleSignIn(); }}
+                      onClick={() => { setMenuOpen(false); handleSignIn(); }}
                       disabled={signingIn}
-                      className="w-full rounded-xl px-3 py-2 text-start text-sm text-zinc-500 transition-colors hover:bg-zinc-100 disabled:opacity-60 dark:text-zinc-400 dark:hover:bg-white/5"
+                      aria-label="Sign in"
+                      className={`${MENU_ROW_CLASS} font-medium text-indigo-600 hover:bg-indigo-50 disabled:opacity-60 dark:text-indigo-300 dark:hover:bg-white/5`}
                     >
-                      {signingIn ? "Signing in…" : "Sign in"}
+                      <LogIn aria-hidden className="h-4 w-4 shrink-0" />
+                      <span>{signingIn ? "Signing in…" : "Sign in"}</span>
                     </button>
-                  )}
-                </>
+                  ))}
+                  {divider}
+                  {renderMenu()}
+                </div>
               )}
-            </nav>
+            </div>
           </div>
-        )}
+        </div>
       </header>
     </>
   );

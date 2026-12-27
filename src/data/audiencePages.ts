@@ -362,7 +362,7 @@ export const AUDIENCE_PAGES: Record<AudienceSlug, AudiencePage> = {
     metaDescription:
       "A private wellbeing companion for your teenager that keeps pointing them back to you. Safe by design, never preachy, 22 languages. Free, and private to them.",
     keywords: [
-      "teenager won't talk to me", "app for teenage mental health India", "private companion for my teenager",
+      "teenager won't talk to me", "app for teenage mental health", "private companion for my teenager",
       "how to help a teenager who has gone quiet", "safe app for teens", "parenting teenagers support",
     ],
     intro: [

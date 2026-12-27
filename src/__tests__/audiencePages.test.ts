@@ -124,15 +124,23 @@ describe("claims we can actually stand behind", () => {
         expect((langs.match(/code: *"/g) ?? []).length).toBe(22);
     });
 
-    it("nothing repeats the unsubstantiated '71 approaches' figure", () => {
-        // The institutional PDFs claimed "71 evidence-informed approaches".
-        // That number appears nowhere in this codebase. A precise figure aimed
-        // at hospitals and medical colleges that nobody can source is a
-        // liability — the substance (CBT, DBT, ACT, mindfulness) is kept, the
-        // number is not. Put it back only with a citable source.
+    it("the technique count on the pages is the count in the companion's code (70, never the old 71)", () => {
+        // Owner 27 Dec 2026: the pages say "70 counselling techniques". The
+        // number must be what the reply instructions actually name — 8 numbered
+        // ones plus the coded families (T, PA, M, S, X, Z, W). The old "71"
+        // could never be sourced.
+        const prompt = read("src/app/api/chat-reply/route.ts");
+        const coded = prompt.match(/"\s*(?:T|PA|M|S|X|Z|W)\d{1,2}\. [A-Z]{2}/g) ?? [];
+        const numbered = prompt.match(/"\s*[1-8]\. [A-Z]{3}[A-Z -]+ — /g) ?? [];
+        const total = coded.length + numbered.length;
+        expect(total).toBe(70);
+
         const data = read("src/data/audiencePages.ts");
         const body = data.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^[ \t]*\/\/.*$/gm, "");
         expect(body).not.toMatch(/\b71\b/);
+        const claimed = [...body.matchAll(/\b(\d+) (?:counselling techniques|techniques counsellors use)/g)].map((m) => Number(m[1]));
+        expect(claimed.length).toBeGreaterThan(0);
+        for (const n of claimed) expect(n).toBe(total);
     });
 
     it("no page promises therapy or diagnosis", () => {

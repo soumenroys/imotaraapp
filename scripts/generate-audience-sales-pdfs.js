@@ -90,6 +90,9 @@ const PRINT_CSS = `
       localStorage.setItem('imotara.onboarded.v1', '1');
       localStorage.setItem('imotara.localNotice.v1', 'dismissed');
       localStorage.setItem('imotara.tour.v1', '1');
+      // 27 Dec 2026: the site is dark by default, but the PDF paints a white page ⇒ light text vanished.
+      // Print in the site's own light theme so text is dark on white.
+      localStorage.setItem('imotara.theme.v1', 'light');
     } catch { /* storage blocked: the check below still catches an overlay */ }
   }, [termsKey, termsVersion]);
   let failed    = 0;
@@ -98,7 +101,9 @@ const PRINT_CSS = `
     const url = `${BASE}/for/${slug}`;
     const pdfPath = path.join(OUT, `${AUDIENCES[slug]}.pdf`);
     try {
-      const res = await page.goto(url, { waitUntil: 'networkidle', timeout: 60_000 });
+      // 27 Dec 2026: the live site never reaches 'networkidle' (a connection stays open) ⇒ wait for load, then settle.
+      const res = await page.goto(url, { waitUntil: 'load', timeout: 60_000 });
+      await page.waitForTimeout(3000);
       if (!res || !res.ok()) throw new Error(`HTTP ${res ? res.status() : 'no response'}`);
 
       await page.addStyleTag({ content: PRINT_CSS });

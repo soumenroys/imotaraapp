@@ -8,6 +8,7 @@
 import { useEffect } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import { getUserScopeId } from "@/lib/imotara/userScope";
+import { forgetWebGuest } from "@/lib/imotara/guestChatIdentity";
 
 const DONE_KEY = "imotara.guestHistoryClaim.v1"; // "<userId>|<deviceScope>|<day>" — once a day is plenty
 
@@ -34,12 +35,16 @@ export default function GuestHistoryClaim() {
       finally { running = false; }
     }
 
+    // Owner 27 Dec 2026 — privacy: a real sign-in ⇒ this browser forgets its old guest (see forgetWebGuest).
+    const forgetGuestIfSignedIn = (u: { is_anonymous?: boolean } | null | undefined) => { if (u && !u.is_anonymous) void forgetWebGuest(); };
     void sb.auth.getUser().then(({ data }) => {
       if (data.user) void claim(data.user.id, !!data.user.is_anonymous, false);
+      forgetGuestIfSignedIn(data.user);
     });
     const { data: sub } = sb.auth.onAuthStateChange((event, session) => {
       // A fresh sign-in always tries, even if this browser already moved things today.
       if (event === "SIGNED_IN" && session?.user) void claim(session.user.id, !!session.user.is_anonymous, true);
+      if (event === "SIGNED_IN") forgetGuestIfSignedIn(session?.user);
     });
     return () => sub.subscription.unsubscribe();
   }, []);

@@ -48,4 +48,14 @@ describe("person switch on Your stars", () => {
     const s = src("src/app/stars/StarsClient.tsx");
     expect(s).not.toMatch(/localStorage\.setItem\([^)]*(profile|chart|birth|reading)/i);
   });
+
+  it("a real sign-in makes the browser forget its old guest (so sign-out can't bring a guest's stars back)", () => {
+    const g = src("src/lib/imotara/guestChatIdentity.ts");
+    expect(g).toMatch(/export async function forgetWebGuest/);
+    expect(g).toMatch(/removeItem\(STORAGE_KEY\)/);
+    const c = src("src/components/auth/GuestHistoryClaim.tsx");
+    expect(c).toMatch(/forgetGuestIfSignedIn\(data\.user\)/);
+    expect(c).toMatch(/if \(event === "SIGNED_IN"\) forgetGuestIfSignedIn\(session\?\.user\)/);
+    expect(c).toMatch(/!u\.is_anonymous/);
+  });
 });

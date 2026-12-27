@@ -92,3 +92,18 @@ export async function guestChatToken(): Promise<string | null> {
   const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), WAIT_MS));
   return Promise.race([inFlight, timeout]);
 }
+
+/**
+ * Owner 27 Dec 2026 — privacy: once someone SIGNS IN on this browser, the browser forgets its guest identity.
+ * Otherwise signing out brings the old guest back, and with it whatever that guest saved (e.g. Your stars birth
+ * details) for whoever uses the browser next. Nothing is moved into the account (a guest on a shared browser may
+ * have been someone else); a later signed-out visitor starts as a brand-new guest on their first message.
+ */
+export async function forgetWebGuest(): Promise<void> {
+  if (typeof window === "undefined") return;
+  try {
+    const c = guestClient();
+    if (c) await c.auth.signOut({ scope: "local" }).catch(() => {});
+  } catch { /* never in the way */ }
+  try { window.localStorage.removeItem(STORAGE_KEY); } catch { /* private mode */ }
+}

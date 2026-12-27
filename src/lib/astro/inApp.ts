@@ -3,6 +3,7 @@
 // same page at /embed/stars, signed in with the app's own token (same contract as /embed/call and
 // /embed/family: window.__IMOTARA_APP_TOKEN before load, {type:"token"} when it renews; no cookies).
 import { tellApp } from "@/lib/connect/useAppToken";
+import { announcePersonChanged, isDifferentPerson } from "@/lib/astro/personSwitch";
 
 /** The app's token when the page runs inside the app, else "". */
 export function appToken(): string {
@@ -21,7 +22,13 @@ export function followAppToken(): () => void {
     try {
       const raw = (ev as MessageEvent).data;
       const m = typeof raw === "string" ? JSON.parse(raw) : raw;
-      if (m && m.type === "token" && typeof m.token === "string" && m.token) window.__IMOTARA_APP_TOKEN = m.token;
+      if (m && m.type === "token" && typeof m.token === "string" && m.token) {
+        const before = window.__IMOTARA_APP_TOKEN || "";
+        window.__IMOTARA_APP_TOKEN = m.token;
+        // Owner 27 Dec 2026: another person on this phone (sign-out ⇒ fresh guest, or a new sign-in) ⇒
+        // the open page forgets the previous person's stars and loads again. A renewal for the same person is quiet.
+        if (isDifferentPerson(before, m.token)) announcePersonChanged();
+      }
     } catch { /* not ours */ }
   };
   window.addEventListener("message", onMsg);

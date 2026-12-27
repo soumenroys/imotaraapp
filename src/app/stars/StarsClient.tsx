@@ -20,6 +20,7 @@ import { round3Strings, type Round3Strings, type TopicKey } from "@/lib/astro/st
 import BirthForm, { type Profile, type TimeInfo, type SavedPayload } from "@/components/astro/BirthForm";
 import { BUSINESS } from "@/lib/imotara/businessIdentity";
 import { appToken, askApp, followAppDraft, followAppVoice, inApp, tvMode } from "@/lib/astro/inApp";
+import { PERSON_CHANGED, followWebSignIn } from "@/lib/astro/personSwitch";
 import StarsTv, { type TvAnswer } from "@/app/stars/StarsTv";
 import { takeStarsDraft } from "@/lib/imotara/nextStepClient";
 import { nextStepStrings } from "@/lib/imotara/nextStepStrings";
@@ -82,7 +83,23 @@ const fmtMonth = (iso: string, lang: string) => {
   try { return new Date(iso).toLocaleDateString(lang, { month: "short", year: "numeric" }); } catch { return iso.slice(0, 7); }
 };
 
+/**
+ * Owner 27 Dec 2026 — privacy: everything below belongs to ONE person. When the person changes (sign-out,
+ * another account, the app's fresh guest) the whole page is thrown away and built again from the server,
+ * so nothing of the previous person's chart, readings, questions or answers can stay on screen.
+ */
 export default function StarsClient() {
+  const [person, setPerson] = useState(0);
+  useEffect(() => {
+    const bump = () => setPerson((n) => n + 1);
+    window.addEventListener(PERSON_CHANGED, bump);
+    const stopWeb = inApp() ? () => {} : followWebSignIn();
+    return () => { window.removeEventListener(PERSON_CHANGED, bump); stopWeb(); };
+  }, []);
+  return <StarsForOnePerson key={person} />;
+}
+
+function StarsForOnePerson() {
   const router = useRouter();
   // Round 3 (owner 26 Dec 2026): Your stars may have its own language (saved with the birth details);
   // otherwise it follows Imotara's. Changing one never changes the other.

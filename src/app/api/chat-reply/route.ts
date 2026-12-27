@@ -13,6 +13,7 @@
 // Response shape:
 //   Same as ImotaraAIResponse from aiClient: { text, meta }
 
+import { sharedUnitsToday } from "@/lib/astro/sharedQuota";
 import { nameAllowedThisReply, nameInstruction, clientLocalTime, timeInstruction, asksAboutTime } from "@/lib/imotara/replyNameAndTime";
 import { NextResponse, after } from "next/server";
 import { callImotaraAI, streamImotaraAI } from "@/lib/imotara/aiClient";
@@ -589,15 +590,10 @@ export async function POST(req: Request) {
       const todayStart = new Date();
       todayStart.setUTCHours(0, 0, 0, 0);
       // countP resolves null only when the query THREW (the old await would have thrown too).
-      const countP = Promise.resolve(
-        quotaAdmin
-          .from("usage_events")
-          .select("id", { count: "exact", head: true })
-          .eq("user_id", userId)
-          // #334 (owner 26 Dec 2026): Your stars answers share the free 20 with chat.
-          .in("event_type", ["chat_reply", "astro_ask"])
-          .gte("created_at", todayStart.toISOString()),
-      ).catch(() => null);
+      // Owner 27 Dec 2026: a Your stars answer counts 3 (lib/astro/sharedQuota.ts); chat replies 1.
+      const countP = sharedUnitsToday(quotaAdmin as any, userId, todayStart.toISOString())
+        .then((units) => ({ count: units }))
+        .catch(() => null);
       const resolved = await resolveUserTier(userId);
 
       // 🔑 FAIL OPEN, exactly as before. The old select's failure propagated to

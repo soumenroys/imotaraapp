@@ -193,7 +193,7 @@ describe("#334 show the full calculation", () => {
 
   it("the page wires the panel and the big Talk button; the reading route sends the breakdown", () => {
     const src = read("src/app/stars/StarsClient.tsx");
-    expect(src).toMatch(/<CalcPanel t=\{t\} lang=\{lang\} b=\{breakdown\}/);
+    expect(src).toMatch(/<CalcPanel t=\{t\} t5=\{t5\} lang=\{lang\} b=\{breakdown\}/); // #353: t5 = Western labels
     expect(src).toMatch(/<KpCalcPanel t=\{t\} t4=\{t4\} lang=\{lang\} b=\{breakdown\} kp=\{kpPanel\}/);
     expect(src).toMatch(/onClick=\{startTalking\}/);
     expect(src).toMatch(/const left = ms - \(Date\.now\(\) - lastActivityRef\.current\);[\s\S]{0,140}endVoiceRef\.current\(\);/); // quiet ⇒ voice ends (owner 26 Dec: chat's quiet-time setting)

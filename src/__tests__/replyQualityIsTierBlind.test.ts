@@ -119,7 +119,7 @@ describe("reply quality does not depend on the licence tier", () => {
         // If this ever fails, the free-tier daily allowance was removed by
         // accident while tightening the rules above. Quota is intended.
         const respond = read("src/app/api/respond/route.ts");
-        expect(respond).toMatch(/usage_events/);
+        expect(respond).toMatch(/usage_events|sharedUnitsToday/); // #353: the count moved into lib/astro/sharedQuota.ts
         expect(respond).toMatch(/isFree/);
     });
 });

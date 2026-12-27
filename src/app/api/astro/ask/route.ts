@@ -10,7 +10,7 @@ import { astrologyOn, astroGate, chartFor, kpFor, systemFacts, type AstroProfile
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { type System } from "@/lib/astro/reading";
 import { answerQuestion, blockedTopic, cleanTurns, MAX_QUESTION_CHARS, similarPast, pastBlock, type PastAsk } from "@/lib/astro/ask";
-import { starsQuota, spendCredit } from "@/lib/astro/quota";
+import { starsQuota, spendCredit, STARS_ANSWER_COST } from "@/lib/astro/quota";
 import { isSupportedLanguage } from "@/lib/social/languages";
 import { isValidTimeZone } from "@/lib/astro/time";
 import { isCrisisTier2 } from "@/lib/emotion/keywordMaps";
@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
   if (blockedTopic(question)) return NextResponse.json({ kind: "not_here" });
 
   const quota = await starsQuota(uid);
-  const usage = quota.capped ? { used: quota.used, limit: quota.limit } : null;
+  const usage = quota.capped ? { used: quota.used, limit: quota.limit, credits: quota.credits } : null;
   if (!quota.allowed) return NextResponse.json({ kind: "limit", limit: quota.limit, usage });
 
   const db = getSupabaseAdmin();
@@ -86,6 +86,9 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({
     kind: "answer", answer: r.answer, offer: r.offer, next: r.next, topic: r.topic,
     ref: refRow && r.ref ? { at: refRow.at, question: refRow.question, said: refRow.answer, status: r.ref.status } : null,
-    usage: usage ? { used: usage.used + 1, limit: usage.limit } : null,
+    // Owner 27 Dec 2026: a stars answer uses 3 free messages — or, past them, 3 credits (the free count stays).
+    usage: usage ? (quota.spendsCredit
+      ? { used: usage.used, limit: usage.limit, credits: Math.max(0, usage.credits - STARS_ANSWER_COST) }
+      : { used: usage.used + STARS_ANSWER_COST, limit: usage.limit, credits: usage.credits }) : null,
   });
 }

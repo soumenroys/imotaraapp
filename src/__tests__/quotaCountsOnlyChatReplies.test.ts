@@ -69,35 +69,26 @@ describe("every quota counter is scoped to one event type", () => {
 });
 
 describe("chat and Your stars share one free 20", () => {
-  it.each(["src/app/api/chat-reply/route.ts", "src/app/api/respond/route.ts"])("%s counts chat_reply + astro_ask only", (file) => {
-    const counts = countingQueries(read(file));
-    expect(counts.length).toBeGreaterThan(0);
-    for (const block of counts) expect(block).toContain(SHARED);
+  // Owner 27 Dec 2026 (#353): both chat routes and the stars page count the day through ONE helper,
+  // lib/astro/sharedQuota.ts — chat replies count 1, Your stars answers count 3. That helper names
+  // exactly those two event types (so tts / voice / settings still never count).
+  it.each(["src/app/api/chat-reply/route.ts", "src/app/api/respond/route.ts"])("%s counts through the shared helper", (file) => {
+    const src = stripComments(read(file));
+    expect(src).toMatch(/sharedUnitsToday\(/);
+    expect(countingQueries(read(file)).filter((b) => b.includes("event_type")).length).toBe(0); // no second, private counter
   });
-  it("the stars counter uses the same pair and the same 20", () => {
-    const q = read("src/lib/astro/quota.ts");
-    expect(q).toContain('SHARED_QUOTA_EVENTS = ["chat_reply", "astro_ask"]');
-    expect(q).toContain("FREE_DAILY_MESSAGES = 20");
+  it("the shared helper counts exactly chat_reply and astro_ask, and the stars page uses it with the same 20", () => {
+    const h = stripComments(read("src/lib/astro/sharedQuota.ts"));
+    expect(h).toContain('count("chat_reply")');
+    expect(h).toContain('count("astro_ask")');
+    expect(h).toContain('.eq("event_type", type)');
+    expect(h).toContain("FREE_DAILY_MESSAGES = 20");
+    expect(h).not.toMatch(/"tts"|"voice_transcribe"|"settings_search"/);
+    expect(read("src/lib/astro/quota.ts")).toMatch(/sharedUnitsToday\(db as any, userId, since\)/);
   });
 });
 
 describe("the chat allowance cannot be spent by other features", () => {
-  const CHAT_ROUTES = [
-    "src/app/api/chat-reply/route.ts",
-    "src/app/api/respond/route.ts",
-  ];
-
-  it.each(CHAT_ROUTES)("%s does not count tts/voice/settings rows", (file) => {
-    const counts = countingQueries(read(file));
-    expect(counts.length).toBeGreaterThan(0);
-
-    for (const block of counts) {
-      for (const foreign of ["tts", "voice_transcribe", "settings_search"]) {
-        expect(block).not.toContain(`"${foreign}"`);
-      }
-    }
-  });
-
   it("still enforces a limit — this is not a removal of the cap", () => {
     // The fix makes the counter narrower, not absent. If the 20 ever
     // disappears, that is a different decision and should not ride in on

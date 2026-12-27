@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
     getSupabaseAdmin().from("astro_profiles").select("*").eq("user_id", uid).maybeSingle(),
     starsQuota(uid),
   ]);
-  const usage = quota.capped ? { used: quota.used, limit: quota.limit } : null;
+  const usage = quota.capped ? { used: quota.used, limit: quota.limit, credits: quota.credits } : null;
   if (!data) return NextResponse.json({ profile: null, chart: null, dashaNow: null, usage });
   return NextResponse.json({ profile: data, ...chartPayload(data as AstroProfileRow), usage });
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { sharedUnitsToday } from "@/lib/astro/sharedQuota";
 import { recordUsageGeo } from "@/lib/analytics/usageGeo";
 import { createHash } from "crypto";
 import { runImotara } from "@/lib/ai/orchestrator/runImotara";
@@ -1056,17 +1057,9 @@ export async function POST(req: Request) {
       if (isFree) {
         const todayStart = new Date();
         todayStart.setUTCHours(0, 0, 0, 0);
-        const { count } = await quotaAdmin
-          .from("usage_events")
-          .select("id", { count: "exact", head: true })
-          .eq("user_id", quotaUserId)
-          // Same fix as chat-reply/route.ts — see the long note there. Without
-          // it, tts / voice_transcribe / settings_search rows were spending
-          // the user's advertised 20 cloud replies.
-          // #334 (owner 26 Dec 2026): Your stars answers share the free 20 with chat.
-          .in("event_type", ["chat_reply", "astro_ask"])
-          .gte("created_at", todayStart.toISOString());
-
+        // Owner 27 Dec 2026: a Your stars answer counts 3 of the shared free 20 (lib/astro/sharedQuota.ts).
+        // Same filter as before (only chat replies + stars answers, never tts / voice / search events).
+        const count = await sharedUnitsToday(quotaAdmin as any, quotaUserId, todayStart.toISOString());
         if ((count ?? 0) >= 20) {
           const tokenBalance = licRow?.token_balance ?? 0;
           if (tokenBalance > 0) {

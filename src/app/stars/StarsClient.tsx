@@ -21,6 +21,8 @@ import BirthForm, { type Profile, type TimeInfo, type SavedPayload } from "@/com
 import { BUSINESS } from "@/lib/imotara/businessIdentity";
 import { appToken, askApp, followAppDraft, followAppVoice, inApp, tvMode } from "@/lib/astro/inApp";
 import { PERSON_CHANGED, followWebSignIn } from "@/lib/astro/personSwitch";
+import { round5Strings, VEDIC_FIRST_LANGS, edgeNeighbour, type Round5Strings } from "@/lib/astro/strings5";
+import { STARS_ANSWER_COST, starsAnswersLeft } from "@/lib/astro/sharedQuota";
 import StarsTv, { type TvAnswer } from "@/app/stars/StarsTv";
 import { takeStarsDraft } from "@/lib/imotara/nextStepClient";
 import { nextStepStrings } from "@/lib/imotara/nextStepStrings";
@@ -43,7 +45,7 @@ interface KpPanelData { cusps: KpCusp[]; planets: KpPlanet[]; significators: Rec
 type Period = "today" | "week" | "month";
 interface DashaNow { maha: string; antar: string; until: string }
 interface Ref { at: string; question: string; said: string; status: "same" | "changed" }
-interface Usage { used: number; limit: number }
+interface Usage { used: number; limit: number; credits?: number }
 type QA =
   | { q: string; kind: "answer"; answer: string; offer: string; next: string[]; system: System; ref: Ref | null }
   | { q: string; kind: "care"; helpline: string }
@@ -69,15 +71,18 @@ async function peekHeaders(): Promise<Record<string, string>> {
 }
 
 /** TV: what the big answer box shows for the newest question (null while it is being answered). */
-function tvAnswerOf(qa: QA[], t: StarsStrings, t3: Round3Strings, t4: Round4Strings, limit: number, bye: string): TvAnswer | null {
+function tvAnswerOf(qa: QA[], t: StarsStrings, t3: Round3Strings, t4: Round4Strings, limitText: string, bye: string): TvAnswer | null {
   const x = qa[qa.length - 1];
   if (!x || x.kind === "pending") return null;
   if (x.kind === "answer") return { q: x.q, text: `${x.answer} ${x.offer}`.trim(), kind: "answer" };
   if (x.kind === "care") return { q: x.q, text: `${t.care} ${x.helpline}`, kind: "care" };
   if (x.kind === "bye") return { q: x.q, text: bye, kind: "other" };
-  const text = x.kind === "limit" ? `🌙 ${t3.limitShared(limit)}` : x.kind === "not_here" ? t.notHere : x.kind === "needsTime" ? t4.kpNeedsTime : t.askFailed;
+  const text = x.kind === "limit" ? `🌙 ${limitText}` : x.kind === "not_here" ? t.notHere : x.kind === "needsTime" ? t4.kpNeedsTime : t.askFailed;
   return { q: x.q, text, kind: "other" };
 }
+
+/** Owner 27 Dec 2026: the person's own Vedic / Western / KP tab choice (a preference, nothing personal). */
+const SYSTEM_KEY = "imotara.stars.system.v1";
 
 const fmtMonth = (iso: string, lang: string) => {
   try { return new Date(iso).toLocaleDateString(lang, { month: "short", year: "numeric" }); } catch { return iso.slice(0, 7); }
@@ -110,12 +115,21 @@ function StarsForOnePerson() {
   const t3: Round3Strings = round3Strings(lang);
   const vs = voiceStopStrings(lang);
   const t4: Round4Strings = round4Strings(lang);
+  const t5: Round5Strings = round5Strings(lang);
   const [loaded, setLoaded] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [chart, setChart] = useState<Chart | null>(null);
   const [dashaNow, setDashaNow] = useState<DashaNow | null>(null);
   const [editing, setEditing] = useState(false);
-  const [system, setSystem] = useState<System>("western");
+  const [system, setSystemRaw] = useState<System>("western");
+  // Owner 27 Dec 2026: Indian languages (or a birth place in India) open on Vedic — that is the chart their
+  // rashi and lagna come from. The person's own tab choice is remembered (a preference, nothing personal).
+  const systemChosen = useRef(false);
+  const setSystem = (s: System) => {
+    systemChosen.current = true;
+    setSystemRaw(s);
+    try { window.localStorage.setItem(SYSTEM_KEY, s); } catch { /* private mode */ }
+  };
   const [period, setPeriod] = useState<Period>("today");
   const [reading, setReading] = useState<{ text: string; key: string } | null>(null);
   const [readingState, setReadingState] = useState<"idle" | "loading" | "failed" | "needsTime">("idle");
@@ -131,6 +145,21 @@ function StarsForOnePerson() {
     setProfileLang(j.profile?.lang || null);
     if (j.usage !== undefined) setUsage(j.usage ?? null);
   }, []);
+
+  // Default tab, decided once the language and the saved birth place are known.
+  useEffect(() => {
+    if (!loaded || systemChosen.current) return;
+    const id = window.setTimeout(() => {
+      if (systemChosen.current) return;
+      let saved = "";
+      try { saved = window.localStorage.getItem(SYSTEM_KEY) ?? ""; } catch { /* private mode */ }
+      const pick: System = saved === "western" || saved === "vedic" || saved === "kp" ? saved
+        : VEDIC_FIRST_LANGS.includes(lang) || profile?.country === "IN" ? "vedic" : "western";
+      systemChosen.current = true;
+      setSystemRaw(pick);
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [loaded, lang, profile]);
 
   useEffect(() => {
     const id = window.setTimeout(() => {
@@ -410,7 +439,7 @@ function StarsForOnePerson() {
 
   // ── TV (#334 option A): same page, remote-friendly layout; the TV app's microphone hears the question ──
   const [tv, setTv] = useState(false);
-  useEffect(() => { const id = window.setTimeout(() => { if (tvMode()) { setTv(true); setSystem("vedic"); } }, 0); return () => window.clearTimeout(id); }, []);
+  useEffect(() => { const id = window.setTimeout(() => { if (tvMode()) { setTv(true); systemChosen.current = true; setSystemRaw("vedic"); } }, 0); return () => window.clearTimeout(id); }, []);
   const askForTvRef = useRef<(q: string) => void>(() => {});
   useEffect(() => { askForTvRef.current = (q: string) => void ask(q, true); }, [ask]);
   useEffect(() => (tv ? followAppVoice({
@@ -453,8 +482,9 @@ function StarsForOnePerson() {
   );
 
   // TV layout values (computed always; used only when tv).
-  const tvLimit = usage?.limit ?? 20;
-  const tvAnswer = useMemo(() => tvAnswerOf(qa, t, t3, t4, tvLimit, voiceStopStrings(lang).bye), [qa, t, t3, t4, tvLimit, lang]);
+  const freeLeft = Math.max(0, (usage?.limit ?? 20) - (usage?.used ?? 20));
+  const limitText = useMemo(() => round5Strings(lang).limit3(num(freeLeft, lang)), [lang, freeLeft]);
+  const tvAnswer = useMemo(() => tvAnswerOf(qa, t, t3, t4, limitText, voiceStopStrings(lang).bye), [qa, t, t3, t4, limitText, lang]);
   const tvListenText = tvAnswer?.text ?? reading?.text ?? "";
 
   return tv ? (
@@ -499,7 +529,7 @@ function StarsForOnePerson() {
             {chart && system !== "western" && (
               <TodaySky chart={chart} lang={lang} headers={authHeaders} firstLabel={chart.vedic.lagna !== null ? t.lagna : t.moon} />
             )}
-            {chart && <KeyFacts t={t} chart={chart} system={system} dashaNow={dashaNow} lang={lang} />}
+            {chart && <KeyFacts t={t} t5={t5} chart={chart} system={system} dashaNow={dashaNow} lang={lang} />}
             <button type="button" onClick={() => setEditing(true)} className="mt-2 text-xs text-zinc-400 underline hover:text-zinc-200">{t.editDetails}</button>
           </section>
 
@@ -531,7 +561,7 @@ function StarsForOnePerson() {
               )}
               {reading && breakdown && showCalc && (system === "kp" && kpPanel
                 ? <KpCalcPanel t={t} t4={t4} lang={lang} b={breakdown} kp={kpPanel} />
-                : <CalcPanel t={t} lang={lang} b={breakdown} />)}
+                : <CalcPanel t={t} t5={t5} lang={lang} b={breakdown} />)}
               {reading && <ProContact t4={t4} className="mt-3 border-t border-dashed border-zinc-500/40 pt-2" />}
             </div>
             {reading && canMic && (
@@ -561,6 +591,11 @@ function StarsForOnePerson() {
                 <div className="mb-3" data-testid="stars-usage">
                   <p className="text-[11px] text-zinc-400">💬 {t3.usedToday(usage.used, usage.limit)}</p>
                   <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-zinc-500/20"><div className="h-full rounded-full bg-gradient-to-r from-violet-400 to-teal-300" style={{ width: `${Math.min(100, (usage.used / usage.limit) * 100)}%` }} /></div>
+                  {/* Owner 27 Dec 2026: a stars answer uses 3 of the free messages (then 3 credits) — said plainly. */}
+                  {starsAnswersLeft(usage.used, usage.limit) > 0 || (usage.credits ?? 0) < STARS_ANSWER_COST
+                    ? <p className="mt-1.5 text-[12px] text-amber-700 dark:text-amber-200" data-testid="stars-cost">{t5.costLine(num(starsAnswersLeft(usage.used, usage.limit), lang))}</p>
+                    : <p className="mt-1.5 text-[12px] text-amber-700 dark:text-amber-200" data-testid="stars-cost">{t5.creditLine(num(usage.credits ?? 0, lang))}</p>}
+                  <p className="text-[11px] text-zinc-500">{t5.costFoot}</p>
                 </div>
               )}
               {qa.map((x, i) => (
@@ -598,7 +633,7 @@ function StarsForOnePerson() {
                   {x.kind === "not_here" && <p className="rounded-2xl border border-zinc-500/30 px-3 py-2 text-sm text-zinc-300">{t.notHere}</p>}
                   {x.kind === "limit" && (
                     <div className="rounded-2xl border border-rose-400/50 bg-rose-400/10 px-3 py-2 text-sm text-rose-900 dark:text-rose-100" data-testid="stars-limit">
-                      <p>🌙 {t3.limitShared(usage?.limit ?? 20)}</p>
+                      <p>🌙 {limitText}</p>
                       <div className="mt-2 flex gap-2">
                         <a href="/upgrade#credits" onClick={(e) => { if (inApp()) { e.preventDefault(); askApp({ type: "upgrade", to: "credits" }); } }} className="rounded-lg bg-violet-600 px-3 py-1 font-semibold text-white">⚡ {t3.recharge}</a>
                         <a href="/upgrade" onClick={(e) => { if (inApp()) { e.preventDefault(); askApp({ type: "upgrade", to: "plus" }); } }} className="rounded-lg border border-zinc-400/60 px-3 py-1">{t3.seePlus}</a>
@@ -672,7 +707,7 @@ function StarsForOnePerson() {
                   <button type="button" onClick={toggleMic} aria-pressed={listening} aria-label="mic"
                     className={`rounded-full px-2 py-1 text-lg ${listening ? "animate-pulse bg-teal-400/40" : "bg-teal-400/15"}`}>🎤</button>
                 )}
-                <button type="submit" disabled={asking || !draft.trim()} aria-label={t.send} className="px-1 text-lg text-zinc-300 disabled:opacity-40">➤</button>
+                <button type="submit" disabled={asking || !draft.trim()} aria-label={t.send} className="px-1 text-lg text-zinc-300 disabled:opacity-40">➤{usage && <span className="ms-0.5 align-middle text-[10px] text-amber-700 dark:text-amber-200" data-testid="stars-send-cost">{num(STARS_ANSWER_COST, lang)}💬</span>}</button>
               </form>
               {canMic && !voiceOn && <p className="mt-1.5 text-xs text-teal-700 dark:text-teal-300">{listening ? t.listening : t.askHint}</p>}
             </div>
@@ -715,7 +750,7 @@ function ListenButton({ t, on, onClick }: { t: StarsStrings; on: boolean; onClic
 /** "Show the full calculation" — every number straight from breakdownFor (server), nothing written by a model.
  *  Round 4: every planet, sign, rashi and nakshatra in the page language (term), numbers in its digits (num);
  *  KP adds its significators and ruling planets. */
-function CalcPanel({ t, lang, b }: { t: StarsStrings; lang: string; b: Breakdown }) {
+function CalcPanel({ t, t5, lang, b }: { t: StarsStrings; t5: Round5Strings; lang: string; b: Breakdown }) {
   const th = "border-b border-zinc-500/30 px-1.5 py-1 text-start font-semibold text-zinc-400";
   const td = "border-b border-zinc-500/15 px-1.5 py-1 align-top text-zinc-200";
   const fromLine = b.housesFrom === "lagna" ? t.housesFromLagna : b.housesFrom === "moon" ? t.housesFromMoon : b.housesFrom === "rising" ? t.housesFromRising : t.noHouses;
@@ -726,11 +761,15 @@ function CalcPanel({ t, lang, b }: { t: StarsStrings; lang: string; b: Breakdown
   // basics values: "Uttara Ashadha · 2", "Lahiri 23.7°", a rashi … — translate the astrology words, keep the rest
   const val = (v: string) => v.split(" · ").map((part) => (/^\d/.test(part) ? part.replace(/\d+/g, (d) => N(Number(d))) : T(part))).join(" · ");
   const hl = t.colHouse.toLowerCase();
+  // Owner 27 Dec 2026: Western basics never say "lagna" (the Western rising sign is not the kundali's lagna).
+  const western = b.basics.some((x) => x.label === "rising");
+  const label = (l: string) => western && (l === "sun" || l === "moon") ? `${t.basicLabels[l] ?? l} (${t.western})`
+    : western && l === "rising" ? `${t5.risingWord} (${t.western})` : (t.basicLabels[l] ?? l);
   return (
     <div className="mt-3 rounded-xl border border-violet-400/40 bg-black/10 p-3 text-xs leading-5" data-testid="astro-calc">
       <p className={step}>{t.calcBasics}</p>
       <p className="text-zinc-200">
-        {b.basics.map((x) => <span key={x.label} className="me-3 inline-block">{t.basicLabels[x.label] ?? x.label}: <b>{val(x.value)}</b></span>)}
+        {b.basics.map((x) => <span key={x.label} className="me-3 inline-block">{label(x.label)}: <b>{val(x.value)}</b></span>)}
         {b.dasha && <span className="inline-block">{t.runningPeriod}: <b>{T(b.dasha.maha)} → {T(b.dasha.antar)}</b> ({t.until} {b.dasha.until})</span>}
       </p>
 
@@ -917,29 +956,38 @@ function KpTables({ t4, lang, kp }: { t4: Round4Strings; lang: string; kp: KpPan
   );
 }
 
-function Tile({ k, v }: { k: string; v: string }) {
-  return <div className="rounded-xl border border-zinc-500/30 bg-black/20 px-2 py-2 text-center"><p className="text-[11px] text-zinc-400">{k}</p><p className="text-sm text-zinc-100">{v}</p></div>;
+function Tile({ k, v, warn }: { k: string; v: string; warn?: string }) {
+  return <div className="rounded-xl border border-zinc-500/30 bg-black/20 px-2 py-2 text-center"><p className="text-[11px] text-zinc-400">{k}</p><p className="text-sm text-zinc-100">{v}</p>{warn && <p className="mt-1 text-[11px] leading-4 text-amber-700 dark:text-amber-300" data-testid="stars-edge">{warn}</p>}</div>;
 }
 
-function KeyFacts({ t, chart, system, dashaNow, lang }: { t: StarsStrings; chart: Chart; system: System; dashaNow: DashaNow | null; lang: string }) {
+function KeyFacts({ t, t5, chart, system, dashaNow, lang }: { t: StarsStrings; t5: Round5Strings; chart: Chart; system: System; dashaNow: DashaNow | null; lang: string }) {
   if (system === "western") {
     const sun = chart.western.planets.find((p) => p.name === "Sun")!;
     const moon = chart.western.planets.find((p) => p.name === "Moon")!;
     const asc = chart.western.ascendant;
     const f = (lon: number) => `${SIGN_GLYPHS[Math.floor(lon / 30)]} ${signName(Math.floor(lon / 30), lang)} ${Math.floor(lon % 30)}°`;
     return (
-      <div className="grid grid-cols-3 gap-2">
-        <Tile k={t.sun} v={f(sun.lon)} /><Tile k={t.moon} v={f(moon.lon)} /><Tile k={t.rising} v={asc === null ? "—" : f(asc)} />
+      <div>
+        {/* Owner 27 Dec 2026: Western never says "lagna" — its zodiac is ~24° from the kundali's. */}
+        <div className="grid grid-cols-3 gap-2">
+          <Tile k={`${t.sun} (${t.western})`} v={f(sun.lon)} /><Tile k={`${t.moon} (${t.western})`} v={f(moon.lon)} /><Tile k={`${t5.risingWord} (${t.western})`} v={asc === null ? "—" : f(asc)} />
+        </div>
+        <p className="mt-2 text-[11.5px] leading-5 text-zinc-400" data-testid="stars-west-note">ℹ️ {t5.westNote(t.vedic)}</p>
       </div>
     );
   }
   const v = chart.vedic;
   // English keeps the Sanskrit rashi names (Mesha …); every other language its own sign names.
   const rashi = (i: number) => (lang === "en" ? RASHIS[i] : signName(i, lang));
+  // Owner 27 Dec 2026: degree inside the sign, and a warning only when it sits within 1° of the next sign.
+  const moonV = v.planets.find((p) => p.name === "Moon")?.lon ?? null;
+  const dm = (lon: number) => { const x = ((lon % 30) + 30) % 30; const d = Math.floor(x); const m = Math.floor((x - d) * 60); return `${num(d, lang)}°${num(m, lang).padStart(2, num(0, lang))}′`; };
   return (
     <div className="grid grid-cols-2 gap-2">
-      <Tile k={t.lagna} v={v.lagna === null ? "—" : rashi(Math.floor(v.lagna / 30))} />
-      <Tile k={t.rashi} v={rashi(v.rashi)} />
+      <Tile k={t.lagna} v={v.lagna === null ? "—" : `${rashi(Math.floor(v.lagna / 30))} ${dm(v.lagna)}`}
+        warn={v.lagna === null || edgeNeighbour(v.lagna) === null ? undefined : t5.edgeLagna(rashi(edgeNeighbour(v.lagna)!))} />
+      <Tile k={t.rashi} v={moonV === null ? rashi(v.rashi) : `${rashi(v.rashi)} ${dm(moonV)}`}
+        warn={moonV === null || edgeNeighbour(moonV) === null ? undefined : t5.edgeRashi(rashi(edgeNeighbour(moonV)!))} />
       <Tile k={t.nakshatra} v={`${nakshatraName(v.nakshatra, lang)} · ${t.pada} ${num(v.pada, lang)}`} />
       <Tile k={t.dashaNow} v={dashaNow ? `${term(dashaNow.maha, lang)} → ${term(dashaNow.antar, lang)} (${t.until} ${fmtMonth(dashaNow.until, lang)})` : "—"} />
     </div>

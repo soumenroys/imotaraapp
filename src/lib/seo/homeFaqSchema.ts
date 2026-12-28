@@ -42,7 +42,7 @@ export const HOME_FAQ_SCHEMA = {
       name: "Is my data private on Imotara?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Your conversations are saved securely in Imotara's cloud — when you're signed in, they follow you to your other devices. You can delete your account and everything in it anytime in Settings. To reply, messages go to our service providers. Imotara has no ads, no tracking and never sells your data.",
+        text: "Your history is kept on your device. Cloud backup is off unless you switch it on (it is stored securely when it is on) — with it, signed-in users can pick up their history on other devices. You can delete your account and everything in it anytime in Settings. To write each reply, your message goes securely to our trusted service providers. Imotara has no ads and never sells your data. Like most websites, this site counts visits with a standard analytics tool (details in Privacy).",
       },
     },
     {

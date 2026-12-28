@@ -437,6 +437,10 @@ export const NOTHING_SENT =
  * ⛔ Still refused: "only on your device" / "local-first" (each message goes to our service
  *    providers for the reply) and offline sold as a feature (owner: never promote on-device replies).
  */
+/** #340: "no tracking", "zero tracking", "we don't track you" — false while the website runs analytics. */
+export const NO_TRACKING =
+  /\b(no|zero|without)[ -]track(ing|ers?)\b(?![ -]pixels?)|\b(never|don[’']t|do not|doesn[’']t|does not|won[’']t|will not)\s+track(s)?\b/;
+
 export const STORED_ON_DEVICE =
   /\bonly on (your|the) (device|phone)\b|\blocal[- ]first\b|\b(works?|use (it|imotara))\s+offline\b|\bfull(y)?\s+offline\b|\boffline\s+(support|mode|use)\b|\boffline\b[^.?!\n]{0,30}\b(reply|replies|answer|answers)\b|\b(reply|replies|answers?)\b[^.?!\n]{0,30}\boffline\b/;
 
@@ -576,6 +580,17 @@ export function checkVoice(text: string, language: string, overlay?: GateOverlay
         rule: "a claim that history is only on the device, or offline sold as a feature",
         matched: d[0],
         because: `false: each message goes to our service providers for the reply, and on-device replies are never promoted. Say: ${TRUE_STORAGE_LINE}`,
+      });
+    }
+    // #340 (therapist review 27 Dec, owner OK 28 Dec): the website counts visits with an analytics
+    // tool, so "no tracking" / "we don't track you" is false. "no tracking pixels" in a mail is not a claim about us.
+    const tr = lower.match(NO_TRACKING);
+    if (tr) {
+      add("privacy:no-tracking", {
+        list: "privacy",
+        rule: "a claim that there is no tracking",
+        matched: tr[0],
+        because: "false: the website counts visits with an analytics tool. Say: no ads, and your data is never sold.",
       });
     }
     const acct = savedInAccountClaim(lower);

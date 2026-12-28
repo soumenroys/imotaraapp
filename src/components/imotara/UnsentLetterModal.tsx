@@ -78,7 +78,7 @@ export default function UnsentLetterModal({ visible, onStart, onCancel }: Props)
         </div>
         <p className="mb-5 text-xs leading-relaxed text-zinc-500">
           Write to someone you can&apos;t or won&apos;t send to. Imotara will respond in their voice.{" "}
-          Stored locally — never synced unless you choose to.
+          Your letter stays on this device. It goes securely to our service only to write the reply, and is backed up only if you choose.
         </p>
 
         {/* Recipient */}

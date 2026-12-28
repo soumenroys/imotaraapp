@@ -598,7 +598,7 @@ export default function Home() {
               },
               {
                 q: "Is my data private?",
-                a: "Your history is kept on your device. Cloud backup is off unless you switch it on (it is stored securely when it is on) — with it, signed-in users can pick up their history on other devices. You can delete your account and everything in it anytime in Settings. To reply, messages go to our service providers. Imotara has no ads, no tracking and never sells your data.",
+                a: "Your history is kept on your device. Cloud backup is off unless you switch it on (it is stored securely when it is on) — with it, signed-in users can pick up their history on other devices. You can delete your account and everything in it anytime in Settings. To write each reply, your message goes securely to our trusted service providers. Imotara has no ads and never sells your data. Like most websites, this site counts visits with a standard analytics tool (details in Privacy).",
               },
               {
                 q: "What languages does Imotara support?",

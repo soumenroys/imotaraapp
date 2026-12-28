@@ -137,7 +137,7 @@ WHAT IS TRUE ABOUT IMOTARA, and nothing beyond this
 - ⛔ Do not mention offline use or replies made on the phone — they are a
   fallback, never something to sell. SPEAKING is transcribed on a server, so
   voice needs a connection and the audio leaves the phone.
-- No ads, no tracking, nothing sold.
+- No ads, nothing sold. (Never write "no tracking": the website counts visits with an analytics tool.)
 - Free to start. Paid is optional.
 - It remembers what mattered last time you talked.
 - There is no feed, no streak, no badge, nothing to keep up with.

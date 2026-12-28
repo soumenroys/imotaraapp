@@ -53,7 +53,7 @@ const STEP_BRIEF: Record<StepId, string> = {
 export const AUDIENCE_FOCUS: Record<Audience, { cares: string; lead: string; avoid: string }> = {
   individuals: {
     cares: "a private place to say how they really feel, in their own words and language, at any hour, without being judged or tracked",
-    lead: "privacy (no ads, no tracking, nothing sold; they can delete everything anytime) · 22 languages incl. 11 Indian · type or speak · remembers what mattered last time · no feed or followers · free to start",
+    lead: "privacy (no ads, nothing sold; they can delete everything anytime) · 22 languages incl. 11 Indian · type or speak · remembers what mattered last time · no feed or followers · free to start",
     avoid: "Do not lecture about mental health. Write to one person.",
   },
   ngos: {

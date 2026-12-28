@@ -51,7 +51,7 @@ describe("🔴 the social gate refuses 'nothing leaves your phone'", () => {
     "Nothing is shared with your contacts.",
     "No message is sent to your friends or family.",
     "Nothing to send, nothing to sign up for — just open it and talk.",
-    "No ads, no tracking, no data selling.",
+    "No ads, no data selling.",
     // #113: ordinary language that must stay allowed
     "Some words stay with you for years.",
     "A kind sentence can stay with you all day.",
@@ -59,6 +59,25 @@ describe("🔴 the social gate refuses 'nothing leaves your phone'", () => {
   ])("allowed: %s", (post) => {
     expect(checkVoice(post, "en").findings.filter((f) => f.list === "privacy")).toEqual([]);
   });
+
+  // #340 (owner 28 Dec): the website counts visits with an analytics tool ⇒ "no tracking" is false.
+  it.each([
+    "No ads, no tracking, no data selling.",
+    "Zero tracking. Just you and your thoughts.",
+    "We don't track you.",
+    "Imotara never tracks what you do.",
+    "No trackers, no ads.",
+  ])("refused (no tracking): %s", (post) => {
+    const f = checkVoice(post, "en").findings.filter((x) => x.list === "privacy");
+    expect(f.map((x) => x.rule)).toContain("a claim that there is no tracking");
+  });
+
+  it.each(["The email has no tracking pixels.", "Track your mood over the week.", "Keep track of what helped."])(
+    "allowed (not a tracking claim): %s",
+    (post) => {
+      expect(checkVoice(post, "en").findings.filter((f) => f.rule === "a claim that there is no tracking")).toEqual([]);
+    },
+  );
 
   it("the reviewer is told what to write instead", () => {
     const f = checkVoice("Nothing is sent anywhere.", "en").findings.find((x) => x.list === "privacy")!;

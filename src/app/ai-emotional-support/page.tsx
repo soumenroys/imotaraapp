@@ -127,7 +127,7 @@ export default function AiEmotionalSupportPage() {
               ["Reflect your patterns", "Over time, Imotara surfaces emotional trends — so you can see how your feelings shift across days and weeks."],
               ["Available anytime", "No appointments, no waiting rooms. Open Imotara whenever you need a quiet space — day or night."],
               ["22 languages supported", "Imotara understands and responds in English, Hindi, Bengali, Tamil, Spanish, French, Arabic, Japanese, and 14 more languages."],
-              ["Private by design", "No ads, no tracking, nothing sold. Your history is kept on your device, cloud backup is off unless you switch it on, and you can delete it all anytime in Settings."],
+              ["Private by design", "No ads, nothing sold. Your history is kept on your device, cloud backup is off unless you switch it on, and you can delete it all anytime in Settings."],
               ["Free to use, no ads", "Imotara is free to use with no subscription required. No ads, no data selling. Imotara Plus is optional."],
             ].map(([title, desc]) => (
               <li key={title as string} className="flex gap-3">

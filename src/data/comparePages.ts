@@ -313,7 +313,7 @@ export const COMPARE_PAGES: Record<CompareSlug, ComparePage> = {
             {
                 heading: "What free does not mean",
                 body: [
-                    "It does not mean you are the product. Imotara does not sell data, does not run ads and does not track you across the web. Your history is kept on your device, and cloud backup is off unless you switch it on.",
+                    "It does not mean you are the product. Imotara does not sell data, does not run ads or ad trackers. Your history is kept on your device, and cloud backup is off unless you switch it on.",
                     "If an app is free and does none of that, ask what it is monetising instead.",
                 ],
             },
@@ -352,7 +352,7 @@ export const COMPARE_PAGES: Record<CompareSlug, ComparePage> = {
             },
             {
                 criterion: "Where do conversations live?",
-                imotara: "History kept on your device; cloud backup is off unless you switch it on. No ads, no data selling, no tracking.",
+                imotara: "History kept on your device; cloud backup is off unless you switch it on. No ads, no data selling.",
                 other: "If this is hard to find, assume the answer is not the one you want.",
             },
             {

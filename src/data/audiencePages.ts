@@ -146,7 +146,7 @@ export const AUDIENCE_PAGES: Record<AudienceSlug, AudiencePage> = {
     standfirst: "A private wellbeing companion for the days when there is something on your mind and no one to tell.",
     metaTitle: "Someone to talk to, in your own language — Imotara",
     metaDescription:
-      "A private wellbeing companion for the days when something is on your mind and there is no one to tell. 22 languages, no ads, no tracking. Free to start.",
+      "A private wellbeing companion for the days when something is on your mind and there is no one to tell. 22 languages, no ads, nothing sold. Free to start.",
     keywords: [
       "someone to talk to", "private wellbeing companion", "emotional support in my language",
       "free companion app India", "talk about feelings privately", "mental wellness app 22 languages",
@@ -462,7 +462,7 @@ export const AUDIENCE_PAGES: Record<AudienceSlug, AudiencePage> = {
     cardsHeading: "Why institutions choose Imotara",
     cards: [
       { title: "Made for young people", body: "Imotara adapts its tone for teenagers — extra-sensitive, patient, never preachy — and speaks naturally to young adults facing exams, placements and life away from home." },
-      { title: "Student privacy comes first", body: "A student’s history is kept on their device, and any cloud backup is their choice. No ads, no data selling, no tracking — and no one, not even your admin, can read an individual student’s conversations." },
+      { title: "Student privacy comes first", body: "A student’s history is kept on their device, and any cloud backup is their choice. No ads, no data selling — and no one, not even your admin, can read an individual student’s conversations." },
       { title: "Classroom-ready cohorts", body: "Group students by class, hostel or batch and set a companion tone for each — mentor for final-years, calm companion for exam season. Anonymised trends per cohort guide your counsellors." },
       { title: "Safe, in every language", body: "22 languages including every major Indian language. In a moment of crisis, Imotara gently surfaces local helplines — with care, not alarm." },
     ],

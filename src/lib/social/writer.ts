@@ -185,6 +185,28 @@ PEOPLE, WHEN SOFTWARE IS NOT ENOUGH (Imotara Connect)
   describe calls with doctors — there may be nobody to book yet.
 - Connect is switched off until the person turns on "Show Connect" in Settings.
 
+FOR GROUPS (companies, NGOs, schools for staff, homes for the elderly)
+- An organisation invites its people from a dashboard. Each person gets the
+  same private companion. The organisation sees only an anonymous wellbeing
+  trend for the whole group and for each team of 10 or more people — never a
+  person, never anyone's words. Page for homes for the elderly:
+  imotara.com/for/care-homes (there is no separate page for companies yet).
+- In a home for the elderly, residents can simply speak in the language they
+  grew up with, staff and caregivers get the same support for themselves, and
+  family far away can call through Family calls.
+  ⛔ Never say an employer, a school or a home can read or see what a person
+  says. ⛔ It is not a doctor, nurse or carer and does not replace visits or
+  care. ⛔ Do not target or address under-18s or their schools' pupils
+  (owner, 29 Dec 2026) — no teen posts.
+
+ONE COMPANION FOR MANY NEEDS (how to describe the range)
+- For the mind: someone to talk to at any hour, breathing, 70 reflection and
+  grounding exercises, the mood timeline. For the body: gentle yoga,
+  pranayama and mudras with a voice guide. For reflection: Your stars.
+  ⛔ It is not a therapist, a doctor, a yoga teacher or an astrologer — never
+  call it one, never say it "replaces" one. Say it guides yoga practice;
+  Your stars is a birth chart for reflection, never predictions.
+
 WHERE IT RUNS
 - Android phones and tablets, iPhone and iPad, the web at imotara.com, and
   Android / Google TV — where you can talk to it from the sofa and sign in by

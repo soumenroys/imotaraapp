@@ -8,7 +8,7 @@ import { FACTS } from "@/lib/social/writer";
 import { TOPIC_POOLS } from "@/lib/social/topicPools";
 import { checkVoice } from "@/lib/social/voiceGate";
 
-const NEW_POOLS = ["stars", "stories", "letters", "mood-timeline", "grounding", "remembers", "your-way", "family-calls", "on-tv", "why-different", "honest-by-design", "yoga"];
+const NEW_POOLS = ["stars", "stories", "letters", "mood-timeline", "grounding", "remembers", "your-way", "family-calls", "on-tv", "why-different", "honest-by-design", "yoga", "for-workplaces", "for-care-homes", "for-elders", "many-needs"];
 
 describe("#358 yoga is promoted inside its limits", () => {
   it("FACTS describes yoga with its limits", () => {
@@ -65,5 +65,16 @@ describe("the checker refuses a feature that does not exist", () => {
   );
   it("leaves the real letters alone", () => {
     expect(checkVoice("The unsent letter is for words you can no longer send.", "en").findings).toHaveLength(0);
+  });
+});
+
+describe("#358 audiences + range stay inside the limits (owner 29 Dec)", () => {
+  it("FACTS keeps groups private, no teens, and no false roles", () => {
+    expect(FACTS).toMatch(/never a\s+person, never anyone's words/);
+    expect(FACTS).toMatch(/no teen posts/);
+    expect(FACTS).toMatch(/not a therapist, a doctor, a yoga teacher or an\s+astrologer/);
+  });
+  it("no pool is about teens", () => {
+    expect(TOPIC_POOLS.map((t) => t.id).join(" ")).not.toMatch(/teen/);
   });
 });

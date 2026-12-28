@@ -360,6 +360,49 @@ export const TOPIC_POOLS: TopicPool[] = [
       "⛔ Not treatment: never cure, heal, treat or fix; mudra effects are traditional belief; for a serious health " +
       "problem, practise with a trained yoga teacher. Do not say the Android app has it yet.",
   },
+  // 🔑 #358 (owner 29 Dec 2026): promote to individuals, companies, homes for the elderly and older people
+  // (NOT teens — owner: leave teens out until the age decision #348), and the range: mind, body (yoga),
+  // reflection (Your stars), any-hour companion. Each angle shows how a group USES it — never addresses a job title.
+  {
+    id: "for-workplaces",
+    label: "At work",
+    eyebrow: "At work",
+    angle:
+      "How a company or team uses Imotara, shown through one ordinary moment (a deadline week, a night shift): " +
+      "everyone invited gets the same private companion, and the organisation sees only an anonymous trend for " +
+      "teams of 10 or more — never a person, never anyone's words. " +
+      "⛔ Never say the employer can read or see what anyone says. No job title addressed. No price.",
+  },
+  {
+    id: "for-care-homes",
+    label: "Homes for the elderly",
+    eyebrow: "Homes for elders",
+    angle:
+      "How a home for the elderly uses Imotara: a resident speaks in the language of their childhood at an hour " +
+      "when no one is free to sit and listen, staff get the same support for themselves, family far away can call " +
+      "through Family calls, and the home sees only anonymous wellbeing trends. " +
+      "⛔ Not a doctor, nurse or carer; it does not replace visits or care. Never say the home sees anyone's words.",
+  },
+  {
+    id: "for-elders",
+    label: "For older people",
+    eyebrow: "In later years",
+    angle:
+      "ONE way Imotara suits an older person: speaking instead of typing, a patient voice in their own language, " +
+      "the TV from the sofa, stories from the traditions they grew up with, gentle chair-friendly yoga and " +
+      "breathing, or a video call with a grandchild through Family calls. Dignified, never pitying. " +
+      "⛔ Not a doctor; yoga is gentle practice, not treatment.",
+  },
+  {
+    id: "many-needs",
+    label: "One companion, many needs",
+    eyebrow: "Mind, body, stars",
+    angle:
+      "The range in one place, through ONE person's day: someone to talk to at any hour and breathing for the " +
+      "mind, gentle yoga and mudras for the body, Your stars for a moment of reflection. " +
+      "⛔ Never call it a therapist, doctor, yoga teacher or astrologer, and never say it replaces one; " +
+      "Your stars is reflection, never prediction; yoga is not treatment.",
+  },
   {
     id: "honest-by-design",
     label: "Honest by design",

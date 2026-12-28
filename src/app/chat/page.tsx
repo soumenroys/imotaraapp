@@ -11,7 +11,9 @@ import {
   useRef,
   useState,
   useCallback,
+  Fragment,
   type KeyboardEvent,
+  type ReactNode,
 } from "react";
 import { useSearchParams } from "next/navigation";
 import {
@@ -179,6 +181,38 @@ import { hapticTap, hapticEmotion } from "@/lib/imotara/haptic";
 import { createSentenceGatherer, finalPiecesFrom, interimTextFrom, VOICE_MODE_SEND_PAUSE_MS, type SentenceGatherer } from "@/lib/imotara/handsfreeSentence";
 import { isStopPhrase, voiceStopStrings } from "@/lib/imotara/voiceStop";
 import { serverVoiceTurnsSupported, startVoiceTurnRecorder, type VoiceTurnRecorder } from "@/lib/imotara/voiceTurnRecorder";
+import { isMinorAgeRange, softwareNoticeBefore, softwareNoticeIsRtl, softwareNoticeText } from "@/lib/legal/softwareNotice";
+
+// #344 (owner 28 Dec 2026, mock-up A; Washington ESHB 2225 from 1 Jan 2027): a quiet grey line —
+// "ⓘ You're talking with software, not a person." — above the first message of each visit and again
+// after 3 hours of continued chat (1 hour if the person said 13–17). Positions come from the shown
+// messages' times, so nothing is stored and every device agrees.
+const softwareNoticeCache = new WeakMap<object, { minor: boolean; at: Set<number> }>();
+function withSoftwareNotice(
+  id: string,
+  index: number,
+  shown: readonly { createdAt: number }[],
+  lang: string,
+  minor: boolean,
+  node: ReactNode,
+): ReactNode {
+  let hit = softwareNoticeCache.get(shown);
+  if (!hit || hit.minor !== minor) {
+    hit = { minor, at: softwareNoticeBefore(shown.map((x) => x.createdAt), minor) };
+    softwareNoticeCache.set(shown, hit);
+  }
+  if (!hit.at.has(index)) return node;
+  const rtl = softwareNoticeIsRtl(lang);
+  return (
+    <Fragment key={id}>
+      <p data-testid="software-notice" dir={rtl ? "rtl" : "ltr"} className="px-3 py-1 text-center text-[12px] leading-snug text-zinc-500 dark:text-zinc-400">
+        <span aria-hidden="true" className="me-1">ⓘ</span>
+        {softwareNoticeText(lang)}
+      </p>
+      {node}
+    </Fragment>
+  );
+}
 
 type Role = "user" | "assistant" | "system";
 type DebugEmotionSource = "analysis" | "fallback" | "unknown";
@@ -2044,6 +2078,13 @@ export default function ChatPage() {
     () => threads.find((t) => t.id === activeId) ?? null,
     [threads, activeId],
   );
+  // #344: the software line's language (the person's chosen one, else their writing's script) and rhythm.
+  const softwareNoticeLang = useMemo(() => {
+    if (statedLang && statedLang !== "auto") return statedLang;
+    const lastUser = [...(activeThread?.messages ?? [])].reverse().find((x) => x.role === "user")?.content ?? "";
+    return detectScriptLang(lastUser) ?? "en";
+  }, [statedLang, activeThread]);
+  const softwareNoticeMinor = mounted && isMinorAgeRange(getImotaraProfile()?.user?.ageRange);
 
   // Web → app handoff A: decide once, when the 3rd message has its reply.
   useEffect(() => {
@@ -5324,12 +5365,19 @@ export default function ChatPage() {
                 </div>
               </div>
             ) : !activeThread || activeThread.messages.length === 0 ? (
-              <EmptyState
-                onChipSelect={(text) => { setDraft(text); }}
-                lang={preferredLang}
-                threads={threads}
-                skipIntake={!!moodStarter(urlMood, preferredLang, MOOD_OPTIONS_BY_LANG)}
-              />
+              <>
+                {/* #344: an empty chat is the start of a conversation ⇒ the software line shows here too. */}
+                <p data-testid="software-notice" dir={softwareNoticeIsRtl(softwareNoticeLang) ? "rtl" : "ltr"} className="px-3 pb-2 pt-1 text-center text-[12px] leading-snug text-zinc-500 dark:text-zinc-400">
+                  <span aria-hidden="true" className="me-1">ⓘ</span>
+                  {softwareNoticeText(softwareNoticeLang)}
+                </p>
+                <EmptyState
+                  onChipSelect={(text) => { setDraft(text); }}
+                  lang={preferredLang}
+                  threads={threads}
+                  skipIntake={!!moodStarter(urlMood, preferredLang, MOOD_OPTIONS_BY_LANG)}
+                />
+              </>
             ) : (
               <div className="mx-auto max-w-3xl space-y-4">
                 {/* #21: Local mode indicator — shown when remote is off */}
@@ -5611,7 +5659,7 @@ export default function ChatPage() {
                     !searchQuery.trim() ||
                     m.content.toLowerCase().includes(searchQuery.toLowerCase()),
                   )
-                  .map((m, mi, arr) => m.isQuotaNotice ? (
+                  .map((m, mi, arr) => withSoftwareNotice(m.id, mi, arr, softwareNoticeLang, softwareNoticeMinor, m.isQuotaNotice ? (
                   <div key={m.id} className="flex justify-start animate-fade-in px-1">
                     <div className="im-quota-card w-full max-w-[82%] rounded-2xl border border-violet-500/25 bg-zinc-100 dark:bg-[#1e1028] p-4 shadow-lg">
                       <div className="mb-2 flex items-center gap-2">
@@ -5687,7 +5735,7 @@ export default function ChatPage() {
                     }
                     onDelete={() => handleDeleteMessage(m.id)}
                   />
-                ))}
+                )))}
 
                 {/* #335 The next step — under the NEWEST reply only, gone once the person answers or a crisis card shows. */}
                 {(() => {

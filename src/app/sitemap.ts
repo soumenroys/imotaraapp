@@ -124,6 +124,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${base}/tutorial`,          changeFrequency: "monthly", priority: 0.7 },
     { url: `${base}/pricing/corporate`, changeFrequency: "monthly", priority: 0.8 },
     { url: `${base}/careers`,           changeFrequency: "monthly", priority: 0.4 },
+    // #358 (owner 28 Dec 2026): Yoga & mudras, switched on for everyone the same night.
+    { url: `${base}/yoga`,              changeFrequency: "monthly", priority: 0.7 },
 
     // ⚠️ These two the guard found, not a human: /upgrade is explicitly
     // ALLOWED in robots.txt — we were inviting crawlers to a page we had not

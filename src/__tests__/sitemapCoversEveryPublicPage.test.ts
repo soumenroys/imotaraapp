@@ -49,7 +49,6 @@ function staticRoutes(): string[] {
  * silence this test.
  */
 const EXCLUDED: Record<string, string> = {
-    "/yoga": "#358 behind the IMOTARA_YOGA switch (404 while off) — add to sitemap.ts when the owner switches it on",
     "/embed/yoga": "app-only embedded page (noindex)",
     "/admin": "staff only", "/admin/analytics": "staff only",
     "/admin/crisis-events": "staff only", "/admin/guide": "staff only",

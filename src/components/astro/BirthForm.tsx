@@ -4,7 +4,7 @@
 //  ③ ≈238,000 places worldwide + "📍 Pick on map" (detailed street map, the pin's own coordinates),
 //  ④ birth time: exact · roughly (part of the day, the middle is used) · don't know — and
 //    "Help me narrow the time": 2–5 life moments picked from a list → the best-fitting time (estimated).
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import type { Chart } from "@/lib/astro/chart";
@@ -14,6 +14,13 @@ import { SOCIAL_LANGUAGE_CODES } from "@/lib/social/languages";
 import { signNameOf } from "@/lib/astro/signNames";
 import { mapStrings } from "@/lib/astro/mapStrings";
 import { satelliteKey, satelliteSession } from "@/lib/astro/satellite";
+
+// iPhone/iPad (Safari or the app's in-app page) — the only place the empty date/time box is blank.
+const noSubscribe = () => () => {};
+function isIOSDevice(): boolean {
+  const n = navigator;
+  return /iP(hone|ad|od)/.test(n.userAgent) || (n.platform === "MacIntel" && n.maxTouchPoints > 1);
+}
 
 const PlaceMap = dynamic(() => import("@/components/astro/PlaceMap"), { ssr: false });
 
@@ -119,8 +126,14 @@ export default function BirthForm({ t, t3, lang, imotaraLang, initial, headers, 
   };
 
   const label = "mb-1 mt-3 block text-xs text-zinc-400";
-  const input = "w-full rounded-xl border border-zinc-500/40 bg-black/25 px-3 py-2.5 text-zinc-100 outline-none focus:border-indigo-400";
-  const pill = (on: boolean) => `rounded-full border px-3 py-1.5 text-sm ${on ? "border-violet-400 bg-violet-500/20 font-semibold text-violet-900 dark:text-violet-100" : "border-zinc-500/40 text-zinc-300"}`;
+  const input = "h-11 w-full rounded-xl border border-zinc-500/40 bg-black/25 px-3 py-2 text-zinc-100 outline-none focus:border-indigo-400";
+  // iPhone Safari draws date/time boxes wider than the card, taller, and blank when empty (owner 28 Dec):
+  // imotara-dt (globals.css) keeps them inside, 44 px like the other boxes, and shows a hint on iPhone only.
+  // iPhone/iPad only (incl. the app's in-app page): other browsers already draw their own empty hint.
+  const isIOS = useSyncExternalStore(noSubscribe, isIOSDevice, () => false);
+  const dtInput = `${input} imotara-dt block min-w-0 max-w-full appearance-none`;
+  // one even row of three (owner 28 Dec): same words, equal boxes; long words wrap inside their own box.
+  const pill = (on: boolean) => `border-s border-zinc-500/30 px-1.5 py-2 text-center text-[13px] leading-tight first:border-s-0 ${on ? "bg-violet-500/25 font-semibold text-violet-900 dark:text-violet-100" : "text-zinc-300 hover:bg-white/5"}`;
   const pillMode = mode === "estimated" ? (win ? "rough" : "unknown") : mode;
   const ready = Boolean(date && place && (mode === "unknown" || (mode === "rough" && win) || ((mode === "exact" || mode === "estimated") && time)));
   const signsText = ranges?.map((r) => signNameOf(r.sign, lang)).join(" · ") ?? "";
@@ -136,14 +149,15 @@ export default function BirthForm({ t, t3, lang, imotaraLang, initial, headers, 
       <p className="mt-1 text-xs leading-5 text-zinc-400">{t3.starsLangHint}</p>
 
       <label className={label} htmlFor="dob">{t.dob}</label>
-      <input id="dob" type="date" required value={date} max={new Date().toISOString().slice(0, 10)} min="1800-01-01" onChange={(e) => setDate(e.target.value)} className={input} />
+      <div className="relative">
+        <input id="dob" type="date" required value={date} max={new Date().toISOString().slice(0, 10)} min="1800-01-01" onChange={(e) => setDate(e.target.value)} className={dtInput} />
+        {isIOS && !date && <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 start-3 flex items-center text-zinc-500">📅&nbsp; dd / mm / yyyy</span>}
+      </div>
 
       {/* ③ birthplace: search + map */}
       <label className={label} htmlFor="pob">{t.place}</label>
-      <div className="flex gap-2">
-        <input id="pob" value={query} placeholder={t.placeHint} autoComplete="off" onChange={(e) => { setQuery(e.target.value); setPlace(null); }} className={`${input} min-w-0 flex-1`} />
-        <button type="button" onClick={() => setShowMap(true)} className="shrink-0 rounded-xl border border-violet-400/70 bg-violet-500/10 px-3 text-sm font-semibold text-violet-800 hover:bg-violet-500/20 dark:text-violet-100">📍 {t3.pickOnMap}</button>
-      </div>
+      <input id="pob" value={query} placeholder={t.placeHint} autoComplete="off" onChange={(e) => { setQuery(e.target.value); setPlace(null); }} className={input} />
+      <button type="button" onClick={() => setShowMap(true)} className="mt-1.5 rounded-lg px-1 py-0.5 text-sm font-semibold text-violet-700 hover:underline dark:text-violet-300">📍 {t3.pickOnMap}</button>
       {options.length > 0 && (
         <ul className="mt-1 overflow-hidden rounded-xl border border-zinc-500/40" role="listbox">
           {options.map((o) => (
@@ -165,13 +179,16 @@ export default function BirthForm({ t, t3, lang, imotaraLang, initial, headers, 
 
       {/* ④ birth time */}
       <label className={label}>{t.tob}</label>
-      <div className="flex flex-wrap gap-1.5" role="radiogroup">
+      <div className="grid grid-cols-3 overflow-hidden rounded-xl border border-zinc-500/40" role="radiogroup">
         <button type="button" role="radio" aria-checked={pillMode === "exact"} onClick={() => setMode("exact")} className={pill(pillMode === "exact")}>{t3.timeExact}</button>
         <button type="button" role="radio" aria-checked={pillMode === "rough"} onClick={() => setMode("rough")} className={pill(pillMode === "rough")}>{t3.timeRough}</button>
         <button type="button" role="radio" aria-checked={pillMode === "unknown"} onClick={() => { setMode("unknown"); setWin(null); }} className={pill(pillMode === "unknown")}>{t3.timeUnknown}</button>
       </div>
       {mode === "exact" && (
-        <input id="tob" type="time" value={time} required onChange={(e) => setTime(e.target.value)} className={`${input} mt-2`} aria-label={t.tob} />
+        <div className="relative mt-2">
+          <input id="tob" type="time" value={time} required onChange={(e) => setTime(e.target.value)} className={dtInput} aria-label={t.tob} />
+          {isIOS && !time && <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 start-3 flex items-center text-zinc-500">🕐&nbsp; -- : --</span>}
+        </div>
       )}
       {(mode === "rough" || (mode === "estimated" && win)) && (
         <>
@@ -212,7 +229,7 @@ export default function BirthForm({ t, t3, lang, imotaraLang, initial, headers, 
         className="mt-4 w-full rounded-2xl bg-gradient-to-r from-indigo-500 to-emerald-400 py-3 font-semibold text-white disabled:opacity-50">
         {t.make}
       </button>
-      {onCancel && <button type="button" onClick={onCancel} className="mt-2 w-full text-sm text-zinc-400 underline">✕</button>}
+      {onCancel && <button type="button" onClick={onCancel} className="mt-2 w-full py-1 text-sm text-zinc-400 hover:text-zinc-200">{t3.cancel}</button>}
       <p className="mt-3 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-3 py-2 text-xs leading-5 text-emerald-800 dark:text-emerald-200">🔒 {t.noNameLine}</p>
       <p className="mt-2 text-xs leading-5 text-zinc-400">{t.keptLine}</p>
     </form>

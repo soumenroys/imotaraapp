@@ -676,3 +676,6 @@ body {
 
 /* #354 (28 Dec 2026): the phone-browser bottom bar is gone, so body no longer reserves 96px for it
    and body.app-screen (toggled by SiteFooterSlot on /chat) needs no padding rule. */
+
+/* Stars birth form (owner 28 Dec): iPhone Safari draws date/time values centred; start-align them. */
+.imotara-dt::-webkit-date-and-time-value { text-align: start; min-height: 1.25rem; }

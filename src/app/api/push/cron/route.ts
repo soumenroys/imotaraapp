@@ -17,6 +17,7 @@ import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { sendPushNotification } from "@/lib/imotara/webpush";
 import { getNudgeLang, pick } from "@/lib/imotara/nudgeStrings";
 import { isCrisisTier2 } from "@/lib/emotion/keywordMaps";
+import { isUnder18 } from "@/lib/checkinEmail/rules";
 import { PUSH_REMINDERS_TABLE, isSuppressed } from "@/lib/reminders/snooze";
 import { isDueNow, DEFAULT_REMINDER_HOUR } from "@/lib/reminders/schedule";
 import { markCronFired } from "@/lib/cron/heartbeat";
@@ -160,7 +161,7 @@ export async function GET(req: Request) {
   const now = Date.now();
 
   // Fetch last_notified_at, recent activity, chat messages, and preferred language in parallel
-  const [activityRes, chatRes, langRes, whenRes] = await Promise.all([
+  const [activityRes, chatRes, langRes, whenRes, ageRes] = await Promise.all([
     // Recent chat_reply events. ⚠️ The window is wider than the old 48h
     // inactivity cutoff because the daily check-in asks a different question:
     // "did they use Imotara during THEIR day", which needs the timestamp, not a
@@ -197,6 +198,14 @@ export async function GET(req: Request) {
       .select("user_id, key, value")
       .eq("type", "identity")
       .in("key", ["time_zone", "reminder_hour"])
+      .in("user_id", userIds),
+
+    // #344 ⑤ (WA ESHB 2225, owner 28 Dec): no come-back nudges to anyone under 18 — same stored age the
+    // check-in email reads (user_memory "user_age_tone", isUnder18).
+    admin
+      .from("user_memory")
+      .select("user_id, value")
+      .eq("key", "user_age_tone")
       .in("user_id", userIds),
   ]);
 
@@ -263,11 +272,22 @@ export async function GET(req: Request) {
     (langRes.data ?? []).map((r) => [r.user_id, r.value as string]),
   );
 
+  // ⛔ A failed age lookup must never turn into "send": unknown ⇒ no nudges this run.
+  if (ageRes.error) {
+    console.error("[push/cron] age lookup error:", ageRes.error.message);
+    return NextResponse.json({ error: "DB error" }, { status: 500 });
+  }
+  const under18Set = new Set(
+    (ageRes.data ?? []).filter((r) => isUnder18(r.value)).map((r) => r.user_id as string),
+  );
+
   let sent = 0;
   const stale: string[] = [];
 
   await Promise.all(
     rows.map(async (row) => {
+      // #344 ⑤: never a come-back nudge to someone under 18.
+      if (under18Set.has(row.user_id)) return;
       // ⛔ Snoozed or switched off: skip before anything else. This is the
       // only place the person's choice is actually enforced.
       if (isSuppressed(

@@ -15,6 +15,7 @@
 
 import { honestIdentityLine } from "@/lib/imotara/honestIdentity";
 import { eatingSafetyLine, noMethodsLine } from "@/lib/imotara/selfHarmSafety";
+import { minorLimitsLine } from "@/lib/imotara/minorLimits";
 import { isEatingDisorderRisk } from "@/lib/safety/eatingDisorder22";
 import { sharedUnitsToday } from "@/lib/astro/sharedQuota";
 import { nameAllowedThisReply, nameInstruction, clientLocalTime, timeInstruction, asksAboutTime } from "@/lib/imotara/replyNameAndTime";
@@ -3965,6 +3966,8 @@ export async function POST(req: Request) {
       // #344 (WA ESHB 2225 §5, /crisis-protocol section 3): no methods, ever; eating line only on eating risk. Switch off ⇒ "".
       noMethodsLine(),
       eatingSafetyLine(isEatingRisk),
+      // #344 ⑤: under 18 — no come-back prompts, breaks are good, no romance. Switch off / adult ⇒ "".
+      minorLimitsLine(body?.userAge),
       varietyOn ? [varietyPromptNote(varietyRecord, assistantTexts), replyEnding ? replyEndingNote(replyEnding) : ""].filter(Boolean).join("\n") : "",
       spokenOpening ? spokenOpeningNote(spokenOpening, body!.spokenTurn as number, replyFinish) : "",
       shortTurn ? SHORT_TURN_NOTE : "",
@@ -4093,6 +4096,7 @@ export async function POST(req: Request) {
           honestIdentityLine(effectiveCompanionName, resolvedLang),
           noMethodsLine(),
           eatingSafetyLine(isEatingRisk),
+          minorLimitsLine(body?.userAge),
         ].filter(Boolean).join("\n")
       : null;
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { isUnder18 } from "@/lib/checkinEmail/rules";
+import { getImotaraProfile } from "@/lib/imotara/profile";
 import CheckinEmailSetting from "@/components/imotara/CheckinEmailSetting";
 import { openSignIn } from "@/lib/auth/signInOptions";
 import React, { useEffect, useMemo, useState, useRef, useCallback, useSyncExternalStore } from "react";
@@ -3518,8 +3520,8 @@ export default function SettingsPage() {
                     <div className="flex-1 h-px bg-white/10" />
                 </div>
 
-                {/* Browser push notifications */}
-                {mounted && "Notification" in window && "PushManager" in window && (
+                {/* Browser push notifications — #344 ⑤ (WA ESHB 2225): hidden under 18; the server never sends them a nudge */}
+                {mounted && "Notification" in window && "PushManager" in window && !isUnder18(getImotaraProfile()?.user?.ageRange) && (
                 <section className="imotara-glass-soft rounded-2xl px-4 py-4 sm:px-5 sm:py-5">
                     <SectionToggleHeader title="Browser notifications" open={browserNotifOpen} onToggle={toggleBrowserNotifOpen} />
                     {browserNotifOpen && (<>

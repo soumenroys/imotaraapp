@@ -1218,6 +1218,8 @@ export default function ChatPage() {
     if (quotaHit || inviteOfferedRef.current) return;
     // Owner 18 Dec 2026 (C): no cards on a phone on the first day — it waits (only marked "seen" when shown).
     if (isPhoneNow() && !isPastFirstDay(firstVisitDay(), localDay(Date.now()))) return;
+    // #344 ⑤ (WA ESHB 2225, owner 28 Dec): no come-back invitations (daily reminder / email) to anyone under 18.
+    if (isUnder18(getImotaraProfile()?.user?.ageRange)) return;
     try {
       const userTexts = msgs.filter((m) => m.role === "user").map((m) => m.content ?? "");
       const crisisInThread = userTexts.some((t) =>

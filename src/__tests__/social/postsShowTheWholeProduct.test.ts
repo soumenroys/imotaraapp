@@ -8,7 +8,20 @@ import { FACTS } from "@/lib/social/writer";
 import { TOPIC_POOLS } from "@/lib/social/topicPools";
 import { checkVoice } from "@/lib/social/voiceGate";
 
-const NEW_POOLS = ["stars", "stories", "letters", "mood-timeline", "grounding", "remembers", "your-way", "family-calls", "on-tv", "why-different", "honest-by-design"];
+const NEW_POOLS = ["stars", "stories", "letters", "mood-timeline", "grounding", "remembers", "your-way", "family-calls", "on-tv", "why-different", "honest-by-design", "yoga"];
+
+describe("#358 yoga is promoted inside its limits", () => {
+  it("FACTS describes yoga with its limits", () => {
+    expect(FACTS).toContain("Yoga, breathing & mudras");
+    expect(FACTS).toContain("imotara.com/yoga");
+    expect(FACTS).toMatch(/NOT treatment/);
+    expect(FACTS).toMatch(/traditional\s+belief/);
+    expect(FACTS).toMatch(/trained yoga teacher/);
+  });
+  it("the checker refuses a cure claim in a yoga post", () => {
+    expect(checkVoice("This mudra will cure your anxiety.", "en").findings.length).toBeGreaterThan(0);
+  });
+});
 
 describe("the writer knows the whole product", () => {
   it.each([

@@ -349,6 +349,18 @@ export const TOPIC_POOLS: TopicPool[] = [
       "⛔ Say 'general Q&A apps' — never name another product or company, and never sneer at them.",
   },
   {
+    id: "yoga",
+    label: "Yoga, breathing & mudras",
+    eyebrow: "Yoga & mudras",
+    angle:
+      "Imotara's free Yoga, breathing & mudras: say what is bothering you (stressed, tired, can't sleep, a stiff " +
+      "back) and see gentle Indian postures, pranayama and mudras that suit — a picture, plain steps, who should " +
+      "not do it, and a voice that guides you, in 22 languages. Show ONE small moment (two minutes of breathing " +
+      "before a meeting, a mudra on a train). Point to imotara.com/yoga. " +
+      "⛔ Not treatment: never cure, heal, treat or fix; mudra effects are traditional belief; for a serious health " +
+      "problem, practise with a trained yoga teacher. Do not say the Android app has it yet.",
+  },
+  {
     id: "honest-by-design",
     label: "Honest by design",
     eyebrow: "Honest by design",

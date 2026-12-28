@@ -14,6 +14,8 @@
 //   Same as ImotaraAIResponse from aiClient: { text, meta }
 
 import { honestIdentityLine } from "@/lib/imotara/honestIdentity";
+import { eatingSafetyLine, noMethodsLine } from "@/lib/imotara/selfHarmSafety";
+import { isEatingDisorderRisk } from "@/lib/safety/eatingDisorder22";
 import { sharedUnitsToday } from "@/lib/astro/sharedQuota";
 import { nameAllowedThisReply, nameInstruction, clientLocalTime, timeInstruction, asksAboutTime } from "@/lib/imotara/replyNameAndTime";
 import { NextResponse, after } from "next/server";
@@ -466,6 +468,10 @@ export async function POST(req: Request) {
       .filter((m) => m.role === "user")
       .some((m) => isCrisisTier2(m.content));
     const replyTemperature = isCrisisAdjacent ? 0.4 : 0.8;
+    // #344 ④: eating-disorder risk (already inside isCrisisTier2 ⇒ isCrisisAdjacent) adds its own short line.
+    const isEatingRisk = recent
+      .filter((m) => m.role === "user")
+      .some((m) => isEatingDisorderRisk(m.content));
 
     // Deterministic trigger for the CONNECT REFERRAL RULE — live testing showed
     // the LLM reliably ignores an in-prompt-only instruction to mention Connect
@@ -3956,6 +3962,9 @@ export async function POST(req: Request) {
       safetyEndReminders({ isCrisisAdjacent, isLonelyOrWantsCompany, connectOffered }, "full"),
       // #344 ② (WA ESHB 2225): never claims to be human, honest when asked. Switch off ⇒ "".
       honestIdentityLine(effectiveCompanionName, resolvedLang),
+      // #344 (WA ESHB 2225 §5, /crisis-protocol section 3): no methods, ever; eating line only on eating risk. Switch off ⇒ "".
+      noMethodsLine(),
+      eatingSafetyLine(isEatingRisk),
       varietyOn ? [varietyPromptNote(varietyRecord, assistantTexts), replyEnding ? replyEndingNote(replyEnding) : ""].filter(Boolean).join("\n") : "",
       spokenOpening ? spokenOpeningNote(spokenOpening, body!.spokenTurn as number, replyFinish) : "",
       shortTurn ? SHORT_TURN_NOTE : "",
@@ -4080,6 +4089,10 @@ export async function POST(req: Request) {
           // main prompt (scriptMirrorInstruction/contextAnchor), needed
           // because a buried instruction alone proved unreliable in testing.
           safetyEndReminders({ isCrisisAdjacent, isLonelyOrWantsCompany, connectOffered }, "brief"),
+          // #344: the short path follows the same law (switches off ⇒ "").
+          honestIdentityLine(effectiveCompanionName, resolvedLang),
+          noMethodsLine(),
+          eatingSafetyLine(isEatingRisk),
         ].filter(Boolean).join("\n")
       : null;
 

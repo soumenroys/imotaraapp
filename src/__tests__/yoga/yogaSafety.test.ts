@@ -135,3 +135,14 @@ describe("#358 menu + switch", () => {
     expect(c).not.toMatch(/fetch\([^)]*safety/i);
   });
 });
+
+describe("#358 pictures", () => {
+  it("every listed picture is a real practice with a file in public/yoga", async () => {
+    const { YOGA_IMAGES } = await import("@/lib/yoga/images");
+    expect(YOGA_IMAGES.size).toBeGreaterThan(0);
+    for (const id of YOGA_IMAGES) {
+      expect(PRACTICE_BY_ID[id], id).toBeTruthy();
+      expect(readFileSync(join(process.cwd(), "public", "yoga", `${id}.webp`)).length, id).toBeGreaterThan(1000);
+    }
+  });
+});

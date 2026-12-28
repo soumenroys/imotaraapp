@@ -72,8 +72,9 @@ describe("🔴 the header offers Sign in when signed out", () => {
     it("⚠️ both states stay behind `mounted` — no SSR flicker", () => {
         const slot = SRC.slice(SRC.indexOf("{mounted && (user ?"));
         // #354: the slot now sits in the ☰ menu with an icon per row, so it is longer.
-        expect(slot.slice(0, 1600)).toContain("Sign out");
-        expect(slot.slice(0, 1600)).toContain("Sign in");
+        expect(slot.slice(0, 2600)).toContain("<AccountCard"); // #354: signed in ⇒ letter circle + card (Sign out inside)
+        expect(SRC).toMatch(/>Sign out</);
+        expect(slot.slice(0, 2600)).toContain("Sign in");
     });
 
     it("the ☰ menu (computer + phone, #354) carries it, first", () => {
@@ -94,12 +95,12 @@ describe("🔑 the header shows the current plan, left of the search box", () =>
      * Requested 2026-10-01, right after the "always Free" bug was fixed — so the
      * one thing this must never do is show the WRONG plan, even for a moment.
      */
-    it("renders the plan capsule BEFORE the search button", () => {
-        const plan = SRC.indexOf("aria-label={`Your plan:");
-        const search = SRC.indexOf('aria-label="Search"');
-        expect(plan).toBeGreaterThan(-1);
-        expect(search).toBeGreaterThan(-1);
-        expect(plan).toBeLessThan(search);
+    it("#354 account A: plan in the avatar tag + account card, and a Plan row in the ☰ menu (both states)", () => {
+        // Owner 28 Dec 2026 replaced the separate plan capsule with the app's account A (letter circle +
+        // FREE/PLUS tag). Signed out, the plan is still visible: the ☰ menu's first row says "Plan: Free".
+        expect(SRC).toContain("aria-label={`Your plan:");
+        expect(SRC).toMatch(/tag=\{license\.loading \? undefined : planTag\(license\.tier\)\}/);
+        expect(SRC).toMatch(/<span>Plan: \{prettyTier\(license\.tier\)\}<\/span>/);
     });
 
     it("🔴 is hidden while the licence is still loading", () => {

@@ -11,12 +11,13 @@ import { WhyDifferentInfo } from "@/components/imotara/WhyDifferent";
 import { APP_ROUTES } from "@/lib/appRoutes";
 import useLicense from "@/hooks/useLicense";
 import { prettyTier } from "@/types/license";
+import { normaliseTier } from "@/types/license";
 import { readShowConnect, SHOW_CONNECT_EVENT, SHOW_CONNECT_KEY } from "@/lib/imotara/connectVisibility";
 import { shareCopy, shareImotara } from "@/lib/growth/shareImotara";
 import { tallyFunnel } from "@/lib/analytics/visitTallyClient";
 import {
   BookOpen, Briefcase, Building2, CircleHelp, FileText, HandHeart, History as HistoryIcon, House, Info, Lock,
-  LogIn, LogOut, Menu, MessageCircle, Newspaper, Settings as SettingsIcon, Share2, Shield, Smile, Sparkles, Sprout, Users, X,
+  ArrowLeftRight, LogIn, LogOut, Menu, Search, MessageCircle, Newspaper, Settings as SettingsIcon, Share2, Shield, Smile, Sparkles, Sprout, Users, X,
   type LucideIcon,
 } from "lucide-react";
 
@@ -82,6 +83,94 @@ export function buildMoreSections(opts: { orgHref: string | null; shareLabel: st
   ];
 }
 
+// #354 account A (owner 28 Dec 2026, same as the app): a filled letter circle with a small plan tag —
+// green ring = Free, gold ring = paid. Short tags only where the word is long (one tier→label map: prettyTier).
+export function planTag(tier: unknown): string {
+  const t = normaliseTier(tier);
+  if (t === "enterprise") return "ORG";
+  if (t === "edu") return "EDU";
+  return prettyTier(t).toUpperCase();
+}
+export function accountName(user: { email?: string | null; user_metadata?: Record<string, unknown> | null } | null | undefined): string {
+  const m = (user?.user_metadata ?? {}) as Record<string, unknown>;
+  const n = [m.full_name, m.name].find((v) => typeof v === "string" && v.trim()) as string | undefined;
+  if (n) return n.trim();
+  return String(user && user.email ? user.email : "").split("@")[0] || "";
+}
+export function initialOf(name: string, email?: string | null): string {
+  const v = (name || email || "").trim();
+  return v ? Array.from(v)[0].toUpperCase() : "";
+}
+export function providerName(p: unknown): string {
+  const v = String(p ?? "").toLowerCase();
+  if (v === "google") return "Google";
+  if (v === "apple") return "Apple";
+  if (v === "azure") return "Microsoft";
+  if (v === "linkedin_oidc" || v === "linkedin") return "LinkedIn";
+  return "email";
+}
+
+function Avatar({ letter, paid, tag, size }: { letter: string; paid: boolean; tag?: string; size: number }) {
+  return (
+    <span className="relative inline-flex shrink-0" style={{ width: size, height: size }}>
+      <span
+        className={`flex h-full w-full items-center justify-center rounded-full bg-[#4f46e5] font-semibold text-white ring-2 ${paid ? "ring-[#fbbf24]" : "ring-[#22c55e]"}`}
+        style={{ fontSize: Math.round(size * 0.45) }}
+      >
+        {letter}
+      </span>
+      {tag && (
+        <span className={`absolute inset-x-0 -bottom-1.5 mx-auto w-fit rounded-full px-1 text-[8px] font-bold leading-[12px] tracking-wide ${paid ? "bg-[#fbbf24] text-zinc-900" : "bg-[#22c55e] text-white"}`}>
+          {tag}
+        </span>
+      )}
+    </span>
+  );
+}
+
+// #354 account A — the card under the letter circle (signed in). Same rows as the app's account card.
+type HeaderUser = { email?: string | null; user_metadata?: Record<string, unknown> | null; app_metadata?: { provider?: unknown } | null };
+function AccountCard({ user, license, onClose, onSwitch, onSignOut }: {
+  user: HeaderUser; license: { loading: boolean; tier: string; expiresAt: string | null };
+  onClose: () => void; onSwitch: () => void; onSignOut: () => void;
+}) {
+  return (
+<div className="absolute end-0 top-full z-50 mt-2 w-[min(18rem,calc(100vw-1.5rem))] rounded-2xl border border-zinc-200 bg-white/95 p-3 shadow-lg backdrop-blur-xl dark:border-zinc-700/60 dark:bg-zinc-900/95">
+      <div className="flex items-center gap-3 px-1 pb-3">
+        <Avatar size={44} letter={initialOf(accountName(user), user.email)} paid={!license.loading && license.tier !== "free"} />
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-50">{accountName(user)}</p>
+          <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">{user.email}</p>
+          <p className="text-[11px] text-zinc-400 dark:text-zinc-500">Signed in with {providerName(user.app_metadata?.provider)}</p>
+        </div>
+      </div>
+      {!license.loading && (
+        <Link href={license.tier === "free" ? "/upgrade" : "/settings"} onClick={onClose}
+          aria-label={`Your plan: ${prettyTier(license.tier)}`}
+          className="mb-2 flex items-center gap-2 rounded-xl border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-700/60">
+          <span className="text-zinc-500 dark:text-zinc-400">Plan</span>
+          <span className={license.tier === "free" ? "font-semibold text-[#22c55e]" : "font-semibold text-[#fbbf24]"}>{prettyTier(license.tier)}</span>
+          <span className="ms-auto text-xs text-zinc-500 dark:text-zinc-400">
+            {license.tier === "free"
+              ? <span className="font-medium text-indigo-600 dark:text-indigo-300">Upgrade ›</span>
+              : license.expiresAt ? `renews ${new Date(license.expiresAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}` : ""}
+          </span>
+        </Link>
+      )}
+      <Link href="/settings" onClick={onClose} className={`${MENU_ROW_CLASS} ${MENU_ROW_IDLE}`}>
+        <SettingsIcon aria-hidden className="h-4 w-4 shrink-0 opacity-80" /><span>Settings</span>
+      </Link>
+      <button type="button" onClick={() => { onClose(); onSwitch(); }} className={`${MENU_ROW_CLASS} ${MENU_ROW_IDLE}`}>
+        <ArrowLeftRight aria-hidden className="h-4 w-4 shrink-0 opacity-80" /><span>Switch account</span>
+      </button>
+      <button type="button" onClick={() => { onClose(); onSignOut(); }}
+        className={`${MENU_ROW_CLASS} text-[#f87171] hover:bg-red-50 dark:hover:bg-white/5`}>
+        <LogOut aria-hidden className="h-4 w-4 shrink-0" /><span>Sign out</span>
+      </button>
+    </div>
+  );
+}
+
 const isOn = (pathname: string, href: string) =>
   href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 
@@ -99,6 +188,9 @@ export default function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  // #354 account A: the account card (signed in) — its own button + panel ref, like the ☰ menu.
+  const [accountOpen, setAccountOpen] = useState(false);
+  const accountRef = useRef<HTMLDivElement>(null);
 
   const [isMac, setIsMac] = useState(false);
   const [user, setUser] = useState<any>(null);
@@ -200,6 +292,12 @@ export default function SiteHeader() {
     if (sbRef.current) await sbRef.current.auth.signOut();
   }, []);
 
+  // #354: "Switch account" — sign out, then the one sign-in panel (Google asks which account: select_account).
+  const switchAccount = useCallback(async () => {
+    if (sbRef.current) await sbRef.current.auth.signOut();
+    openSignIn(afterSignInTarget(pathname));
+  }, [pathname]);
+
   // Cmd+K / Ctrl+K → search; Escape → close any open overlay
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -209,6 +307,7 @@ export default function SiteHeader() {
       }
       if (e.key === "Escape") {
         setMenuOpen(false);
+        setAccountOpen(false);
         setSearchOpen(false);
       }
     }
@@ -228,10 +327,20 @@ export default function SiteHeader() {
       return () => document.removeEventListener("mousedown", handleClickOutside);
     }
   }, [menuOpen]);
+  useEffect(() => {
+    function outside(e: MouseEvent) {
+      if (accountRef.current && !accountRef.current.contains(e.target as Node)) setAccountOpen(false);
+    }
+    if (accountOpen) {
+      document.addEventListener("mousedown", outside);
+      return () => document.removeEventListener("mousedown", outside);
+    }
+  }, [accountOpen]);
 
-  // Close the menu on route change
+  // Close the menus on route change
   useEffect(() => {
     setMenuOpen(false);
+    setAccountOpen(false);
   }, [pathname]);
 
   // #196: the friend's message in the visitor's language when we have it (English otherwise); a toast when the link is copied.
@@ -306,9 +415,9 @@ export default function SiteHeader() {
         Skip to main content
       </a>
       <header className="sticky top-0 z-40 w-full border-b border-white/12 bg-white/75 bg-[radial-gradient(circle_at_0%_0%,rgba(129,140,248,0.16),transparent_55%),radial-gradient(circle_at_100%_0%,rgba(45,212,191,0.16),transparent_55%)] backdrop-blur-xl transition-colors dark:border-zinc-800/80 dark:bg-black/70">
-        <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-2 px-3 sm:px-6">
+        <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-1.5 px-2.5 sm:gap-2 sm:px-6">
           {/* LEFT: Logo / brand */}
-          <div className="flex min-w-0 flex-1 items-center">
+          <div className="flex min-w-0 items-center sm:flex-1">
           <Link
             href="/"
             className="flex items-center gap-2 text-sm font-semibold tracking-tight text-zinc-900 transition hover:text-zinc-700 dark:text-zinc-50 dark:hover:text-zinc-200"
@@ -342,13 +451,13 @@ export default function SiteHeader() {
                       key={l.href}
                       href={l.href}
                       aria-current={active ? "page" : undefined}
-                      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-sm transition-colors sm:px-4 ${
+                      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[13px] transition-colors sm:px-4 sm:text-sm ${
                         active
                           ? "imotara-nav-active im-site-active bg-zinc-900/90 font-medium text-zinc-50 shadow-sm dark:bg-zinc-100 dark:text-zinc-900"
                           : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-50"
                       }`}
                     >
-                      <Icon aria-hidden className="h-4 w-4" />
+                      <Icon aria-hidden className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                       {l.label}
                     </Link>
                   );
@@ -358,54 +467,12 @@ export default function SiteHeader() {
           </nav>
 
           {/* RIGHT: plan + search + conflicts + ☰ menu */}
-          <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
-            {/* Current plan — desktop, left of the search box.
-                🔑 Reuses useLicense() and prettyTier() rather than mapping tiers
-                here. A second mapping is how "edu" once rendered as two
-                different words in two places.
-
-                🔴 SHOWN WHETHER OR NOT YOU ARE SIGNED IN. It was signed-in-only
-                at first, on the reasoning that "Free" beside a "Sign in" button
-                is noise. In practice the owner reported it twice as "the licence
-                type is not showing" — both times while signed out. A control
-                that silently vanishes reads as broken even when it is behaving.
-                And "Free" is ACCURATE for an anonymous visitor: the 20/day cloud
-                reply quota applies to them too.
-
-                ⚠️ Still hidden until `loading` clears. The store starts empty, so
-                rendering early would flash "Free" at a Plus subscriber — the
-                exact failure that cost 2026-09-30. Hidden-then-correct is fine;
-                wrong-then-corrected is not. */}
-            {mounted && !license.loading && (
-              <Link
-                href="/settings"
-                aria-label={`Your plan: ${prettyTier(license.tier)}`}
-                title="Your plan"
-                // 🔑 The CHASSIS is identical to its neighbours (search,
-                // conflicts, sign-out) — same border, same surface, same
-                // padding. Only the TEXT colour marks a paid tier.
-                //
-                // It first gave paid tiers a filled indigo pill. On the dark
-                // /chat backdrop that read fine; on /history it looked like a
-                // button sitting ON the page rather than part of the header,
-                // because it was the only filled element in a row of outlines.
-                // A header badge should differ from its siblings by one
-                // property, not three.
-                className={`hidden sm:inline-flex items-center rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs transition hover:bg-white/10 dark:border-zinc-700/60 ${
-                  license.tier === "free"
-                    ? "text-zinc-500 hover:text-zinc-300"
-                    : "text-indigo-300 hover:text-indigo-200"
-                }`}
-              >
-                {prettyTier(license.tier)}
-              </Link>
-            )}
-
+          <div className="flex min-w-0 items-center justify-end gap-1.5 sm:flex-1 sm:gap-2">
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
               aria-label="Search"
-              className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs text-zinc-500 transition hover:bg-white/10 hover:text-zinc-300 dark:border-zinc-700/60"
+              className="hidden sm:flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs text-zinc-500 transition hover:bg-white/10 hover:text-zinc-300 dark:border-zinc-700/60"
             >
               <span aria-hidden>🔍</span>
               <span className="hidden sm:inline text-[10px] opacity-60" suppressHydrationWarning>
@@ -423,24 +490,54 @@ export default function SiteHeader() {
               </div>
             )}
 
-            {/* 🔴 WHICH ACCOUNT IS THIS? Owner, 2026-10-10: "imotara should show
-                the emil address in which the user is logged in somewhere.
-                otherwise user will get confused." Wide screens show it here; the ☰ menu
-                shows it at the top on every screen. Truncated so it never pushes the controls. */}
+            {/* 🔴 WHICH ACCOUNT IS THIS? Owner, 2026-10-10: show the email the person is signed in with.
+                Wide screens: here, beside the letter circle; every screen: the account card + the ☰ menu. */}
             {mounted && user?.email && (
-              <span
-                title={user.email}
-                className="hidden lg:inline-block max-w-[160px] truncate text-xs text-zinc-500 dark:text-zinc-400"
-              >
+              <span title={user.email} className="hidden lg:inline-block max-w-[160px] truncate text-xs text-zinc-500 dark:text-zinc-400">
                 {user.email}
               </span>
             )}
+
+            {/* #354 account A (owner 28 Dec 2026, same as the app). Signed in: letter circle + plan tag; tap ⇒ the
+                account card (name, 🔴 the EMAIL — owner 10 Oct: always show which account —, how signed in,
+                plan, Settings, Switch account, Sign out). Signed out: "Sign in" (the one sign-in panel).
+                🔴 Plan hidden until the licence has loaded (never flash "Free" at a Plus subscriber, 30 Sep). */}
+            {mounted && (user ? (
+              <div className="relative" ref={accountRef}>
+                <button
+                  type="button"
+                  onClick={() => { setMenuOpen(false); setAccountOpen((v) => !v); }}
+                  aria-label={`Account: ${user.email ?? accountName(user)}`}
+                  aria-expanded={accountOpen}
+                  title={user.email ?? undefined}
+                  className="flex h-9 w-9 items-center justify-center rounded-full"
+                >
+                  <Avatar size={30} letter={initialOf(accountName(user), user.email)} paid={!license.loading && license.tier !== "free"}
+                    tag={license.loading ? undefined : planTag(license.tier)} />
+                </button>
+                {accountOpen && (
+                  <AccountCard user={user} license={license} onClose={() => setAccountOpen(false)}
+                    onSwitch={() => void switchAccount()} onSignOut={() => void handleSignOut()} />
+                )}
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => { setMenuOpen(false); handleSignIn(); }}
+                disabled={signingIn}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#38bdf8] px-2.5 py-1 text-[13px] font-medium sm:px-3 sm:py-1.5 sm:text-sm text-[#0ea5e9] transition hover:bg-sky-50 disabled:opacity-60 dark:text-[#38bdf8] dark:hover:bg-white/5"
+              >
+                <LogIn aria-hidden className="h-4 w-4" />
+                {/* Smallest phones (under 360 px): the icon alone, or it runs into the Chat | Stars switch. */}
+                <span className="max-[359px]:sr-only">{signingIn ? "Signing in…" : "Sign in"}</span>
+              </button>
+            ))}
 
             {/* ☰ — the one menu (computer + phone). Button and panel share menuRef. */}
             <div className="relative" ref={menuRef}>
               <button
                 type="button"
-                onClick={() => setMenuOpen((v) => !v)}
+                onClick={() => { setAccountOpen(false); setMenuOpen((v) => !v); }}
                 aria-label={menuOpen ? "Close menu" : "Open menu"}
                 aria-expanded={menuOpen}
                 className="flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/5 text-zinc-600 transition hover:bg-white/10 hover:text-zinc-900 dark:border-zinc-700/60 dark:text-zinc-300 dark:hover:text-zinc-50"
@@ -482,6 +579,19 @@ export default function SiteHeader() {
                       <span>{signingIn ? "Signing in…" : "Sign in"}</span>
                     </button>
                   ))}
+                  {/* #354 (as the app's ☰): the plan, signed in or not (owner 1 Oct: shown in BOTH states). */}
+                  {mounted && !license.loading && (
+                    <Link href={license.tier === "free" ? "/upgrade" : "/settings"} onClick={close}
+                      className={`${MENU_ROW_CLASS} ${MENU_ROW_IDLE}`}>
+                      <Sparkles aria-hidden className="h-4 w-4 shrink-0 opacity-80" />
+                      <span>Plan: {prettyTier(license.tier)}</span>
+                      {license.tier === "free" && <span className="ms-auto text-xs font-medium text-indigo-600 dark:text-indigo-300">Upgrade ›</span>}
+                    </Link>
+                  )}
+                  <button type="button" onClick={() => { close(); setSearchOpen(true); }}
+                    className={`sm:hidden ${MENU_ROW_CLASS} ${MENU_ROW_IDLE}`}>
+                    <Search aria-hidden className="h-4 w-4 shrink-0 opacity-80" /><span>Search</span>
+                  </button>
                   {divider}
                   {renderMenu()}
                 </div>

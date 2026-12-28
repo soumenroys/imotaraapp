@@ -59,7 +59,9 @@ const SUBSCRIPTION_PLANS = [
         // daily check-ins are free for everyone, so they are not listed here. No provider names.
         features: [
             "Keeps all your conversations (free keeps 7 days)",
-            "A natural, warm voice for every reply",
+            // #357 (owner 28 Dec 2026): the natural voice is free for everyone (mobile VOICE_QUALITY_IS_TIER_BLIND,
+            // /api/tts limits only anonymous guests) — Plus adds the CHOICE of voice, speed and pitch (TTS_ADVANCED).
+            "Choose your companion's voice, speed and pitch",
             "Mood trends — see how you've been over weeks",
             "Personal letters from your companion",
             "Your growth over time, in one place",
@@ -657,9 +659,9 @@ export default function UpgradePage() {
                             </tr>
                             {[
                                 {
-                                    label: "Text-to-speech (TTS)",
-                                    desc: "Companion replies read aloud using a natural voice",
-                                    free: "Basic", plus: true, ent: true,
+                                    label: "Natural voice for every reply",
+                                    desc: "Companion replies read aloud in a natural voice — guests up to 15 a day, sign in for unlimited",
+                                    free: true, plus: true, ent: true,
                                 },
                                 {
                                     label: "Voice input (speech-to-text)",
@@ -677,19 +679,19 @@ export default function UpgradePage() {
                                     free: true, plus: true, ent: true,
                                 },
                                 {
-                                    label: "Advanced TTS — voice & speed",
-                                    desc: "Choose from multiple neural voices; adjust speaking rate and pitch",
+                                    label: "Choose voice, speed & pitch",
+                                    desc: "Pick a different voice for your companion; adjust speaking rate and pitch",
                                     free: false, plus: true, ent: true,
                                 },
                                 {
                                     label: "Natural cloud voices",
                                     desc: "High-quality, natural-sounding speech for every reply",
-                                    free: false, plus: true, ent: true,
+                                    free: true, plus: true, ent: true,
                                 },
                                 {
                                     label: "Language-matched TTS voices",
-                                    desc: "TTS voices automatically matched to your selected app language",
-                                    free: false, plus: true, ent: true,
+                                    desc: "Voices automatically matched to your selected app language",
+                                    free: true, plus: true, ent: true,
                                 },
                                 {
                                     label: "Offline TTS fallback",

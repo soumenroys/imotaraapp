@@ -143,6 +143,14 @@ const CLINICAL_TITLES: { word: string; because: string }[] = [
    */
   { word: "patients", because: "the people here are not patients" },
   { word: "patient's", because: "the people here are not patients" },
+
+  /**
+   * #349 (therapist review 27 Dec, owner OK 28 Dec): named treatment methods
+   * claim a clinical basis nobody has reviewed yet (#350). Say "reflection and
+   * grounding exercises" instead.
+   */
+  { word: "cbt", because: "names a clinical treatment method — say 'reflection and grounding exercises' (#349)" },
+  { word: "dbt", because: "names a clinical treatment method — say 'reflection and grounding exercises' (#349)" },
 ];
 
 /**
@@ -151,6 +159,12 @@ const CLINICAL_TITLES: { word: string; because: string }[] = [
  * paraphrase of it.
  */
 const CLINICAL_PHRASES: { phrase: string; because: string }[] = [
+  { phrase: "evidence-based", because: "claims a clinical evidence base nobody has reviewed (#349)" },
+  { phrase: "evidence based", because: "claims a clinical evidence base nobody has reviewed (#349)" },
+  { phrase: "evidence-backed", because: "claims a clinical evidence base nobody has reviewed (#349)" },
+  { phrase: "evidence backed", because: "claims a clinical evidence base nobody has reviewed (#349)" },
+  { phrase: "evidence-informed", because: "claims a clinical evidence base nobody has reviewed (#349)" },
+  { phrase: "counselling techniques", because: "say '70 reflection and grounding exercises' (#349)" },
   { phrase: "therapy alternative", because: "found in site metadata 17 Oct; an assistant lifts a keyword with no page around it" },
   { phrase: "alternative to therapy", because: "offers the product as a stand-in for professional care" },
   { phrase: "replace therapy", because: "offers the product as a stand-in for professional care" },

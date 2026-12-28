@@ -125,7 +125,8 @@ describe("claims we can actually stand behind", () => {
     });
 
     it("the technique count on the pages is the count in the companion's code (70, never the old 71)", () => {
-        // Owner 27 Dec 2026: the pages say "70 counselling techniques". The
+        // Owner 27 Dec 2026: the count is 70; since #349 (28 Dec) the pages say
+        // "70 reflection and grounding exercises". The
         // number must be what the reply instructions actually name — 8 numbered
         // ones plus the coded families (T, PA, M, S, X, Z, W). The old "71"
         // could never be sourced.
@@ -138,7 +139,9 @@ describe("claims we can actually stand behind", () => {
         const data = read("src/data/audiencePages.ts");
         const body = data.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^[ \t]*\/\/.*$/gm, "");
         expect(body).not.toMatch(/\b71\b/);
-        const claimed = [...body.matchAll(/\b(\d+) (?:counselling techniques|techniques counsellors use)/g)].map((m) => Number(m[1]));
+        const claimed = [...body.matchAll(/\b(\d+) (?:simple )?reflection (?:and grounding )?exercises/g)].map((m) => Number(m[1]));
+        // #349 (owner 28 Dec): no clinical method names or evidence claims until a clinical review (#350).
+        expect(body).not.toMatch(/counselling techniques|techniques counsellors use|\bCBT\b|\bDBT\b|evidence[- ](?:based|backed|informed)/i);
         expect(claimed.length).toBeGreaterThan(0);
         for (const n of claimed) expect(n).toBe(total);
     });

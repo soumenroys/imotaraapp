@@ -15,7 +15,9 @@
 // If you change a price, change it in grantLicense.ts and /upgrade too — those
 // are the systems of record; this file is the shop window.
 //
-// ⚠️ The count of counselling techniques is 70 — owner 27 Dec 2026, counted in
+// ⚠️ #349 (owner 28 Dec): say "70 reflection and grounding exercises" — never
+// "counselling techniques", CBT, DBT or "evidence-backed" (no clinical review yet, #350).
+// The count is 70 — owner 27 Dec 2026, counted in
 // src/app/api/chat-reply/route.ts (8 numbered + T1-12, PA1-12, M1-5, S1-9,
 // X1-12, Z1-6, W1-6). The old "71" could never be sourced and must not return;
 // audiencePages.test.ts recounts the code and fails if the two drift apart.
@@ -163,7 +165,7 @@ export const AUDIENCE_PAGES: Record<AudienceSlug, AudiencePage> = {
       { title: "It knows its limits", body: SHARED_LIMITS },
     ],
     afterCards:
-      "It helps you feel better, not just talk: two-minute breathing when your chest is tight, a mood tracker that shows your own patterns over a month, and gentle daily check-ins — built on 70 techniques counsellors use, from CBT, ACT and mindfulness, in everyday words.",
+      "It helps you feel better, not just talk: two-minute breathing when your chest is tight, a mood tracker that shows your own patterns over a month, and gentle daily check-ins — built on 70 simple reflection and grounding exercises, in everyday words.",
     momentsHeading: "When people use it",
     moments: [
       ["Before a hard meeting", "or the night before results, when you need to say the worry out loud once."],
@@ -248,7 +250,7 @@ export const AUDIENCE_PAGES: Record<AudienceSlug, AudiencePage> = {
       { title: "Knows its limits", body: SHARED_LIMITS },
     ],
     afterCards:
-      "Real tools, not just a chat box: two-minute breathing before a hard meeting, a mood tracker that shows your own patterns over a month, gentle check-ins that notice when you’ve gone quiet, and a monthly letter from your companion — built on CBT, ACT and mindfulness, minus the jargon.",
+      "Real tools, not just a chat box: two-minute breathing before a hard meeting, a mood tracker that shows your own patterns over a month, gentle check-ins that notice when you’ve gone quiet, and a monthly letter from your companion — built on simple reflection and grounding exercises, minus the jargon.",
     momentsHeading: "When people use it",
     moments: [
       ["Sunday night,", "when the week ahead is already sitting on your chest and you need to say it out loud once."],
@@ -287,7 +289,7 @@ export const AUDIENCE_PAGES: Record<AudienceSlug, AudiencePage> = {
     cards: [
       { title: "Complete privacy", body: SHARED_PRIVACY },
       { title: "Room for what you actually carry", body: "Ageing parents, teenage children, money, health worries, a marriage that needs tending, the question of what the next twenty years are for. Nothing is too small or too large to bring." },
-      { title: "Rooted in something familiar", body: "Alongside 70 counselling techniques from CBT, ACT and mindfulness, Imotara draws on stories, wisdom and gentle practices from the traditions you grew up with — not one-size-fits-all self-help." },
+      { title: "Rooted in something familiar", body: "Alongside 70 reflection and grounding exercises, Imotara draws on stories, wisdom and gentle practices from the traditions you grew up with — not one-size-fits-all self-help." },
       { title: "Honest about its limits", body: SHARED_LIMITS },
     ],
     afterCards:
@@ -421,7 +423,7 @@ export const AUDIENCE_PAGES: Record<AudienceSlug, AudiencePage> = {
       { title: "Simple for you to run", body: "An organisation dashboard lets you invite beneficiaries, staff or volunteers and see anonymised wellbeing trends across your community — never anyone’s private words." },
     ],
     afterCards:
-      "Culturally rooted comfort — stories, wisdom and gentle practices drawn from the traditions your community grows up with, alongside 70 counselling techniques from evidence-backed approaches such as CBT, DBT, ACT and mindfulness.",
+      "Culturally rooted comfort — stories, wisdom and gentle practices drawn from the traditions your community grows up with, alongside 70 reflection and grounding exercises.",
     momentsHeading: "What changes for your community",
     moments: [
       ["Beneficiaries", "get a patient listener at any hour, in their own words, without shame or waiting lists."],
@@ -467,7 +469,7 @@ export const AUDIENCE_PAGES: Record<AudienceSlug, AudiencePage> = {
       { title: "Safe, in every language", body: "22 languages including every major Indian language. In a moment of crisis, Imotara gently surfaces local helplines — with care, not alarm." },
     ],
     afterCards:
-      "Grounded in 70 counselling techniques from CBT, DBT, ACT and mindfulness — exam-stress breathing, mood tracking and gentle daily check-ins.",
+      "70 reflection and grounding exercises — exam-stress breathing, mood tracking and gentle daily check-ins.",
     momentsHeading: "What changes on your campus",
     moments: [
       ["Students", "get a patient listener at any hour, in their own words, without the stigma of “going to the counsellor”."],
@@ -513,7 +515,7 @@ export const AUDIENCE_PAGES: Record<AudienceSlug, AudiencePage> = {
       { title: "Privacy your compliance team will appreciate", body: "History is kept on the device; any cloud backup is stored securely and is the person’s choice. No ads and no data selling. Admins see anonymised aggregate trends — never an individual’s words." },
     ],
     afterCards:
-      "Grounded in 70 counselling techniques from evidence-informed approaches including CBT, DBT, ACT and mindfulness. In a moment of crisis, Imotara gently surfaces local helplines — with care, not alarm — and can point people back to your counselling desk.",
+      "Built on 70 reflection and grounding exercises. In a moment of crisis, Imotara gently surfaces local helplines — with care, not alarm — and can point people back to your counselling desk.",
     momentsHeading: "What changes in your institution",
     moments: [
       ["Patients and caregivers", "feel less alone through long nights and admissions — calmer wards, fewer unheard fears."],

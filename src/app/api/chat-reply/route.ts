@@ -3955,7 +3955,7 @@ export async function POST(req: Request) {
       // computed 3,300 lines earlier. The precedence now lives with the text.
       safetyEndReminders({ isCrisisAdjacent, isLonelyOrWantsCompany, connectOffered }, "full"),
       // #344 ② (WA ESHB 2225): never claims to be human, honest when asked. Switch off ⇒ "".
-      honestIdentityLine(effectiveCompanionName),
+      honestIdentityLine(effectiveCompanionName, resolvedLang),
       varietyOn ? [varietyPromptNote(varietyRecord, assistantTexts), replyEnding ? replyEndingNote(replyEnding) : ""].filter(Boolean).join("\n") : "",
       spokenOpening ? spokenOpeningNote(spokenOpening, body!.spokenTurn as number, replyFinish) : "",
       shortTurn ? SHORT_TURN_NOTE : "",

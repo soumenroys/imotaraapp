@@ -146,3 +146,14 @@ describe("#358 pictures", () => {
     }
   });
 });
+
+describe("#358 guide shows picture + written steps with the voice (owner 28 Dec, mock-up A)", () => {
+  it("every step line knows its practice and step number, in order", async () => {
+    const { sessionLines } = await import("@/lib/yoga/session");
+    const lines = sessionLines(["vajrasana", "bhramari"]);
+    const v = lines.filter((l) => l.id === "vajrasana" && l.step !== undefined);
+    expect(v.map((l) => l.step)).toEqual(v.map((_, k) => k));
+    expect(lines.filter((l) => l.phase).every((l) => l.id === "bhramari")).toBe(true);
+    expect(lines[lines.length - 1].id).toBeUndefined();
+  });
+});

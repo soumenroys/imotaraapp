@@ -310,6 +310,9 @@ async function voiceHeaders(): Promise<Record<string, string>> {
   return g ? { "x-imotara-guest-token": g } : {};
 }
 
+/** Words only — so a breathing cue that just repeats the big label isn't written twice. */
+const bare = (t?: string) => String(t ?? "").replace(/[\s.…!।,:;—-]+/gu, "").toLowerCase();
+
 function Player({ ids, onDone }: { ids: string[]; onDone: () => void }) {
   const { L, lang } = useYoga();
   const u = L.ui;
@@ -398,14 +401,43 @@ function Player({ ids, onDone }: { ids: string[]; onDone: () => void }) {
       </div>
     );
   }
+  // #358 (owner 28 Dec, mock-up A): picture + written steps + voice together — the big picture of the practice,
+  // every step written with the one being spoken lit up; breathing keeps its circle with the picture inside.
+  const p = line?.id ? PRACTICE_BY_ID[line.id] : undefined;
+  const steps = p ? (L.practices[p.id]?.steps ?? []) : [];
+  const showSteps = !!p && !phase && steps.length > 0 && (line?.step !== undefined || lines[i + 1]?.step === 0);
   return (
     <div className="text-center">
       <p className="text-sm font-semibold text-zinc-500">{line?.title}</p>
-      <div className={`mx-auto my-8 flex h-52 w-52 items-center justify-center rounded-full bg-gradient-to-br from-indigo-300 to-violet-500 text-lg font-bold text-white shadow-[0_0_0_18px_rgba(129,140,248,0.15)] transition-transform ease-in-out ${phase === "in" ? "scale-110" : phase === "out" ? "scale-90" : "scale-100"}`}
-        style={{ transitionDuration: `${(line?.hold ?? 2) * 1000}ms` }} aria-live="polite">
-        {phase === "in" ? u.breatheIn : phase === "out" ? u.breatheOut : "🧘"}
-      </div>
-      <p className="min-h-[4.5rem] text-base text-zinc-800 dark:text-zinc-100">{line?.text}</p>
+      {phase || !p ? (
+        <div className={`mx-auto my-8 flex h-52 w-52 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-indigo-300 to-violet-500 text-lg font-bold text-white shadow-[0_0_0_18px_rgba(129,140,248,0.15)] transition-transform ease-in-out ${phase === "in" ? "scale-110" : phase === "out" ? "scale-90" : "scale-100"}`}
+          style={{ transitionDuration: `${(line?.hold ?? 2) * 1000}ms` }} aria-hidden>
+          {p && YOGA_IMAGES.has(p.id)
+            // eslint-disable-next-line @next/next/no-img-element
+            ? <img src={`/yoga/${p.id}.webp`} alt="" className="h-40 w-40 rounded-full bg-[#fbf8ff] object-cover" />
+            : "🧘"}
+        </div>
+      ) : (
+        <div className="mt-3"><Picture p={p} size="lg" /></div>
+      )}
+      {phase ? <p className="text-lg font-bold text-zinc-900 dark:text-zinc-50" aria-live="polite">{phase === "in" ? u.breatheIn : u.breatheOut}</p> : null}
+      {showSteps ? (
+        <ol className="mt-4 space-y-1 text-start" aria-live="polite">
+          {steps.map((s, k) => {
+            const now = line?.step === k;
+            const done = line?.step !== undefined && k < line.step;
+            return (
+              <li key={k} ref={now ? (el) => el?.scrollIntoView({ block: "nearest", behavior: "smooth" }) : undefined}
+                className={`flex gap-2.5 rounded-xl px-3 py-2 ${now ? "bg-indigo-100 text-base font-semibold text-zinc-900 dark:bg-indigo-400/20 dark:text-white" : done ? "text-sm text-zinc-400 dark:text-zinc-500" : "text-sm text-zinc-600 dark:text-zinc-300"}`}>
+                <span className={`mt-0.5 flex h-5 w-5 flex-none items-center justify-center rounded-full text-[11px] ${now ? "bg-indigo-500 text-white" : "bg-zinc-200 text-zinc-600 dark:bg-white/10 dark:text-zinc-300"}`}>{num(k + 1, L)}</span>
+                <span>{s}</span>
+              </li>
+            );
+          })}
+        </ol>
+      ) : phase && bare(line?.text) === bare(phase === "in" ? u.breatheIn : u.breatheOut) ? null : (
+        <p className="mt-4 min-h-[4.5rem] rounded-xl bg-indigo-50 px-3 py-3 text-base font-semibold text-zinc-800 dark:bg-indigo-400/15 dark:text-zinc-100" aria-live="polite">{line?.text}</p>
+      )}
       <p className="mt-1 text-xs text-zinc-400">{num(Math.min(i + 1, lines.length), L)} / {num(lines.length, L)}</p>
       <div className="mt-5 flex justify-center gap-2">
         <button type="button" onClick={() => setVoiceOn((v) => !v)} className="rounded-full border border-zinc-200 px-3 py-1.5 text-sm dark:border-white/10 dark:text-zinc-200">{voiceOn ? `🔊 ${u.voiceOn}` : `🔇 ${u.voiceOff}`}</button>

@@ -13,7 +13,8 @@ import { getCrisisResourcesForCountry } from "@/lib/safety/crisisResources";
 import { detectCountryCode } from "@/lib/safety/detectCountry";
 import { getImotaraProfile } from "@/lib/imotara/profile";
 import { guestChatToken } from "@/lib/imotara/guestChatIdentity";
-import { appToken, askApp, inApp } from "@/lib/astro/inApp";
+import { appToken, askApp, followAppVoice, inApp, tvMode } from "@/lib/astro/inApp";
+import { tellApp } from "@/lib/connect/useAppToken";
 import { sessionLines } from "@/lib/yoga/session";
 import { EN_YOGA, YOGA_SPEECH_TAG, fill, num, yogaLang, type YogaLang } from "@/lib/yoga/i18n";
 import { RTL_LANGUAGES } from "@/lib/social/languages";
@@ -21,7 +22,7 @@ import { RTL_LANGUAGES } from "@/lib/social/languages";
 const SAFETY_KEY = "imotara.yoga.safety.v1";
 const KIND_ICON: Record<YogaKind, string> = { posture: "🧘", breath: "🌬️", mudra: "✋" };
 /** The page's words + the language code (for the voice). */
-const YogaCtx = createContext<{ L: YogaLang; lang: string }>({ L: EN_YOGA, lang: "en" });
+const YogaCtx = createContext<{ L: YogaLang; lang: string; tv?: boolean }>({ L: EN_YOGA, lang: "en" });
 const useYoga = () => useContext(YogaCtx);
 const kindLabel = (L: YogaLang, k: YogaKind) => (k === "posture" ? L.ui.kindPosture : k === "breath" ? L.ui.kindBreath : L.ui.kindMudra);
 const kindPlural = (L: YogaLang, k: YogaKind) => (k === "posture" ? L.ui.postures : k === "breath" ? L.ui.breathing : L.ui.mudras);
@@ -41,9 +42,9 @@ function readSafety(): SafetyState {
   return { done: false, answers: {} };
 }
 
-function Picture({ p, size }: { p: YogaPractice; size: "sm" | "lg" }) {
+function Picture({ p, size }: { p: YogaPractice; size: "sm" | "md" | "lg" }) {
   const { L } = useYoga();
-  const box = size === "lg" ? "h-64 w-full" : "h-20 w-20 flex-none";
+  const box = size === "lg" ? "h-64 w-full" : size === "md" ? "h-56 w-full" : "h-20 w-20 flex-none";
   if (YOGA_IMAGES.has(p.id)) {
     // eslint-disable-next-line @next/next/no-img-element
     return <img src={`/yoga/${p.id}.webp`} alt={`${L.practices[p.id]?.common ?? p.common} — ${p.name}`} className={`${box} rounded-2xl bg-[#fbf8ff] object-contain`} loading="lazy" />;
@@ -117,6 +118,48 @@ export default function YogaClient() {
   }, []);
   const opts = useMemo(() => ({ minor }), [minor]);
   const go = useCallback((next: View) => { setView(next); window.scrollTo({ top: 0 }); }, []);
+
+  // ── TV (owner 29 Dec 2026, option A: a Yoga tab in the TV bar opens /embed/yoga?tv=1) ──
+  // Bigger page, a clear ring on the button the remote is on, the first button focused on every screen,
+  // the remote's Back key steps back inside the page, and the remote's mic for "Or say it your way".
+  const [tv, setTv] = useState(false);
+  const [listening, setListening] = useState(false);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const viewRef = useRef<View>(view);
+  useEffect(() => { viewRef.current = view; }, [view]);
+  useEffect(() => { const id = window.setTimeout(() => setTv(tvMode()), 0); return () => window.clearTimeout(id); }, []);
+  useEffect(() => {
+    if (!tv) return;
+    const id = window.setTimeout(() => {
+      rootRef.current?.querySelector<HTMLElement>("button, a[href], summary, input")?.focus({ preventScroll: true });
+    }, 60);
+    return () => window.clearTimeout(id);
+  }, [tv, view]);
+  useEffect(() => {
+    if (!tv) return;
+    // the remote's moves keep the ringed button in the middle of the screen (TV browsers otherwise spend presses scrolling)
+    const onFocus = (e: FocusEvent) => {
+      const el = e.target as HTMLElement | null;
+      el?.scrollIntoView?.({ block: el.closest("[data-yoga-player]") ? "nearest" : "center" });
+    };
+    document.addEventListener("focusin", onFocus);
+    return () => document.removeEventListener("focusin", onFocus);
+  }, [tv]);
+  useEffect(() => {
+    if (!tv) return;
+    const onMsg = (ev: MessageEvent | Event) => {
+      try {
+        const raw = (ev as MessageEvent).data;
+        const m = typeof raw === "string" ? JSON.parse(raw) : raw;
+        if (m?.type !== "back") return;
+        if (viewRef.current.v === "home") tellApp({ type: "leave" });
+        else go({ v: "home" });
+      } catch { /* not ours */ }
+    };
+    window.addEventListener("message", onMsg);
+    document.addEventListener("message", onMsg as EventListener); // Android delivers here
+    return () => { window.removeEventListener("message", onMsg); document.removeEventListener("message", onMsg as EventListener); };
+  }, [tv, go]);
   /** Every practice screen needs the safety answers first (once). */
   const needSafety = useCallback((next: View) => (safety.done ? go(next) : go({ v: "safety", then: next })), [safety.done, go]);
   const saveSafety = (answers: SafetyAnswers) => {
@@ -125,12 +168,23 @@ export default function YogaClient() {
     try { localStorage.setItem(SAFETY_KEY, JSON.stringify({ ...s, ...(answers.period ? { periodAt: Date.now() } : {}) })); } catch { /* private mode */ }
   };
 
-  const submitText = () => {
-    const t = text.trim();
+  const submitText = (said?: string) => {
+    const t = (said ?? text).trim();
     if (!t) return;
     if (isCrisisTier2(t)) { go({ v: "crisis" }); return; }
     const m = matchProblem(t, L.words);
     if (m.problemId) needSafety({ v: "suggest", problem: m.problemId, health: m.health, flags: m.flags });
+  };
+
+  const submitRef = useRef(submitText);
+  useEffect(() => { submitRef.current = submitText; });
+  useEffect(() => (tv ? followAppVoice({
+    listening: setListening,
+    text: (heard) => { if (heard.trim()) { setText(heard.trim()); submitRef.current(heard.trim()); } },
+  }) : undefined), [tv]);
+  const tvMic = () => {
+    if (listening) { askApp({ type: "voiceStop" }); return; }
+    setListening(true); askApp({ type: "voice", lang });
   };
 
   const back = (to: View = { v: "home" }) => (
@@ -143,8 +197,12 @@ export default function YogaClient() {
   }
 
   return (
-    <YogaCtx.Provider value={{ L, lang }}>
-    <div className="mx-auto w-full max-w-xl pb-16" lang={lang} dir={RTL_LANGUAGES.has(lang) ? "rtl" : undefined}>
+    <YogaCtx.Provider value={{ L, lang, tv }}>
+    {/* TV: bigger page; the guide is wider (picture left, steps right) */}
+    <div ref={rootRef} className={`mx-auto w-full pb-16${tv ? ` yoga-tv px-6 pt-4 ${view.v === "play" ? "max-w-3xl" : "max-w-xl"}` : " max-w-xl"}`}
+      style={tv ? { zoom: view.v === "play" ? 1.15 : 1.35 } : undefined}
+      lang={lang} dir={RTL_LANGUAGES.has(lang) ? "rtl" : undefined}>
+      {tv && <style>{`.yoga-tv button:focus,.yoga-tv a:focus,.yoga-tv summary:focus,.yoga-tv input:focus{outline:4px solid #a78bfa;outline-offset:3px}`}</style>}
       {view.v === "home" && (
         <>
           <h1 className="text-xl font-bold text-zinc-900 dark:text-zinc-50">🧘 {u.title}</h1>
@@ -164,6 +222,10 @@ export default function YogaClient() {
               <input id="yoga-own-words" value={text} onChange={(e) => setText(e.target.value)} maxLength={200}
                 placeholder={u.placeholder}
                 className="min-w-0 flex-1 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm dark:border-white/10 dark:bg-white/5 dark:text-zinc-100" />
+              {tv && (
+                <button type="button" onClick={tvMic} aria-label={u.orSay}
+                  className={`rounded-xl px-4 text-sm font-semibold text-white ${listening ? "bg-rose-500" : "bg-violet-600"}`}>{listening ? "■" : "🎙️"}</button>
+              )}
               <button type="submit" className="rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white">{u.show}</button>
             </div>
           </form>
@@ -327,7 +389,7 @@ async function voiceHeaders(): Promise<Record<string, string>> {
 const bare = (t?: string) => String(t ?? "").replace(/[\s.…!।,:;—-]+/gu, "").toLowerCase();
 
 function Player({ ids, onDone }: { ids: string[]; onDone: () => void }) {
-  const { L, lang } = useYoga();
+  const { L, lang, tv } = useYoga();
   const u = L.ui;
   const lines = useMemo(() => sessionLines(ids, L), [ids, L]);
   const [i, setI] = useState(0);
@@ -419,9 +481,23 @@ function Player({ ids, onDone }: { ids: string[]; onDone: () => void }) {
   const p = line?.id ? PRACTICE_BY_ID[line.id] : undefined;
   const steps = p ? (L.practices[p.id]?.steps ?? []) : [];
   const showSteps = !!p && !phase && steps.length > 0 && (line?.step !== undefined || lines[i + 1]?.step === 0);
+  // counter + buttons: under everything on phones; on TV in the right column so the whole guide fits one screen
+  const controls = (
+    <>
+      <p className="mt-1 text-xs text-zinc-400">{num(Math.min(i + 1, lines.length), L)} / {num(lines.length, L)}</p>
+      <div className={`${tv ? "mt-3" : "mt-5"} flex justify-center gap-2`}>
+        <button type="button" onClick={() => setVoiceOn((v) => !v)} className="rounded-full border border-zinc-200 px-3 py-1.5 text-sm dark:border-white/10 dark:text-zinc-200">{voiceOn ? `🔊 ${u.voiceOn}` : `🔇 ${u.voiceOff}`}</button>
+        <button type="button" onClick={() => setPaused((v) => !v)} className="rounded-full border border-zinc-200 px-3 py-1.5 text-sm dark:border-white/10 dark:text-zinc-200">{paused ? `▶ ${u.resume}` : `⏸ ${u.pause}`}</button>
+        <button type="button" onClick={() => setI((x) => x + 1)} className="rounded-full border border-zinc-200 px-3 py-1.5 text-sm dark:border-white/10 dark:text-zinc-200">⏭ {u.next}</button>
+      </div>
+      <button type="button" onClick={() => { genRef.current++; stopAudio(); onDone(); }} className={`${tv ? "mt-3 py-2.5" : "mt-6 py-3"} w-full rounded-2xl bg-rose-500 font-semibold text-white`}>■ {u.stop}</button>
+    </>
+  );
   return (
-    <div className="text-center">
+    <div className="text-center" data-yoga-player>
       <p className="text-sm font-semibold text-zinc-500">{line?.title}</p>
+      {/* TV (wide screen): picture on the left, steps on the right */}
+      <div className={tv ? "grid grid-cols-2 items-center gap-6" : undefined}>
       {phase || !p ? (
         <div className={`mx-auto my-8 flex h-52 w-52 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-indigo-300 to-violet-500 text-lg font-bold text-white shadow-[0_0_0_18px_rgba(129,140,248,0.15)] transition-transform ease-in-out ${phase === "in" ? "scale-110" : phase === "out" ? "scale-90" : "scale-100"}`}
           style={{ transitionDuration: `${(line?.hold ?? 2) * 1000}ms` }} aria-hidden>
@@ -431,8 +507,9 @@ function Player({ ids, onDone }: { ids: string[]; onDone: () => void }) {
             : "🧘"}
         </div>
       ) : (
-        <div className="mt-3"><Picture p={p} size="lg" /></div>
+        <div className="mt-3"><Picture p={p} size={tv ? "md" : "lg"} /></div>
       )}
+      <div>
       {phase ? <p className="text-lg font-bold text-zinc-900 dark:text-zinc-50" aria-live="polite">{phase === "in" ? u.breatheIn : u.breatheOut}</p> : null}
       {showSteps ? (
         <ol className="mt-4 space-y-1 text-start" aria-live="polite">
@@ -451,13 +528,10 @@ function Player({ ids, onDone }: { ids: string[]; onDone: () => void }) {
       ) : phase && bare(line?.text) === bare(phase === "in" ? u.breatheIn : u.breatheOut) ? null : (
         <p className="mt-4 min-h-[4.5rem] rounded-xl bg-indigo-50 px-3 py-3 text-base font-semibold text-zinc-800 dark:bg-indigo-400/15 dark:text-zinc-100" aria-live="polite">{line?.text}</p>
       )}
-      <p className="mt-1 text-xs text-zinc-400">{num(Math.min(i + 1, lines.length), L)} / {num(lines.length, L)}</p>
-      <div className="mt-5 flex justify-center gap-2">
-        <button type="button" onClick={() => setVoiceOn((v) => !v)} className="rounded-full border border-zinc-200 px-3 py-1.5 text-sm dark:border-white/10 dark:text-zinc-200">{voiceOn ? `🔊 ${u.voiceOn}` : `🔇 ${u.voiceOff}`}</button>
-        <button type="button" onClick={() => setPaused((v) => !v)} className="rounded-full border border-zinc-200 px-3 py-1.5 text-sm dark:border-white/10 dark:text-zinc-200">{paused ? `▶ ${u.resume}` : `⏸ ${u.pause}`}</button>
-        <button type="button" onClick={() => setI((x) => x + 1)} className="rounded-full border border-zinc-200 px-3 py-1.5 text-sm dark:border-white/10 dark:text-zinc-200">⏭ {u.next}</button>
+      {tv && controls}
       </div>
-      <button type="button" onClick={() => { genRef.current++; stopAudio(); onDone(); }} className="mt-6 w-full rounded-2xl bg-rose-500 py-3 font-semibold text-white">■ {u.stop}</button>
+      </div>
+      {!tv && controls}
       <StopLine />
     </div>
   );

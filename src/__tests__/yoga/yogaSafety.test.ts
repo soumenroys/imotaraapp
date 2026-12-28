@@ -157,3 +157,43 @@ describe("#358 guide shows picture + written steps with the voice (owner 28 Dec,
     expect(lines[lines.length - 1].id).toBeUndefined();
   });
 });
+
+describe("#358 safety review 28 Dec", () => {
+  it("typed health words become safety flags, and only gentle practices are suggested", async () => {
+    const { matchProblem, suggest, moreFor } = await import("@/lib/yoga/suggest");
+    const m = matchProblem("I'm pregnant and can't sleep");
+    expect(m.problemId).toBe("sleep");
+    expect(m.health).toBe(true);
+    expect(m.flags).toContain("pregnancy");
+    const ans = Object.fromEntries((m.flags ?? []).map((f) => [f, true]));
+    const s = suggest("sleep", ans, { gentleOnly: true });
+    const all = [s.posture, s.breath, s.mudra, ...moreFor("sleep", ans, { gentleOnly: true })].filter(Boolean);
+    expect(all.map((p) => p!.id)).not.toContain("viparita-karani");
+    expect(all.every((p) => p!.level === "gentle")).toBe(true);
+    expect(matchProblem("high bp and stressed").flags).toContain("heart");
+    expect(matchProblem("period cramps").flags).toContain("period");
+  });
+  it("Tired never suggests Kapalabhati (energiser, browse only)", async () => {
+    const { suggest, moreFor, PROBLEM_BY_ID } = await import("@/lib/yoga/suggest");
+    expect(PROBLEM_BY_ID.tired.breath).not.toContain("kapalabhati");
+    expect(suggest("tired", {}).breath?.id).not.toBe("kapalabhati");
+    expect(moreFor("tired", {}).map((p) => p.id)).not.toContain("kapalabhati");
+  });
+  it("contraindications the review added are enforced", async () => {
+    const { PRACTICE_BY_ID } = await import("@/lib/yoga/practices");
+    const need: Record<string, string[]> = {
+      "ardha-chakrasana": ["pregnancy"], "ardha-ustrasana": ["pregnancy", "knee"],
+      paschimottanasana: ["surgery", "eye", "heart"], "viparita-karani": ["surgery"],
+      "setu-bandhasana": ["hernia"], makarasana: ["surgery"], gomukhasana: ["surgery"],
+      "uttana-mandukasana": ["knee", "surgery"], marjariasana: ["surgery"], "baddha-konasana": ["knee"],
+    };
+    for (const [id, flags] of Object.entries(need)) for (const f of flags) expect(PRACTICE_BY_ID[id].avoid, `${id} ${f}`).toContain(f);
+  });
+  it("'on my period today' expires after a day", async () => {
+    const { freshAnswers } = await import("@/lib/yoga/suggest");
+    const now = 1_000_000_000_000;
+    expect(freshAnswers({ period: true, heart: true }, now - 2 * 3600e3, now)).toEqual({ period: true, heart: true });
+    expect(freshAnswers({ period: true, heart: true }, now - 30 * 3600e3, now)).toEqual({ heart: true });
+    expect(freshAnswers({ period: true }, undefined, now)).toEqual({});
+  });
+});

@@ -5,8 +5,8 @@
 // Safety answers stay in this browser / phone (localStorage) and are never sent anywhere.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { PRACTICE_BY_ID, SAFETY_FLAGS, type YogaKind, type YogaPractice } from "@/lib/yoga/practices";
-import { PROBLEMS, PROBLEM_BY_ID, browse, matchProblem, moreFor, suggest, type SafetyAnswers } from "@/lib/yoga/suggest";
+import { PRACTICE_BY_ID, SAFETY_FLAGS, type SafetyFlag, type YogaKind, type YogaPractice } from "@/lib/yoga/practices";
+import { PROBLEMS, PROBLEM_BY_ID, browse, freshAnswers, matchProblem, moreFor, suggest, type SafetyAnswers } from "@/lib/yoga/suggest";
 import { YOGA_IMAGES } from "@/lib/yoga/images";
 import { isCrisisTier2 } from "@/lib/emotion/keywordMaps";
 import { getCrisisResourcesForCountry } from "@/lib/safety/crisisResources";
@@ -30,14 +30,14 @@ type SafetyState = { done: boolean; answers: SafetyAnswers };
 type View =
   | { v: "home" }
   | { v: "safety"; then: View }
-  | { v: "suggest"; problem: string; health?: boolean }
+  | { v: "suggest"; problem: string; health?: boolean; flags?: SafetyFlag[] }
   | { v: "detail"; id: string }
   | { v: "browse"; kind: YogaKind }
   | { v: "play"; ids: string[] }
   | { v: "crisis" };
 
 function readSafety(): SafetyState {
-  try { const j = JSON.parse(localStorage.getItem(SAFETY_KEY) || "null"); if (j && typeof j === "object") return { done: !!j.done, answers: j.answers ?? {} }; } catch { /* none */ }
+  try { const j = JSON.parse(localStorage.getItem(SAFETY_KEY) || "null"); if (j && typeof j === "object") return { done: !!j.done, answers: freshAnswers(j.answers ?? {}, j.periodAt) }; } catch { /* none */ }
   return { done: false, answers: {} };
 }
 
@@ -113,7 +113,7 @@ export default function YogaClient() {
   const saveSafety = (answers: SafetyAnswers) => {
     const s = { done: true, answers };
     setSafety(s);
-    try { localStorage.setItem(SAFETY_KEY, JSON.stringify(s)); } catch { /* private mode */ }
+    try { localStorage.setItem(SAFETY_KEY, JSON.stringify({ ...s, ...(answers.period ? { periodAt: Date.now() } : {}) })); } catch { /* private mode */ }
   };
 
   const submitText = () => {
@@ -121,7 +121,7 @@ export default function YogaClient() {
     if (!t) return;
     if (isCrisisTier2(t)) { go({ v: "crisis" }); return; }
     const m = matchProblem(t, L.words);
-    if (m.problemId) needSafety({ v: "suggest", problem: m.problemId, health: m.health });
+    if (m.problemId) needSafety({ v: "suggest", problem: m.problemId, health: m.health, flags: m.flags });
   };
 
   const back = (to: View = { v: "home" }) => (
@@ -180,9 +180,13 @@ export default function YogaClient() {
 
       {view.v === "suggest" && (() => {
         const pr = PROBLEM_BY_ID[view.problem];
-        const s = suggest(view.problem, safety.answers, opts);
+        // Safety review 28 Dec: health words typed by the person count as ticked safety answers, and then only the
+        // gentlest practices are suggested; the period problem itself counts as "on my period today".
+        const ans: SafetyAnswers = { ...safety.answers, ...Object.fromEntries((view.flags ?? []).map((f) => [f, true])), ...(view.problem === "period" ? { period: true } : {}) };
+        const sOpts = { ...opts, gentleOnly: !!view.health };
+        const s = suggest(view.problem, ans, sOpts);
         const three = [s.posture, s.breath, s.mudra].filter((p): p is YogaPractice => !!p);
-        const more = moreFor(view.problem, safety.answers, opts);
+        const more = moreFor(view.problem, ans, sOpts);
         return (
           <>
             {back()}

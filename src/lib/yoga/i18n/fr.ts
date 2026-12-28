@@ -107,7 +107,7 @@ export const fr: YogaLang = {
         "Posez la plante du pied droit à l'intérieur de la cuisse ou du mollet gauche. Jamais sur le genou.",
         "Joignez les paumes devant la poitrine, ou levez-les au-dessus de la tête.",
         "Fixez un point du regard et respirez lentement.",
-        "Baissez le pied et les bras. Maintenant l'autre côté : tenez-vous sur le pied droit.",
+        "Reposez le pied et baissez les bras. Maintenant l'autre côté : tenez-vous sur le pied droit.",
         "Plante du pied gauche à l'intérieur de la cuisse ou du mollet droit. Paumes jointes.",
         "Redescendez lentement et restez immobile.",
       ],
@@ -135,7 +135,7 @@ export const fr: YogaLang = {
         "Respirez normalement et tenez la posture.",
         "Expirez et revenez debout.",
       ],
-      notFor: ["Vertiges ou étourdissements", "Hypertension", "Blessure au cou ou au dos", "Opération récente du ventre"],
+      notFor: ["Vertiges ou étourdissements", "Hypertension", "Blessure au cou ou au dos", "Opération récente du ventre", "Grossesse"],
     },
     trikonasana: {
       common: "Posture du triangle",
@@ -152,7 +152,7 @@ export const fr: YogaLang = {
     },
     utkatasana: {
       common: "Posture de la chaise",
-      short: "Asseyez-vous en arrière comme sur une chaise.",
+      short: "Descendez comme pour vous asseoir sur une chaise.",
       why: "Souvent pratiquée pour réchauffer les jambes et ressentir plus d'énergie.",
       steps: [
         "Tenez-vous debout, pieds écartés à la largeur des hanches. Tendez les bras devant vous.",
@@ -168,14 +168,14 @@ export const fr: YogaLang = {
       why: "Souvent pratiquée pour la force et l'endurance — beaucoup de gens disent qu'elle les aide à se sentir stables et confiants.",
       steps: [
         "Écartez largement les pieds. Tournez le pied droit vers l'extérieur.",
-        "Pliez le genou droit au-dessus de la cheville. Tendez les bras sur les côtés et regardez au-delà de la main droite.",
-        "Tendez la jambe. Tournez-vous vers la gauche et pliez le genou gauche.",
-        "Tendez, baissez les bras et rapprochez les pieds.",
+        "Pliez le genou droit au-dessus de la cheville. Tendez les bras sur les côtés et regardez vers la main droite.",
+        "Tendez la jambe droite. Tournez-vous vers la gauche et pliez le genou gauche.",
+        "Tendez les jambes, baissez les bras et rapprochez les pieds.",
       ],
       notFor: ["Problème de genou ou de hanche", "Fort mal de dos", "Hypertension — gardez les bras bas"],
     },
     malasana: {
-      common: "Accroupi en guirlande",
+      common: "Posture de la guirlande",
       short: "Un accroupissement profond, paumes jointes.",
       why: "Souvent pratiquée pour ouvrir les hanches ; traditionnellement aussi pour une digestion confortable.",
       steps: [
@@ -187,7 +187,7 @@ export const fr: YogaLang = {
       notFor: ["Problème de genou ou de hanche", "Fin de grossesse"],
     },
     sukhasana: {
-      common: "Posture assise facile",
+      common: "Posture facile",
       short: "Assis en tailleur, le dos droit.",
       why: "L'assise de base pour respirer et rester assis au calme.",
       steps: [
@@ -215,7 +215,7 @@ export const fr: YogaLang = {
       short: "Plantes des pieds jointes, genoux qui se relâchent.",
       why: "Souvent pratiquée pour ouvrir les hanches ; beaucoup la trouvent confortable pendant les douleurs de règles.",
       steps: [
-        "Asseyez-vous, jambes tendues. Pliez les genoux et rapprochez les plantes des pieds.",
+        "Asseyez-vous, jambes tendues. Pliez les genoux et joignez les plantes des pieds.",
         "Tenez vos pieds. Laissez les genoux descendre. Gardez le dos droit.",
         "Faites battre doucement les genoux de haut en bas, comme des ailes.",
         "Arrêtez, et laissez les genoux se reposer. Allongez les jambes.",
@@ -223,7 +223,7 @@ export const fr: YogaLang = {
       notFor: ["Blessure à la hanche ou à l'aine"],
     },
     gomukhasana: {
-      common: "Bras en tête de vache",
+      common: "Bras de la tête de vache",
       short: "Accrochez les mains derrière le dos.",
       why: "Souvent pratiquée pour étirer les épaules raides.",
       steps: [
@@ -243,7 +243,7 @@ export const fr: YogaLang = {
         "Inspirez, puis soulevez et ouvrez doucement la poitrine. Gardez la nuque détendue.",
         "Expirez et revenez lentement. Asseyez-vous sur les talons.",
       ],
-      notFor: ["Blessure au cou ou au dos", "Hypertension", "Vertiges", "Hernie", "Opération récente du ventre"],
+      notFor: ["Blessure au cou ou au dos", "Hypertension", "Vertiges", "Hernie", "Opération récente du ventre", "Grossesse", "Problème de genou"],
     },
     shashankasana: {
       common: "Posture du lièvre (posture de l'enfant)",
@@ -256,7 +256,7 @@ export const fr: YogaLang = {
         "Restez ici et respirez lentement. Laissez le dos se détendre à chaque expiration.",
         "Inspirez et remontez lentement.",
       ],
-      notFor: ["Blessure au genou", "Fin de grossesse — écartez bien les genoux", "Glaucome — restez peu de temps"],
+      notFor: ["Blessure au genou", "Fin de grossesse — écartez bien les genoux", "Glaucome — restez peu de temps", "Hypertension — posez le front sur un coussin"],
     },
     "uttana-mandukasana": {
       common: "Grenouille étirée",
@@ -276,8 +276,8 @@ export const fr: YogaLang = {
       why: "Souvent pratiquée pour assouplir le dos ; traditionnellement aussi pour la digestion.",
       steps: [
         "Asseyez-vous, jambes tendues. Pliez le genou droit et posez le pied à côté du genou gauche.",
-        "Posez la main droite derrière vous. Tournez-vous doucement vers la droite, en regardant par-dessus l'épaule.",
-        "Revenez au centre. Maintenant pliez le genou gauche et tournez-vous vers la gauche.",
+        "Entourez le genou droit avec le bras gauche et posez la main droite derrière vous. Expirez et tournez-vous doucement vers la droite, en regardant par-dessus l'épaule droite.",
+        "Inspirez et revenez au centre. Maintenant pliez le genou gauche et tournez-vous vers la gauche de la même façon.",
         "Revenez et allongez les deux jambes.",
       ],
       notFor: ["Hernie discale ou fort mal de dos", "Grossesse", "Opération récente du ventre", "Hernie"],
@@ -289,10 +289,10 @@ export const fr: YogaLang = {
       steps: [
         "Asseyez-vous, jambes tendues devant vous. Inspirez et levez les bras.",
         "Expirez et penchez-vous en avant à partir des hanches. Les genoux peuvent rester souples.",
-        "Tenez vos tibias ou vos pieds. Laissez la tête se détendre. Respirez lentement.",
+        "Tenez vos tibias ou vos pieds. Relâchez la tête. Respirez lentement.",
         "Inspirez et déroulez-vous lentement.",
       ],
-      notFor: ["Hernie discale ou sciatique", "Grossesse", "Hernie", "Crise d'asthme"],
+      notFor: ["Hernie discale ou sciatique", "Grossesse", "Hernie", "Crise d'asthme", "Opération récente du ventre", "Glaucome", "Hypertension ou problème cardiaque"],
     },
     marjariasana: {
       common: "Chat–vache",
@@ -319,7 +319,7 @@ export const fr: YogaLang = {
         "Une dernière fois.",
         "Détendez le visage et restez assis tranquillement.",
       ],
-      notFor: ["Opération récente de la mâchoire ou du visage"],
+      notFor: ["Opération récente de la mâchoire ou du visage", "Problème de genou — asseyez-vous plutôt sur une chaise"],
     },
     makarasana: {
       common: "Posture du crocodile",
@@ -330,7 +330,7 @@ export const fr: YogaLang = {
         "Laissez les jambes écartées, talons tournés vers l'intérieur. Respirez dans le ventre.",
         "Tournez-vous sur le côté et relevez-vous lentement.",
       ],
-      notFor: ["Grossesse"],
+      notFor: ["Grossesse", "Opération récente du ventre"],
     },
     bhujangasana: {
       common: "Posture du cobra",
@@ -364,7 +364,7 @@ export const fr: YogaLang = {
         "Inspirez et soulevez les hanches. Les bras restent au sol.",
         "Expirez et redescendez lentement le dos.",
       ],
-      notFor: ["Problème de nuque", "Crise de mal de dos", "Fin de grossesse", "Opération récente du ventre"],
+      notFor: ["Problème de nuque", "Crise de mal de dos", "Fin de grossesse", "Opération récente du ventre", "Hernie ou ulcère de l'estomac"],
     },
     pavanamuktasana: {
       common: "Genou contre la poitrine",
@@ -372,8 +372,8 @@ export const fr: YogaLang = {
       why: "Traditionnellement pratiquée contre les ballonnements et pour relâcher le bas du dos.",
       steps: [
         "Allongez-vous sur le dos, jambes tendues.",
-        "Pliez le genou droit et serrez-le vers la poitrine. Gardez la tête au sol.",
-        "Relâchez. Maintenant serrez le genou gauche.",
+        "Expirez, pliez le genou droit et serrez-le contre la poitrine. Gardez la tête au sol.",
+        "Inspirez et relâchez. Expirez et serrez le genou gauche contre la poitrine.",
         "Relâchez et allongez les deux jambes.",
       ],
       notFor: ["Grossesse", "Hernie", "Opération récente du ventre"],
@@ -383,12 +383,12 @@ export const fr: YogaLang = {
       short: "Allongé, plantes des pieds jointes, genoux ouverts.",
       why: "Souvent pratiquée pour une détente profonde ; beaucoup la trouvent confortable pendant les règles.",
       steps: [
-        "Allongez-vous sur le dos. Rapprochez les plantes des pieds et laissez les genoux s'ouvrir.",
+        "Allongez-vous sur le dos. Joignez les plantes des pieds et laissez les genoux s'ouvrir.",
         "Mettez des coussins sous les genoux si vous voulez. Posez les mains sur le ventre.",
         "Respirez lentement et laissez votre corps devenir lourd.",
         "Rapprochez les genoux et roulez sur le côté.",
       ],
-      notFor: ["Blessure à la hanche ou à l'aine — mettez plus de coussins"],
+      notFor: ["Blessure à la hanche ou à l'aine — mettez plus de coussins", "Fin de grossesse — surélevez le haut du corps avec des coussins"],
     },
     "viparita-karani": {
       common: "Jambes contre le mur",
@@ -400,7 +400,7 @@ export const fr: YogaLang = {
         "Fermez les yeux et respirez lentement.",
         "Pliez les genoux, roulez sur le côté et asseyez-vous lentement.",
       ],
-      notFor: ["Glaucome ou problème aux yeux", "Hypertension non contrôlée", "Pendant les règles", "Fin de grossesse", "Hernie"],
+      notFor: ["Glaucome ou problème aux yeux", "Hypertension non contrôlée", "Pendant les règles", "Fin de grossesse", "Hernie", "Opération récente"],
     },
     shavasana: {
       common: "Repos complet",
@@ -420,7 +420,7 @@ export const fr: YogaLang = {
     padmasana: { common: "Posture du lotus", short: LEARN, why: CLASSIC, steps: [], notFor: [TEACHER] },
     sarvangasana: { common: "Chandelle (équilibre sur les épaules)", short: LEARN, why: CLASSIC, steps: [], notFor: [TEACHER] },
     halasana: { common: "Posture de la charrue", short: LEARN, why: CLASSIC, steps: [], notFor: [TEACHER] },
-    sirsasana: { common: "Posture sur la tête", short: LEARN, why: CLASSIC, steps: [], notFor: [TEACHER] },
+    sirsasana: { common: "Équilibre sur la tête", short: LEARN, why: CLASSIC, steps: [], notFor: [TEACHER] },
     dirgha: {
       common: "Respiration en trois temps",
       short: "Respiration lente dans le ventre, les côtes et la poitrine.",
@@ -469,7 +469,7 @@ export const fr: YogaLang = {
         "Asseyez-vous bien droit. Resserrez doucement le fond de la gorge, comme pour faire de la buée sur un miroir, bouche fermée.",
         "Inspirez et expirez par le nez avec un doux bruit de mer.",
       ],
-      notFor: ["Tension basse — restez en douceur", "Étourdissement — arrêtez"],
+      notFor: ["Tension basse — allez-y en douceur", "Étourdissement — arrêtez"],
       inCue: "Inspirez",
       outCue: "Expirez",
     },
@@ -479,7 +479,7 @@ export const fr: YogaLang = {
       why: "Souvent pratiquée pour se rafraîchir — beaucoup l'utilisent en cas de colère ou d'irritation.",
       steps: [
         "Asseyez-vous confortablement. Roulez la langue en tube et laissez-la dépasser un peu des lèvres.",
-        "Si vous ne pouvez pas rouler la langue, serrez les dents et inspirez plutôt entre elles.",
+        "Si vous ne pouvez pas rouler la langue, joignez doucement les dents et inspirez plutôt entre elles.",
         "Inspirez par la langue. Fermez la bouche et expirez par le nez.",
       ],
       notFor: ["Tension basse", "Rhume, toux ou asthme", "Temps froid"],
@@ -511,7 +511,7 @@ export const fr: YogaLang = {
       outCue: "Expirez par la droite",
     },
     kapalabhati: {
-      common: "Respiration du crâne lumineux",
+      common: "Kapalabhati (respiration du crâne lumineux)",
       short: "Des expirations rapides en rentrant le ventre.",
       why: "Souvent pratiquée le matin pour se sentir alerte et plein d'énergie. Uniquement à jeun.",
       steps: [
@@ -531,7 +531,7 @@ export const fr: YogaLang = {
         "Anxiété ou crises de panique",
         "Moins de 18 ans",
       ],
-      inCue: "Inspirez profondément",
+      inCue: "Reposez-vous et respirez normalement. Puis inspirez profondément",
       outCue: "Maintenant des expirations rapides par le nez, en rentrant le ventre. Vingt, à votre rythme.",
     },
     udgeeth: {
@@ -615,7 +615,7 @@ export const fr: YogaLang = {
       common: "Geste de la méditation",
       short: "Les mains reposent sur les cuisses, pouces qui se touchent.",
       why: "Dans la tradition du yoga, on croit que ce geste apporte le calme intérieur. Ce n'est pas un traitement médical.",
-      steps: [SIT, "Posez la main droite sur la main gauche, devant vous, paumes vers le haut, et laissez les pouces se toucher.", REST],
+      steps: [SIT, "Posez la main droite dans la main gauche, sur vos cuisses, paumes vers le haut, et laissez les pouces se toucher.", REST],
       notFor: [NEVER],
     },
     anjali: {
@@ -628,14 +628,14 @@ export const fr: YogaLang = {
     adi: {
       common: "Premier geste",
       short: "Le pouce replié dans un poing doux.",
-      why: "Dans la tradition du yoga, on croit que ce geste calme le système nerveux. Ce n'est pas un traitement médical.",
+      why: "Dans la tradition du yoga, on croit que ce geste apporte un sentiment de calme. Ce n'est pas un traitement médical.",
       steps: [SIT, "Placez le pouce dans la paume et refermez doucement les doigts dessus, comme un poing doux.", REST],
       notFor: [NEVER],
     },
     hakini: {
       common: "Geste de la concentration",
       short: "Tous les bouts des doigts se touchent.",
-      why: "Dans la tradition du yoga, on croit que ce geste aide la concentration et la mémoire. Ce n'est pas un traitement médical.",
+      why: "Dans la tradition du yoga, on croit que ce geste aide la concentration. Ce n'est pas un traitement médical.",
       steps: [SIT, "Rapprochez le bout des doigts des deux mains devant vous, en formant un petit dôme.", REST],
       notFor: [NEVER],
     },
@@ -664,7 +664,7 @@ export const fr: YogaLang = {
       common: "Geste de l'équilibre",
       short: "La main droite posée dans la gauche.",
       why: "Dans la tradition du yoga, on croit que ce geste apporte équilibre et stabilité. Ce n'est pas un traitement médical.",
-      steps: [SIT, "Posez la main droite sur la main gauche, devant vous, paumes vers le haut.", REST],
+      steps: [SIT, "Posez la main droite dans la main gauche, sur vos cuisses, paumes vers le haut.", REST],
       notFor: [NEVER],
     },
     linga: {
@@ -701,7 +701,7 @@ export const fr: YogaLang = {
       low: ["déprimé", "deprime", "triste", "tristesse", "moral bas", "cafard", "déprime", "découragé"],
       tired: ["fatigué", "fatigue", "épuisé", "epuise", "crevé", "creve", "sans énergie", "à plat"],
       focus: ["concentrer", "concentration", "distrait", "distraite", "je n'arrive pas à me concentrer", "dispersé"],
-      nervous: ["nerveux", "nerveuse", "trac", "examen", "entretien", "stress avant", "tendu avant"],
+      nervous: ["nerveux", "nerveuse", "le trac", "j'ai le trac", "examen", "entretien", "peur de parler", "avant un oral"],
       back: ["mal au dos", "dos raide", "le dos", "du dos", "lombaires", "lumbago", "bas du dos"],
       neck: ["nuque", "le cou", "au cou", "épaules", "epaules", "épaule", "torticolis", "cervicales"],
       bloated: ["ballonné", "ballonne", "ballonnements", "ballonnement", "gonflé", "ventre gonflé", "gaz", "digestion"],

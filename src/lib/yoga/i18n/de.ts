@@ -40,8 +40,8 @@ export const de: YogaLang = {
     suitableMost: "Für die meisten Menschen geeignet – geh es sanft an.",
     startVoice: "Mit Stimme starten",
     wellDone: "Gut gemacht", notice: "Nimm dir einen Moment und spür nach, wie es dir geht.", done: "Fertig", talkFeel: "Darüber sprechen, wie es dir geht",
-    breatheIn: "Ein…", breatheOut: "Aus…", voiceOn: "Stimme an", voiceOff: "Stimme aus", pause: "Pause", resume: "Weiter", next: "Nächste", stop: "Stopp",
-    sayNext: "Als Nächstes.", sayBreathNormal: "Lass deinen Atem wieder normal werden.",
+    breatheIn: "Ein…", breatheOut: "Aus…", voiceOn: "Stimme an", voiceOff: "Stimme aus", pause: "Pause", resume: "Weiter", next: "Nächste Übung", stop: "Stopp",
+    sayNext: "Weiter geht's.", sayBreathNormal: "Lass deinen Atem wieder normal werden.",
     sayMudraStay: "Bleib in der Geste. Ich sag dir Bescheid, wenn die Zeit um ist.",
     sayRelease: "Löse sanft deine Hände.", sayFinal: "Gut gemacht. Nimm dir einen Moment und spür nach, wie es dir geht.",
   },
@@ -93,7 +93,7 @@ export const de: YogaLang = {
         "Atme normal weiter und halte.",
         "Atme aus und komm wieder hoch in den Stand.",
       ],
-      notFor: ["Schwindel", "Bluthochdruck", "Nacken- oder Rückenverletzung", "Kürzliche Bauchoperation"],
+      notFor: ["Schwindel", "Bluthochdruck", "Nacken- oder Rückenverletzung", "Kürzliche Bauchoperation", "Schwangerschaft"],
     },
     "trikonasana": {
       common: "Dreieckshaltung", short: "Eine weite Seitendehnung.",
@@ -123,14 +123,14 @@ export const de: YogaLang = {
       why: "Wird häufig für Kraft und Ausdauer geübt – viele sagen, sie fühlen sich dabei standfest und selbstbewusst.",
       steps: [
         "Stell die Füße weit auseinander. Dreh den rechten Fuß nach außen.",
-        "Beug das rechte Knie über den Knöchel. Streck die Arme zur Seite und schau über die rechte Hand hinaus.",
-        "Streck das Bein. Dreh dich zur linken Seite und beug das linke Knie.",
-        "Streck das Bein, senk die Arme und stell die Füße zusammen.",
+        "Beug das rechte Knie über den Knöchel. Streck die Arme zur Seite und schau über die rechte Hand.",
+        "Streck das rechte Bein. Dreh dich zur linken Seite und beug das linke Knie.",
+        "Streck die Beine, senk die Arme und stell die Füße zusammen.",
       ],
       notFor: ["Knie- oder Hüftprobleme", "Starke Rückenschmerzen", "Bluthochdruck – halte die Arme tief"],
     },
     "malasana": {
-      common: "Girlanden-Hocke", short: "Eine tiefe Hocke, Handflächen zusammen.",
+      common: "Girlande (tiefe Hocke)", short: "Eine tiefe Hocke, Handflächen zusammen.",
       why: "Wird häufig geübt, um die Hüften zu öffnen; traditionell auch für eine angenehme Verdauung.",
       steps: [
         "Stell die Füße weiter als hüftbreit, die Zehen zeigen nach außen.",
@@ -152,7 +152,7 @@ export const de: YogaLang = {
       notFor: ["Knie- oder Hüftschmerzen – nimm einen Stuhl"],
     },
     "vajrasana": {
-      common: "Diamantsitz", short: "Knie dich hin und setz dich auf die Fersen.",
+      common: "Fersensitz (Diamantsitz)", short: "Knie dich hin und setz dich auf die Fersen.",
       why: "Eine ruhige Sitzhaltung; traditionell die eine Haltung, die man nach dem Essen für eine angenehme Verdauung übt.",
       steps: [
         "Knie dich auf eine weiche Unterlage, die Knie zusammen.",
@@ -189,10 +189,10 @@ export const de: YogaLang = {
       why: "Wird häufig geübt, um die Brust zu öffnen und die Haltung zu verbessern.",
       steps: [
         "Knie dich hin, die Knie hüftbreit auseinander. Leg die Hände an den unteren Rücken.",
-        "Atme ein, heb sanft die Brust und öffne sie. Lass den Nacken entspannt.",
+        "Atme ein, heb und öffne sanft die Brust. Lass den Nacken entspannt.",
         "Atme aus und komm langsam wieder hoch. Setz dich auf die Fersen.",
       ],
-      notFor: ["Nacken- oder Rückenverletzung", "Bluthochdruck", "Schwindel", "Bruch (Hernie)", "Kürzliche Bauchoperation"],
+      notFor: ["Nacken- oder Rückenverletzung", "Bluthochdruck", "Schwindel", "Bruch (Hernie)", "Kürzliche Bauchoperation", "Schwangerschaft", "Knieprobleme"],
     },
     "shashankasana": {
       common: "Hasenhaltung (Kindeshaltung)", short: "Nach vorn beugen und ausruhen.",
@@ -204,7 +204,7 @@ export const de: YogaLang = {
         "Bleib hier und atme langsam. Lass den Rücken mit jedem Ausatmen weicher werden.",
         "Atme ein und komm langsam hoch.",
       ],
-      notFor: ["Knieverletzung", "Späte Schwangerschaft – öffne die Knie weit", "Grüner Star (Glaukom) – halte es kurz"],
+      notFor: ["Knieverletzung", "Späte Schwangerschaft – öffne die Knie weit", "Grüner Star (Glaukom) – halte es kurz", "Bluthochdruck – leg die Stirn auf ein Kissen"],
     },
     "uttana-mandukasana": {
       common: "Gestreckter Frosch", short: "Arme hinter dem Kopf, Brust geöffnet.",
@@ -222,8 +222,8 @@ export const de: YogaLang = {
       why: "Wird häufig geübt, um den Rücken zu lockern; traditionell auch für die Verdauung.",
       steps: [
         "Setz dich mit ausgestreckten Beinen hin. Beug das rechte Knie und stell den Fuß neben das linke Knie.",
-        "Stell die rechte Hand hinter dir ab. Dreh dich sanft nach rechts und schau über die Schulter.",
-        "Komm zurück zur Mitte. Jetzt beug das linke Knie und dreh dich nach links.",
+        "Leg den linken Arm um das rechte Knie und stell die rechte Hand hinter dir ab. Atme aus und dreh dich sanft nach rechts, schau über die rechte Schulter.",
+        "Atme ein und komm zurück zur Mitte. Jetzt beug das linke Knie und dreh dich genauso nach links.",
         "Komm zurück und streck beide Beine aus.",
       ],
       notFor: ["Bandscheibenvorfall oder starke Rückenschmerzen", "Schwangerschaft", "Kürzliche Bauchoperation", "Bruch (Hernie)"],
@@ -237,22 +237,22 @@ export const de: YogaLang = {
         "Halte die Schienbeine oder Füße. Lass den Kopf locker. Atme langsam.",
         "Atme ein und roll dich langsam hoch.",
       ],
-      notFor: ["Bandscheibenvorfall oder Ischias", "Schwangerschaft", "Bruch (Hernie)", "Asthmaanfall"],
+      notFor: ["Bandscheibenvorfall oder Ischias", "Schwangerschaft", "Bruch (Hernie)", "Asthmaanfall", "Kürzliche Bauchoperation", "Grüner Star (Glaukom)", "Bluthochdruck oder Herzerkrankung"],
     },
     "marjariasana": {
-      common: "Katze–Kuh", short: "Rücken rund machen und durchhängen lassen, im Atemrhythmus.",
+      common: "Katze–Kuh", short: "Katzenbuckel und Hohlkreuz im Rhythmus des Atems.",
       why: "Wird häufig geübt, um die Wirbelsäule sanft mit dem Atem zu bewegen; viele finden, dass es Periodenbeschwerden und einen steifen Rücken lindert.",
       steps: [
         "Komm in den Vierfüßlerstand. Hände unter den Schultern, Knie unter den Hüften.",
         "Einatmen: Lass den Bauch sinken, heb den Kopf und schau nach oben.",
-        "Ausatmen: Mach den Rücken rund und zieh das Kinn zur Brust.",
+        "Ausatmen: Mach einen runden Rücken (Katzenbuckel) und zieh das Kinn zur Brust.",
         "Mach in deinem eigenen Tempo weiter – ein, nach oben schauen; aus, Rücken rund.",
         "Komm zurück zu einem geraden Rücken und setz dich auf die Fersen.",
       ],
       notFor: ["Handgelenkschmerzen – mach Fäuste", "Knieschmerzen – leg etwas Weiches unter", "Nackenprobleme – nur kleine Bewegungen"],
     },
     "simhasana": {
-      common: "Löwenhaltung", short: "Ein großes Ausatmen mit einem Brüllen.",
+      common: "Löwenhaltung", short: "Kräftig ausatmen mit einem Brüllen.",
       why: "Wird häufig geübt, um Anspannung in Gesicht und Kiefer zu lösen – und um Dampf abzulassen.",
       steps: [
         "Knie dich hin und setz dich auf die Fersen. Spreiz die Finger auf den Knien.",
@@ -262,7 +262,7 @@ export const de: YogaLang = {
         "Ein letztes Mal.",
         "Entspann dein Gesicht und sitz still.",
       ],
-      notFor: ["Kürzliche Kiefer- oder Gesichtsoperation"],
+      notFor: ["Kürzliche Kiefer- oder Gesichtsoperation", "Knieprobleme – setz dich stattdessen auf einen Stuhl"],
     },
     "makarasana": {
       common: "Krokodilhaltung", short: "Leg dich auf den Bauch und ruh dich aus.",
@@ -272,7 +272,7 @@ export const de: YogaLang = {
         "Lass die Beine geöffnet, die Fersen zeigen nach innen. Atme in den Bauch.",
         "Dreh dich auf eine Seite und steh langsam auf.",
       ],
-      notFor: ["Schwangerschaft"],
+      notFor: ["Schwangerschaft", "Kürzliche Bauchoperation"],
     },
     "bhujangasana": {
       common: "Kobra", short: "Heb die Brust vom Boden.",
@@ -303,21 +303,21 @@ export const de: YogaLang = {
         "Atme ein und heb die Hüften. Die Arme bleiben am Boden.",
         "Atme aus und roll den Rücken langsam wieder ab.",
       ],
-      notFor: ["Nackenprobleme", "Akute Rückenschmerzen", "Späte Schwangerschaft", "Kürzliche Bauchoperation"],
+      notFor: ["Nackenprobleme", "Akute Rückenschmerzen", "Späte Schwangerschaft", "Kürzliche Bauchoperation", "Bruch (Hernie) oder Magengeschwür"],
     },
     "pavanamuktasana": {
       common: "Knie zur Brust", short: "Umarm dein Knie und zieh es zur Brust.",
       why: "Wird traditionell bei Blähungen geübt und um den unteren Rücken zu lösen.",
       steps: [
         "Leg dich auf den Rücken, die Beine gestreckt.",
-        "Beug das rechte Knie und umarm es, zieh es zur Brust. Der Kopf bleibt unten.",
-        "Lös es. Jetzt umarm das linke Knie.",
-        "Lös es und streck beide Beine aus.",
+        "Atme aus, beug das rechte Knie und zieh es mit beiden Händen zur Brust. Der Kopf bleibt unten.",
+        "Atme ein und lass los. Atme aus und zieh das linke Knie zur Brust.",
+        "Lass es los und streck beide Beine aus.",
       ],
       notFor: ["Schwangerschaft", "Bruch (Hernie)", "Kürzliche Bauchoperation"],
     },
     "supta-baddha-konasana": {
-      common: "Liegender Schmetterling", short: "Zurücklehnen, Fußsohlen zusammen, Knie geöffnet.",
+      common: "Liegender Schmetterling", short: "Auf dem Rücken liegen, Fußsohlen zusammen, Knie geöffnet.",
       why: "Wird häufig zur tiefen Entspannung geübt; viele finden es während der Periode angenehm.",
       steps: [
         "Leg dich auf den Rücken. Bring die Fußsohlen zusammen und lass die Knie nach außen fallen.",
@@ -325,7 +325,7 @@ export const de: YogaLang = {
         "Atme langsam und lass deinen Körper schwer werden.",
         "Bring die Knie zusammen und roll dich auf eine Seite.",
       ],
-      notFor: ["Hüft- oder Leistenverletzung – nimm mehr Kissen"],
+      notFor: ["Hüft- oder Leistenverletzung – nimm mehr Kissen", "Späte Schwangerschaft – stütz den Oberkörper mit Kissen höher"],
     },
     "viparita-karani": {
       common: "Beine an die Wand", short: "Ruh dich aus, die Beine an der Wand hoch.",
@@ -336,10 +336,10 @@ export const de: YogaLang = {
         "Schließ die Augen und atme langsam.",
         "Beug die Knie, roll dich auf eine Seite und setz dich langsam auf.",
       ],
-      notFor: ["Grüner Star (Glaukom) oder Augenerkrankung", "Nicht eingestellter Bluthochdruck", "Während der Periode", "Späte Schwangerschaft", "Bruch (Hernie)"],
+      notFor: ["Grüner Star (Glaukom) oder Augenerkrankung", "Nicht eingestellter Bluthochdruck", "Während der Periode", "Späte Schwangerschaft", "Bruch (Hernie)", "Kürzliche Operation"],
     },
     "shavasana": {
-      common: "Totale Entspannung", short: "Leg dich flach hin und lass alles los.",
+      common: "Tiefenentspannung", short: "Leg dich flach hin und lass alles los.",
       why: "Wird häufig zur tiefen Entspannung geübt – oft, um leichter einzuschlafen.",
       steps: [
         "Leg dich flach auf den Rücken. Die Arme liegen etwas vom Körper weg, die Handflächen nach oben.",
@@ -391,13 +391,13 @@ export const de: YogaLang = {
       why: "Wird häufig geübt, um zur Ruhe zu kommen und den Atem zu verlangsamen.",
       steps: [
         "Setz dich bequem hin, oder leg dich hin. Leg eine Hand auf den Bauch.",
-        "Atme langsam ein: zuerst hebt sich der Bauch, dann die Rippen, dann die Brust.",
+        "Atme langsam ein: Zuerst hebt sich der Bauch, dann die Rippen, dann die Brust.",
         "Atme langsam in derselben Reihenfolge aus: Brust, Rippen, Bauch.",
       ],
       notFor: [], inCue: "Einatmen", outCue: "Ausatmen",
     },
     "anulom-vilom": {
-      common: "Wechselatmung", short: "Atme abwechselnd durch ein Nasenloch.",
+      common: "Wechselatmung", short: "Atme abwechselnd durch je ein Nasenloch.",
       why: "Wird häufig geübt, um sich ruhig und ausgeglichen zu fühlen – oft vor dem Lernen oder Schlafen.",
       steps: [
         "Sitz aufrecht. Leg die linke Hand aufs Knie.",
@@ -408,7 +408,7 @@ export const de: YogaLang = {
       notFor: ["Verstopfte Nase – probier stattdessen die dreiteilige Atmung"], inCue: "Ein", outCue: "Wechseln, und aus",
     },
     "bhramari": {
-      common: "Summende Bienen-Atmung", short: "Ein langes, tiefes Summen bei jedem Ausatmen.",
+      common: "Bienenatmung (Summen)", short: "Ein langes, tiefes Summen bei jedem Ausatmen.",
       why: "Wird häufig geübt, um rasende Gedanken zu beruhigen – oft vor dem Schlafen oder bei Wut.",
       steps: [
         "Setz dich bequem hin und schließ die Augen.",
@@ -455,15 +455,15 @@ export const de: YogaLang = {
       notFor: ["Verstopfte Nase", "Niedriger Blutdruck"], inCue: "Links ein", outCue: "Rechts aus",
     },
     "kapalabhati": {
-      common: "Feueratmung (Kapalabhati)", short: "Kurze Ausatmungen, indem du den Bauch einziehst.",
+      common: "Kapalabhati (Schädelleuchten)", short: "Kurze Ausatmungen, indem du den Bauch einziehst.",
       why: "Wird häufig morgens geübt, um wach zu werden und Energie zu spüren. Nur mit leerem Magen.",
       steps: [
         "Sitz aufrecht, mit leerem Magen.",
-        "Atme kräftig durch die Nase aus, indem du den Bauch einziehst. Das Einatmen passiert von allein.",
-        "Mach 20 schnelle Atemzüge, dann ruh dich aus und atme normal. Hör auf, wenn dir schwindelig wird.",
+        "Atme kräftig durch die Nase aus, indem du den Bauch einziehst. Das Einatmen geschieht von selbst.",
+        "Mach 20 schnelle Ausatmungen, dann ruh dich aus und atme normal. Hör auf, wenn dir schwindelig wird.",
       ],
       notFor: ["Bluthochdruck oder Herzerkrankung", "Schwangerschaft", "Während der Periode", "Bruch (Hernie) oder Magengeschwür", "Kürzliche Bauchoperation", "Epilepsie", "Grüner Star (Glaukom)", "Bandscheibenvorfall", "Angst oder Panikattacken", "Unter 18"],
-      inCue: "Atme tief ein", outCue: "Jetzt kurz und schnell durch die Nase ausatmen, den Bauch einziehen. Zwanzig Mal, in deinem eigenen Tempo.",
+      inCue: "Ruh dich aus und atme normal. Dann atme tief ein", outCue: "Jetzt kurz und schnell durch die Nase ausatmen, den Bauch einziehen. Zwanzig Mal, in deinem eigenen Tempo.",
     },
     "udgeeth": {
       common: "Om-Singen", short: "Ein langes „Ooo… mmm“ bei jedem Ausatmen.",
@@ -490,7 +490,7 @@ export const de: YogaLang = {
       common: "Geste der Ruhe", short: "Zeigefinger trifft Daumen.",
       why: "In der Yogatradition glaubt man, dass diese Geste den Geist beruhigt und die Konzentration unterstützt. Es ist keine medizinische Behandlung.",
       steps: [
-        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Lass die Wirbelsäule aufrecht sein.",
+        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Halte die Wirbelsäule aufrecht.",
         "Berühr mit der Spitze des Zeigefingers die Daumenspitze. Die anderen drei Finger bleiben gestreckt und locker, die Handflächen zeigen nach oben.",
         "Leg die Hände auf die Knie oder in den Schoß. Schließ die Augen und atme langsam.",
       ],
@@ -500,7 +500,7 @@ export const de: YogaLang = {
       common: "Geste der Energie", short: "Ring- und kleiner Finger treffen den Daumen.",
       why: "In der Yogatradition glaubt man, dass diese Geste frische Energie bringt. Es ist keine medizinische Behandlung.",
       steps: [
-        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Lass die Wirbelsäule aufrecht sein.",
+        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Halte die Wirbelsäule aufrecht.",
         "Berühr mit den Spitzen von Ringfinger und kleinem Finger die Daumenspitze. Die anderen zwei Finger bleiben gestreckt.",
         "Leg die Hände auf die Knie oder in den Schoß. Schließ die Augen und atme langsam.",
       ],
@@ -510,7 +510,7 @@ export const de: YogaLang = {
       common: "Geste des Loslassens", short: "Mittel- und Ringfinger treffen den Daumen.",
       why: "In der Yogatradition glaubt man, dass diese Geste beim Loslassen hilft und eine angenehme Verdauung unterstützt. Es ist keine medizinische Behandlung.",
       steps: [
-        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Lass die Wirbelsäule aufrecht sein.",
+        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Halte die Wirbelsäule aufrecht.",
         "Berühr mit den Spitzen von Mittel- und Ringfinger die Daumenspitze. Die anderen bleiben gestreckt.",
         "Leg die Hände auf die Knie oder in den Schoß. Schließ die Augen und atme langsam.",
       ],
@@ -520,7 +520,7 @@ export const de: YogaLang = {
       common: "Geste der Stille", short: "Zeigefinger unter den Daumen gefaltet.",
       why: "In der Yogatradition glaubt man, dass diese Geste Unruhe besänftigt. Es ist keine medizinische Behandlung.",
       steps: [
-        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Lass die Wirbelsäule aufrecht sein.",
+        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Halte die Wirbelsäule aufrecht.",
         "Falte den Zeigefinger zur Daumenwurzel und drück ihn leicht mit dem Daumen. Die anderen Finger bleiben gestreckt.",
         "Leg die Hände auf die Knie oder in den Schoß. Schließ die Augen und atme langsam.",
       ],
@@ -530,7 +530,7 @@ export const de: YogaLang = {
       common: "Geste der Erdung", short: "Ringfinger trifft Daumen.",
       why: "In der Yogatradition glaubt man, dass diese Geste dir hilft, dich geerdet und standfest zu fühlen. Es ist keine medizinische Behandlung.",
       steps: [
-        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Lass die Wirbelsäule aufrecht sein.",
+        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Halte die Wirbelsäule aufrecht.",
         "Berühr mit der Spitze des Ringfingers die Daumenspitze. Die anderen Finger bleiben gestreckt.",
         "Leg die Hände auf die Knie oder in den Schoß. Schließ die Augen und atme langsam.",
       ],
@@ -540,7 +540,7 @@ export const de: YogaLang = {
       common: "Geste der Wärme", short: "Ringfinger unter den Daumen gefaltet.",
       why: "In der Yogatradition glaubt man, dass diese Geste Wärme und Energie bringt. Es ist keine medizinische Behandlung.",
       steps: [
-        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Lass die Wirbelsäule aufrecht sein.",
+        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Halte die Wirbelsäule aufrecht.",
         "Falte den Ringfinger zur Daumenwurzel und drück ihn leicht mit dem Daumen.",
         "Leg die Hände auf die Knie oder in den Schoß. Schließ die Augen und atme langsam.",
       ],
@@ -550,17 +550,17 @@ export const de: YogaLang = {
       common: "Geste des Fließens", short: "Kleiner Finger trifft Daumen.",
       why: "In der Yogatradition glaubt man, dass diese Geste Ausgleich bringt. Es ist keine medizinische Behandlung.",
       steps: [
-        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Lass die Wirbelsäule aufrecht sein.",
+        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Halte die Wirbelsäule aufrecht.",
         "Berühr mit der Spitze des kleinen Fingers die Daumenspitze. Die anderen bleiben gestreckt.",
         "Leg die Hände auf die Knie oder in den Schoß. Schließ die Augen und atme langsam.",
       ],
       notFor: ["Nutze eine Mudra nie anstelle ärztlicher Hilfe"],
     },
     "shunya": {
-      common: "Geste der Ruhe im Inneren", short: "Mittelfinger unter den Daumen gefaltet.",
+      common: "Geste der inneren Stille", short: "Mittelfinger unter den Daumen gefaltet.",
       why: "In der Yogatradition glaubt man, dass diese Geste Stille bringt. Es ist keine medizinische Behandlung.",
       steps: [
-        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Lass die Wirbelsäule aufrecht sein.",
+        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Halte die Wirbelsäule aufrecht.",
         "Falte den Mittelfinger zur Daumenwurzel und drück ihn leicht mit dem Daumen.",
         "Leg die Hände auf die Knie oder in den Schoß. Schließ die Augen und atme langsam.",
       ],
@@ -570,7 +570,7 @@ export const de: YogaLang = {
       common: "Geste der Leichtigkeit", short: "Zeigefinger gefaltet; Mittel- und Ringfinger treffen den Daumen.",
       why: "In der Yogatradition glaubt man, dass diese Geste ein Gefühl von Leichtigkeit bringt. Wenn du jemals Brustschmerzen hast, ruf den Notruf – verlass dich nie auf eine Geste. Es ist keine medizinische Behandlung.",
       steps: [
-        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Lass die Wirbelsäule aufrecht sein.",
+        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Halte die Wirbelsäule aufrecht.",
         "Falte den Zeigefinger zur Daumenwurzel. Berühr mit den Spitzen von Mittel- und Ringfinger den Daumen.",
         "Leg die Hände auf die Knie oder in den Schoß. Schließ die Augen und atme langsam.",
       ],
@@ -580,7 +580,7 @@ export const de: YogaLang = {
       common: "Geste der Meditation", short: "Hände ruhen im Schoß, die Daumen berühren sich.",
       why: "In der Yogatradition glaubt man, dass diese Geste innere Stille bringt. Es ist keine medizinische Behandlung.",
       steps: [
-        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Lass die Wirbelsäule aufrecht sein.",
+        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Halte die Wirbelsäule aufrecht.",
         "Leg die rechte Hand in die linke, im Schoß, die Handflächen nach oben, und lass die Daumen sich berühren.",
         "Leg die Hände auf die Knie oder in den Schoß. Schließ die Augen und atme langsam.",
       ],
@@ -590,7 +590,7 @@ export const de: YogaLang = {
       common: "Geste der Dankbarkeit", short: "Handflächen zusammen vor dem Herzen.",
       why: "In der Yogatradition glaubt man, dass diese Geste Dankbarkeit und ein Gefühl von innerer Mitte bringt. Es ist keine medizinische Behandlung.",
       steps: [
-        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Lass die Wirbelsäule aufrecht sein.",
+        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Halte die Wirbelsäule aufrecht.",
         "Drück die Handflächen vor deinem Herzen aneinander.",
         "Leg die Hände auf die Knie oder in den Schoß. Schließ die Augen und atme langsam.",
       ],
@@ -598,9 +598,9 @@ export const de: YogaLang = {
     },
     "adi": {
       common: "Erste Geste", short: "Daumen in einer lockeren Faust.",
-      why: "In der Yogatradition glaubt man, dass diese Geste das Nervensystem beruhigt. Es ist keine medizinische Behandlung.",
+      why: "In der Yogatradition glaubt man, dass diese Geste ein Gefühl der Ruhe schenkt. Es ist keine medizinische Behandlung.",
       steps: [
-        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Lass die Wirbelsäule aufrecht sein.",
+        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Halte die Wirbelsäule aufrecht.",
         "Leg den Daumen in die Handfläche und schließ die Finger sanft darüber, wie eine lockere Faust.",
         "Leg die Hände auf die Knie oder in den Schoß. Schließ die Augen und atme langsam.",
       ],
@@ -608,9 +608,9 @@ export const de: YogaLang = {
     },
     "hakini": {
       common: "Geste der Konzentration", short: "Alle Fingerspitzen berühren sich.",
-      why: "In der Yogatradition glaubt man, dass diese Geste Konzentration und Gedächtnis unterstützt. Es ist keine medizinische Behandlung.",
+      why: "In der Yogatradition glaubt man, dass diese Geste die Konzentration unterstützt. Es ist keine medizinische Behandlung.",
       steps: [
-        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Lass die Wirbelsäule aufrecht sein.",
+        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Halte die Wirbelsäule aufrecht.",
         "Bring die Fingerspitzen beider Hände vor dir zusammen, sodass eine kleine Kuppel entsteht.",
         "Leg die Hände auf die Knie oder in den Schoß. Schließ die Augen und atme langsam.",
       ],
@@ -620,7 +620,7 @@ export const de: YogaLang = {
       common: "Geste der Absicht", short: "Daumen-, Zeige- und Mittelfingerspitze zusammen.",
       why: "In der Yogatradition glaubt man, dass diese Geste hilft, eine klare Absicht zu fassen und sich selbstsicher zu fühlen. Es ist keine medizinische Behandlung.",
       steps: [
-        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Lass die Wirbelsäule aufrecht sein.",
+        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Halte die Wirbelsäule aufrecht.",
         "Bring die Spitzen von Daumen, Zeige- und Mittelfinger zusammen. Falte Ringfinger und kleinen Finger in die Handfläche.",
         "Leg die Hände auf die Knie oder in den Schoß. Schließ die Augen und atme langsam.",
       ],
@@ -630,7 +630,7 @@ export const de: YogaLang = {
       common: "Geste des Mutes", short: "Finger vor der Brust eingehakt.",
       why: "In der Yogatradition glaubt man, dass diese Geste Mut bringt und die Brust öffnet. Es ist keine medizinische Behandlung.",
       steps: [
-        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Lass die Wirbelsäule aufrecht sein.",
+        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Halte die Wirbelsäule aufrecht.",
         "Hak die Finger vor der Brust ineinander. Zieh beim Ausatmen sanft nach außen, ohne loszulassen.",
         "Leg die Hände auf die Knie oder in den Schoß. Schließ die Augen und atme langsam.",
       ],
@@ -640,7 +640,7 @@ export const de: YogaLang = {
       common: "Muschel-Geste", short: "Die Hände formen eine Muschel.",
       why: "In der Yogatradition glaubt man, dass diese Geste Stimme und Hals beruhigt – oft vor dem Sprechen. Es ist keine medizinische Behandlung.",
       steps: [
-        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Lass die Wirbelsäule aufrecht sein.",
+        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Halte die Wirbelsäule aufrecht.",
         "Leg die Finger der rechten Hand um den linken Daumen. Berühr mit dem rechten Daumen den linken Mittelfinger, wie eine Muschel.",
         "Leg die Hände auf die Knie oder in den Schoß. Schließ die Augen und atme langsam.",
       ],
@@ -650,7 +650,7 @@ export const de: YogaLang = {
       common: "Geste des Gleichgewichts", short: "Die rechte Hand ruht in der linken.",
       why: "In der Yogatradition glaubt man, dass diese Geste Gleichgewicht und Beständigkeit bringt. Es ist keine medizinische Behandlung.",
       steps: [
-        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Lass die Wirbelsäule aufrecht sein.",
+        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Halte die Wirbelsäule aufrecht.",
         "Leg die rechte Hand in die linke, im Schoß, die Handflächen nach oben.",
         "Leg die Hände auf die Knie oder in den Schoß. Schließ die Augen und atme langsam.",
       ],
@@ -660,7 +660,7 @@ export const de: YogaLang = {
       common: "Geste der inneren Wärme", short: "Finger verschränkt, ein Daumen zeigt nach oben.",
       why: "In der Yogatradition glaubt man, dass diese Geste innere Wärme bringt – geübt an kalten Tagen. Es ist keine medizinische Behandlung.",
       steps: [
-        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Lass die Wirbelsäule aufrecht sein.",
+        "Setz dich bequem hin, auf den Boden oder auf einen Stuhl. Halte die Wirbelsäule aufrecht.",
         "Verschränk die Finger und halte den linken Daumen nach oben, umschlossen von rechtem Daumen und Zeigefinger.",
         "Leg die Hände auf die Knie oder in den Schoß. Schließ die Augen und atme langsam.",
       ],
@@ -679,7 +679,7 @@ export const de: YogaLang = {
     nervous: { label: "Nervös" },
     back: { label: "Steifer Rücken", note: "Bei Bandscheibenvorfall oder Ischias frag bitte zuerst deinen Arzt oder deine Ärztin." },
     neck: { label: "Nacken & Schultern" },
-    bloated: { label: "Blähbauch", note: "Der Diamantsitz ist nach dem Essen in Ordnung; die anderen am besten mit leerem Magen." },
+    bloated: { label: "Blähbauch", note: "Der Fersensitz (Vajrasana) ist nach dem Essen in Ordnung; die anderen am besten mit leerem Magen." },
     period: { label: "Periodenbeschwerden", note: "Während der Periode: keine Umkehrhaltungen und keine starke Baucharbeit." },
     missing: { label: "Ich vermisse jemanden" },
   },
@@ -695,7 +695,7 @@ export const de: YogaLang = {
       focus: ["konzentrieren", "konzentration", "unkonzentriert", "fokus", "abgelenkt", "kann mich nicht konzentrieren"],
       nervous: ["nervös", "lampenfieber", "aufgeregt", "prüfung", "vorstellungsgespräch", "prüfungsangst"],
       back: ["rücken", "rückenschmerzen", "steifer rücken", "kreuzschmerzen", "hexenschuss", "lendenwirbel"],
-      neck: ["nacken", "schulter", "schultern", "nackenschmerzen", "verspannt", "steifer hals"],
+      neck: ["nacken", "schulter", "schultern", "nackenschmerzen", "verspannter nacken", "steifer hals"],
       bloated: ["blähungen", "blähbauch", "aufgebläht", "völlegefühl", "verdauung", "bauch voll"],
       period: ["periode", "menstruation", "regelschmerzen", "meine regel", "unterleibskrämpfe", "meine tage"],
       missing: ["vermisse", "vermissen", "sehnsucht", "fehlt mir", "einsam", "heimweh"],

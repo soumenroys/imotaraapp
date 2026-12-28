@@ -20,7 +20,7 @@ export const PROBLEMS: YogaProblem[] = [
   { id: "anxious", emoji: "😰", label: "Anxious", posture: ["shashankasana", "shavasana"], breath: ["dirgha", "sama-vritti"], mudra: ["adi", "apana-vayu"], note: "If panic is strong, try the grounding exercise in chat first." },
   { id: "angry", emoji: "😤", label: "Angry", posture: ["simhasana", "shashankasana", "shavasana"], breath: ["shitali", "bhramari"], mudra: ["vayu", "gyan"] },
   { id: "low", emoji: "🌧️", label: "Low mood", posture: ["bhujangasana", "virabhadrasana", "setu-bandhasana", "tadasana"], breath: ["dirgha", "ujjayi"], mudra: ["prana", "ganesha"] },
-  { id: "tired", emoji: "🔋", label: "Tired", posture: ["utkatasana", "trikonasana", "tadasana"], breath: ["kapalabhati", "ujjayi", "dirgha"], mudra: ["surya", "prana"], note: "Energising practices are best in the morning." },
+  { id: "tired", emoji: "🔋", label: "Tired", posture: ["utkatasana", "trikonasana", "tadasana"], breath: ["ujjayi", "dirgha"], mudra: ["surya", "prana"], note: "Energising practices are best in the morning." },
   { id: "focus", emoji: "📚", label: "Can't focus", posture: ["vrikshasana", "tadasana"], breath: ["anulom-vilom", "sama-vritti"], mudra: ["hakini", "gyan"] },
   { id: "nervous", emoji: "🎤", label: "Nervous", posture: ["virabhadrasana", "tadasana"], breath: ["sama-vritti", "dirgha"], mudra: ["kubera", "shankh"] },
   { id: "back", emoji: "💺", label: "Stiff back", posture: ["marjariasana", "pavanamuktasana", "bhujangasana", "makarasana"], breath: ["dirgha"], mudra: ["prithvi"], note: "With a slipped disc or sciatica, please ask your doctor first." },
@@ -34,6 +34,20 @@ export const PROBLEM_BY_ID: Record<string, YogaProblem> = Object.fromEntries(PRO
 
 export type SafetyAnswers = Partial<Record<SafetyFlag, boolean>>;
 
+/** gentleOnly: the person mentioned a health condition in their own words ⇒ only the gentlest practices (safety review 28 Dec). */
+export type SuggestOpts = { minor?: boolean; gentleOnly?: boolean };
+
+/** "On my period today" is only for today (safety review 28 Dec): a tick older than a day is dropped. */
+const PERIOD_MS = 24 * 60 * 60 * 1000;
+export function freshAnswers(answers: SafetyAnswers, periodAt: unknown, now = Date.now()): SafetyAnswers {
+  if (!answers.period) return answers;
+  const at = typeof periodAt === "number" ? periodAt : 0;
+  if (now - at < PERIOD_MS) return answers;
+  const rest = { ...answers };
+  delete rest.period;
+  return rest;
+}
+
 /** May this person be shown this practice (browse list too)? */
 export function isAllowed(p: YogaPractice, safety: SafetyAnswers, opts: { minor?: boolean } = {}): boolean {
   if (opts.minor && !p.teenOk) return false;
@@ -41,26 +55,27 @@ export function isAllowed(p: YogaPractice, safety: SafetyAnswers, opts: { minor?
 }
 
 /** May it be SUGGESTED (stricter: never advanced)? */
-export function isSuggestable(p: YogaPractice, safety: SafetyAnswers, opts: { minor?: boolean } = {}): boolean {
+export function isSuggestable(p: YogaPractice, safety: SafetyAnswers, opts: SuggestOpts = {}): boolean {
+  if (opts.gentleOnly && p.level !== "gentle") return false;
   return p.level !== "advanced" && isAllowed(p, safety, opts);
 }
 
 export type Suggestion = Record<YogaKind, YogaPractice | null>;
 
-const firstOk = (ids: string[], safety: SafetyAnswers, opts: { minor?: boolean }) =>
+const firstOk = (ids: string[], safety: SafetyAnswers, opts: SuggestOpts) =>
   ids.map((id) => PRACTICE_BY_ID[id]).find((p) => p && isSuggestable(p, safety, opts)) ?? null;
 
 /** Fallbacks when every listed practice is ruled out: the gentlest of each kind. */
 const SAFEST: Record<YogaKind, string[]> = { posture: ["shavasana", "sukhasana"], breath: ["dirgha", "sama-vritti"], mudra: ["gyan", "dhyana"] };
 
-export function suggest(problemId: string, safety: SafetyAnswers, opts: { minor?: boolean } = {}): Suggestion {
+export function suggest(problemId: string, safety: SafetyAnswers, opts: SuggestOpts = {}): Suggestion {
   const pr = PROBLEM_BY_ID[problemId];
   const pick = (kind: YogaKind) => firstOk([...(pr?.[kind] ?? []), ...SAFEST[kind]], safety, opts);
   return { posture: pick("posture"), breath: pick("breath"), mudra: pick("mudra") };
 }
 
 /** More for the same problem (after the first three), still safe. */
-export function moreFor(problemId: string, safety: SafetyAnswers, opts: { minor?: boolean } = {}): YogaPractice[] {
+export function moreFor(problemId: string, safety: SafetyAnswers, opts: SuggestOpts = {}): YogaPractice[] {
   const pr = PROBLEM_BY_ID[problemId];
   if (!pr) return [];
   const first = suggest(problemId, safety, opts);
@@ -93,7 +108,19 @@ const MAP: [RegExp, string][] = [
   [/\b(stress\w*|tense|pressure|overwhelm\w*|burn(ed|t)? out)\b/i, "stressed"],
 ];
 
-export type TextMatch = { problemId: string | null; health: boolean };
+/** Typed health words → the safety-check flag they mean (merged into that suggestion's safety answers). */
+const HEALTH_FLAGS: [RegExp, SafetyFlag][] = [
+  [/\bpregnan\w*/i, "pregnancy"],
+  [/\b(heart|blood pressure|bp)\b/i, "heart"],
+  [/\b(slip(ped)? disc|sciatica)\b/i, "back"],
+  [/\bhernia\b/i, "hernia"],
+  [/\bepilep\w*/i, "epilepsy"],
+  [/\bglaucoma\b/i, "eye"],
+  [/\b(surgery|operation|fracture)\b/i, "surgery"],
+  [/\b(period\w*|menstrua\w*)\b/i, "period"],
+];
+
+export type TextMatch = { problemId: string | null; health: boolean; flags?: SafetyFlag[] };
 
 /** Words of one language (from the language file): the longest word found in the text wins. */
 type LangWords = { problems: Record<string, string[]>; health: string[] };
@@ -103,12 +130,14 @@ export function matchProblem(text: string, words?: LangWords): TextMatch {
   const low = t.toLowerCase();
   const has = (w: string) => !!w && low.includes(w.toLowerCase());
   const health = HEALTH_WORDS.test(t) || !!words?.health.some(has);
+  const flags = HEALTH_FLAGS.filter(([re]) => re.test(t)).map(([, f]) => f);
   let best: string | null = null;
   let bestLen = 0;
   for (const [id, ws] of Object.entries(words?.problems ?? {})) {
     for (const w of ws) if (has(w) && w.length > bestLen) { best = id; bestLen = w.length; }
   }
-  if (best) return { problemId: best, health };
+  if (best) return { problemId: best, health, flags: best === "period" && !flags.includes("period") ? [...flags, "period"] : flags };
   const hit = MAP.find(([re]) => re.test(t));
-  return { problemId: hit ? hit[1] : t ? "stressed" : null, health };
+  const id = hit ? hit[1] : t ? "stressed" : null;
+  return { problemId: id, health, flags: id === "period" && !flags.includes("period") ? [...flags, "period"] : flags };
 }

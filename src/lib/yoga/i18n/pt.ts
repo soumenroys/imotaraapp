@@ -48,7 +48,7 @@ export const pt: YogaLang = {
       vertigo: "Vertigem ou tontura frequente",
       period: "Estou menstruada hoje",
     },
-    crisis1: "Parece que você está passando por algo muito doloroso. Você não precisa enfrentar isso sozinho.",
+    crisis1: "Parece que você está passando por algo muito doloroso. Você não precisa enfrentar isso sozinho(a).",
     crisis2: "Por favor, procure agora mesmo alguém que possa ajudar:",
     talk: "Converse com o Imotara",
     tabSteps: "Passos",
@@ -66,7 +66,7 @@ export const pt: YogaLang = {
     suitableMost: "Adequada para a maioria das pessoas — vá com calma.",
     startVoice: "Começar com voz",
     wellDone: "Muito bem",
-    notice: "Tire um momento para perceber como você se sente.",
+    notice: "Reserve um momento para perceber como você se sente.",
     done: "Pronto",
     talkFeel: "Fale sobre como você se sente",
     breatheIn: "Inspire…",
@@ -81,12 +81,12 @@ export const pt: YogaLang = {
     sayBreathNormal: "Deixe a respiração voltar ao normal.",
     sayMudraStay: "Fique com o gesto. Eu aviso quando o tempo acabar.",
     sayRelease: "Solte as mãos com suavidade.",
-    sayFinal: "Muito bem. Tire um momento para perceber como você se sente.",
+    sayFinal: "Muito bem. Reserve um momento para perceber como você se sente.",
   },
   practices: {
     tadasana: {
       common: "Postura da palmeira",
-      short: "Fique em pé, alto, e se alongue para cima.",
+      short: "Fique em pé, bem ereto, e alongue-se para cima.",
       why: "Muito praticada para ficar mais ereto e se sentir mais desperto — um jeito calmo de começar.",
       steps: [
         "Fique em pé com os pés juntos e os braços ao lado do corpo.",
@@ -135,7 +135,7 @@ export const pt: YogaLang = {
         "Respire normalmente e mantenha.",
         "Expire e volte a ficar em pé.",
       ],
-      notFor: ["Vertigem ou tontura", "Pressão alta", "Lesão no pescoço ou nas costas", "Cirurgia abdominal recente"],
+      notFor: ["Vertigem ou tontura", "Pressão alta", "Lesão no pescoço ou nas costas", "Cirurgia abdominal recente", "Gravidez"],
     },
     trikonasana: {
       common: "Postura do triângulo",
@@ -152,7 +152,7 @@ export const pt: YogaLang = {
     },
     utkatasana: {
       common: "Postura da cadeira",
-      short: "Sente para trás como numa cadeira.",
+      short: "Desça o quadril como se fosse sentar numa cadeira.",
       why: "Muito praticada para aquecer as pernas e sentir mais energia.",
       steps: [
         "Fique em pé com os pés afastados na largura do quadril. Estique os braços para a frente.",
@@ -168,14 +168,14 @@ export const pt: YogaLang = {
       why: "Muito praticada para força e resistência — muitas pessoas dizem que as ajuda a se sentirem firmes e confiantes.",
       steps: [
         "Afaste bem os pés. Gire o pé direito para fora.",
-        "Dobre o joelho direito sobre o tornozelo. Estique os braços para os lados e olhe além da mão direita.",
-        "Estique a perna. Vire para o lado esquerdo e dobre o joelho esquerdo.",
-        "Estique, abaixe os braços e junte os pés.",
+        "Dobre o joelho direito sobre o tornozelo. Estique os braços para os lados e olhe para a mão direita.",
+        "Estique a perna direita. Vire para a esquerda e dobre o joelho esquerdo.",
+        "Estique as pernas, abaixe os braços e junte os pés.",
       ],
       notFor: ["Problema no joelho ou no quadril", "Dor forte nas costas", "Pressão alta — mantenha os braços baixos"],
     },
     malasana: {
-      common: "Agachamento da guirlanda",
+      common: "Postura da guirlanda",
       short: "Um agachamento profundo, palmas unidas.",
       why: "Muito praticada para abrir o quadril; pela tradição, também para uma digestão confortável.",
       steps: [
@@ -187,7 +187,7 @@ export const pt: YogaLang = {
       notFor: ["Problema no joelho ou no quadril", "Gravidez avançada"],
     },
     sukhasana: {
-      common: "Postura fácil sentada",
+      common: "Postura fácil",
       short: "Sente de pernas cruzadas, coluna ereta.",
       why: "O assento básico para respirar e ficar sentado em silêncio.",
       steps: [
@@ -223,8 +223,8 @@ export const pt: YogaLang = {
       notFor: ["Lesão no quadril ou na virilha"],
     },
     gomukhasana: {
-      common: "Braços em cara de vaca",
-      short: "Junte as mãos atrás das costas.",
+      common: "Braços de cara de vaca",
+      short: "Enganche as mãos atrás das costas.",
       why: "Muito praticada para alongar ombros rígidos.",
       steps: [
         "Sente-se ereto. Levante o braço direito, dobre o cotovelo e deixe a mão cair atrás do pescoço.",
@@ -240,10 +240,10 @@ export const pt: YogaLang = {
       why: "Muito praticada para abrir o peito e melhorar a postura.",
       steps: [
         "Ajoelhe-se com os joelhos afastados na largura do quadril. Coloque as mãos na lombar.",
-        "Inspire e eleve e abra o peito com suavidade. Mantenha o pescoço relaxado.",
-        "Expire e volte devagar. Sente-se sobre os calcanhares.",
+        "Inspire, eleve e abra o peito com suavidade. Mantenha o pescoço relaxado.",
+        "Expire e volte a subir devagar. Sente-se sobre os calcanhares.",
       ],
-      notFor: ["Lesão no pescoço ou nas costas", "Pressão alta", "Vertigem", "Hérnia", "Cirurgia abdominal recente"],
+      notFor: ["Lesão no pescoço ou nas costas", "Pressão alta", "Vertigem", "Hérnia", "Cirurgia abdominal recente", "Gravidez", "Problema no joelho"],
     },
     shashankasana: {
       common: "Postura da lebre (postura da criança)",
@@ -256,7 +256,7 @@ export const pt: YogaLang = {
         "Fique aqui e respire devagar. Deixe as costas amolecerem a cada expiração.",
         "Inspire e suba devagar.",
       ],
-      notFor: ["Lesão no joelho", "Gravidez avançada — afaste bem os joelhos", "Glaucoma — fique pouco tempo"],
+      notFor: ["Lesão no joelho", "Gravidez avançada — afaste bem os joelhos", "Glaucoma — fique pouco tempo", "Pressão alta — apoie a testa numa almofada"],
     },
     "uttana-mandukasana": {
       common: "Sapo alongado",
@@ -276,8 +276,8 @@ export const pt: YogaLang = {
       why: "Muito praticada para soltar as costas; pela tradição, também para a digestão.",
       steps: [
         "Sente-se com as pernas esticadas. Dobre o joelho direito e coloque o pé ao lado do joelho esquerdo.",
-        "Coloque a mão direita atrás de você. Gire suavemente para a direita, olhando por cima do ombro.",
-        "Volte ao centro. Agora dobre o joelho esquerdo e gire para a esquerda.",
+        "Abrace o joelho direito com o braço esquerdo e coloque a mão direita atrás de você. Expire e gire suavemente para a direita, olhando por cima do ombro direito.",
+        "Inspire e volte ao centro. Agora dobre o joelho esquerdo e gire para a esquerda do mesmo jeito.",
         "Volte e estique as duas pernas.",
       ],
       notFor: ["Hérnia de disco ou dor forte nas costas", "Gravidez", "Cirurgia abdominal recente", "Hérnia"],
@@ -292,7 +292,7 @@ export const pt: YogaLang = {
         "Segure as canelas ou os pés. Deixe a cabeça relaxar. Respire devagar.",
         "Inspire e suba devagar, desenrolando a coluna.",
       ],
-      notFor: ["Hérnia de disco ou ciática", "Gravidez", "Hérnia", "Crise de asma"],
+      notFor: ["Hérnia de disco ou ciática", "Gravidez", "Hérnia", "Crise de asma", "Cirurgia abdominal recente", "Glaucoma", "Pressão alta ou problema no coração"],
     },
     marjariasana: {
       common: "Gato e vaca",
@@ -302,7 +302,7 @@ export const pt: YogaLang = {
         "Fique de quatro. Mãos embaixo dos ombros, joelhos embaixo do quadril.",
         "Inspire: deixe a barriga descer, levante a cabeça e olhe para cima.",
         "Expire: arredonde as costas para cima e leve o queixo ao peito.",
-        "Continue no seu ritmo — inspira, olha para cima; expira, arredonda as costas.",
+        "Continue no seu ritmo — inspire, olhe para cima; expire, arredonde as costas.",
         "Volte às costas retas e sente-se sobre os calcanhares.",
       ],
       notFor: ["Dor no punho — feche as mãos", "Dor no joelho — use algo macio embaixo", "Problema no pescoço — só movimentos pequenos"],
@@ -319,7 +319,7 @@ export const pt: YogaLang = {
         "Uma última vez.",
         "Relaxe o rosto e fique sentado em silêncio.",
       ],
-      notFor: ["Cirurgia recente na mandíbula ou no rosto"],
+      notFor: ["Cirurgia recente na mandíbula ou no rosto", "Problema no joelho — sente-se numa cadeira"],
     },
     makarasana: {
       common: "Postura do crocodilo",
@@ -327,10 +327,10 @@ export const pt: YogaLang = {
       why: "Muito praticada para relaxar as costas entre outras posturas.",
       steps: [
         "Deite-se de bruços. Cruze os braços e apoie a testa sobre eles.",
-        "Deixe as pernas afastadas, com os calcanhares virados para dentro. Respire na barriga.",
+        "Deixe as pernas afastadas, com os calcanhares virados para dentro. Respire levando o ar para a barriga.",
         "Vire-se de lado e levante-se devagar.",
       ],
-      notFor: ["Gravidez"],
+      notFor: ["Gravidez", "Cirurgia abdominal recente"],
     },
     bhujangasana: {
       common: "Postura da cobra",
@@ -339,7 +339,7 @@ export const pt: YogaLang = {
       steps: [
         "Deite-se de bruços. Coloque as mãos embaixo dos ombros, com os cotovelos junto ao corpo.",
         "Inspire e levante um pouco a cabeça e o peito. Mantenha os cotovelos dobrados e a barriga no chão.",
-        "Expire e desça devagar. Apoie o rosto sobre as mãos.",
+        "Expire e desça devagar. Apoie a bochecha sobre as mãos.",
       ],
       notFor: ["Gravidez", "Hérnia", "Cirurgia abdominal recente", "Crise de dor nas costas"],
     },
@@ -364,7 +364,7 @@ export const pt: YogaLang = {
         "Inspire e levante o quadril. Os braços ficam no chão.",
         "Expire e desça as costas devagar.",
       ],
-      notFor: ["Problema no pescoço", "Crise de dor nas costas", "Gravidez avançada", "Cirurgia abdominal recente"],
+      notFor: ["Problema no pescoço", "Crise de dor nas costas", "Gravidez avançada", "Cirurgia abdominal recente", "Hérnia ou úlcera no estômago"],
     },
     pavanamuktasana: {
       common: "Joelho ao peito",
@@ -372,8 +372,8 @@ export const pt: YogaLang = {
       why: "Pela tradição, praticada para o inchaço na barriga e para soltar a lombar.",
       steps: [
         "Deite-se de costas com as pernas esticadas.",
-        "Dobre o joelho direito e abrace-o em direção ao peito. Mantenha a cabeça no chão.",
-        "Solte. Agora abrace o joelho esquerdo.",
+        "Expire, dobre o joelho direito e abrace-o em direção ao peito. Mantenha a cabeça no chão.",
+        "Inspire e solte. Expire e abrace o joelho esquerdo.",
         "Solte e estique as duas pernas.",
       ],
       notFor: ["Gravidez", "Hérnia", "Cirurgia abdominal recente"],
@@ -388,7 +388,7 @@ export const pt: YogaLang = {
         "Respire devagar e deixe o corpo pesar.",
         "Junte os joelhos e vire-se de lado.",
       ],
-      notFor: ["Lesão no quadril ou na virilha — use mais almofadas"],
+      notFor: ["Lesão no quadril ou na virilha — use mais almofadas", "Gravidez avançada — eleve a parte de cima do corpo com almofadas"],
     },
     "viparita-karani": {
       common: "Pernas na parede",
@@ -400,7 +400,7 @@ export const pt: YogaLang = {
         "Feche os olhos e respire devagar.",
         "Dobre os joelhos, vire-se de lado e sente-se devagar.",
       ],
-      notFor: ["Glaucoma ou problema nos olhos", "Pressão alta não controlada", "Durante a menstruação", "Gravidez avançada", "Hérnia"],
+      notFor: ["Glaucoma ou problema nos olhos", "Pressão alta não controlada", "Durante a menstruação", "Gravidez avançada", "Hérnia", "Cirurgia recente"],
     },
     shavasana: {
       common: "Descanso total",
@@ -417,10 +417,10 @@ export const pt: YogaLang = {
     },
     dhanurasana: { common: "Postura do arco", short: LEARN, why: CLASSIC, steps: [], notFor: [TEACHER] },
     matsyasana: { common: "Postura do peixe", short: LEARN, why: CLASSIC, steps: [], notFor: [TEACHER] },
-    padmasana: { common: "Postura de lótus", short: LEARN, why: CLASSIC, steps: [], notFor: [TEACHER] },
-    sarvangasana: { common: "Postura sobre os ombros", short: LEARN, why: CLASSIC, steps: [], notFor: [TEACHER] },
+    padmasana: { common: "Postura do lótus", short: LEARN, why: CLASSIC, steps: [], notFor: [TEACHER] },
+    sarvangasana: { common: "Postura da vela", short: LEARN, why: CLASSIC, steps: [], notFor: [TEACHER] },
     halasana: { common: "Postura do arado", short: LEARN, why: CLASSIC, steps: [], notFor: [TEACHER] },
-    sirsasana: { common: "Postura sobre a cabeça", short: LEARN, why: CLASSIC, steps: [], notFor: [TEACHER] },
+    sirsasana: { common: "Parada de cabeça", short: LEARN, why: CLASSIC, steps: [], notFor: [TEACHER] },
     dirgha: {
       common: "Respiração em três partes",
       short: "Respiração lenta na barriga, nas costelas e no peito.",
@@ -459,7 +459,7 @@ export const pt: YogaLang = {
       ],
       notFor: ["Infecção no ouvido — não aperte os ouvidos"],
       inCue: "Inspire",
-      outCue: "Zumbido… mmm",
+      outCue: "Cantarole… mmm",
     },
     ujjayi: {
       common: "Respiração do oceano",
@@ -487,7 +487,7 @@ export const pt: YogaLang = {
       outCue: "Expire pelo nariz",
     },
     "sama-vritti": {
-      common: "Respiração igual",
+      common: "Respiração equilibrada",
       short: "Inspire e expire contando o mesmo tempo.",
       why: "Muito praticada para se sentir firme diante do estresse — antes de uma prova ou de uma entrevista.",
       steps: [
@@ -511,7 +511,7 @@ export const pt: YogaLang = {
       outCue: "Expire pela direita",
     },
     kapalabhati: {
-      common: "Respiração do crânio brilhante",
+      common: "Kapalabhati (respiração do crânio brilhante)",
       short: "Expirações rápidas puxando a barriga para dentro.",
       why: "Muito praticada de manhã para se sentir alerta e com energia. Só de estômago vazio.",
       steps: [
@@ -531,7 +531,7 @@ export const pt: YogaLang = {
         "Ansiedade ou crises de pânico",
         "Menores de 18 anos",
       ],
-      inCue: "Inspire profundamente",
+      inCue: "Descanse e respire normalmente. Depois inspire profundamente",
       outCue: "Agora expirações rápidas pelo nariz, puxando a barriga para dentro. Vinte, no seu ritmo.",
     },
     udgeeth: {
@@ -628,14 +628,14 @@ export const pt: YogaLang = {
     adi: {
       common: "Primeiro gesto",
       short: "O polegar dentro de um punho suave.",
-      why: "Na tradição do yoga, acredita-se que este gesto acalma o sistema nervoso. Não é um tratamento médico.",
+      why: "Na tradição do yoga, acredita-se que este gesto traz uma sensação de calma. Não é um tratamento médico.",
       steps: [SIT, "Coloque o polegar na palma e dobre os dedos suavemente sobre ele, como um punho suave.", REST],
       notFor: [NEVER],
     },
     hakini: {
       common: "Gesto do foco",
       short: "Todas as pontas dos dedos se tocando.",
-      why: "Na tradição do yoga, acredita-se que este gesto ajuda o foco e a memória. Não é um tratamento médico.",
+      why: "Na tradição do yoga, acredita-se que este gesto ajuda o foco. Não é um tratamento médico.",
       steps: [SIT, "Junte as pontas dos dedos das duas mãos na sua frente, formando uma pequena cúpula.", REST],
       notFor: [NEVER],
     },

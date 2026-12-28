@@ -95,9 +95,20 @@ const MAP: [RegExp, string][] = [
 
 export type TextMatch = { problemId: string | null; health: boolean };
 
-export function matchProblem(text: string): TextMatch {
+/** Words of one language (from the language file): the longest word found in the text wins. */
+type LangWords = { problems: Record<string, string[]>; health: string[] };
+
+export function matchProblem(text: string, words?: LangWords): TextMatch {
   const t = text.trim();
-  const health = HEALTH_WORDS.test(t);
+  const low = t.toLowerCase();
+  const has = (w: string) => !!w && low.includes(w.toLowerCase());
+  const health = HEALTH_WORDS.test(t) || !!words?.health.some(has);
+  let best: string | null = null;
+  let bestLen = 0;
+  for (const [id, ws] of Object.entries(words?.problems ?? {})) {
+    for (const w of ws) if (has(w) && w.length > bestLen) { best = id; bestLen = w.length; }
+  }
+  if (best) return { problemId: best, health };
   const hit = MAP.find(([re]) => re.test(t));
   return { problemId: hit ? hit[1] : t ? "stressed" : null, health };
 }

@@ -1,29 +1,33 @@
-// #358: the guided session as a flat list of spoken lines (steps, breathing rounds, mudra quiet time).
+// #358: the guided session as a flat list of spoken lines (steps, breathing rounds, mudra quiet time),
+// in the person's language (yogaLang; English by default).
 import { PRACTICE_BY_ID } from "./practices";
+import { EN_YOGA, num, type YogaLang } from "./i18n";
 
 export type Line = { text: string; hold: number; phase?: "in" | "out"; title?: string };
 
 /** The whole session as a flat list of spoken lines. */
-export function sessionLines(ids: string[]): Line[] {
+export function sessionLines(ids: string[], L: YogaLang = EN_YOGA): Line[] {
+  const u = L.ui;
   const out: Line[] = [];
   ids.forEach((id, i) => {
     const p = PRACTICE_BY_ID[id];
     if (!p || p.level === "advanced") return;
-    out.push({ text: `${i === 0 ? "" : "Next. "}${p.common}. ${p.name}.`, hold: 1, title: p.name });
-    p.steps.forEach((s) => out.push({ text: s.say, hold: s.hold ?? 2, title: p.name }));
+    const t = L.practices[id] ?? EN_YOGA.practices[id];
+    out.push({ text: `${i === 0 ? "" : `${u.sayNext} `}${t.common}. ${p.name}.`, hold: 1, title: p.name });
+    t.steps.forEach((say, k) => out.push({ text: say, hold: p.steps[k]?.hold ?? 2, title: p.name }));
     if (p.rounds) {
       for (let r = 0; r < p.rounds.count; r++) {
-        if (p.rounds.inCue) out.push({ text: p.rounds.inCue, hold: p.rounds.inhale, phase: "in", title: `${p.name} · ${r + 1}/${p.rounds.count}` });
-        out.push({ text: p.rounds.outCue, hold: p.rounds.exhale, phase: "out", title: `${p.name} · ${r + 1}/${p.rounds.count}` });
+        const title = `${p.name} · ${num(r + 1, L)}/${num(p.rounds.count, L)}`;
+        if (t.inCue) out.push({ text: t.inCue, hold: p.rounds.inhale, phase: "in", title });
+        out.push({ text: t.outCue ?? p.rounds.outCue, hold: p.rounds.exhale, phase: "out", title });
       }
-      out.push({ text: "Let your breath return to normal.", hold: 3, title: p.name });
+      out.push({ text: u.sayBreathNormal, hold: 3, title: p.name });
     }
     if (p.holdMinutes) {
-      out.push({ text: "Stay with the gesture. I'll let you know when the time is up.", hold: p.holdMinutes * 60, title: p.name });
-      out.push({ text: "Gently release your hands.", hold: 2, title: p.name });
+      out.push({ text: u.sayMudraStay, hold: p.holdMinutes * 60, title: p.name });
+      out.push({ text: u.sayRelease, hold: 2, title: p.name });
     }
   });
-  out.push({ text: "Well done. Take a moment to notice how you feel.", hold: 2, title: "Done" });
+  out.push({ text: u.sayFinal, hold: 2, title: u.done });
   return out;
 }
-

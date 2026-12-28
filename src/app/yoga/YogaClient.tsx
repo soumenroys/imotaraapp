@@ -74,9 +74,18 @@ function ChatLink({ children, className }: { children: React.ReactNode; classNam
   return <Link href="/chat" className={className}>{children}</Link>;
 }
 
+/** owner 28 Dec: people reach a trained yoga teacher through the user-facing mail */
+const TEACHER_EMAIL = "social@imotara.com";
+
 function StopLine() {
   const { L } = useYoga();
-  return <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">⚠️ {L.ui.stopLine}</p>;
+  const [before, after = ""] = L.ui.teacherLine.split("{email}");
+  return (
+    <div className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+      <p>⚠️ {L.ui.stopLine}</p>
+      <p className="mt-1">🧘 {before}<a href={`mailto:${TEACHER_EMAIL}`} className="font-medium underline">{TEACHER_EMAIL}</a>{after}</p>
+    </div>
+  );
 }
 
 export default function YogaClient() {

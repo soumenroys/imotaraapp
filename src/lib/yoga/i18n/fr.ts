@@ -26,6 +26,7 @@ export const fr: YogaLang = {
     kindMudra: "Mudra",
     changeSafety: "Modifier mes réponses de sécurité",
     stopLine: "Arrêtez si vous ressentez une douleur, un vertige ou un essoufflement. En cas de problème de santé, demandez d'abord à votre médecin. Ceci n'est pas un traitement médical.",
+    teacherLine: "En cas de problème de santé sérieux, il vaut toujours mieux pratiquer avec un professeur de yoga formé. Pour en contacter un, écrivez à {email}",
     back: "Retour",
     under13: "Les pratiques de yoga proposées ici sont pour les 13 ans et plus. Merci de pratiquer avec un adulte et un professeur.",
     healthNote: "En cas de problème de santé, demandez à votre médecin ou à un professeur de yoga certifié quelles pratiques vous conviennent. Ici, uniquement des pratiques douces.",

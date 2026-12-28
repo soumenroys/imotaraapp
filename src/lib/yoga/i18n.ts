@@ -10,7 +10,9 @@ export interface YogaUi {
   title: string; intro: string; whatsBothering: string; orSay: string; placeholder: string; show: string;
   browseAll: string; postures: string; breathing: string; mudras: string;
   kindPosture: string; kindBreath: string; kindMudra: string;
-  changeSafety: string; stopLine: string; back: string; under13: string; healthNote: string;
+  changeSafety: string; stopLine: string;
+  /** owner 28 Dec: serious problem → trained teacher; "{email}" = social@ (becomes a mail link) */
+  teacherLine: string; back: string; under13: string; healthNote: string;
   /** "{n}" = how many */
   startAll: string; showMore: string; hiddenNote: string;
   safetyTitle: string; safetyIntro: string; continue: string; noneOfThese: string;
@@ -50,6 +52,7 @@ const enUi: YogaUi = {
   kindPosture: "Posture", kindBreath: "Breath", kindMudra: "Mudra",
   changeSafety: "Change my safety answers",
   stopLine: "Stop if you feel pain, dizziness or breathless. With a health condition, ask your doctor first. This is not medical treatment.",
+  teacherLine: "For a serious health problem, it is always better to practise with a trained yoga teacher. To reach one, write to {email}",
   back: "Back",
   under13: "Yoga practices here are for ages 13 and up. Please practise with a grown-up and a teacher.",
   healthNote: "For a health condition, please ask your doctor or a certified yoga teacher which practices are right for you. Here are only gentle ones.",

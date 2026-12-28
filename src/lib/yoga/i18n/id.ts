@@ -10,6 +10,7 @@ export const id: YogaLang = {
     kindPosture: "Pose", kindBreath: "Napas", kindMudra: "Mudra",
     changeSafety: "Ubah jawaban keamananku",
     stopLine: "Berhenti kalau kamu merasa sakit, pusing, atau sesak napas. Kalau punya kondisi kesehatan, tanyakan dokter dulu. Ini bukan pengobatan medis.",
+    teacherLine: "Untuk masalah kesehatan yang serius, selalu lebih baik berlatih dengan guru yoga yang terlatih. Untuk menghubungi guru, kirim email ke {email}",
     back: "Kembali",
     under13: "Latihan yoga di sini untuk usia 13 tahun ke atas. Berlatihlah bersama orang dewasa dan seorang guru.",
     healthNote: "Kalau kamu punya kondisi kesehatan, tanyakan dokter atau guru yoga bersertifikat latihan mana yang cocok untukmu. Di sini hanya ada yang lembut.",

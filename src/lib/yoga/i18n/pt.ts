@@ -26,6 +26,7 @@ export const pt: YogaLang = {
     kindMudra: "Mudra",
     changeSafety: "Mudar minhas respostas de segurança",
     stopLine: "Pare se sentir dor, tontura ou falta de ar. Se você tem algum problema de saúde, pergunte primeiro ao seu médico. Isto não é um tratamento médico.",
+    teacherLine: "Para um problema de saúde sério, é sempre melhor praticar com um professor de yoga qualificado. Para falar com um, escreva para {email}",
     back: "Voltar",
     under13: "As práticas de yoga daqui são para maiores de 13 anos. Pratique com um adulto e um professor.",
     healthNote: "Se você tem algum problema de saúde, pergunte ao seu médico ou a um professor de yoga certificado quais práticas são adequadas para você. Aqui há apenas práticas suaves.",

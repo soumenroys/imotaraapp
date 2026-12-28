@@ -10,6 +10,7 @@ export const de: YogaLang = {
     kindPosture: "Haltung", kindBreath: "Atmung", kindMudra: "Mudra",
     changeSafety: "Meine Sicherheitsangaben ändern",
     stopLine: "Hör auf, wenn du Schmerzen hast, dir schwindelig wird oder du außer Atem bist. Bei einer Erkrankung frag zuerst deinen Arzt oder deine Ärztin. Das ist keine medizinische Behandlung.",
+    teacherLine: "Bei einem ernsten gesundheitlichen Problem ist es immer besser, mit einer ausgebildeten Yogalehrerin oder einem ausgebildeten Yogalehrer zu üben. Für einen Kontakt schreib an {email}",
     back: "Zurück",
     under13: "Die Yogaübungen hier sind ab 13 Jahren. Bitte übe gemeinsam mit einem Erwachsenen und einer Lehrkraft.",
     healthNote: "Bei einer Erkrankung frag bitte deinen Arzt oder eine zertifizierte Yogalehrkraft, welche Übungen für dich passen. Hier siehst du nur sanfte.",

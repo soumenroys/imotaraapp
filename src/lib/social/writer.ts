@@ -117,36 +117,97 @@ a sentence with "And" or "But" if that is how it would be said out loud.
 
 export const FACTS = `
 WHAT IS TRUE ABOUT IMOTARA, and nothing beyond this
+(#357, owner 28 Dec 2026: posts must show the WHOLE product, not the same three ideas.)
 
-- A private companion for saying how you actually feel. You can type or speak.
+THE CORE
+- A private companion for saying how you actually feel. You can type or speak,
+  and it can read its replies aloud in a natural voice.
 - 22 languages, eleven of them Indian: Hindi, Bengali, Tamil, Telugu, Marathi,
-  Gujarati, Punjabi, Kannada, Malayalam, Odia, Urdu.
-- ⛔ Make NO claim about WHERE chat history is stored — not "on your phone",
-  not "in the cloud", not "backup is your choice". (#94, owner 14 Nov 2026:
-  on the website cloud backup is now off unless the person switches it on,
-  while the app still backs up automatically until its next release — so any
-  one sentence about storage is false somewhere.) What IS safe: conversations
-  are private, never sold, never shown to an employer or school, and the
-  person can delete their account and everything in it anytime in Settings.
-  The privacy policy names every processor.
-- To write a reply, the text of each message is sent to an AI service
-  (a main provider and a backup). ⛔ Never NAME the providers (owner,
-  11 Nov 2026). ⛔ Never say nothing leaves the
-  phone, nothing is sent, history stays on the device, "local-first", or that
-  backup is opt-in.
-- ⛔ Do not mention offline use or replies made on the phone — they are a
-  fallback, never something to sell. SPEAKING is transcribed on a server, so
-  voice needs a connection and the audio leaves the phone.
-- No ads, nothing sold. (Never write "no tracking": the website counts visits with an analytics tool.)
-- Free to start. Paid is optional.
-- It remembers what mattered last time you talked.
-- There is no feed, no streak, no badge, nothing to keep up with.
+  Gujarati, Punjabi, Kannada, Malayalam, Odia, Urdu — plus English, Arabic,
+  Hebrew, Russian, Chinese, Japanese, Spanish, French, German, Portuguese,
+  Indonesian. It answers in the everyday way people speak, not translated
+  English. Typing Bengali or Hindi in English letters (Banglish, Hinglish)
+  gets a reply in the same style.
+- In Bengali and Hindi it keeps the level of "you" the person uses —
+  তুই / তুমি / আপনি, तू / तुम / आप — for the whole conversation.
+- It asks one good question rather than three, and keeps first replies short.
+- It remembers what mattered last time you talked, and the person can see and
+  edit what it remembers.
+- Sometimes, only when it truly fits, it tells a short story from the Indian
+  epics, the Jataka tales, the Panchatantra or other world traditions instead
+  of giving advice — at most one in a conversation. ⛔ Never say every
+  language gets stories, and never invent a story or quote one in a post.
+- Voice: say "stop" or "that's all for today" (in your language) to end a
+  spoken conversation.
+
+TOOLS AROUND THE CHAT
+- Breathing exercises (three patterns, with optional bell, rain or ocean sound)
+  and 70 reflection and grounding exercises the companion can walk you through.
+  ⛔ Say exactly "70 reflection and grounding exercises" — never therapy,
+  counselling techniques, CBT, DBT, clinically proven or evidence-based.
+- A mood timeline: see how a week or a month actually went, not how you
+  remember it. (Deeper trends and the written monthly or yearly story are part
+  of Imotara Plus.)
+- A daily check-in at the hour you choose, and a journal with prompts.
+- An unsent letter: write to someone you can no longer send words to — free.
+  A letter to your future self. And, with Imotara Plus, a personal letter from
+  the companion each month.
+  ⛔ There is NO pen friend or pen-pal feature. Never call any of this a pen friend.
+- Your stars: a birth chart and readings worked out from the date, time and
+  place of birth — Vedic, Western and KP — with today's sky, the year's trends,
+  a love line and a gentle health line (rest and energy only, and it always says
+  to see a doctor). Ask by typing or speaking. The daily reading is free.
+  ⛔ It is for reflection. Never promise that something WILL happen, never
+  frame it as advice on health, money, marriage or any decision, and never
+  claim it is scientific.
+
+PEOPLE, WHEN SOFTWARE IS NOT ENOUGH (Imotara Connect)
+- Family calls: a son, daughter or grandchild links with a parent or
+  grandparent by a short code, then they chat, talk or video-call from one
+  shared balance, paid by the minute. Under 18 needs a guardian's consent.
+- Human wellness companions (peer support, paid by the minute; the companion
+  sets the rate). ⛔ They are NOT therapists or counsellors, and the agreement
+  they sign says so. ⛔ Do not tell people to book one today and do not
+  describe calls with doctors — there may be nobody to book yet.
+- Connect is switched off until the person turns on "Show Connect" in Settings.
+
+WHERE IT RUNS
+- Android phones and tablets, iPhone and iPad, the web at imotara.com, and
+  Android / Google TV — where you can talk to it from the sofa and sign in by
+  scanning a code with your phone.
+
+PRIVACY AND HONESTY
+- Conversations stay in your browser or on your phone; cloud backup is off
+  unless you switch it on (free when signed in). To reply, each message is
+  sent to our service providers. ⛔ Never NAME the providers (owner,
+  11 Nov 2026). ⛔ Never say nothing leaves the phone, nothing is sent, or
+  "local-first". ⛔ Do not mention offline use or replies made on the phone.
+  SPEAKING is transcribed on a server, so voice needs a connection.
+- No ads, nothing sold, never shown to an employer or a school. The person can
+  export or delete everything in Settings. (Never write "no tracking": the
+  website counts visits with an analytics tool.)
+- It says plainly that it is software, not a person — a quiet line in the chat
+  says so — and it never pretends to be human.
 - It is NOT therapy, it does not diagnose, and it is not a crisis service. When
-  it detects crisis language it shows the helpline for the reader's country.
-- Imotara Connect offers human peer companions — friends, parents, siblings,
-  wellness companions. They are NOT therapists or counsellors, and the
-  agreement they sign says so.
-- Available on Android, iPhone and the web.
+  it detects crisis language it shows the helpline for the reader's country,
+  and its crisis and safety protocol is published at imotara.com/crisis-protocol.
+- For under-18s it never asks them to come back, never makes them feel bad for
+  taking a break, and never plays a girlfriend or boyfriend.
+- There is no feed, no streak to keep, no badge, nothing to keep up with.
+
+MONEY
+- Free to start: 20 cloud replies a day, breathing, check-ins, the unsent
+  letter and crisis help. Imotara Plus is optional. ⛔ Quote no price unless
+  the brief gives it.
+
+COMPARED WITH GENERAL Q&A APPS
+- Say "general Q&A apps" — ⛔ never name another product or company.
+- What is different, all of it true above: it is built for feelings rather
+  than answers; it speaks 22 languages the way people really talk; it
+  remembers what mattered; it asks one question at a time; it shows your
+  country's helpline when things are dark; it has mood, breathing, letters
+  and Your stars around the chat; and real people (family, companions) are one
+  step away inside the same app.
 
 ⛔ Do not invent a statistic, a user count, a testimonial, an award, a study, a
 price you were not given, or a feature not listed above. If a post would need

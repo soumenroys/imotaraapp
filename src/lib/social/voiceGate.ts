@@ -455,6 +455,10 @@ export const NOTHING_SENT =
 export const NO_TRACKING =
   /\b(no|zero|without)[ -]track(ing|ers?)\b(?![ -]pixels?)|\b(never|don[’']t|do not|doesn[’']t|does not|won[’']t|will not)\s+track(s)?\b/;
 
+// #357 (28 Dec 2026): there is NO pen-friend / pen-pal feature — the nearest real ones are the unsent letter,
+// the future letter and the monthly companion letter. A post promising a pen friend promises a product that does not exist.
+export const PEN_FRIEND = /\bpen[ -]?(friend|pal)s?\b/;
+
 export const STORED_ON_DEVICE =
   /\bonly on (your|the) (device|phone)\b|\blocal[- ]first\b|\b(works?|use (it|imotara))\s+offline\b|\bfull(y)?\s+offline\b|\boffline\s+(support|mode|use)\b|\boffline\b[^.?!\n]{0,30}\b(reply|replies|answer|answers)\b|\b(reply|replies|answers?)\b[^.?!\n]{0,30}\boffline\b/;
 
@@ -605,6 +609,15 @@ export function checkVoice(text: string, language: string, overlay?: GateOverlay
         rule: "a claim that there is no tracking",
         matched: tr[0],
         because: "false: the website counts visits with an analytics tool. Say: no ads, and your data is never sold.",
+      });
+    }
+    const pen = lower.match(PEN_FRIEND);
+    if (pen) {
+      add("privacy:pen-friend", {
+        list: "privacy",
+        rule: "a feature that does not exist (pen friend / pen-pal)",
+        matched: pen[0],
+        because: "false: there is no pen-friend feature. Say: the unsent letter, a letter to your future self, or the monthly letter from the companion (Imotara Plus).",
       });
     }
     const acct = savedInAccountClaim(lower);

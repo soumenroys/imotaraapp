@@ -197,9 +197,10 @@ export const TOPIC_POOLS: TopicPool[] = [
     eyebrow: "Where words go",
     angle:
       "One specific thing about where a person's words go, or do not go. Concrete, checkable, no reassurance " +
-      "that is not backed by a setting or a policy line somebody could read. True today (11 Nov 2026): history is " +
-      "saved in the person's own account (not device-only); replies are written by our service providers; no ads, " +
-      "nothing sold; the account and everything in it can be deleted in Settings.",
+      "that is not backed by a setting or a policy line somebody could read. True today (#357, 28 Dec 2026): " +
+      "conversations stay in the browser or on the phone; cloud backup is off unless the person switches it on; " +
+      "to reply, each message goes to our service providers; no ads, nothing sold, never shown to an employer or a " +
+      "school; everything can be exported or deleted in Settings.",
   },
   {
     id: "voice",
@@ -234,6 +235,129 @@ export const TOPIC_POOLS: TopicPool[] = [
     label: "The hours nobody staffs",
     eyebrow: "The quiet hours",
     angle: "Being available at a time when nothing else is, without dramatising it.",
+  },
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // 🔑 #357 (owner 28 Dec 2026): "the posts are all about the OLD app — Stars, Connect, the stories,
+  // the letters are never shown; show the whole range and how it differs from other apps." One pool per
+  // real feature area, each limited to what writer FACTS says is true. ⛔ No pen friend (no such feature).
+  // ───────────────────────────────────────────────────────────────────────────
+  {
+    id: "stars",
+    label: "Your stars",
+    eyebrow: "Your stars",
+    angle:
+      "Your stars, inside the same app: a birth chart worked out from the date, time and place of birth — " +
+      "Vedic, Western or KP — with today's sky, the year's trends, a love line and a gentle health line. Show " +
+      "ONE concrete moment somebody would open it (a restless night, a big month ahead, curiosity about a " +
+      "chart a grandparent once had made) and what they would actually see. " +
+      "⛔ For reflection only: never promise an outcome, never advise on health, money, marriage or any " +
+      "decision, never call it scientific, never make up a reading or a planet position.",
+  },
+  {
+    id: "stories",
+    label: "A story instead of advice",
+    eyebrow: "A story, not advice",
+    angle:
+      "Why a companion that sometimes answers with a short story — from the Indian epics, the Jataka tales, " +
+      "the Panchatantra or other traditions — can reach a feeling that advice cannot. Describe the kind of " +
+      "moment where an old story lands better than a tip. " +
+      "⛔ Do not retell, quote or invent any story, character line or moral in the post. ⛔ Say it happens " +
+      "only when it fits and at most once in a conversation — never that every reply or every language has one.",
+  },
+  {
+    id: "letters",
+    label: "Letters: unsent, to your future self, from the companion",
+    eyebrow: "Letters",
+    angle:
+      "ONE of the letter features, plainly: the unsent letter (write to someone you can no longer send words " +
+      "to — free), a letter to your future self, or the monthly letter from the companion (Imotara Plus). Show " +
+      "who would use it and the moment they would. " +
+      "⛔ Never call it a pen friend or pen-pal. ⛔ Never suggest the unsent letter reaches the other person.",
+  },
+  {
+    id: "mood-timeline",
+    label: "How the week actually went",
+    eyebrow: "How it really went",
+    angle:
+      "The mood timeline: seeing how a week or a month actually went rather than how it is remembered — the " +
+      "difference between 'this whole week was awful' and two bad days. One concrete scene. " +
+      "⚠️ If you mention deeper trends or the written monthly story, say they are part of Imotara Plus. " +
+      "⛔ No streaks, scores or badges — there are none.",
+  },
+  {
+    id: "grounding",
+    label: "Breathing and grounding",
+    eyebrow: "When thoughts race",
+    angle:
+      "The breathing exercises (three patterns, an optional bell, rain or ocean sound) and the 70 reflection and " +
+      "grounding exercises the companion can walk somebody through, in their own language. One moment where a " +
+      "person would reach for one. " +
+      "⛔ Say exactly '70 reflection and grounding exercises' if you give the number. Never therapy, technique " +
+      "names, CBT, DBT, clinical or evidence-based. Do not teach a full exercise in the post.",
+  },
+  {
+    id: "remembers",
+    label: "It remembers what mattered",
+    eyebrow: "It remembers",
+    angle:
+      "Not having to start from zero every time: it remembers what mattered last time — the exam, the sister, " +
+      "the job interview — and the person can see and edit what it remembers. One small, specific example of " +
+      "being asked about the thing you mentioned last week. " +
+      "⛔ No claim about where the memory is stored.",
+  },
+  {
+    id: "your-way",
+    label: "Talking the way you talk",
+    eyebrow: "The way you talk",
+    angle:
+      "It talks back the way the person talks: everyday words rather than translated English; Banglish or " +
+      "Hinglish if that is how they type; in Bengali and Hindi it keeps the level of 'you' they chose " +
+      "(তুই / তুমি / আপনি, तू / तुम / आप) for the whole conversation; one question at a time. Pick ONE of these " +
+      "and show it with a tiny example. " +
+      "⛔ Only the scripts the card can draw; if unsure, describe it in English words.",
+  },
+  {
+    id: "family-calls",
+    label: "Family calls with parents and grandparents",
+    eyebrow: "Family, one tap away",
+    angle:
+      "Family calls in Imotara Connect: a son, daughter or grandchild links with a parent or grandparent by a " +
+      "short code, then they chat, talk or video-call from one shared balance, paid by the minute. The scene: " +
+      "a grandmother in one city, a grandson in another. Mention that Connect is turned on with 'Show Connect' " +
+      "in Settings. " +
+      "⛔ No price unless the brief gives it. ⛔ Do not promise doctors or companions are available to book.",
+  },
+  {
+    id: "on-tv",
+    label: "On the TV",
+    eyebrow: "On your TV",
+    angle:
+      "Imotara on Android / Google TV: talking to it from the sofa with the remote's microphone, a calm picture " +
+      "on the big screen, signing in by scanning a code with the phone, and Your stars on the TV. Who that suits " +
+      "— an older parent who does not like typing, a family evening. ⛔ Only Android and Google TV today.",
+  },
+  {
+    id: "why-different",
+    label: "How it differs from general Q&A apps",
+    eyebrow: "Not a Q&A app",
+    angle:
+      "ONE concrete difference between Imotara and general Q&A apps, shown rather than claimed: built for " +
+      "feelings rather than answers; 22 languages the way people really speak; it remembers what mattered; one " +
+      "question at a time; your country's helpline when things are dark; mood, breathing, letters and Your stars " +
+      "around the chat; family and human companions one step away. " +
+      "⛔ Say 'general Q&A apps' — never name another product or company, and never sneer at them.",
+  },
+  {
+    id: "honest-by-design",
+    label: "Honest by design",
+    eyebrow: "Honest by design",
+    angle:
+      "ONE way Imotara is honest about what it is: a quiet line in the chat says it is software, not a person; it " +
+      "never pretends to be human; it shows the helpline for the reader's country when crisis words appear; its " +
+      "crisis and safety protocol is published at imotara.com/crisis-protocol; for under-18s it never asks them to " +
+      "come back and never plays a girlfriend or boyfriend. " +
+      "⛔ Not therapy, not a crisis service — say so if the post touches safety. Never dramatise a crisis.",
   },
 
   // ───────────────────────────────────────────────────────────────────────────

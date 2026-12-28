@@ -38,12 +38,14 @@ const TRUE = [
 ];
 
 describe("the facts the writers are given", () => {
-  // 🔄 #94 (14 Nov 2026): backup is opt-in on web and app ⇒ the writers make NO storage claim at all.
-  it("forbid any claim about where history is stored, and say each message is sent for the reply", () => {
-    expect(FACTS).toMatch(/Make NO claim about WHERE chat history is stored/);
+  // 🔄 #94 (14 Nov 2026): backup is opt-in on web and app. 🔄 #357 (28 Dec 2026): every live app now has it
+  // (mobile 94362ef, before 1.7.9) ⇒ the writers state the one TRUE storage line (= voiceGate TRUE_STORAGE_LINE),
+  // and in the same breath that each message is sent for the reply.
+  it("state the true storage line, and say each message is sent for the reply", () => {
+    expect(FACTS).toMatch(/Conversations stay in your browser or on your phone; cloud backup is off\s+unless you switch it on/);
+    expect(FACTS).toMatch(/each message is\s+sent to our service providers/);
+    expect(FACTS).toMatch(/Never say nothing leaves the phone, nothing is sent/);
     expect(FACTS).not.toMatch(/SAVED in the person's Imotara account/);
-    expect(FACTS).not.toMatch(/STORED on the device by default/);
-    expect(FACTS).toMatch(/sent to\s+an AI service/);
     expect(FACTS).not.toMatch(/Conversations stay on the device by default/);
   });
 });

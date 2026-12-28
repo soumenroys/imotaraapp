@@ -193,6 +193,7 @@ function withSoftwareNotice(
   index: number,
   shown: readonly { createdAt: number }[],
   lang: string,
+  text: string,
   minor: boolean,
   node: ReactNode,
 ): ReactNode {
@@ -207,7 +208,7 @@ function withSoftwareNotice(
     <Fragment key={id}>
       <p data-testid="software-notice" dir={rtl ? "rtl" : "ltr"} className="px-3 py-1 text-center text-[12px] leading-snug text-zinc-500 dark:text-zinc-400">
         <span aria-hidden="true" className="me-1">ⓘ</span>
-        {softwareNoticeText(lang)}
+        {text}
       </p>
       {node}
     </Fragment>
@@ -2085,6 +2086,8 @@ export default function ChatPage() {
     return detectScriptLang(lastUser) ?? "en";
   }, [statedLang, activeThread]);
   const softwareNoticeMinor = mounted && isMinorAgeRange(getImotaraProfile()?.user?.ageRange);
+  // Owner 28 Dec: "Imotara is software, not a person." — or the person's own name for their companion.
+  const softwareNoticeLine = softwareNoticeText(softwareNoticeLang, companionDisplayName);
 
   // Web → app handoff A: decide once, when the 3rd message has its reply.
   useEffect(() => {
@@ -5369,7 +5372,7 @@ export default function ChatPage() {
                 {/* #344: an empty chat is the start of a conversation ⇒ the software line shows here too. */}
                 <p data-testid="software-notice" dir={softwareNoticeIsRtl(softwareNoticeLang) ? "rtl" : "ltr"} className="px-3 pb-2 pt-1 text-center text-[12px] leading-snug text-zinc-500 dark:text-zinc-400">
                   <span aria-hidden="true" className="me-1">ⓘ</span>
-                  {softwareNoticeText(softwareNoticeLang)}
+                  {softwareNoticeLine}
                 </p>
                 <EmptyState
                   onChipSelect={(text) => { setDraft(text); }}
@@ -5659,7 +5662,7 @@ export default function ChatPage() {
                     !searchQuery.trim() ||
                     m.content.toLowerCase().includes(searchQuery.toLowerCase()),
                   )
-                  .map((m, mi, arr) => withSoftwareNotice(m.id, mi, arr, softwareNoticeLang, softwareNoticeMinor, m.isQuotaNotice ? (
+                  .map((m, mi, arr) => withSoftwareNotice(m.id, mi, arr, softwareNoticeLang, softwareNoticeLine, softwareNoticeMinor, m.isQuotaNotice ? (
                   <div key={m.id} className="flex justify-start animate-fade-in px-1">
                     <div className="im-quota-card w-full max-w-[82%] rounded-2xl border border-violet-500/25 bg-zinc-100 dark:bg-[#1e1028] p-4 shadow-lg">
                       <div className="mb-2 flex items-center gap-2">

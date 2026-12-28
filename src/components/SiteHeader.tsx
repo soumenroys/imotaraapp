@@ -17,7 +17,7 @@ import { shareCopy, shareImotara } from "@/lib/growth/shareImotara";
 import { tallyFunnel } from "@/lib/analytics/visitTallyClient";
 import {
   BookOpen, Briefcase, Building2, CircleHelp, FileText, LifeBuoy, HandHeart, History as HistoryIcon, House, Info, Lock,
-  ArrowLeftRight, LogIn, LogOut, Menu, Search, MessageCircle, Newspaper, Settings as SettingsIcon, Share2, Shield, Smile, Sparkles, Sprout, Users, X,
+  ArrowLeftRight, LogIn, LogOut, Menu, Search, MessageCircle, Newspaper, Settings as SettingsIcon, Share2, Shield, Smile, Sparkles, Sprout, Users, X, Flower2,
   type LucideIcon,
 } from "lucide-react";
 
@@ -34,6 +34,8 @@ const PRIMARY_LINKS: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/history", label: "History", icon: HistoryIcon },
   { href: "/feel", label: "Feel", icon: Smile },
   { href: "/grow", label: "Grow", icon: Sprout },
+  // #358 (owner 28 Dec 2026): free, in the ☰ menu — shown only when IMOTARA_YOGA=on (/api/yoga/on)
+  { href: "/yoga", label: "Yoga & mudras", icon: Flower2 },
   { href: "/connect", label: "Connect", icon: Users },
 ];
 
@@ -220,7 +222,8 @@ export default function SiteHeader() {
   // #334: "Stars" in the switch only when this account may see the page (same rule as /stars).
   const [showStars, setShowStars] = useState(false);
   const switchLinks = SWITCH_LINKS.filter((l) => l.href !== "/stars" || showStars);
-  const primaryLinks = PRIMARY_LINKS.filter((l) => l.href !== "/connect" || showConnect);
+  const [showYoga, setShowYoga] = useState(false);
+  const primaryLinks = PRIMARY_LINKS.filter((l) => (l.href !== "/connect" || showConnect) && (l.href !== "/yoga" || showYoga));
 
   useEffect(() => {
     setMounted(true);
@@ -259,6 +262,16 @@ export default function SiteHeader() {
       .catch(() => { if (!cancelled) setShowStars(false); });
     return () => { cancelled = true; };
   }, [user]);
+
+  // #358: the Yoga row follows the owner's switch (one small public read, cached).
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/yoga/on")
+      .then((r) => (r.ok ? r.json() : { on: false }))
+      .then((j) => { if (!cancelled) setShowYoga(j?.on === true); })
+      .catch(() => { if (!cancelled) setShowYoga(false); });
+    return () => { cancelled = true; };
+  }, []);
 
   // Org-dashboard nav entry — only shown to signed-in org members/admins.
   useEffect(() => {

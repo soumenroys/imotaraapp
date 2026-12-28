@@ -1,0 +1,401 @@
+"use client";
+// #358 (owner 28 Dec 2026): Yoga, breathing & mudras — free, in the ☰ menu, voice guided.
+// Screens follow the approved mock-up (Reports/Yoga_UX_mockup_28Dec2026.png):
+//   home (problem chips + own words + browse) → one-time safety check → 3 cards → practice → guided player.
+// Safety answers stay in this browser / phone (localStorage) and are never sent anywhere.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { PRACTICE_BY_ID, SAFETY_FLAGS, type SafetyFlag, type YogaKind, type YogaPractice } from "@/lib/yoga/practices";
+import { PROBLEMS, PROBLEM_BY_ID, browse, matchProblem, moreFor, suggest, type SafetyAnswers } from "@/lib/yoga/suggest";
+import { YOGA_IMAGES } from "@/lib/yoga/images";
+import { isCrisisTier2 } from "@/lib/emotion/keywordMaps";
+import { getCrisisResourcesForCountry } from "@/lib/safety/crisisResources";
+import { detectCountryCode } from "@/lib/safety/detectCountry";
+import { getImotaraProfile } from "@/lib/imotara/profile";
+import { guestChatToken } from "@/lib/imotara/guestChatIdentity";
+import { appToken, askApp, inApp } from "@/lib/astro/inApp";
+import { sessionLines } from "@/lib/yoga/session";
+
+const SAFETY_KEY = "imotara.yoga.safety.v1";
+const SAFETY_LABEL: Record<SafetyFlag, string> = {
+  pregnancy: "Pregnant",
+  surgery: "Surgery or injury in the last 6 months",
+  heart: "High blood pressure or heart condition",
+  back: "Slipped disc, sciatica, bad back or neck pain",
+  knee: "Knee or hip problem",
+  eye: "Glaucoma or eye condition",
+  hernia: "Hernia or stomach ulcer",
+  epilepsy: "Epilepsy",
+  vertigo: "Vertigo or often dizzy",
+  period: "On my period today",
+};
+const KIND_LABEL: Record<YogaKind, string> = { posture: "Posture", breath: "Breath", mudra: "Mudra" };
+const KIND_ICON: Record<YogaKind, string> = { posture: "🧘", breath: "🌬️", mudra: "✋" };
+const STOP_LINE = "Stop if you feel pain, dizziness or breathless. With a health condition, ask your doctor first. This is not medical treatment.";
+
+type SafetyState = { done: boolean; answers: SafetyAnswers };
+type View =
+  | { v: "home" }
+  | { v: "safety"; then: View }
+  | { v: "suggest"; problem: string; health?: boolean }
+  | { v: "detail"; id: string }
+  | { v: "browse"; kind: YogaKind }
+  | { v: "play"; ids: string[] }
+  | { v: "crisis" };
+
+function readSafety(): SafetyState {
+  try { const j = JSON.parse(localStorage.getItem(SAFETY_KEY) || "null"); if (j && typeof j === "object") return { done: !!j.done, answers: j.answers ?? {} }; } catch { /* none */ }
+  return { done: false, answers: {} };
+}
+
+function Picture({ p, size }: { p: YogaPractice; size: "sm" | "lg" }) {
+  const box = size === "lg" ? "h-64 w-full" : "h-20 w-20 flex-none";
+  if (YOGA_IMAGES.has(p.id)) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={`/yoga/${p.id}.webp`} alt={`${p.common} — ${p.name}`} className={`${box} rounded-2xl bg-[#fbf8ff] object-contain`} loading="lazy" />;
+  }
+  return <div className={`${box} flex items-center justify-center rounded-2xl bg-indigo-50 text-3xl dark:bg-white/5`} aria-hidden>{KIND_ICON[p.kind]}</div>;
+}
+
+function Card({ p, onOpen }: { p: YogaPractice; onOpen: () => void }) {
+  const meta = p.kind === "breath" && p.rounds ? `${p.rounds.count} rounds` : `${p.minutes} min`;
+  return (
+    <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 rounded-2xl border border-zinc-200 bg-white p-2.5 text-start hover:border-indigo-300 dark:border-white/10 dark:bg-white/5">
+      <Picture p={p} size="sm" />
+      <span className="min-w-0">
+        <span className="block text-[11px] font-extrabold tracking-wide text-indigo-600 dark:text-indigo-300">{KIND_LABEL[p.kind].toUpperCase()} · {meta}</span>
+        <span className="block font-semibold text-zinc-900 dark:text-zinc-50">{p.name}</span>
+        <span className="block text-xs text-zinc-500">{p.deva} · {p.common}</span>
+        <span className="block text-xs text-zinc-600 dark:text-zinc-400">{p.short}</span>
+      </span>
+    </button>
+  );
+}
+
+/** "Talk with Imotara": the website's chat, or — inside the app — the app's own chat (the page can't leave /embed/). */
+function ChatLink({ children, className }: { children: React.ReactNode; className: string }) {
+  if (inApp()) return <button type="button" onClick={() => askApp({ type: "talk", text: "" })} className={className}>{children}</button>;
+  return <Link href="/chat" className={className}>{children}</Link>;
+}
+
+function StopLine() {
+  return <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">⚠️ {STOP_LINE}</p>;
+}
+
+export default function YogaClient() {
+  const [view, setView] = useState<View>({ v: "home" });
+  const [safety, setSafety] = useState<SafetyState>({ done: false, answers: {} });
+  const [minor, setMinor] = useState(false);
+  const [under13, setUnder13] = useState(false);
+  const [text, setText] = useState("");
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      setSafety(readSafety());
+      const age = getImotaraProfile()?.user?.ageRange;
+      setMinor(age === "13_17" || age === "under_13");
+      setUnder13(age === "under_13");
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, []);
+  const opts = useMemo(() => ({ minor }), [minor]);
+  const go = useCallback((next: View) => { setView(next); window.scrollTo({ top: 0 }); }, []);
+  /** Every practice screen needs the safety answers first (once). */
+  const needSafety = useCallback((next: View) => (safety.done ? go(next) : go({ v: "safety", then: next })), [safety.done, go]);
+  const saveSafety = (answers: SafetyAnswers) => {
+    const s = { done: true, answers };
+    setSafety(s);
+    try { localStorage.setItem(SAFETY_KEY, JSON.stringify(s)); } catch { /* private mode */ }
+  };
+
+  const submitText = () => {
+    const t = text.trim();
+    if (!t) return;
+    if (isCrisisTier2(t)) { go({ v: "crisis" }); return; }
+    const m = matchProblem(t);
+    if (m.problemId) needSafety({ v: "suggest", problem: m.problemId, health: m.health });
+  };
+
+  const back = (to: View = { v: "home" }) => (
+    <button type="button" onClick={() => go(to)} className="mb-3 text-sm font-medium text-indigo-600 dark:text-indigo-300">‹ Back</button>
+  );
+
+  // Under 12: nothing from this page (owner rule in the study).
+  if (under13) {
+    return <div className="mx-auto max-w-xl px-4 py-10 text-center text-sm text-zinc-500">Yoga practices here are for ages 13 and up. Please practise with a grown-up and a teacher.</div>;
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-xl pb-16">
+      {view.v === "home" && (
+        <>
+          <h1 className="text-xl font-bold text-zinc-900 dark:text-zinc-50">🧘 Yoga & mudras</h1>
+          <p className="mb-4 text-sm text-zinc-500">Gentle postures, breathing and hand gestures from Indian yoga — with a voice to guide you. Free.</p>
+          <h2 className="mb-2 font-semibold text-zinc-900 dark:text-zinc-50">What&apos;s bothering you?</h2>
+          <div className="flex flex-wrap gap-2">
+            {PROBLEMS.map((pr) => (
+              <button key={pr.id} type="button" onClick={() => needSafety({ v: "suggest", problem: pr.id })}
+                className="rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-sm hover:border-indigo-400 dark:border-white/10 dark:bg-white/5 dark:text-zinc-200">
+                {pr.emoji} {pr.label}
+              </button>
+            ))}
+          </div>
+          <form className="mt-4" onSubmit={(e) => { e.preventDefault(); submitText(); }}>
+            <label htmlFor="yoga-own-words" className="text-xs text-zinc-500">Or say it your way</label>
+            <div className="mt-1 flex gap-2">
+              <input id="yoga-own-words" value={text} onChange={(e) => setText(e.target.value)} maxLength={200}
+                placeholder='e.g. "my shoulders are tight after work"'
+                className="min-w-0 flex-1 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm dark:border-white/10 dark:bg-white/5 dark:text-zinc-100" />
+              <button type="submit" className="rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white">Show</button>
+            </div>
+          </form>
+          <h2 className="mb-2 mt-6 font-semibold text-zinc-900 dark:text-zinc-50">Browse everything</h2>
+          <div className="grid grid-cols-3 gap-2">
+            {(["posture", "breath", "mudra"] as YogaKind[]).map((k) => (
+              <button key={k} type="button" onClick={() => needSafety({ v: "browse", kind: k })}
+                className="rounded-2xl border border-zinc-200 bg-white px-2 py-3 text-center text-sm font-semibold dark:border-white/10 dark:bg-white/5 dark:text-zinc-100">
+                <span className="block text-2xl">{KIND_ICON[k]}</span>{k === "posture" ? "Postures" : k === "breath" ? "Breathing" : "Mudras"}
+              </button>
+            ))}
+          </div>
+          {safety.done && (
+            <button type="button" onClick={() => go({ v: "safety", then: { v: "home" } })} className="mt-4 text-xs text-zinc-500 underline">Change my safety answers</button>
+          )}
+          <StopLine />
+        </>
+      )}
+
+      {view.v === "safety" && <SafetyCheck initial={safety.answers} onDone={(a) => { saveSafety(a); go(view.then); }} onBack={() => go({ v: "home" })} />}
+
+      {view.v === "crisis" && <CrisisNote onBack={() => go({ v: "home" })} />}
+
+      {view.v === "suggest" && (() => {
+        const pr = PROBLEM_BY_ID[view.problem];
+        const s = suggest(view.problem, safety.answers, opts);
+        const three = [s.posture, s.breath, s.mudra].filter((p): p is YogaPractice => !!p);
+        const more = moreFor(view.problem, safety.answers, opts);
+        return (
+          <>
+            {back()}
+            <h1 className="mb-2 text-lg font-bold text-zinc-900 dark:text-zinc-50">{pr?.emoji} {pr?.label}</h1>
+            {view.health && <p className="mb-3 rounded-xl bg-indigo-50 px-3 py-2 text-sm text-indigo-900 dark:bg-white/5 dark:text-indigo-200">For a health condition, please ask your doctor or a certified yoga teacher which practices are right for you. Here are only gentle ones.</p>}
+            {pr?.note && <p className="mb-3 text-xs text-zinc-500">{pr.note}</p>}
+            <div className="space-y-2.5">{three.map((p) => <Card key={p.id} p={p} onOpen={() => go({ v: "detail", id: p.id })} />)}</div>
+            {three.length > 0 && (
+              <button type="button" onClick={() => go({ v: "play", ids: three.map((p) => p.id) })} className="mt-3 w-full rounded-2xl bg-indigo-600 py-3 font-semibold text-white">
+                ▶ Start all {three.length} · voice guided
+              </button>
+            )}
+            {more.length > 0 && (
+              <details className="mt-3">
+                <summary className="cursor-pointer text-sm font-semibold text-indigo-600 dark:text-indigo-300">Show more</summary>
+                <div className="mt-2 space-y-2.5">{more.map((p) => <Card key={p.id} p={p} onOpen={() => go({ v: "detail", id: p.id })} />)}</div>
+              </details>
+            )}
+            <StopLine />
+          </>
+        );
+      })()}
+
+      {view.v === "browse" && (
+        <>
+          {back()}
+          <h1 className="mb-3 text-lg font-bold text-zinc-900 dark:text-zinc-50">{view.kind === "posture" ? "Postures" : view.kind === "breath" ? "Breathing" : "Mudras"}</h1>
+          <div className="space-y-2.5">{browse(view.kind, safety.answers, opts).map((p) => <Card key={p.id} p={p} onOpen={() => go({ v: "detail", id: p.id })} />)}</div>
+          <p className="mt-3 text-xs text-zinc-500">Practices that don&apos;t suit your safety answers are hidden.</p>
+        </>
+      )}
+
+      {view.v === "detail" && <Detail p={PRACTICE_BY_ID[view.id]} onBack={() => go({ v: "home" })} onStart={() => go({ v: "play", ids: [view.id] })} />}
+
+      {view.v === "play" && <Player ids={view.ids} onDone={() => go({ v: "home" })} />}
+    </div>
+  );
+}
+
+function SafetyCheck({ initial, onDone, onBack }: { initial: SafetyAnswers; onDone: (a: SafetyAnswers) => void; onBack: () => void }) {
+  const [a, setA] = useState<SafetyAnswers>(initial);
+  return (
+    <>
+      <button type="button" onClick={onBack} className="mb-3 text-sm font-medium text-indigo-600 dark:text-indigo-300">‹ Back</button>
+      <h1 className="text-lg font-bold text-zinc-900 dark:text-zinc-50">Is any of this true for you?</h1>
+      <p className="mb-3 text-sm text-zinc-500">We&apos;ll hide practices that aren&apos;t safe for you. Your answers stay on this device. You can change them anytime.</p>
+      <div className="divide-y divide-zinc-100 dark:divide-white/5">
+        {SAFETY_FLAGS.map((f) => (
+          <label key={f} className="flex cursor-pointer items-center gap-3 py-2.5 text-sm text-zinc-800 dark:text-zinc-200">
+            <input type="checkbox" checked={!!a[f]} onChange={(e) => setA((x) => ({ ...x, [f]: e.target.checked }))} className="h-5 w-5 accent-indigo-600" />
+            {SAFETY_LABEL[f]}
+          </label>
+        ))}
+      </div>
+      <button type="button" onClick={() => onDone(a)} className="mt-4 w-full rounded-2xl bg-indigo-600 py-3 font-semibold text-white">Continue</button>
+      <button type="button" onClick={() => onDone({})} className="mt-2 w-full rounded-2xl border border-indigo-600 py-2.5 font-semibold text-indigo-600 dark:text-indigo-300">None of these</button>
+    </>
+  );
+}
+
+function CrisisNote({ onBack }: { onBack: () => void }) {
+  const r = getCrisisResourcesForCountry(detectCountryCode());
+  return (
+    <>
+      <button type="button" onClick={onBack} className="mb-3 text-sm font-medium text-indigo-600 dark:text-indigo-300">‹ Back</button>
+      <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-950 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-100">
+        <p className="font-semibold">It sounds like you are going through something very painful. You don&apos;t have to face this alone.</p>
+        <p className="mt-2">Please reach out to someone who can help right now:</p>
+        <ul className="mt-2 space-y-1">
+          {r.emergency && <li><b>{r.emergency.label}:</b> {r.emergency.contact}</li>}
+          {r.primary.slice(0, 3).map((x) => <li key={x.id}><b>{x.label}:</b> {x.contact}</li>)}
+        </ul>
+        <ChatLink className="mt-3 inline-block font-semibold underline">Talk with Imotara</ChatLink>
+      </div>
+    </>
+  );
+}
+
+function Detail({ p, onBack, onStart }: { p: YogaPractice | undefined; onBack: () => void; onStart: () => void }) {
+  const [tab, setTab] = useState<"steps" | "why" | "not">("steps");
+  if (!p) return null;
+  const isMudra = p.kind === "mudra";
+  const tabs: [typeof tab, string][] = [["steps", isMudra ? "How" : "Steps"], ["why", isMudra ? "Traditional belief" : "Why people do it"], ["not", isMudra ? "Take care" : "Not for you if"]];
+  return (
+    <>
+      <button type="button" onClick={onBack} className="mb-3 text-sm font-medium text-indigo-600 dark:text-indigo-300">‹ Back</button>
+      <Picture p={p} size="lg" />
+      <h1 className="mt-3 text-xl font-bold text-zinc-900 dark:text-zinc-50">{p.name} · <span lang="hi">{p.deva}</span></h1>
+      <p className="text-sm text-zinc-500">{p.common} · {p.level === "gentle" ? "Gentle" : p.level === "beginner" ? "Beginner" : "Advanced"}{p.minutes ? ` · ${p.minutes} min` : ""}</p>
+      <div className="my-3 flex gap-1.5">
+        {tabs.map(([k, label]) => (
+          <button key={k} type="button" onClick={() => setTab(k)}
+            className={`flex-1 rounded-xl py-1.5 text-xs font-bold ${tab === k ? "bg-indigo-600 text-white" : "bg-indigo-50 text-zinc-600 dark:bg-white/5 dark:text-zinc-300"}`}>{label}</button>
+        ))}
+      </div>
+      {tab === "steps" && (p.steps.length ? (
+        <ol className="list-decimal space-y-1 ps-5 text-sm text-zinc-800 dark:text-zinc-200">{p.steps.map((s, i) => <li key={i}>{s.say}</li>)}</ol>
+      ) : <p className="text-sm text-zinc-600 dark:text-zinc-300">This is an advanced practice. Please learn it in person from a certified yoga teacher.</p>)}
+      {tab === "why" && <p className="text-sm text-zinc-800 dark:text-zinc-200">{p.why}</p>}
+      {tab === "not" && (
+        <ul className="list-disc space-y-1 ps-5 text-sm text-zinc-800 dark:text-zinc-200">{(p.notFor.length ? p.notFor : ["Suitable for most people — go gently."]).map((x) => <li key={x}>{x}</li>)}</ul>
+      )}
+      {p.level !== "advanced" && (
+        <button type="button" onClick={onStart} className="mt-4 w-full rounded-2xl bg-indigo-600 py-3 font-semibold text-white">▶ Start with voice</button>
+      )}
+      <StopLine />
+    </>
+  );
+}
+
+// ───────────── Guided player ─────────────
+// Speaks each step with the natural voice (/api/tts, the person's own allowance: a whole session counts as ONE
+// voice reply — only the first clip carries chunkIndex 0). Breathing rounds re-use two cached clips.
+// If the natural voice can't be had (limit / offline), the steps still run on screen with the browser's voice.
+async function voiceHeaders(): Promise<Record<string, string>> {
+  const app = appToken();
+  if (app) return { Authorization: `Bearer ${app}` };
+  const g = await guestChatToken(); // a real action (pressed Start) — allowed to make the guest identity (#352)
+  return g ? { "x-imotara-guest-token": g } : {};
+}
+
+function Player({ ids, onDone }: { ids: string[]; onDone: () => void }) {
+  const lines = useMemo(() => sessionLines(ids), [ids]);
+  const [i, setI] = useState(0);
+  const [voiceOn, setVoiceOn] = useState(true);
+  const [paused, setPaused] = useState(false);
+  const [finished, setFinished] = useState(false);
+  const genRef = useRef(0);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const cache = useRef(new Map<string, string>()); // text → object URL
+  const firstClip = useRef(true);
+  const naturalOk = useRef(true);
+
+  const stopAudio = useCallback(() => {
+    const a = audioRef.current; audioRef.current = null;
+    if (a) a.pause();
+    try { window.speechSynthesis?.cancel(); } catch { /* none */ }
+  }, []);
+
+  const clip = useCallback(async (text: string): Promise<string | null> => {
+    const hit = cache.current.get(text);
+    if (hit) return hit;
+    if (!naturalOk.current) return null;
+    try {
+      const res = await fetch("/api/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(await voiceHeaders()) },
+        body: JSON.stringify({ text, lang: "en", chunkIndex: firstClip.current ? 0 : 1 }),
+      });
+      firstClip.current = false;
+      if (!res.ok) { naturalOk.current = false; return null; }
+      const url = URL.createObjectURL(await res.blob());
+      cache.current.set(text, url);
+      return url;
+    } catch { naturalOk.current = false; return null; }
+  }, []);
+
+  /** Say a line; resolves when it has been said (or right away when the voice is off). */
+  const say = useCallback(async (text: string, gen: number) => {
+    if (!voiceOn || !text) return;
+    const url = await clip(text);
+    if (gen !== genRef.current) return;
+    await new Promise<void>((done) => {
+      if (url) {
+        const a = new Audio(url); audioRef.current = a;
+        a.onended = () => done(); a.onerror = () => done();
+        a.play().catch(() => done());
+      } else if (typeof window !== "undefined" && window.speechSynthesis) {
+        const u = new SpeechSynthesisUtterance(text); u.lang = "en-IN"; u.rate = 0.9;
+        u.onend = () => done(); u.onerror = () => done();
+        window.speechSynthesis.speak(u);
+      } else done();
+    });
+  }, [clip, voiceOn]);
+
+  useEffect(() => {
+    if (paused || finished) return;
+    const gen = ++genRef.current;
+    const line = lines[i];
+    if (!line) { const id = window.setTimeout(() => setFinished(true), 0); return () => window.clearTimeout(id); }
+    let timer = 0;
+    void (async () => {
+      const t0 = Date.now();
+      await say(line.text, gen);
+      if (gen !== genRef.current) return;
+      // breathing phases: the hold is the whole phase, the cue is inside it
+      const wait = line.phase ? Math.max(0, line.hold * 1000 - (Date.now() - t0)) : line.hold * 1000;
+      timer = window.setTimeout(() => { if (gen === genRef.current) setI((x) => x + 1); }, wait);
+    })();
+    return () => { window.clearTimeout(timer); genRef.current++; stopAudio(); };
+  }, [i, paused, finished, lines, say, stopAudio]);
+
+  useEffect(() => () => { stopAudio(); cache.current.forEach((u) => URL.revokeObjectURL(u)); }, [stopAudio]);
+
+  const line = lines[Math.min(i, lines.length - 1)];
+  const phase = line?.phase;
+  if (finished) {
+    return (
+      <div className="py-10 text-center">
+        <p className="text-4xl">🌿</p>
+        <h1 className="mt-2 text-xl font-bold text-zinc-900 dark:text-zinc-50">Well done</h1>
+        <p className="mt-1 text-sm text-zinc-500">Take a moment to notice how you feel.</p>
+        <button type="button" onClick={onDone} className="mt-6 w-full rounded-2xl bg-indigo-600 py-3 font-semibold text-white">Done</button>
+        <ChatLink className="mt-3 block w-full text-sm font-semibold text-indigo-600 dark:text-indigo-300">Talk about how you feel</ChatLink>
+      </div>
+    );
+  }
+  return (
+    <div className="text-center">
+      <p className="text-sm font-semibold text-zinc-500">{line?.title}</p>
+      <div className={`mx-auto my-8 flex h-52 w-52 items-center justify-center rounded-full bg-gradient-to-br from-indigo-300 to-violet-500 text-lg font-bold text-white shadow-[0_0_0_18px_rgba(129,140,248,0.15)] transition-transform ease-in-out ${phase === "in" ? "scale-110" : phase === "out" ? "scale-90" : "scale-100"}`}
+        style={{ transitionDuration: `${(line?.hold ?? 2) * 1000}ms` }} aria-live="polite">
+        {phase === "in" ? "In…" : phase === "out" ? "Out…" : "🧘"}
+      </div>
+      <p className="min-h-[4.5rem] text-base text-zinc-800 dark:text-zinc-100">{line?.text}</p>
+      <p className="mt-1 text-xs text-zinc-400">{Math.min(i + 1, lines.length)} / {lines.length}</p>
+      <div className="mt-5 flex justify-center gap-2">
+        <button type="button" onClick={() => setVoiceOn((v) => !v)} className="rounded-full border border-zinc-200 px-3 py-1.5 text-sm dark:border-white/10 dark:text-zinc-200">{voiceOn ? "🔊 Voice on" : "🔇 Voice off"}</button>
+        <button type="button" onClick={() => setPaused((v) => !v)} className="rounded-full border border-zinc-200 px-3 py-1.5 text-sm dark:border-white/10 dark:text-zinc-200">{paused ? "▶ Resume" : "⏸ Pause"}</button>
+        <button type="button" onClick={() => setI((x) => x + 1)} className="rounded-full border border-zinc-200 px-3 py-1.5 text-sm dark:border-white/10 dark:text-zinc-200">⏭ Next</button>
+      </div>
+      <button type="button" onClick={() => { genRef.current++; stopAudio(); onDone(); }} className="mt-6 w-full rounded-2xl bg-rose-500 py-3 font-semibold text-white">■ Stop</button>
+      <StopLine />
+    </div>
+  );
+}

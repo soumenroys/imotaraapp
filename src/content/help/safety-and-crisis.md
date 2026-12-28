@@ -17,6 +17,8 @@ If Imotara senses language suggesting you may be in real distress or danger, it 
 
 For gentler signs of distress (hopelessness, feeling trapped), Imotara quietly surfaces supportive resources without interrupting your conversation.
 
+How this works in detail — what is checked, what Imotara never does, what we record and how often the crisis help card was shown — is on our [Crisis & self-harm protocol](/crisis-protocol) page.
+
 ## Crisis helplines
 
 If you are in danger or thinking about harming yourself, please contact a helpline or emergency services right now:

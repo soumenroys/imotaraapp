@@ -120,6 +120,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
      * when a public route is added without a decision about this list.
      */
     { url: `${base}/help`,              changeFrequency: "monthly", priority: 0.8 },
+    { url: `${base}/crisis-protocol`,   changeFrequency: "yearly",  priority: 0.5 },
     { url: `${base}/tutorial`,          changeFrequency: "monthly", priority: 0.7 },
     { url: `${base}/pricing/corporate`, changeFrequency: "monthly", priority: 0.8 },
     { url: `${base}/careers`,           changeFrequency: "monthly", priority: 0.4 },

@@ -97,6 +97,7 @@ const NAV_LINKS = [
   { href: "/upgrade",           label: "Plans",      emoji: "💎" },
   { href: "/pricing/corporate", label: "For Teams",  emoji: "🏢" },
   { href: "/contact",  label: "Contact",  emoji: "✉️" },
+  { href: "/crisis-protocol", label: "Crisis protocol", emoji: "🛟" },
   { href: "/privacy",  label: "Privacy",  emoji: "🔒" },
   { href: "/terms",    label: "Terms",    emoji: "📋" },
   { href: "/refunds",  label: "Refunds",  emoji: "↩️" },

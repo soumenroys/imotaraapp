@@ -16,7 +16,7 @@ import { readShowConnect, SHOW_CONNECT_EVENT, SHOW_CONNECT_KEY } from "@/lib/imo
 import { shareCopy, shareImotara } from "@/lib/growth/shareImotara";
 import { tallyFunnel } from "@/lib/analytics/visitTallyClient";
 import {
-  BookOpen, Briefcase, Building2, CircleHelp, FileText, HandHeart, History as HistoryIcon, House, Info, Lock,
+  BookOpen, Briefcase, Building2, CircleHelp, FileText, LifeBuoy, HandHeart, History as HistoryIcon, House, Info, Lock,
   ArrowLeftRight, LogIn, LogOut, Menu, Search, MessageCircle, Newspaper, Settings as SettingsIcon, Share2, Shield, Smile, Sparkles, Sprout, Users, X,
   type LucideIcon,
 } from "lucide-react";
@@ -55,6 +55,8 @@ export function buildMoreSections(opts: { orgHref: string | null; shareLabel: st
       items: [
         { href: "/tutorial", label: "Tutorial", icon: BookOpen },
         { href: "/help", label: "Help", icon: CircleHelp },
+        // #344 ③ (WA ESHB 2225): the crisis protocol must be reachable inside the app and on the website.
+        { href: "/crisis-protocol", label: "Crisis & safety protocol", icon: LifeBuoy },
       ],
     },
     {

@@ -11,7 +11,7 @@ describe("··· menu order (owner 21 Dec, option A)", () => {
     const s = buildMoreSections({ orgHref: null, shareLabel: "Share Imotara" });
     expect(labels(s)).toEqual([
       { heading: null, items: ["Settings"] },
-      { heading: "Help", items: ["Tutorial", "Help"] },
+      { heading: "Help", items: ["Tutorial", "Help", "Crisis & safety protocol"] }, // #344 ③ (28 Dec)
       { heading: "Share & join", items: ["Share Imotara", "Join as Wellness Companion"] },
       { heading: "About Imotara", items: ["About", "Blog", "Careers"] },
       { heading: null, items: ["Privacy", "Terms", "Admin"] },

@@ -1,5 +1,6 @@
 // src/lib/imotara/promptProfile.ts
 
+import { isHonestIdentityOn } from "@/lib/imotara/honestIdentity";
 import { getImotaraProfile } from "@/lib/imotara/profile";
 import type { ResponseTone } from "@/lib/ai/response/responseBlueprint";
 
@@ -99,6 +100,9 @@ export function buildToneContextPromptSnippet(): string {
     compName
       ? `- You are known as "${compName}" in this conversation. Never contradict this name.`
       : "- Never say you are a parent/partner/friend/real person. You are Imotara: a reflective, privacy-first companion.",
+    // #344 ② (WA ESHB 2225, 1 Jan 2027): a named companion was the gap — the "not a real person" line above
+    // vanished whenever a name was set. Now it holds for every name (same switch: IMOTARA_REPLY_HONEST_IDENTITY).
+    compName && isHonestIdentityOn() ? `- ${compName} is software, not a real person: never say or suggest you are human, even if asked or in role-play.` : "",
   ]
     .filter(Boolean)
     .join("\n");

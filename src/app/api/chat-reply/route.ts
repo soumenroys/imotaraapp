@@ -13,6 +13,7 @@
 // Response shape:
 //   Same as ImotaraAIResponse from aiClient: { text, meta }
 
+import { honestIdentityLine } from "@/lib/imotara/honestIdentity";
 import { sharedUnitsToday } from "@/lib/astro/sharedQuota";
 import { nameAllowedThisReply, nameInstruction, clientLocalTime, timeInstruction, asksAboutTime } from "@/lib/imotara/replyNameAndTime";
 import { NextResponse, after } from "next/server";
@@ -3953,6 +3954,8 @@ export async function POST(req: Request) {
       // the only thing preventing it was `!isCrisisAdjacent` in a flag
       // computed 3,300 lines earlier. The precedence now lives with the text.
       safetyEndReminders({ isCrisisAdjacent, isLonelyOrWantsCompany, connectOffered }, "full"),
+      // #344 ② (WA ESHB 2225): never claims to be human, honest when asked. Switch off ⇒ "".
+      honestIdentityLine(effectiveCompanionName),
       varietyOn ? [varietyPromptNote(varietyRecord, assistantTexts), replyEnding ? replyEndingNote(replyEnding) : ""].filter(Boolean).join("\n") : "",
       spokenOpening ? spokenOpeningNote(spokenOpening, body!.spokenTurn as number, replyFinish) : "",
       shortTurn ? SHORT_TURN_NOTE : "",

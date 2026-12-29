@@ -17,7 +17,7 @@ import { shareCopy, shareImotara } from "@/lib/growth/shareImotara";
 import { tallyFunnel } from "@/lib/analytics/visitTallyClient";
 import {
   BookOpen, Briefcase, Building2, CircleHelp, FileText, LifeBuoy, HandHeart, History as HistoryIcon, House, Info, Lock,
-  ArrowLeftRight, LogIn, LogOut, Menu, Search, MessageCircle, Newspaper, Settings as SettingsIcon, Share2, Shield, Smile, Sparkles, Sprout, Users, X, Flower2,
+  ArrowLeftRight, LogIn, LogOut, Menu, Search, MessageCircle, Newspaper, Settings as SettingsIcon, Share2, Shield, Smile, Sparkles, Sprout, Users, X, Flower2, BookHeart,
   type LucideIcon,
 } from "lucide-react";
 
@@ -36,6 +36,8 @@ const PRIMARY_LINKS: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/grow", label: "Grow", icon: Sprout },
   // #358 (owner 28 Dec 2026): free, in the ☰ menu — shown only when IMOTARA_YOGA=on (/api/yoga/on)
   { href: "/yoga", label: "Yoga & mudras", icon: Flower2 },
+  // #360 (owner 29 Dec 2026): 865 old stories, free — shown only when IMOTARA_STORIES=on (/api/stories/on)
+  { href: "/stories", label: "Stories", icon: BookHeart },
   { href: "/connect", label: "Connect", icon: Users },
 ];
 
@@ -223,7 +225,8 @@ export default function SiteHeader() {
   const [showStars, setShowStars] = useState(false);
   const switchLinks = SWITCH_LINKS.filter((l) => l.href !== "/stars" || showStars);
   const [showYoga, setShowYoga] = useState(false);
-  const primaryLinks = PRIMARY_LINKS.filter((l) => (l.href !== "/connect" || showConnect) && (l.href !== "/yoga" || showYoga));
+  const [showStories, setShowStories] = useState(false);
+  const primaryLinks = PRIMARY_LINKS.filter((l) => (l.href !== "/connect" || showConnect) && (l.href !== "/yoga" || showYoga) && (l.href !== "/stories" || showStories));
 
   useEffect(() => {
     setMounted(true);
@@ -270,6 +273,16 @@ export default function SiteHeader() {
       .then((r) => (r.ok ? r.json() : { on: false }))
       .then((j) => { if (!cancelled) setShowYoga(j?.on === true); })
       .catch(() => { if (!cancelled) setShowYoga(false); });
+    return () => { cancelled = true; };
+  }, []);
+
+  // #360: the Stories row follows the owner's switch the same way.
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/stories/on")
+      .then((r) => (r.ok ? r.json() : { on: false }))
+      .then((j) => { if (!cancelled) setShowStories(j?.on === true); })
+      .catch(() => { if (!cancelled) setShowStories(false); });
     return () => { cancelled = true; };
   }, []);
 

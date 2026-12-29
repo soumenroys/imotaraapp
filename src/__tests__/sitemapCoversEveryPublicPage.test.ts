@@ -67,6 +67,7 @@ const EXCLUDED: Record<string, string> = {
     "/login": "auth flow",
     "/tv": "auth flow (TV sign-in from the phone, noindex)",
     "/stars": "#334 behind a switch (404 when off) and noindex while the owner tests it",
+    "/stories": "#360 behind a switch (404 when off) and noindex until the owner switches it on for everyone",
     "/chat": "signed-in app", "/history": "signed-in app",
     "/profile": "signed-in app", "/settings": "signed-in app",
     "/feel": "signed-in app", "/grow": "signed-in app",

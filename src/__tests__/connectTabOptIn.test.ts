@@ -50,8 +50,9 @@ describe("Show Connect — off by default", () => {
 describe("every place that INVITES people to Connect follows the switch", () => {
   it("header: the Connect row is filtered out of the ☰ menu unless switched on", () => {
     const h = src("src/components/SiteHeader.tsx");
-    // #358 added the Yoga row to the same filter: Connect still needs its switch, Yoga needs the site switch.
-    expect(h).toContain('PRIMARY_LINKS.filter((l) => (l.href !== "/connect" || showConnect) && (l.href !== "/yoga" || showYoga))');
+    // #358 added the Yoga row to the same filter, #360 the Stories row: Connect still needs its switch,
+    // Yoga and Stories need their site switches.
+    expect(h).toContain('PRIMARY_LINKS.filter((l) => (l.href !== "/connect" || showConnect) && (l.href !== "/yoga" || showYoga) && (l.href !== "/stories" || showStories))');
     expect(h).not.toMatch(/PRIMARY_LINKS\.map\(/);
     expect((h.match(/primaryLinks\.map\(/g) ?? []).length).toBe(1);
     expect(h).toMatch(/const \[showConnect, setShowConnect\] = useState\(false\)/);

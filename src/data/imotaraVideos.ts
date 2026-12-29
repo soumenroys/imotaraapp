@@ -15,7 +15,7 @@
 // They describe what the VIDEO says. Any claim a post makes in its own words
 // must be true on the live product today — see the notes on each post.
 
-export type ImotaraVideoKey = "overview" | "elders" | "organisations" | "teens";
+export type ImotaraVideoKey = "overview" | "elders" | "organisations" | "teens" | "yoga" | "stars";
 
 export interface VideoChapter {
   /** Seconds from the start. */
@@ -212,6 +212,71 @@ export const IMOTARA_VIDEOS: Record<ImotaraVideoKey, ImotaraVideo> = {
 9:12 Support for parents too
 9:41 Recap
 10:13 Start today
+`),
+  },
+  // 29 Dec 2026 (owner): the two feature videos. Android phones, tablets and TV get both
+  // features with the 1.8.1 app update — the posts say "with the latest Imotara app update".
+  yoga: {
+    key: "yoga",
+    youtubeId: "2Z56nBbMx8g",
+    title: "Free yoga, pranayama and mudras with a guiding voice",
+    description:
+      "Gentle yoga that starts from how you feel: 28 postures, 10 breathing practices and 18 mudras, each with a picture, plain steps, who should not do it and a calm voice guide. Free, in 22 languages.",
+    duration: "PT8M23S",
+    lengthLabel: "8:23",
+    uploadDate: "2026-12-29T02:00:00+05:30",
+    thumbnail: "/blog/videos/yoga.jpg",
+    postSlug: "free-yoga-pranayama-mudras",
+    chapters: chapters(`
+0:00 Welcome
+0:23 Why it's hard to start
+0:53 Start with how you feel
+1:23 Safety first
+1:54 Practices made for you
+2:21 Over 50 practices
+2:54 Picture, steps and voice
+3:18 Hands free
+3:43 Breathe
+4:03 Mudras
+4:34 Everyday moments
+5:04 22 languages
+5:41 Part of Imotara
+6:10 On your TV
+6:37 Everywhere you are
+7:00 Free, and gentle
+7:55 Get Imotara
+`),
+  },
+  stars: {
+    key: "stars",
+    youtubeId: "UIJy1pFxz5I",
+    title: "Your stars: a free birth chart in Western, Vedic and KP astrology",
+    description:
+      "Your birth chart in three systems side by side, today's sky in your houses, readings, a life-trends dashboard, questions by voice and a birth-time finder. Free, in 22 languages, for reflection.",
+    duration: "PT8M9S",
+    lengthLabel: "8:09",
+    uploadDate: "2026-12-29T02:10:00+05:30",
+    thumbnail: "/blog/videos/stars.jpg",
+    postSlug: "free-birth-chart-western-vedic-kp",
+    chapters: chapters(`
+0:00 Welcome
+0:22 What people look for
+0:58 Your birth details
+1:24 Birth time finder
+1:47 Western, Vedic and KP
+2:20 Your chart, beautifully drawn
+2:47 Today's sky
+3:02 Readings for you
+3:22 Life trends — your dashboard
+4:05 Strongest months ahead
+4:27 See the full calculation
+4:48 Ask your stars
+5:23 Hands-free voice
+5:42 22 languages
+5:59 Part of Imotara
+6:22 Everywhere you are
+6:40 Free, and honest
+7:42 Get Imotara
 `),
   },
 };

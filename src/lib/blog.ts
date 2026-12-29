@@ -70,6 +70,17 @@ import * as VideoOverview from "@/content/blog/imotara-video-overview";
 import * as VideoElders from "@/content/blog/imotara-video-elders";
 import * as VideoOrganisations from "@/content/blog/imotara-video-organisations";
 import * as VideoTeensParents from "@/content/blog/imotara-video-teens-parents";
+// 29 Dec 2026 (owner): Yoga + Your stars posts in en/hi/bn/es/ar
+import * as FreeYoga from "@/content/blog/free-yoga-pranayama-mudras";
+import * as YogaHi from "@/content/blog/muft-yoga-pranayam-mudra";
+import * as YogaBn from "@/content/blog/binamulye-yoga-pranayam-mudra";
+import * as YogaEs from "@/content/blog/yoga-gratis-pranayama-mudras";
+import * as YogaAr from "@/content/blog/yoga-majani-tanaffus-mudra";
+import * as FreeBirthChart from "@/content/blog/free-birth-chart-western-vedic-kp";
+import * as StarsHi from "@/content/blog/muft-kundli-vedic-western-kp";
+import * as StarsBn from "@/content/blog/binamulye-kundli-vedic-western-kp";
+import * as StarsEs from "@/content/blog/carta-astral-gratis-occidental-vedica-kp";
+import * as StarsAr from "@/content/blog/kharitat-milad-majaniya-gharbi-vedi-kp";
 
 const ALL_MODULES: BlogPostModule[] = [
   WhatIsImotara as BlogPostModule,
@@ -92,6 +103,16 @@ const ALL_MODULES: BlogPostModule[] = [
   VideoElders as BlogPostModule,
   VideoOrganisations as BlogPostModule,
   VideoTeensParents as BlogPostModule,
+  FreeYoga as BlogPostModule,
+  YogaHi as BlogPostModule,
+  YogaBn as BlogPostModule,
+  YogaEs as BlogPostModule,
+  YogaAr as BlogPostModule,
+  FreeBirthChart as BlogPostModule,
+  StarsHi as BlogPostModule,
+  StarsBn as BlogPostModule,
+  StarsEs as BlogPostModule,
+  StarsAr as BlogPostModule,
 ];
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -141,9 +162,22 @@ export function getAllCategories(): BlogCategory[] {
 export function getRelatedPosts(slug: string, limit = 3): BlogPost[] {
   const current = getPostBySlug(slug);
   if (!current) return [];
-  return getAllPosts()
-    .filter((p) => p.slug !== slug && p.category === current.category)
-    .slice(0, limit);
+  // 29 Dec 2026: posts now come in several languages of the same article (same
+  // English title). Related cards show the English title, so translations looked
+  // like the same card 3 times ⇒ skip the current article's other languages and
+  // show each other article once.
+  const articleKey = (p: BlogPost) => p.titleEn ?? p.title;
+  const seen = new Set<string>([articleKey(current)]);
+  const out: BlogPost[] = [];
+  for (const p of getAllPosts()) {
+    if (p.slug === slug || p.category !== current.category) continue;
+    const k = articleKey(p);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push(p);
+    if (out.length >= limit) break;
+  }
+  return out;
 }
 
 /** Format date for display e.g. "April 5, 2026". */

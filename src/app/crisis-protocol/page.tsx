@@ -6,7 +6,7 @@ import { brandTitle } from "@/lib/seo/brandTitle";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { crisisNoticesInYear, previousCalendarYear } from "@/lib/safety/crisisNoticeCount";
 
-export const revalidate = 86400; // the count is read at most once a day
+export const revalidate = 3600; // hourly: on 1 Jan the count must flip to the new "previous year" within the hour (WA midnight = 08:00 UTC)
 
 export const metadata = {
   alternates: { canonical: "https://www.imotara.com/crisis-protocol" },

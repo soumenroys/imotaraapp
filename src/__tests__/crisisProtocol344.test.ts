@@ -34,7 +34,7 @@ describe("#344 ③ crisis protocol", () => {
             "eating disorders", "all 22 languages", "No person reads your messages", "can miss something",
             "crisis help card", "does not contact anyone", "even in a game", "at least every 3 hours",
             "never what you wrote", "removed if you delete your account", "Our own team&apos;s test accounts are left out",
-            "social@imotara.com", "export const revalidate = 86400"]) {
+            "social@imotara.com", "export const revalidate = 3600"]) {
             expect([s, page.includes(s)]).toEqual([s, true]);
         }
         expect(page).not.toMatch(/\bAI\b|chatbot|therapy app|evidence-based|CBT|DBT/);

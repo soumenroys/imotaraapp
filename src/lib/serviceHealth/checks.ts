@@ -14,7 +14,7 @@
 import "server-only";
 import tls from "node:tls";
 import type { CheckResult } from "./decide";
-import { azureBillingVerdict, type AzureInvoice } from "./azureBilling";
+import { azureBillingVerdict, azureSignInError, type AzureInvoice } from "./azureBilling";
 
 export type ServiceCheck = {
   id: string;
@@ -268,9 +268,9 @@ async function azureToken(): Promise<{ token: string } | { error: string }> {
     }).toString(),
   });
   if (res.status !== 200) {
-    // Azure's error codes (e.g. AADSTS7000222 = secret expired) — never the secret.
+    // Azure's error code only (e.g. AADSTS7000215 = wrong secret value) — never the secret.
     const code = res.body.match(/AADSTS\d+/)?.[0] ?? `HTTP ${res.status}`;
-    return { error: `The monitor could not sign in to Azure (${code}) — its app secret may have expired. Make a new one in Microsoft Entra → App registrations → Imotara monitor.` };
+    return { error: azureSignInError(code) };
   }
   const token = (JSON.parse(res.body) as { access_token?: string }).access_token;
   return token ? { token } : { error: "The monitor's Azure sign-in returned no token." };

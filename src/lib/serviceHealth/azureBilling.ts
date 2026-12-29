@@ -87,3 +87,26 @@ export function azureBillingVerdict(subState: SubscriptionState | null, invoices
   const blind = subState === null || invoices === null;
   return { state: blind ? "warn" : "ok", detail: parts.join(" ") };
 }
+
+// What to tell the admin when the monitor cannot sign in to Azure. Only
+// Azure's error code is ever shown — never the secret. The fix differs by
+// code: on 29 Dec 2026 the first secret failed with AADSTS7000215 because the
+// "Secret ID" column was copied instead of the "Value" column, and the old
+// message ("may have expired") sent us looking in the wrong place.
+const SIGN_IN_FIXES: Record<string, string> = {
+  AADSTS7000215:
+    "the secret in Vercel is wrong — most often the Secret ID was copied instead of the Value. In Microsoft Entra → App registrations → Imotara monitor → Certificates & secrets, make a new secret, copy its Value (shown only once), put it in Vercel AZURE_MONITOR_CLIENT_SECRET and redeploy.",
+  AADSTS7000222:
+    "the app secret has expired. In Microsoft Entra → App registrations → Imotara monitor → Certificates & secrets, make a new secret, copy its Value, put it in Vercel AZURE_MONITOR_CLIENT_SECRET and redeploy.",
+  AADSTS700016:
+    "Azure does not know this app — check AZURE_MONITOR_CLIENT_ID in Vercel (Application (client) ID of Imotara monitor) and that the app was not deleted.",
+  AADSTS90002:
+    "Azure does not know this directory — check AZURE_MONITOR_TENANT_ID in Vercel (Directory (tenant) ID).",
+};
+
+export function azureSignInError(code: string): string {
+  const fix =
+    SIGN_IN_FIXES[code] ??
+    "check the Imotara monitor app in Microsoft Entra (App registrations) and the AZURE_MONITOR_* settings in Vercel.";
+  return `The monitor could not sign in to Azure (${code}): ${fix}`;
+}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { azureBillingVerdict, type AzureInvoice } from "@/lib/serviceHealth/azureBilling";
+import { azureBillingVerdict, azureSignInError, type AzureInvoice } from "@/lib/serviceHealth/azureBilling";
 
 const NOW = "2026-12-12T06:00:00.000Z";
 const inv = (p: Partial<AzureInvoice>): AzureInvoice => ({
@@ -43,5 +43,22 @@ describe("#359 Azure billing check (29 Dec 2026: unpaid invoice ⇒ Azure disabl
     const r = azureBillingVerdict("Enabled", null, NOW);
     expect(r.state).toBe("warn");
     expect(r.detail).toMatch(/could not be read/);
+  });
+});
+
+describe("#359 Azure sign-in error wording (29 Dec 2026: Secret ID copied instead of Value)", () => {
+  it("AADSTS7000215 says the Secret ID was probably copied, not that the secret expired", () => {
+    const m = azureSignInError("AADSTS7000215");
+    expect(m).toContain("AADSTS7000215");
+    expect(m).toContain("Secret ID was copied instead of the Value");
+    expect(m).not.toContain("expired");
+  });
+  it("AADSTS7000222 says the secret expired", () => {
+    expect(azureSignInError("AADSTS7000222")).toContain("expired");
+  });
+  it("an unknown code still names the code and where to look", () => {
+    const m = azureSignInError("HTTP 500");
+    expect(m).toContain("HTTP 500");
+    expect(m).toContain("AZURE_MONITOR_");
   });
 });

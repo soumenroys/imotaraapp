@@ -184,7 +184,7 @@ import { serverVoiceTurnsSupported, startVoiceTurnRecorder, type VoiceTurnRecord
 import { isMinorAgeRange, softwareNoticeBefore, softwareNoticeIsRtl, softwareNoticeText } from "@/lib/legal/softwareNotice";
 
 // #344 (owner 28 Dec 2026, mock-up A; Washington ESHB 2225 from 1 Jan 2027): a quiet grey line —
-// "ⓘ You're talking with software, not a person." — above the first message of each visit and again
+// "ⓘ Just so you know: Imotara isn't a person. …" (option B, 29 Dec) — above the first message of each visit and again
 // after 3 hours of continued chat (1 hour if the person said 13–17). Positions come from the shown
 // messages' times, so nothing is stored and every device agrees.
 const softwareNoticeCache = new WeakMap<object, { minor: boolean; at: Set<number> }>();
@@ -2088,7 +2088,7 @@ export default function ChatPage() {
     return detectScriptLang(lastUser) ?? "en";
   }, [statedLang, activeThread]);
   const softwareNoticeMinor = mounted && isMinorAgeRange(getImotaraProfile()?.user?.ageRange);
-  // Owner 28 Dec: "Imotara is software, not a person." — or the person's own name for their companion.
+  // Owner 29 Dec (option B): "Just so you know: Imotara isn't a person. …" — or the person's own name for their companion.
   const softwareNoticeLine = softwareNoticeText(softwareNoticeLang, companionDisplayName);
 
   // Web → app handoff A: decide once, when the 3rd message has its reply.

@@ -102,6 +102,8 @@ interface DetailResponse {
 import { AdminShell, SignOutButton, Tile, type NavKey } from "@/app/admin/_components/ui";
 import { PageTutorial } from "@/app/admin/_components/PageTutorial";
 import { CronHealth } from "@/app/admin/_components/CronHealth";
+import { ServiceHealth } from "@/app/admin/_components/ServiceHealth";
+import { PaymentsRenewals } from "@/app/admin/_components/PaymentsRenewals";
 import { ADMIN_TUTORIALS } from "@/app/admin/_components/adminTutorials";
 import { MESSAGE_RANGES, formatIST, type GuestMode } from "@/lib/admin/userListFilters";
 import { formatMoney, type PaymentSummary } from "@/lib/admin/paymentsSummary";
@@ -4065,7 +4067,7 @@ function ConnectSection({ token }: { token: string }) {
 // Main AdminPage
 // ─────────────────────────────────────────────────────────────────────────────
 
-type Section = "todo" | "comments" | "licenses" | "organizations" | "superadmins" | "stats" | "connect" | "broadcast";
+type Section = "todo" | "comments" | "licenses" | "organizations" | "superadmins" | "stats" | "connect" | "broadcast" | "services";
 
 /**
  * ⚠️ The heading for each one, as a lookup rather than the six-deep nested
@@ -4081,6 +4083,7 @@ const SECTION_TITLES: Record<Section, string> = {
   superadmins:   "Super Admins",
   broadcast:     "Broadcast",
   stats:         "Dashboard",
+  services:      "Services",
 };
 
 const SECTION_KEYS = Object.keys(SECTION_TITLES) as Section[];
@@ -4343,6 +4346,7 @@ export default function AdminPage() {
       {section === "broadcast"     && <BroadcastSection     token={token} />}
       {section === "todo"          && <TodoSection          token={token} />}
       {section === "stats"         && <StatsSection         token={token} />}
+      {section === "services"      && <><ServiceHealth /><div className="mt-6"><PaymentsRenewals /></div></>}
     </AdminShell>
   );
 }

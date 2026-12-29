@@ -62,6 +62,14 @@
       "schedule": "*/15 * * * *"
     },
     {
+      "path": "/api/cron/payment-reminders",
+      "schedule": "15 3 * * *"
+    },
+    {
+      "path": "/api/cron/service-health",
+      "schedule": "*/5 * * * *"
+    },
+    {
       "path": "/api/cron/social-health",
       "schedule": "30 3 * * *"
     },

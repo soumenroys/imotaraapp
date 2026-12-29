@@ -139,6 +139,17 @@ export const ADMIN_TUTORIALS: Record<string, Tutorial> = {
     ],
   },
 
+  services: {
+    title: "Reading Services",
+    steps: [
+      { do: "Each tile is one outside service Imotara needs — voice, replies, calls, mail, payments, database, website, domain.", then: "Green is fine, amber needs attention soon, red is down now." },
+      { do: "A red banner at the top names anything that is down, since when, and what was seen.", then: "“Azure refuses our key (401)” almost always means a billing block — check that vendor's billing first." },
+      { do: "Everything is checked every 5 minutes with a free question.", then: "Down for 2 checks in a row mails info@; a second mail says when it was restored and how long it was down." },
+      { do: "The log below keeps every outage, short blips included.", then: "Use it to see how often a service fails and for how long." },
+      { do: "Owner login only: Payments & renewals lists what Imotara pays for, how, and the next due date.", then: "Tap a row to edit it. Reminder mails go out 7 days and 1 day before each due date." },
+    ],
+  },
+
   analytics: {
     title: "Reading Activity",
     steps: [

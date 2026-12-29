@@ -16,7 +16,7 @@ const walk = (d: string): string[] =>
   });
 
 const RECIPIENT = /\bto:\s*"info@imotara\.com"/;
-const INTERNAL = ["src/lib/imotara/aiClient.ts", "src/lib/connect/mailer.ts", "src/lib/voice/rules.ts"];
+const INTERNAL = ["src/lib/imotara/aiClient.ts", "src/lib/connect/mailer.ts", "src/lib/voice/rules.ts", "src/lib/serviceHealth/run.ts"];
 /** Payment pages where info@ is the right address on every line. */
 const PAYMENT_FILES = ["src/app/connect/wallet-terms/page.tsx", "src/app/pricing/corporate/page.tsx", "src/lib/imotara/businessIdentity.ts"];
 /** A line about money: info@ belongs there. */

@@ -47,6 +47,10 @@ export const CRON_DESCRIPTIONS: Record<string, string> = {
     "Captures each channel's followers and each recent post's figures, once a day after the posting hour.",
   "/api/cron/social-comments":
     "Every 15 minutes, reads new comments under our Facebook and Instagram posts: hides repost-scam spam, answers crisis words with the crisis line and emails social@, and drafts a reply to genuine comments for approval. Does nothing while posting is stopped.",
+  "/api/cron/payment-reminders":
+    "#359: mails info@ 7 days and 1 day before each paid service's next due date (from the Payments list on the Services page), so a declined card is fixed before a vendor switches the service off.",
+  "/api/cron/service-health":
+    "#359: asks every outside service (voice, replies, calls, mail, payments, database, website, domain + SSL) one free question and mails info@ when one goes down and when it is restored, with how long it was down.",
   "/api/cron/social-health":
     "Checks every social channel's token, and the queue: alerts if a token is dying or a slot passed unpublished.",
   "/api/cron/voice-dispatch":

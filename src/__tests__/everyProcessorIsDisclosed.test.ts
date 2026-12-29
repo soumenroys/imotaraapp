@@ -228,6 +228,17 @@ const BENIGN_HOSTS = new Set([
      */
     "trends.google.com",
     /**
+     * #359 service monitor ⇒ src/lib/serviceHealth/checks.ts. Each is a FREE
+     * "do you still accept our key / when does our domain expire?" question
+     * asked by the Vercel function every 5 minutes: Stripe's balance endpoint,
+     * Google Translate's language list, and the public .com registry lookup.
+     * ✅ Benign: only Imotara's own key or domain name travels — no visitor,
+     * no user, nothing anybody typed.
+     * ⛔ If Stripe or Translate is ever called with user data, it belongs in
+     * PROCESSOR_HOSTS and in the policy instead.
+     */
+    "api.stripe.com", "translation.googleapis.com", "rdap.verisign.com",
+    /**
      * LinkedIn's REST API, called SERVER-SIDE by the same scheduler
      * ⇒ src/lib/social/adapters/linkedin.ts.
      *

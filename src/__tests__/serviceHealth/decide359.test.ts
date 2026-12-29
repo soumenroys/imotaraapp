@@ -60,3 +60,27 @@ describe("#359 service-health decisions", () => {
     expect(istStamp(T0)).toBe("28 Dec 2026, 22:40 IST");
   });
 });
+
+describe("#359 outage start is never invented (29 Dec 2026: '20 min' for a days-long outage)", () => {
+  it("already down when the monitor first checked ⇒ 'more than', real start not known", async () => {
+    const { describeOutage } = await import("@/lib/serviceHealth/decide");
+    const o = describeOutage(null, T0, plus(20));
+    expect(o.kind).toBe("before_monitoring");
+    expect(o.forLine).toBe("more than 20 min (real start not known)");
+    expect(o.downLine).toMatch(/^before .*real start is not known/);
+  });
+
+  it("seen working on the check just before ⇒ exact time", async () => {
+    const { describeOutage } = await import("@/lib/serviceHealth/decide");
+    const o = describeOutage(plus(-5), T0, plus(37));
+    expect(o).toMatchObject({ kind: "exact", forLine: "37 min" });
+  });
+
+  it("checks stopped for a while before it was found down ⇒ a window, not one time", async () => {
+    const { describeOutage } = await import("@/lib/serviceHealth/decide");
+    const o = describeOutage(plus(-120), T0, plus(30));
+    expect(o.kind).toBe("between");
+    expect(o.forLine).toBe("30 min to 2 h 30 min");
+    expect(o.downLine).toMatch(/^between /);
+  });
+});

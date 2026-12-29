@@ -44,6 +44,12 @@ create table if not exists service_incidents (
   alerted     boolean     not null default false
 );
 
+-- 🔴 29 Dec 2026: the first RESTORED mail said "down for 20 min" about an
+-- outage that began days before the monitor existed. The last check that saw
+-- the service WORKING before this outage; NULL = it was never seen working, so
+-- the real start is unknown and every mail / the log says "more than …".
+alter table service_incidents add column if not exists last_ok_before timestamptz;
+
 create index if not exists service_incidents_started_idx on service_incidents (started_at desc);
 create index if not exists service_incidents_open_idx on service_incidents (service) where ended_at is null;
 

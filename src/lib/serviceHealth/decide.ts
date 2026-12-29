@@ -103,3 +103,49 @@ export function istStamp(iso: string): string {
   });
   return `${s.replace(" at", ",")} IST`;
 }
+
+/**
+ * Checks run every 5 min; a gap longer than this between the last good check
+ * and the first failed one means the monitor itself was not looking, so the
+ * outage began somewhere inside that gap.
+ */
+export const CHECK_GAP_MS = 15 * 60 * 1000;
+
+export type OutageText = {
+  kind: "exact" | "between" | "before_monitoring";
+  /** "Down:" line — when it went down, as sure as we can be. */
+  downLine: string;
+  /** "Down for:" line. */
+  forLine: string;
+};
+
+/**
+ * 🔴 29 Dec 2026: the first RESTORED mail said "Down for: 20 min" for an Azure
+ * outage that had lasted since ~11 Dec — the monitor went live while it was
+ * already down, and counted from its own first check. Never state a start
+ * time the monitor did not see.
+ *
+ * @param lastOkIso   last check that saw it working BEFORE this outage (null = never)
+ * @param firstFailIso first failed check of this outage
+ * @param endIso      when it came back, or now if still down
+ */
+export function describeOutage(lastOkIso: string | null, firstFailIso: string, endIso: string): OutageText {
+  const end = Date.parse(endIso);
+  const first = Date.parse(firstFailIso);
+  if (!lastOkIso) {
+    return {
+      kind: "before_monitoring",
+      downLine: `before ${istStamp(firstFailIso)} — it was already down when the monitor first checked it, so the real start is not known`,
+      forLine: `more than ${formatDuration(end - first)} (real start not known)`,
+    };
+  }
+  const lastOk = Date.parse(lastOkIso);
+  if (first - lastOk > CHECK_GAP_MS) {
+    return {
+      kind: "between",
+      downLine: `between ${istStamp(lastOkIso)} and ${istStamp(firstFailIso)} (no checks ran in between)`,
+      forLine: `${formatDuration(end - first)} to ${formatDuration(end - lastOk)}`,
+    };
+  }
+  return { kind: "exact", downLine: istStamp(firstFailIso), forLine: formatDuration(end - first) };
+}

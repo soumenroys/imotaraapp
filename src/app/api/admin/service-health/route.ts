@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
   const db = getSupabaseAdmin();
   const [status, incidents] = await Promise.all([
     db.from("service_status").select("service, state, since, last_checked_at, last_ok_at, detail, latency_ms"),
-    db.from("service_incidents").select("id, service, kind, started_at, ended_at, reason, alerted")
+    db.from("service_incidents").select("id, service, kind, started_at, ended_at, last_ok_before, reason, alerted")
       .order("started_at", { ascending: false }).limit(100),
   ]);
   if (status.error || incidents.error) {

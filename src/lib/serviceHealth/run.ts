@@ -7,7 +7,7 @@
 import "server-only";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { runAllChecks, type ServiceCheck } from "./checks";
-import { decide, formatDuration, istStamp, type CheckResult, type PrevStatus } from "./decide";
+import { decide, describeOutage, istStamp, type CheckResult, type PrevStatus } from "./decide";
 
 const STATUS_PAGE = "https://www.imotara.com/admin?section=services";
 
@@ -63,12 +63,17 @@ export async function sendServiceMail(mail: Mail): Promise<boolean> {
   }
 }
 
-export function downMail(check: Pick<ServiceCheck, "label" | "what" | "userImpact">, result: CheckResult, sinceIso: string, nowIso: string, reminder: boolean): Mail {
-  const forHow = formatDuration(Date.parse(nowIso) - Date.parse(sinceIso));
+export function downMail(
+  check: Pick<ServiceCheck, "label" | "what" | "userImpact">, result: CheckResult,
+  sinceIso: string, nowIso: string, reminder: boolean, lastOkIso: string | null,
+): Mail {
+  const o = describeOutage(lastOkIso, sinceIso, nowIso);
   return {
-    subject: `🔴 Imotara: ${check.label} is DOWN${reminder ? ` (still, ${forHow})` : ""}`,
+    subject: `🔴 Imotara: ${check.label} is DOWN${reminder ? ` (still, ${o.forLine})` : ""}`,
     text: [
-      `${check.label} (${check.what}) has been down since ${istStamp(sinceIso)} (${forHow}).`,
+      `${check.label} (${check.what}) is down.`,
+      `Down since: ${o.downLine}`,
+      `Down for:   ${o.forLine}`,
       "",
       `What users notice: ${check.userImpact}`,
       `What the check saw: ${result.detail}`,
@@ -80,14 +85,15 @@ export function downMail(check: Pick<ServiceCheck, "label" | "what" | "userImpac
   };
 }
 
-export function restoredMail(check: Pick<ServiceCheck, "label" | "what">, downSinceIso: string, nowIso: string): Mail {
+export function restoredMail(check: Pick<ServiceCheck, "label" | "what">, downSinceIso: string, nowIso: string, lastOkIso: string | null): Mail {
+  const o = describeOutage(lastOkIso, downSinceIso, nowIso);
   return {
     subject: `🟢 Imotara: ${check.label} RESTORED`,
     text: [
       `${check.label} (${check.what}) is working again.`,
-      `Down:     ${istStamp(downSinceIso)}`,
+      `Down:     ${o.downLine}`,
       `Restored: ${istStamp(nowIso)}`,
-      `Down for: ${formatDuration(Date.parse(nowIso) - Date.parse(downSinceIso))}`,
+      `Down for: ${o.forLine}`,
       "",
       `Log: ${STATUS_PAGE}`,
     ].join("\n"),
@@ -102,7 +108,7 @@ export function warnMail(check: Pick<ServiceCheck, "label" | "what">, result: Ch
 }
 
 type Row = {
-  service: string; state: string; since: string;
+  service: string; state: string; since: string; last_ok_at: string | null;
   fail_streak: number; last_alert_at: string | null; open_incident_id: number | null;
 };
 
@@ -110,7 +116,7 @@ export async function runServiceHealth(nowIso = new Date().toISOString()) {
   const db = getSupabaseAdmin();
   const { data: prevRows, error } = await db
     .from("service_status")
-    .select("service, state, since, fail_streak, last_alert_at, open_incident_id");
+    .select("service, state, since, last_ok_at, fail_streak, last_alert_at, open_incident_id");
   if (error) throw new Error(`service_status unreadable (${error.message}) — run docs/sql/service_health.sql`);
 
   const prevById = new Map((prevRows as Row[] ?? []).map((r) => [r.service, r]));
@@ -126,17 +132,20 @@ export async function runServiceHealth(nowIso = new Date().toISOString()) {
     const d = decide(prev, result, nowIso);
     let openIncidentId = prev?.openIncidentId ?? null;
     let lastAlertAt = prev?.lastAlertAt ?? null;
+    // Last check that saw it working. Not touched while it is down, so during
+    // an outage this is the last good check BEFORE it (null = never seen working).
+    const lastOkAt = p?.last_ok_at ?? null;
 
     // Open an outage the moment it is first seen (blips are logged too).
     if ((d.action === "open_incident" || d.action === "alert_down") && !openIncidentId) {
       const { data } = await db.from("service_incidents")
-        .insert({ service: check.id, kind: "down", started_at: d.since, reason: result.detail })
+        .insert({ service: check.id, kind: "down", started_at: d.since, last_ok_before: lastOkAt, reason: result.detail })
         .select("id").single();
       openIncidentId = (data as { id: number } | null)?.id ?? null;
     }
 
     if (d.action === "alert_down" || d.action === "remind_down") {
-      const sent = await sendServiceMail(downMail(check, result, d.since, nowIso, d.action === "remind_down"));
+      const sent = await sendServiceMail(downMail(check, result, d.since, nowIso, d.action === "remind_down", lastOkAt));
       if (sent) lastAlertAt = nowIso;
       if (openIncidentId) await db.from("service_incidents").update({ alerted: true, reason: result.detail }).eq("id", openIncidentId);
     }
@@ -145,7 +154,7 @@ export async function runServiceHealth(nowIso = new Date().toISOString()) {
       const downSince = prev?.since ?? nowIso;
       if (openIncidentId) await db.from("service_incidents").update({ ended_at: nowIso }).eq("id", openIncidentId);
       openIncidentId = null;
-      if (d.action === "restored") await sendServiceMail(restoredMail(check, downSince, nowIso));
+      if (d.action === "restored") await sendServiceMail(restoredMail(check, downSince, nowIso, lastOkAt));
       lastAlertAt = null;
     }
 
@@ -159,7 +168,8 @@ export async function runServiceHealth(nowIso = new Date().toISOString()) {
       state: d.state,
       since: d.since,
       last_checked_at: nowIso,
-      ...(result.state === "ok" ? { last_ok_at: nowIso } : {}),
+      // A warning (e.g. SSL expiring soon) still means it is working.
+      ...(result.state === "ok" || result.state === "warn" ? { last_ok_at: nowIso } : {}),
       detail: result.detail,
       latency_ms: result.latencyMs ?? null,
       fail_streak: d.failStreak,

@@ -6,7 +6,7 @@
 // login without sending, payments list, domain lookup). No reply is generated,
 // no speech is synthesised, no mail is sent, no user row is read.
 //
-// ⚠️ A CHECK NEVER THROWS. A crash in one check must not hide the other twelve;
+// ⚠️ A CHECK NEVER THROWS. A crash in one check must not hide the others;
 // every failure becomes a "down" result with the reason in words.
 //
 // ⛔ No secret ever reaches `detail` — it is shown on the admin page and mailed.
@@ -14,6 +14,7 @@
 import "server-only";
 import tls from "node:tls";
 import type { CheckResult } from "./decide";
+import { azureBillingVerdict, type AzureInvoice } from "./azureBilling";
 
 export type ServiceCheck = {
   id: string;
@@ -247,10 +248,76 @@ async function checkDomain(): Promise<CheckResult> {
   return { state: "ok", detail: parts.join(" · ") };
 }
 
+// ── Azure billing — subscription state + unpaid invoices ─────────────────────
+// 🔴 29 Dec 2026: an unpaid invoice (card declined) made Azure DISABLE the
+// subscription 18 days after the due date; voice and calls went down. This
+// reads the bill so a late invoice is mailed long before that.
+//
+// Read-only access through a dedicated Azure app (service principal) that has
+// ONLY 'Reader' on the subscription and 'Billing profile reader' on the
+// billing profile — it cannot change or pay anything. ARM reads are free.
+async function azureToken(): Promise<{ token: string } | { error: string }> {
+  const res = await timed(`https://login.microsoftonline.com/${encodeURIComponent(env("AZURE_MONITOR_TENANT_ID"))}/oauth2/v2.0/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "client_credentials",
+      client_id: env("AZURE_MONITOR_CLIENT_ID"),
+      client_secret: env("AZURE_MONITOR_CLIENT_SECRET"),
+      scope: "https://management.azure.com/.default",
+    }).toString(),
+  });
+  if (res.status !== 200) {
+    // Azure's error codes (e.g. AADSTS7000222 = secret expired) — never the secret.
+    const code = res.body.match(/AADSTS\d+/)?.[0] ?? `HTTP ${res.status}`;
+    return { error: `The monitor could not sign in to Azure (${code}) — its app secret may have expired. Make a new one in Microsoft Entra → App registrations → Imotara monitor.` };
+  }
+  const token = (JSON.parse(res.body) as { access_token?: string }).access_token;
+  return token ? { token } : { error: "The monitor's Azure sign-in returned no token." };
+}
+
+async function checkAzureBilling(): Promise<CheckResult> {
+  const sub = env("AZURE_SUBSCRIPTION_ID");
+  if (!env("AZURE_MONITOR_TENANT_ID") || !env("AZURE_MONITOR_CLIENT_ID") || !env("AZURE_MONITOR_CLIENT_SECRET") || !sub) {
+    return { state: "not_set", detail: "No read-only Azure login for the monitor yet (AZURE_MONITOR_* + AZURE_SUBSCRIPTION_ID)." };
+  }
+  const t0 = Date.now();
+  const auth = await azureToken();
+  if ("error" in auth) return { state: "warn", detail: auth.error };
+  const headers = { Authorization: `Bearer ${auth.token}` };
+
+  const subRes = await timed(`https://management.azure.com/subscriptions/${encodeURIComponent(sub)}?api-version=2022-12-01`, { headers }).catch(() => null);
+  const subState = subRes?.status === 200 ? ((JSON.parse(subRes.body) as { state?: string }).state ?? null) : null;
+
+  let invoices: AzureInvoice[] | null = null;
+  const acct = env("AZURE_BILLING_ACCOUNT_ID"), prof = env("AZURE_BILLING_PROFILE_ID");
+  if (acct && prof) {
+    const to = new Date(), from = new Date(to.getTime() - 120 * 24 * 60 * 60 * 1000);
+    const ymd = (d: Date) => d.toISOString().slice(0, 10);
+    const url = `https://management.azure.com/providers/Microsoft.Billing/billingAccounts/${encodeURIComponent(acct)}` +
+      `/billingProfiles/${encodeURIComponent(prof)}/invoices?api-version=2020-05-01&periodStartDate=${ymd(from)}&periodEndDate=${ymd(to)}`;
+    const invRes = await timed(url, { headers }).catch(() => null);
+    if (invRes?.status === 200) {
+      type Raw = { name: string; properties?: { status?: string; dueDate?: string; amountDue?: { currency?: string; value?: number } } };
+      invoices = ((JSON.parse(invRes.body) as { value?: Raw[] }).value ?? []).map((r) => ({
+        name: r.name,
+        status: r.properties?.status ?? "",
+        dueDate: r.properties?.dueDate ?? null,
+        amountDue: r.properties?.amountDue?.value !== undefined
+          ? { currency: r.properties.amountDue.currency ?? "", value: Number(r.properties.amountDue.value) }
+          : null,
+      }));
+    }
+  }
+  const result = azureBillingVerdict(subState, invoices, new Date().toISOString());
+  return { ...result, latencyMs: Date.now() - t0 };
+}
+
 export const SERVICE_CHECKS: ServiceCheck[] = [
   { id: "voice",     icon: "🎙️", label: "Voice",          what: "Azure Speech · 4 regions",        userImpact: "Replies are read in the phone's or browser's own robotic voice instead of the chosen voices.", run: checkVoice },
   { id: "replies",   icon: "💬", label: "Replies",        what: "Main reply service",              userImpact: "Replies come from the backup engine, or from fixed template lines if the backup also fails.", run: checkReplies },
   { id: "gemini",    icon: "✨", label: "Backup replies", what: "Google Gemini",                   userImpact: "No backup if the main reply service fails.", run: checkGemini },
+  { id: "azure_billing", icon: "🧾", label: "Azure billing", what: "Subscription state · unpaid invoices", userImpact: "Nothing yet — but if the Azure bill stays unpaid, Azure switches voice and family calls off (it did on 29 Dec 2026).", run: checkAzureBilling },
   { id: "calls",     icon: "📹", label: "Family calls",   what: "Azure Communication Services",    userImpact: "Family audio/video calls cannot connect.", run: checkCalls },
   { id: "database",  icon: "🗄️", label: "Database",       what: "Supabase",                        userImpact: "Sign-in, history and almost everything else fails.", run: checkDatabase },
   { id: "smtp",      icon: "✉️", label: "Mail (SMTP)",    what: "Hostinger mail login",            userImpact: "Sign-in codes, invites, receipts and alerts may not be sent.", run: checkSmtp },

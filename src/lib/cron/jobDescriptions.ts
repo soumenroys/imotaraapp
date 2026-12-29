@@ -50,7 +50,7 @@ export const CRON_DESCRIPTIONS: Record<string, string> = {
   "/api/cron/payment-reminders":
     "#359: mails info@ 7 days and 1 day before each paid service's next due date (from the Payments list on the Services page), so a declined card is fixed before a vendor switches the service off.",
   "/api/cron/service-health":
-    "#359: asks every outside service (voice, replies, calls, mail, payments, database, website, domain + SSL) one free question and mails info@ when one goes down and when it is restored, with how long it was down.",
+    "#359: asks every outside service (voice, replies, calls, mail, payments, database, website, domain + SSL, Azure bill) one free question and mails info@ when one goes down and when it is restored, with how long it was down.",
   "/api/cron/social-health":
     "Checks every social channel's token, and the queue: alerts if a token is dying or a slot passed unpublished.",
   "/api/cron/voice-dispatch":

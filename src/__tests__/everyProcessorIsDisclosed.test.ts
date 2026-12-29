@@ -238,6 +238,9 @@ const BENIGN_HOSTS = new Set([
      * PROCESSOR_HOSTS and in the policy instead.
      */
     "api.stripe.com", "translation.googleapis.com", "rdap.verisign.com",
+    // #359 Azure billing check: the monitor's OWN read-only sign-in and the
+    // subscription / invoice metadata of Imotara's Azure account. No user data.
+    "login.microsoftonline.com", "management.azure.com",
     /**
      * LinkedIn's REST API, called SERVER-SIDE by the same scheduler
      * ⇒ src/lib/social/adapters/linkedin.ts.

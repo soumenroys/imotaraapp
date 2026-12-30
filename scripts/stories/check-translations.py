@@ -8,9 +8,9 @@ import json, re, sys, pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 EN = {s["id"]: s for s in json.loads((ROOT / "src/data/stories/stories.json").read_text(encoding="utf-8"))}
-LANGS = ["hi", "bn", "mr", "te", "pa", "ur", "ar", "he", "de", "es", "fr", "pt", "ru", "zh", "ja", "id"]
+LANGS = ["hi", "bn", "mr", "te", "pa", "ur", "ar", "he", "de", "es", "fr", "pt", "ru", "zh", "ja", "id", "ta", "kn", "gu", "ml", "or"]
 LATIN = {"de", "es", "fr", "pt", "id"}
-BANNED = re.compile(r"chatbot|therap|терапи|thérap|Therapie|terapi|セラピ|治疗|علاج نفسي|תרפי|थेरेपी|থেরাপি", re.I)
+BANNED = re.compile(r"chatbot|therap|терапи|thérap|Therapie|terapi|セラピ|治疗|علاج نفسي|תרפי|थेरेपी|থেরাপি|தெரபி|ಥೆರಪಿ|થેરાપી|തെറാപ്പി|ଥେରାପି", re.I)
 # "AI" only in capitals (French "j'ai", Portuguese "ai!" are ordinary words); "bot" is the German verb "bot"
 # (offered), so for German only the capitalised noun "Bot" counts.
 BANNED_AI = re.compile(r"\bAI\b")

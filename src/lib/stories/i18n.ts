@@ -178,5 +178,3 @@ export function fill(t: string, vars: Record<string, string | number>, L: Storie
   return t.replace(/\{(\w+)\}/g, (_, k) => (k in vars ? (typeof vars[k] === "number" ? num(vars[k] as number, L) : String(vars[k])) : `{${k}}`));
 }
 
-/** Languages whose stories wait for a native reader (owner 18 + 29 Dec): the page words are there, the note says why. */
-export const STORIES_WAIT_LANGS = new Set(["ta", "kn", "gu", "ml", "or"]);

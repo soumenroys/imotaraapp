@@ -4,7 +4,8 @@ import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { brandTitle } from "@/lib/seo/brandTitle";
 import { storiesOn } from "@/lib/stories/switch";
-import { getStory, storyCards } from "@/lib/stories/data";
+import { getStory, storyCards, storyIndex } from "@/lib/stories/data";
+import { STORIES_CHUNK } from "@/lib/stories/translated";
 import StoryReader from "./StoryReader";
 
 // 🔴 notFound() here, in the metadata step, so an unknown id (or the switch off) is a real 404, not a 200
@@ -28,5 +29,5 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
   if (!s) notFound();
   // for "Next story": the others that share its first feeling (titles only, no text)
   const same = storyCards().filter((c) => c.feelings.includes(s.feelings[0]));
-  return <StoryReader story={s} same={same} />;
+  return <StoryReader story={s} same={same} chunk={Math.floor(storyIndex(s.id) / STORIES_CHUNK)} />;
 }

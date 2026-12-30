@@ -9,8 +9,8 @@ const ALL = raw as Story[];
 const none = new Set<string>();
 
 describe("#360 story data", () => {
-  it("holds the 865 owner-approved stories, each complete and filed under a known region + sub-filter", () => {
-    expect(ALL.length).toBe(865);
+  it("holds the 849 owner-approved (865 − 16 dropped in the 29 Dec safety re-screen) stories, each complete and filed under a known region + sub-filter", () => {
+    expect(ALL.length).toBe(849);
     expect(new Set(ALL.map((s) => s.id)).size).toBe(ALL.length);
     for (const s of ALL) {
       expect(REGIONS).toContain(s.region);
@@ -24,9 +24,9 @@ describe("#360 story data", () => {
     }
   });
 
-  it("keeps the counts the owner saw on the mock-up (India 358 · Europe 169 · Africa 99 · Asia 96 · Middle East 87 · Americas 56)", () => {
+  it("keeps the region counts after the safety re-screen (India 355 · Europe 169 · Africa 99 · Asia 96 · Middle East 81 · Americas 49)", () => {
     const by = (r: string) => ALL.filter((s) => s.region === r).length;
-    expect([by("india"), by("europe"), by("africa"), by("asia"), by("me"), by("americas")]).toEqual([358, 169, 99, 96, 87, 56]);
+    expect([by("india"), by("europe"), by("africa"), by("asia"), by("me"), by("americas")]).toEqual([355, 169, 99, 96, 81, 49]);
   });
 
   it("never says AI / bot / therapy, has no markdown marks or links left in what people read", () => {
@@ -111,5 +111,18 @@ describe("#360 the page in 22 languages", () => {
   it("the chat line carries the story title, and a sub-filter name exists for every sub", () => {
     for (const code of STORIES_LANG_CODES) expect(fill(storiesLang(code).ui.talkDraft, { title: "X-TITLE" }, storiesLang(code))).toContain("X-TITLE");
     for (const [r, subs] of Object.entries(SUBS)) for (const s of subs) expect(EN_STORIES.subs[subKey(r, s)]).toBeTruthy();
+  });
+});
+
+describe("#360 safety re-screen (owner 29 Dec: nothing with legal risk or that could hurt a community)", () => {
+  it("leaves out the 16 dropped stories and the edited words", () => {
+    const ids = new Set(ALL.map((s) => s.id));
+    for (const id of ["pu-041", "me-006", "me-014", "me-015", "me-041", "me-042", "me-057", "ff-009", "ff-051", "am-014", "am-037", "am-038", "am-039", "am-040", "am-041", "am-058"]) expect(ids.has(id)).toBe(false);
+    const blob = (id: string) => { const s = ALL.find((x) => x.id === id)!; return [s.title, s.teaches, s.source, ...s.paras].join(" "); };
+    expect(blob("ff-033")).not.toMatch(/Brahman/);
+    expect(blob("bc-016")).not.toMatch(/weaver/);
+    expect(blob("af-097")).not.toMatch(/Malagasy women/);
+    expect(blob("am-049") + blob("am-050")).not.toMatch(/Negro/);
+    expect(blob("we-086")).not.toMatch(/Taffy/);
   });
 });

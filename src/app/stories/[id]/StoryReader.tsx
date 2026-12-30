@@ -14,6 +14,8 @@ import { READ_KEY, SAVED_KEY, SIZE_KEY, useIdSet, usePerson } from "@/lib/storie
 import { saveLandingDraft } from "@/lib/imotara/landingDraft";
 import { guestChatToken } from "@/lib/imotara/guestChatIdentity";
 import { RTL_LANGUAGES } from "@/lib/social/languages";
+import { useStoryText, useTranslatedTitles } from "@/lib/stories/useTranslation";
+import { YOGA_SPEECH_TAG } from "@/lib/yoga/i18n";
 import { Art, FEEL_TINT, Heart, ReadMark, titleFont } from "../ui";
 
 const SIZES = ["text-[16px]", "text-[18px]", "text-[21px]"] as const;
@@ -25,7 +27,7 @@ async function voiceHeaders(): Promise<Record<string, string>> {
 
 /** Read the story aloud, a paragraph at a time, with the natural voice (one voice reply from the person's
  *  allowance: only the first clip carries chunkIndex 0); the browser's voice if that can't be had. */
-function useReadAloud(parts: string[], onEnd: () => void) {
+function useReadAloud(parts: string[], onEnd: () => void, vlang: string) {
   const [at, setAt] = useState(-1); // part being read, -1 = stopped
   const gen = useRef(0);
   const audio = useRef<HTMLAudioElement | null>(null);
@@ -41,7 +43,7 @@ function useReadAloud(parts: string[], onEnd: () => void) {
         const res = await fetch("/api/tts", {
           method: "POST",
           headers: { "Content-Type": "application/json", ...(await voiceHeaders()) },
-          body: JSON.stringify({ text: parts[i], lang: "en", chunkIndex: i === 0 ? 0 : 1 }),
+          body: JSON.stringify({ text: parts[i], lang: vlang, chunkIndex: i === 0 ? 0 : 1 }),
         });
         if (!res.ok) { naturalOk.current = false; return null; }
         return URL.createObjectURL(await res.blob());
@@ -49,7 +51,7 @@ function useReadAloud(parts: string[], onEnd: () => void) {
     })();
     urls.current.set(i, p);
     return p;
-  }, [parts]);
+  }, [parts, vlang]);
 
   const stop = useCallback(() => {
     gen.current++;
@@ -72,14 +74,14 @@ function useReadAloud(parts: string[], onEnd: () => void) {
           a.onended = () => done(); a.onerror = () => done();
           a.play().catch(() => done());
         } else if (window.speechSynthesis) {
-          const u = new SpeechSynthesisUtterance(parts[i]); u.lang = "en-IN"; u.rate = 0.95;
+          const u = new SpeechSynthesisUtterance(parts[i]); u.lang = YOGA_SPEECH_TAG[vlang] ?? "en-IN"; u.rate = 0.95;
           u.onend = () => done(); u.onerror = () => done();
           window.speechSynthesis.speak(u);
         } else done();
       });
     }
     if (g === gen.current) { setAt(-1); onEnd(); }
-  }, [parts, fetchPart, onEnd]);
+  }, [parts, fetchPart, onEnd, vlang]);
 
   useEffect(() => () => {
     gen.current++;
@@ -101,7 +103,7 @@ function SourceText({ text }: { text: string }) {
   })}</>;
 }
 
-export default function StoryReader({ story: s, same }: { story: Story; same: StoryCard[] }) {
+export default function StoryReader({ story: s, same, chunk }: { story: Story; same: StoryCard[]; chunk: number }) {
   const router = useRouter();
   const { lang, minor } = usePerson();
   const L = useMemo(() => storiesLang(lang), [lang]);
@@ -130,9 +132,16 @@ export default function StoryReader({ story: s, same }: { story: Story; same: St
     return () => ob.disconnect();
   }, [readReady, read, s.id, setRead]);
 
-  const parts = useMemo(() => [`${s.title}.\n\n${s.paras[0] ?? ""}`, ...s.paras.slice(1), `${u.teaches}. ${s.teaches}`], [s, u.teaches]);
+  // the story in the person's language when it has been translated; "EN" switches to the English
+  const { text: tr } = useStoryText(lang, chunk, s.id);
+  const titles = useTranslatedTitles(lang);
+  const [showEn, setShowEn] = useState(false);
+  const T = useMemo(() => (tr && !showEn ? tr : { title: s.title, paras: s.paras, teaches: s.teaches }), [tr, showEn, s]);
+  const tl = tr && !showEn ? lang : "en";
+  const tdir = RTL_LANGUAGES.has(tl) ? "rtl" : "ltr";
+  const parts = useMemo(() => [`${T.title}.\n\n${T.paras[0] ?? ""}`, ...T.paras.slice(1), `${u.teaches}. ${T.teaches}`], [T, u.teaches]);
   const onEnd = useCallback(() => setRead(s.id, true), [s.id, setRead]);
-  const voice = useReadAloud(parts, onEnd);
+  const voice = useReadAloud(parts, onEnd, tl);
   // which paragraph is lit while listening (part 0 = title + first paragraph)
   const lit = voice.at < 0 ? -1 : voice.at;
 
@@ -141,7 +150,7 @@ export default function StoryReader({ story: s, same }: { story: Story; same: St
   const feel0 = s.feelings[0];
 
   const talk = () => {
-    saveLandingDraft(fill(u.talkDraft, { title: s.title }, L));
+    saveLandingDraft(fill(u.talkDraft, { title: T.title }, L));
     router.push("/chat");
   };
 
@@ -169,7 +178,7 @@ export default function StoryReader({ story: s, same }: { story: Story; same: St
           <span className="rounded-full bg-zinc-100 px-2.5 py-1 text-zinc-700 dark:bg-white/10 dark:text-zinc-200">{fill(u.minutes, { n: s.minutes }, L)}</span>
           {isRead && <ReadMark label={u.read} />}
         </div>
-        <h1 lang="en" className={`${titleFont.className} mt-2 text-[28px] font-extrabold leading-tight text-[#7c2d12] dark:text-amber-100`}>{s.title}</h1>
+        <h1 lang={tl} dir={tdir} className={`${titleFont.className} mt-2 text-[28px] font-extrabold leading-tight text-[#7c2d12] dark:text-amber-100`}>{T.title}</h1>
         <div className="mt-2 flex flex-wrap gap-1.5">
           {s.feelings.map((k) => (
             <span key={k} className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold" style={{ background: FEEL_TINT[k].bg, color: FEEL_TINT[k].ink }}>
@@ -177,7 +186,7 @@ export default function StoryReader({ story: s, same }: { story: Story; same: St
             </span>
           ))}
         </div>
-        {lang !== "en" && <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">{u.englishOnly}</p>}
+        {lang !== "en" && !tr && <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">{u.englishOnly}</p>}
 
         <div className="mt-4 flex gap-2">
           {voice.at < 0 ? (
@@ -189,10 +198,14 @@ export default function StoryReader({ story: s, same }: { story: Story; same: St
           )}
           <button type="button" onClick={bigger} aria-label={u.textSize} title={u.textSize}
             className="rounded-2xl border-2 border-orange-200 px-4 font-bold text-[#9a3412] dark:border-orange-400/30 dark:text-orange-200">Aa</button>
+          {tr && (
+            <button type="button" onClick={() => { voice.stop(); setShowEn((x) => !x); }} aria-pressed={showEn}
+              className="rounded-2xl border-2 border-orange-200 px-3 text-sm font-bold text-[#9a3412] dark:border-orange-400/30 dark:text-orange-200">{showEn ? lang.toUpperCase() : "EN"}</button>
+          )}
         </div>
 
-        <article lang="en" dir="ltr" className={`mt-5 space-y-4 leading-relaxed text-zinc-800 dark:text-zinc-200 ${SIZES[size]}`}>
-          {s.paras.map((p, i) => (
+        <article lang={tl} dir={tdir} className={`mt-5 space-y-4 leading-relaxed text-zinc-800 dark:text-zinc-200 ${SIZES[size]}`}>
+          {T.paras.map((p, i) => (
             <p key={i} className={`rounded-lg transition-colors ${lit === i ? "bg-orange-100 dark:bg-orange-500/20" : ""}`}>{p}</p>
           ))}
         </article>
@@ -201,7 +214,7 @@ export default function StoryReader({ story: s, same }: { story: Story; same: St
           <Art art={FEELING_ART.wisdom} size={40} className="flex-none" />
           <div>
             <p className="text-xs font-extrabold uppercase tracking-wide text-amber-800 dark:text-amber-200">{u.teaches}</p>
-            <p lang="en" dir="ltr" className={`mt-1 text-zinc-800 dark:text-zinc-100 ${size ? SIZES[size - 1] : "text-[15px]"}`}>{s.teaches}</p>
+            <p lang={tl} dir={tdir} className={`mt-1 text-zinc-800 dark:text-zinc-100 ${size ? SIZES[size - 1] : "text-[15px]"}`}>{T.teaches}</p>
           </div>
         </div>
 
@@ -223,7 +236,7 @@ export default function StoryReader({ story: s, same }: { story: Story; same: St
           <Link href={`/stories/${nxt.id}`} className="mt-2 flex items-center justify-between gap-2 rounded-2xl border border-orange-200 px-4 py-3 text-sm dark:border-orange-400/30">
             <span className="min-w-0">
               <span className="block text-xs font-semibold text-[#9a3412] dark:text-orange-300">{u.nextStory} · {L.feelings[feel0]}</span>
-              <span lang="en" className="block truncate font-semibold text-zinc-900 dark:text-zinc-50">{nxt.title}</span>
+              <span lang={titles[nxt.id] ? lang : "en"} className="block truncate font-semibold text-zinc-900 dark:text-zinc-50">{titles[nxt.id] ?? nxt.title}</span>
             </span>
             <span aria-hidden className="text-lg text-[#9a3412] rtl:rotate-180">›</span>
           </Link>

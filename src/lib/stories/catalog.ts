@@ -1,7 +1,7 @@
 // #360 Stories library (owner 29 Dec 2026, mock-up "NEW · Home" approved 22:53 IST):
 // feelings first (a filter, optional) ⇒ 7 big regions ⇒ the region's own traditions / countries as sub-filters.
 // Ids only — every word people see lives in ./i18n (22 languages).
-// The data (865 retold stories) is built from the owner-approved master file by scripts/stories/build-stories.py.
+// The data (849 retold stories) is built from the owner-approved master file by scripts/stories/build-stories.py.
 
 export const FEELINGS = ["joy", "sorrow", "love", "anger", "fear", "hope", "courage", "kindness", "friendship", "wisdom"] as const;
 export type FeelingId = (typeof FEELINGS)[number];

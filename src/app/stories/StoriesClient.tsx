@@ -10,6 +10,7 @@ import { FEELING_ART, HEADER_ART, REGION_ART } from "@/lib/stories/art";
 import { fill, num, storiesLang } from "@/lib/stories/i18n";
 import { READ_KEY, SAVED_KEY, useIdSet, usePerson } from "@/lib/stories/local";
 import { RTL_LANGUAGES } from "@/lib/social/languages";
+import { hasStories, useTranslatedTitles } from "@/lib/stories/useTranslation";
 import { Art, FEEL_TINT, Heart, ReadMark, titleFont } from "./ui";
 
 const PAGE = 20;
@@ -22,6 +23,7 @@ export default function StoriesClient({ cards }: { cards: StoryCard[] }) {
   const { lang, minor } = usePerson();
   const L = useMemo(() => storiesLang(lang), [lang]);
   const u = L.ui;
+  const titles = useTranslatedTitles(lang);
   const [read] = useIdSet(READ_KEY);
   const [saved] = useIdSet(SAVED_KEY);
   const [f, setF] = useState<F>(START);
@@ -63,7 +65,7 @@ export default function StoriesClient({ cards }: { cards: StoryCard[] }) {
       </div>
 
       <div className="space-y-6 px-4 pt-5">
-        {lang !== "en" && <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">{u.englishOnly}</p>}
+        {lang !== "en" && !hasStories(lang) && <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">{u.englishOnly}</p>}
 
         <section>
           <h2 className="mb-1 text-[17px] font-bold text-zinc-900 dark:text-zinc-50">{u.howFeeling}</h2>
@@ -149,7 +151,7 @@ export default function StoriesClient({ cards }: { cards: StoryCard[] }) {
                         </span>
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span lang="en" className={`block font-semibold leading-snug ${isRead ? "text-zinc-500 dark:text-zinc-400" : "text-zinc-900 dark:text-zinc-50"}`}>{s.title}</span>
+                        <span lang={titles[s.id] ? lang : "en"} className={`block font-semibold leading-snug ${isRead ? "text-zinc-500 dark:text-zinc-400" : "text-zinc-900 dark:text-zinc-50"}`}>{titles[s.id] ?? s.title}</span>
                         <span className="block text-xs text-zinc-500">{where(s)} · {fill(u.minutes, { n: s.minutes }, L)}</span>
                         <span className="block text-[11px] font-semibold text-[#9a3412] dark:text-orange-300">{s.feelings.map((x) => L.feelings[x]).join(" · ")}</span>
                       </span>

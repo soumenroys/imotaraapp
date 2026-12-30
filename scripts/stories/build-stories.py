@@ -56,19 +56,56 @@ def sub_of(sid, region, tradition):
 def clean(s):
     s = re.sub(r"\*\*(.+?)\*\*", r"\1", s)
     s = re.sub(r"(?<!\w)\*(.+?)\*(?!\w)", r"\1", s)
+    # internal cross-references like "(see VU-035)" or "(also in BS file, BS-067)" mean nothing to a reader
+    s = re.sub(r"\s*\([^()]*\b[A-Z]{2}-\d{3}\b[^()]*\)", "", s)
     return s.strip()
+
+# Owner 29 Dec (#360 safety re-screen): no legal-risk story, nothing that could hurt any community.
+# Dropped: political / communal sensitivity, repeats of another story, or a modern author's text.
+DROP = {"pu-041", "me-006", "me-014", "me-015", "me-041", "me-042", "me-057", "ff-009", "ff-051",
+        "am-014", "am-037", "am-038", "am-039", "am-040", "am-041", "am-058"}
+# Exact text edits, applied in order to title, paragraphs, lesson and source. Each must match.
+EDITS = {
+    "ff-033": [("The Tiger, the Brahman and the Jackal", "The Tiger, the Poor Man and the Jackal"),
+               ("a poor, gentle Brahman", "a poor, gentle man"), ("Mr Brahman", "my friend"),
+               ("Brahman's", "poor man's"), ("The Brahman", "The poor man"), ("the Brahman", "the poor man")],
+    "bc-016": [("A poor weaver", "A poor man"), ("weaver's", "father's"), ("The weaver", "The father"),
+               ("the weaver", "the father")],
+    "af-097": [(", a little like the way some Malagasy women plait their hair", "")],
+    "am-049": [("Negro Myths from the Georgia Coast (1888)", "1888 collection of Gullah tales from the Georgia coast")],
+    "am-050": [("Negro Myths from the Georgia Coast (1888)", "1888 collection of Gullah tales from the Georgia coast")],
+    "we-086": [("Take two, Taffy, take two-o-o", "Take two, take two, take two-o-o")],
+}
+BANNED_AFTER_EDIT = {"ff-033": "Brahman", "bc-016": "weaver", "af-097": "Malagasy women", "am-049": "Negro", "am-050": "Negro", "we-086": "Taffy"}
+
+def apply_edits(story):
+    for old, new in EDITS.get(story["id"], []):
+        hit = False
+        for k in ("title", "teaches", "source"):
+            if old in story[k]:
+                story[k] = story[k].replace(old, new); hit = True
+        for i, x in enumerate(story["paras"]):
+            if old in x:
+                story["paras"][i] = x.replace(old, new); hit = True
+        assert hit, (story["id"], old)
+    bad = BANNED_AFTER_EDIT.get(story["id"])
+    if bad:
+        blob = " ".join([story["title"], story["teaches"], story["source"], *story["paras"]])
+        assert bad not in blob, (story["id"], bad)
+    return story
 
 def main(src):
     text = pathlib.Path(src).read_text(encoding="utf-8")
     blocks = re.split(r"^### ", text, flags=re.M)[1:]
-    out, bad = [], []
+    out, bad, seen = [], [], []
     for b in blocks:
         lines = b.split("\n")
         m = re.match(r"([A-Z]{2}-\d{3}) · (.+)", lines[0].strip())
         if not m:
             continue
         sid, title = m.group(1), m.group(2).strip()
-        title = re.sub(r"\s*\((also )?in chat\)\s*$", "", title).strip()
+        seen.append(sid.lower())
+        title = re.sub(r"\s*\((?:[^()]*\s)?(?:also )?in chat\)\s*$", "", title).strip()
         meta, paras, teaches, cur = {}, [], "", []
         body = "\n".join(lines[1:]).split("\n---")[0]
         for chunk in re.split(r"\n\s*\n", body):
@@ -101,14 +138,18 @@ def main(src):
         words = sum(len(p.split()) for p in paras) + len(teaches.split())
         src_line = clean(meta.get("Source", "")).replace(" Retold in our own words.", "").strip()
         src_line = re.sub(r"\[([^\]]+)\]\((https?://[^)]+)\)", r"\2", src_line)  # [label](url) -> url (shown as a link)
+        if sid.lower() in DROP:
+            continue
         out.append({"id": sid.lower(), "title": clean(title), "region": region, "sub": sub, "tradition": trad,
                     "feelings": feel, "teen": teen, "minutes": max(1, round(words / 170)),
                     "paras": paras, "teaches": teaches, "source": src_line})
+        apply_edits(out[-1])
     if bad:
         for x in bad:
             print("UNMAPPED/INCOMPLETE", x)
         sys.exit(1)
     ids = [s["id"] for s in out]
+    assert not (DROP - set(seen)), ("drop id not found", DROP - set(seen))
     assert len(ids) == len(set(ids)), "duplicate ids"
     dest = pathlib.Path(__file__).resolve().parents[2] / "src/data/stories/stories.json"
     dest.parent.mkdir(parents=True, exist_ok=True)

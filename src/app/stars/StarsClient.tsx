@@ -9,7 +9,6 @@ import { useRouter } from "next/navigation";
 import type { Chart } from "@/lib/astro/chart";
 import { starsStrings, type StarsStrings } from "@/lib/astro/strings";
 import { WesternWheel, NorthIndianChart, SIGN_GLYPHS } from "@/components/astro/ChartViews";
-import { getImotaraProfile } from "@/lib/imotara/profile";
 import { existingGuestChatToken, guestChatToken } from "@/lib/imotara/guestChatIdentity";
 import { saveLandingDraft } from "@/lib/imotara/landingDraft";
 import { serverVoiceTurnsSupported, startVoiceTurnRecorder, type VoiceTurnRecorder } from "@/lib/imotara/voiceTurnRecorder";
@@ -17,6 +16,8 @@ import type { Breakdown } from "@/lib/astro/breakdown";
 import { RTL_LANGUAGES } from "@/lib/social/languages";
 import { signName } from "@/lib/astro/signNames";
 import { round3Strings, type Round3Strings, type TopicKey } from "@/lib/astro/strings3";
+import LanguageButton from "@/components/imotara/LanguageButton";
+import { useImotaraLang } from "@/lib/lang/imotaraLang";
 import BirthForm, { type Profile, type TimeInfo, type SavedPayload } from "@/components/astro/BirthForm";
 import { BUSINESS } from "@/lib/imotara/businessIdentity";
 import { appToken, askApp, followAppDraft, followAppVoice, inApp, tvMode } from "@/lib/astro/inApp";
@@ -106,11 +107,10 @@ export default function StarsClient() {
 
 function StarsForOnePerson() {
   const router = useRouter();
-  // Round 3 (owner 26 Dec 2026): Your stars may have its own language (saved with the birth details);
-  // otherwise it follows Imotara's. Changing one never changes the other.
-  const [imotaraLang, setImotaraLang] = useState("en");
-  const [profileLang, setProfileLang] = useState<string | null>(null);
-  const lang = profileLang || imotaraLang;
+  // #362 (owner 31 Dec 2026): ONE language for all of Imotara — Your stars follows it, and the 🌐 button here
+  // changes it everywhere. (Replaces the 26 Dec "own language for Your stars"; a language saved with old birth
+  // details is now ignored.)
+  const lang = useImotaraLang();
   const t: StarsStrings = starsStrings(lang);
   const t3: Round3Strings = round3Strings(lang);
   const vs = voiceStopStrings(lang);
@@ -142,7 +142,6 @@ function StarsForOnePerson() {
   const [showHistory, setShowHistory] = useState(false);
   const applySaved = useCallback((j: SavedPayload & { usage?: Usage | null }) => {
     setProfile(j.profile); setChart(j.chart); setDashaNow(j.dashaNow); setTimeInfo(j.timeInfo ?? null);
-    setProfileLang(j.profile?.lang || null);
     if (j.usage !== undefined) setUsage(j.usage ?? null);
   }, []);
 
@@ -160,14 +159,6 @@ function StarsForOnePerson() {
     }, 0);
     return () => window.clearTimeout(id);
   }, [loaded, lang, profile]);
-
-  useEffect(() => {
-    const id = window.setTimeout(() => {
-      const pref = String(getImotaraProfile()?.user?.preferredLang ?? "").trim().toLowerCase();
-      if (pref && pref !== "auto") setImotaraLang(pref);
-    }, 0);
-    return () => window.clearTimeout(id);
-  }, []);
 
   useEffect(() => {
     let gone = false;
@@ -465,7 +456,7 @@ function StarsForOnePerson() {
   const del = useCallback(async () => {
     if (!window.confirm(t.deleteConfirm)) return;
     const res = await fetch("/api/astro/profile", { method: "DELETE", headers: await peekHeaders() });
-    if (res.ok) { setProfile(null); setChart(null); setDashaNow(null); setReading(null); setQa([]); setEditing(false); setTimeInfo(null); setProfileLang(null); setShowHistory(false); }
+    if (res.ok) { setProfile(null); setChart(null); setDashaNow(null); setReading(null); setQa([]); setEditing(false); setTimeInfo(null); setShowHistory(false); }
   }, [t.deleteConfirm]);
 
   const periodLabel = { today: t.today, week: t.week, month: t.month }[period];
@@ -497,7 +488,10 @@ function StarsForOnePerson() {
   ) : (
     <main className="mx-auto w-full max-w-5xl px-4 pb-16 pt-6" dir={RTL_LANGUAGES.has(lang) ? "rtl" : undefined} lang={lang}>
       <header className="mb-3">
-        <h1 className="text-2xl font-semibold text-zinc-50">✨ {t.title}</h1>
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-2xl font-semibold text-zinc-50">✨ {t.title}</h1>
+          <LanguageButton />
+        </div>
         <p className="text-sm text-zinc-400">{placeLine}</p>
       </header>
       {error && (
@@ -509,7 +503,7 @@ function StarsForOnePerson() {
       {!loaded ? null : !profile || editing ? (
         <div className="mx-auto max-w-md">
           {Disclaimer}
-          <BirthForm t={t} t3={t3} lang={lang} imotaraLang={imotaraLang} initial={profile} headers={authHeaders}
+          <BirthForm t={t} t3={t3} lang={lang} initial={profile} headers={authHeaders}
             onSaved={(j) => { applySaved(j); setEditing(false); setQa([]); }} onCancel={profile ? () => setEditing(false) : undefined} />
           {Foot}
         </div>

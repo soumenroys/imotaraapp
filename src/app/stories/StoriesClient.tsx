@@ -12,6 +12,7 @@ import { READ_KEY, SAVED_KEY, useIdSet, usePerson } from "@/lib/stories/local";
 import { RTL_LANGUAGES } from "@/lib/social/languages";
 import { hasStories, useTranslatedTitles } from "@/lib/stories/useTranslation";
 import { Art, FEEL_TINT, Heart, ReadMark, titleFont } from "./ui";
+import LanguageButton from "@/components/imotara/LanguageButton";
 
 const PAGE = 20;
 const FILTER_KEY = "imotara.stories.filter.v1"; // this tab only: coming Back from a story keeps the choice
@@ -52,7 +53,8 @@ export default function StoriesClient({ cards }: { cards: StoryCard[] }) {
     <div className="mx-auto w-full max-w-2xl pb-16" lang={lang} dir={RTL_LANGUAGES.has(lang) ? "rtl" : undefined}>
       {/* header: smiling sun over an open book */}
       <div className="rounded-b-[28px] bg-[#ffe9c7] px-5 pb-6 pt-5 dark:bg-amber-900/30">
-        <div className="flex justify-end">
+        <div className="flex items-center justify-end gap-2">
+          <LanguageButton />
           <span className="rounded-full bg-white px-2.5 py-1 text-xs font-bold text-[#7c2d12] dark:bg-white/10 dark:text-amber-100">{u.free}</span>
         </div>
         <div className="flex items-center gap-3">

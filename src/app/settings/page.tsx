@@ -641,6 +641,17 @@ function ToneAndContextTile() {
     const selectActiveClass = (active: boolean) =>
         active ? "border-emerald-400/40 text-emerald-200" : "";
 
+    // #362: the language changed somewhere else (☰ menu, Stars, Yoga, Stories, another tab) — show it here too,
+    // so this page never writes the old language back over it.
+    useEffect(() => {
+        const onProfile = (e: Event) => {
+            const v = (e as CustomEvent).detail?.user?.preferredLang;
+            if (typeof v === "string" && v) setPreferredLang((prev) => (prev === v ? prev : (v as SupportedLang)));
+        };
+        window.addEventListener("imotara:profile-updated", onProfile);
+        return () => window.removeEventListener("imotara:profile-updated", onProfile);
+    }, []);
+
     // ✅ NEW: Auto-save on change (fixes reset when navigating to Chat and back)
     useEffect(() => {
         if (!loaded) return;

@@ -1,6 +1,6 @@
 "use client";
 // #334 "Your stars" birth details — round 3 (owner 26 Dec 2026, approved mock-up):
-//  ① own language for Your stars (only this page; Imotara's own setting is untouched),
+//  ① (removed 31 Dec 2026, #362: Your stars follows the one Imotara language — 🌐 button on the page),
 //  ③ ≈238,000 places worldwide + "📍 Pick on map" (detailed street map, the pin's own coordinates),
 //  ④ birth time: exact · roughly (part of the day, the middle is used) · don't know — and
 //    "Help me narrow the time": 2–5 life moments picked from a list → the best-fitting time (estimated).
@@ -10,7 +10,6 @@ import dynamic from "next/dynamic";
 import type { Chart } from "@/lib/astro/chart";
 import type { StarsStrings } from "@/lib/astro/strings";
 import type { Round3Strings, WindowKey, EventKey, SignKey } from "@/lib/astro/strings3";
-import { SOCIAL_LANGUAGE_CODES } from "@/lib/social/languages";
 import { signNameOf } from "@/lib/astro/signNames";
 import { mapStrings } from "@/lib/astro/mapStrings";
 import { satelliteKey, satelliteSession } from "@/lib/astro/satellite";
@@ -49,20 +48,16 @@ const MID: Record<WindowKey, string> = { latenight: "02:00", early: "06:00", mor
 function countryName(cc: string, lang: string): string {
   try { return new Intl.DisplayNames([lang, "en"], { type: "region" }).of(cc) ?? cc; } catch { return cc; }
 }
-function nativeLanguageName(code: string): string {
-  try { return new Intl.DisplayNames([code], { type: "language" }).of(code) ?? code; } catch { return code; }
-}
 function monthNames(lang: string): string[] {
   return Array.from({ length: 12 }, (_, i) => { try { return new Date(Date.UTC(2020, i, 15)).toLocaleDateString(lang, { month: "short", timeZone: "UTC" }); } catch { return String(i + 1); } });
 }
 
-export default function BirthForm({ t, t3, lang, imotaraLang, initial, headers, onSaved, onCancel }: {
-  t: StarsStrings; t3: Round3Strings; lang: string; imotaraLang: string; initial: Profile | null;
+export default function BirthForm({ t, t3, lang, initial, headers, onSaved, onCancel }: {
+  t: StarsStrings; t3: Round3Strings; lang: string; initial: Profile | null;
   headers: () => Promise<Record<string, string>>;
   onSaved: (j: SavedPayload) => void; onCancel?: () => void;
 }) {
   const initialMode: TimeMode = initial?.time_mode ?? (initial ? (initial.time_known ? "exact" : "unknown") : "exact");
-  const [starsLang, setStarsLang] = useState(initial?.lang ?? "");
   const [date, setDate] = useState(initial?.birth_date ?? "");
   const [time, setTime] = useState(initial?.birth_time?.slice(0, 5) ?? "");
   const [mode, setMode] = useState<TimeMode>(initialMode);
@@ -116,7 +111,7 @@ export default function BirthForm({ t, t3, lang, imotaraLang, initial, headers, 
         headers: { "Content-Type": "application/json", ...(await headers()) },
         body: JSON.stringify({
           birthDate: date, birthTime: mode === "exact" || mode === "estimated" ? time : null, timeMode: mode, timeWindow: win,
-          timeKnown: mode !== "unknown", lang: starsLang || null,
+          timeKnown: mode !== "unknown", lang: null, // #362: Stars follows the one Imotara language
           placeName: place.name, country: place.country, lat: place.lat, lon: place.lon, tz: place.tz,
         }),
       });
@@ -140,14 +135,6 @@ export default function BirthForm({ t, t3, lang, imotaraLang, initial, headers, 
 
   return (
     <form className="imotara-glass-soft rounded-2xl p-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-      {/* ① language for Your stars only */}
-      <label className={label} htmlFor="starslang">🌐 {t3.starsLang}</label>
-      <select id="starslang" value={starsLang} onChange={(e) => setStarsLang(e.target.value)} className={input}>
-        <option value="">{t3.sameAsImotara} ({nativeLanguageName(imotaraLang)})</option>
-        {SOCIAL_LANGUAGE_CODES.map((c) => <option key={c} value={c}>{nativeLanguageName(c)}</option>)}
-      </select>
-      <p className="mt-1 text-xs leading-5 text-zinc-400">{t3.starsLangHint}</p>
-
       <label className={label} htmlFor="dob">{t.dob}</label>
       <div className="relative">
         <input id="dob" type="date" required value={date} max={new Date().toISOString().slice(0, 10)} min="1800-01-01" onChange={(e) => setDate(e.target.value)} className={dtInput} />

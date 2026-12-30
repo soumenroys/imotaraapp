@@ -41,7 +41,7 @@ describe("#344 ③ crisis protocol", () => {
     });
 
     it("reachable from the website menu, footer, Help page and sitemap", () => {
-        expect(read("src/components/SiteHeader.tsx")).toContain('{ href: "/crisis-protocol", label: "Crisis & safety protocol", icon: LifeBuoy }');
+        expect(read("src/components/SiteHeader.tsx")).toContain('{ href: "/crisis-protocol", label: m.crisis, icon: LifeBuoy }'); // #363: words in 22 languages
         expect(read("src/components/SiteFooter.tsx")).toContain('href: "/crisis-protocol"');
         expect(read("src/content/help/safety-and-crisis.md")).toContain("(/crisis-protocol)");
         expect(read("src/app/sitemap.ts")).toContain("/crisis-protocol");

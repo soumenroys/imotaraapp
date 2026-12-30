@@ -52,7 +52,8 @@ describe("every place that INVITES people to Connect follows the switch", () => 
     const h = src("src/components/SiteHeader.tsx");
     // #358 added the Yoga row to the same filter, #360 the Stories row: Connect still needs its switch,
     // Yoga and Stories need their site switches.
-    expect(h).toContain('PRIMARY_LINKS.filter((l) => (l.href !== "/connect" || showConnect) && (l.href !== "/yoga" || showYoga) && (l.href !== "/stories" || showStories))');
+    // #363 (31 Dec): the same filter now also hides the Your stars tile without access.
+    expect(h).toContain('PRIMARY_LINKS.filter((l) => (l.href !== "/connect" || showConnect) && (l.href !== "/yoga" || showYoga) && (l.href !== "/stories" || showStories) && (l.href !== "/stars" || showStars))');
     expect(h).not.toMatch(/PRIMARY_LINKS\.map\(/);
     expect((h.match(/primaryLinks\.map\(/g) ?? []).length).toBe(1);
     expect(h).toMatch(/const \[showConnect, setShowConnect\] = useState\(false\)/);

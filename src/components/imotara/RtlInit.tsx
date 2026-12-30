@@ -43,7 +43,19 @@ export default function RtlInit() {
       applyDirFromLang(detail?.user?.preferredLang ?? readStoredLang());
     };
     window.addEventListener("imotara:profile-updated", handler);
-    return () => window.removeEventListener("imotara:profile-updated", handler);
+    // #362: the language was changed in ANOTHER tab — tell every listener on this page too (chat, Stars,
+    // Yoga, Stories, Settings, menu), so one change shows everywhere without a reload.
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== PROFILE_STORAGE_KEY) return;
+      let next: unknown = null;
+      try { next = e.newValue ? JSON.parse(e.newValue) : null; } catch { /* broken value: ignore */ }
+      window.dispatchEvent(new CustomEvent("imotara:profile-updated", { detail: next }));
+    };
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("imotara:profile-updated", handler);
+      window.removeEventListener("storage", onStorage);
+    };
   }, []);
   return null;
 }

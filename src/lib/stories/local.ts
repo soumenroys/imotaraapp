@@ -3,6 +3,7 @@
 // Owner 29 Dec 2026 (Bengali): stories already read get a mark, so people see which are read and which are not.
 import { useCallback, useEffect, useState } from "react";
 import { getImotaraProfile } from "@/lib/imotara/profile";
+import { useImotaraLang } from "@/lib/lang/imotaraLang";
 
 export const READ_KEY = "imotara.stories.read.v1";
 export const SAVED_KEY = "imotara.stories.saved.v1";
@@ -43,17 +44,16 @@ export function useIdSet(key: string): [Set<string>, (id: string, on: boolean) =
 }
 
 /** The person's language (the app passes ?lang=; the website follows their Imotara language) and age group. */
+// #362: the language is the ONE Imotara language (useImotaraLang) — a change on any page switches stories at once.
 export function usePerson(): { lang: string; minor: boolean } {
-  const [p, setP] = useState({ lang: "en", minor: false });
+  const lang = useImotaraLang();
+  const [minor, setMinor] = useState(false);
   useEffect(() => {
     const id = window.setTimeout(() => {
-      const prof = getImotaraProfile();
-      const q = new URLSearchParams(window.location.search).get("lang");
-      const pref = String(q || prof?.user?.preferredLang || "").trim().toLowerCase();
-      const age = prof?.user?.ageRange;
-      setP({ lang: pref && pref !== "auto" ? pref : "en", minor: age === "13_17" || age === "under_13" });
+      const age = getImotaraProfile()?.user?.ageRange;
+      setMinor(age === "13_17" || age === "under_13");
     }, 0);
     return () => window.clearTimeout(id);
   }, []);
-  return p;
+  return { lang, minor };
 }

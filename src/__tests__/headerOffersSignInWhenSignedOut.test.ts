@@ -34,8 +34,9 @@ describe("🔴 the header offers Sign in when signed out", () => {
     it("renders both a Sign in and a Sign out control", () => {
         // Labels are ternaries now ("Signing in…" while the OAuth redirect is
         // in flight), so match the strings rather than the JSX shape.
-        expect(SRC).toMatch(/"Sign in"/);
-        expect(SRC).toMatch(/>\s*Sign out\s*</);
+        // #363 (31 Dec 2026): the words come from menuStrings in the person's language.
+        expect(SRC).toMatch(/signingIn \? m\.signingIn : m\.signIn/);
+        expect(SRC).toMatch(/<span>\{m\.signOut\}<\/span>/);
     });
 
     it("🔴 the auth slot is a ternary, not a signed-in-only guard", () => {
@@ -73,17 +74,17 @@ describe("🔴 the header offers Sign in when signed out", () => {
         const slot = SRC.slice(SRC.indexOf("{mounted && (user ?"));
         // #354: the slot now sits in the ☰ menu with an icon per row, so it is longer.
         expect(slot.slice(0, 2600)).toContain("<AccountCard"); // #354: signed in ⇒ letter circle + card (Sign out inside)
-        expect(SRC).toMatch(/>Sign out</);
-        expect(slot.slice(0, 2600)).toContain("Sign in");
+        expect(SRC).toMatch(/\{m\.signOut\}/);
+        expect(slot.slice(0, 2600)).toContain("m.signIn");
     });
 
     it("the ☰ menu (computer + phone, #354) carries it, first", () => {
         const drawer = SRC.slice(SRC.indexOf("Sign in / Sign out — menu"));
         expect(SRC.indexOf("Sign in / Sign out — menu")).toBeGreaterThan(-1);
-        expect(drawer.indexOf("Sign in")).toBeLessThan(drawer.indexOf("{renderMenu()}"));
+        expect(drawer.indexOf("m.signIn")).toBeLessThan(drawer.indexOf("{renderMenu()}"));
         expect(drawer).toMatch(/mounted && \(/);
-        expect(drawer).toMatch(/Sign out/);
-        expect(drawer).toMatch(/Sign in/);
+        expect(drawer).toMatch(/m\.signOut/);
+        expect(drawer).toMatch(/m\.signIn/);
         // Tapping must close the drawer, or it stays open over the page while
         // the OAuth redirect happens underneath it.
         expect(drawer).toMatch(/setMenuOpen\(false\)/);
@@ -100,7 +101,7 @@ describe("🔑 the header shows the current plan, left of the search box", () =>
         // FREE/PLUS tag). Signed out, the plan is still visible: the ☰ menu's first row says "Plan: Free".
         expect(SRC).toContain("aria-label={`Your plan:");
         expect(SRC).toMatch(/tag=\{license\.loading \? undefined : planTag\(license\.tier\)\}/);
-        expect(SRC).toMatch(/<span>Plan: \{prettyTier\(license\.tier\)\}<\/span>/);
+        expect(SRC).toMatch(/<span>\{m\.plan\}: \{prettyTier\(license\.tier\)\}<\/span>/);
     });
 
     it("🔴 is hidden while the licence is still loading", () => {

@@ -15,74 +15,80 @@ import { normaliseTier } from "@/types/license";
 import { readShowConnect, SHOW_CONNECT_EVENT, SHOW_CONNECT_KEY } from "@/lib/imotara/connectVisibility";
 import { shareCopy, shareImotara } from "@/lib/growth/shareImotara";
 import { tallyFunnel } from "@/lib/analytics/visitTallyClient";
+import LanguageButton from "@/components/imotara/LanguageButton";
+import { useImotaraLang } from "@/lib/lang/imotaraLang";
+import { menuStrings, type MenuUi } from "@/lib/imotara/menuStrings";
 import {
   BookOpen, Briefcase, Building2, CircleHelp, FileText, LifeBuoy, HandHeart, History as HistoryIcon, House, Info, Lock,
-  ArrowLeftRight, LogIn, LogOut, Menu, Search, MessageCircle, Newspaper, Settings as SettingsIcon, Share2, Shield, Smile, Sparkles, Sprout, Users, X, Flower2, BookHeart,
+  ArrowLeftRight, LogIn, LogOut, Menu, Search, MessageCircle, Newspaper, Settings as SettingsIcon, Share2, Shield, Smile, Sparkles, Sprout, Users, X, Flower2, BookHeart, Wind,
   type LucideIcon,
 } from "lucide-react";
 
 // #354 (owner 28 Dec 2026, design C): the bar shows ONLY a Chat | Stars switch. Everything else sits in one
 // ☰ menu (same menu on computer and phone). The phone-browser bottom bar is gone.
-const SWITCH_LINKS: { href: string; label: string; icon: LucideIcon }[] = [
-  { href: "/chat", label: "Chat", icon: MessageCircle },
-  { href: "/stars", label: "Stars", icon: Sparkles },
+// #363 (owner 31 Dec 2026, menu design A): every word follows the ONE Imotara language (#362) ⇒ menuStrings.
+const SWITCH_LINKS: { href: string; key: keyof MenuUi; icon: LucideIcon }[] = [
+  { href: "/chat", key: "chat", icon: MessageCircle },
+  { href: "/stars", key: "starsShort", icon: Sparkles },
 ];
 
-// "Your space" — the person's own screens, first group of the ☰ menu.
-const PRIMARY_LINKS: { href: string; label: string; icon: LucideIcon }[] = [
-  { href: "/", label: "Home", icon: House },
-  { href: "/history", label: "History", icon: HistoryIcon },
-  { href: "/feel", label: "Feel", icon: Smile },
-  { href: "/grow", label: "Grow", icon: Sprout },
-  // #358 (owner 28 Dec 2026): free, in the ☰ menu — shown only when IMOTARA_YOGA=on (/api/yoga/on)
-  { href: "/yoga", label: "Yoga & mudras", icon: Flower2 },
-  // #360 (owner 29 Dec 2026): 865 old stories, free — shown only when IMOTARA_STORIES=on (/api/stories/on)
-  { href: "/stories", label: "Stories", icon: BookHeart },
-  { href: "/connect", label: "Connect", icon: Users },
+// #363 design A: "Explore Imotara" — the big features as picture tiles at the TOP of the ☰ menu, so nobody has
+// to search for them. Stars needs its access check, Yoga/Stories their site switches, Connect the person's own
+// "Show Connect" switch (#108). Breathing opens the chat's breathing exercise.
+const PRIMARY_LINKS: { href: string; key: keyof MenuUi; icon: LucideIcon }[] = [
+  { href: "/chat", key: "chat", icon: MessageCircle },
+  { href: "/stars", key: "stars", icon: Sparkles },
+  // #358 (owner 28 Dec 2026): free — shown only when IMOTARA_YOGA=on (/api/yoga/on)
+  { href: "/yoga", key: "yoga", icon: Flower2 },
+  // #360 (owner 29 Dec 2026): free — shown only when IMOTARA_STORIES=on (/api/stories/on)
+  { href: "/stories", key: "stories", icon: BookHeart },
+  { href: "/chat?breathe=1", key: "breathing", icon: Wind },
+  { href: "/connect", key: "connect", icon: Users },
 ];
 
-// The rest of the ☰ menu. Owner 21 Dec 2026 (option A): small groups — you first (organisation · settings),
-// then Help, Share & join, About Imotara, then legal; Admin last and faint. #354: every row has an icon.
+// The rest of the ☰ menu (#363 design A, owner 31 Dec 2026): Your space · Help & safety · More · legal;
+// Admin last and faint. Every page the old menu had is still here. #354: every row has an icon.
 type MoreLink = { href: string; label: string; icon: LucideIcon; faint?: boolean } | { share: true; label: string; icon: LucideIcon };
 type MoreSection = { heading?: string; items: MoreLink[] };
 
-export function buildMoreSections(opts: { orgHref: string | null; shareLabel: string }): MoreSection[] {
+export function buildMoreSections(opts: { orgHref: string | null; shareLabel: string; m?: MenuUi }): MoreSection[] {
+  const m = opts.m ?? menuStrings("en");
   return [
     {
+      heading: m.yourSpace,
       items: [
-        ...(opts.orgHref ? [{ href: opts.orgHref, label: "Organisation", icon: Building2 }] : []),
-        { href: "/settings", label: "Settings", icon: SettingsIcon },
+        { href: "/", label: m.home, icon: House },
+        { href: "/feel", label: m.feel, icon: Smile },
+        { href: "/grow", label: m.reflection, icon: Sprout },
+        { href: "/history", label: m.history, icon: HistoryIcon },
+        ...(opts.orgHref ? [{ href: opts.orgHref, label: m.organisation, icon: Building2 }] : []),
+        { href: "/settings", label: m.settings, icon: SettingsIcon },
       ],
     },
     {
-      heading: "Help",
+      heading: m.helpSafety,
       items: [
-        { href: "/tutorial", label: "Tutorial", icon: BookOpen },
-        { href: "/help", label: "Help", icon: CircleHelp },
+        { href: "/help", label: m.help, icon: CircleHelp },
+        { href: "/tutorial", label: m.tutorial, icon: BookOpen },
         // #344 ③ (WA ESHB 2225): the crisis protocol must be reachable inside the app and on the website.
-        { href: "/crisis-protocol", label: "Crisis & safety protocol", icon: LifeBuoy },
+        { href: "/crisis-protocol", label: m.crisis, icon: LifeBuoy },
       ],
     },
     {
-      heading: "Share & join",
+      heading: m.more,
       items: [
         // #196 (owner, 1 Dec 2026): always here — share without being asked
         { share: true, label: opts.shareLabel, icon: Share2 },
-        { href: "/connect/register", label: "Join as Wellness Companion", icon: HandHeart },
-      ],
-    },
-    {
-      heading: "About Imotara",
-      items: [
-        { href: "/about", label: "About", icon: Info },
-        { href: "/blog", label: "Blog", icon: Newspaper },
-        { href: "/careers", label: "Careers", icon: Briefcase },
+        { href: "/connect/register", label: m.join, icon: HandHeart },
+        { href: "/about", label: m.about, icon: Info },
+        { href: "/blog", label: m.blog, icon: Newspaper },
+        { href: "/careers", label: m.careers, icon: Briefcase },
       ],
     },
     {
       items: [
-        { href: "/privacy", label: "Privacy", icon: Shield },
-        { href: "/terms", label: "Terms", icon: FileText },
+        { href: "/privacy", label: m.privacy, icon: Shield },
+        { href: "/terms", label: m.terms, icon: FileText },
         { href: "/admin", label: "Admin", icon: Lock, faint: true },
       ],
     },
@@ -136,8 +142,8 @@ function Avatar({ letter, paid, tag, size }: { letter: string; paid: boolean; ta
 
 // #354 account A — the card under the letter circle (signed in). Same rows as the app's account card.
 type HeaderUser = { email?: string | null; user_metadata?: Record<string, unknown> | null; app_metadata?: { provider?: unknown } | null };
-function AccountCard({ user, license, onClose, onSwitch, onSignOut }: {
-  user: HeaderUser; license: { loading: boolean; tier: string; expiresAt: string | null };
+function AccountCard({ user, license, onClose, onSwitch, onSignOut, m }: {
+  user: HeaderUser; license: { loading: boolean; tier: string; expiresAt: string | null }; m: MenuUi;
   onClose: () => void; onSwitch: () => void; onSignOut: () => void;
 }) {
   return (
@@ -147,31 +153,31 @@ function AccountCard({ user, license, onClose, onSwitch, onSignOut }: {
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-50">{accountName(user)}</p>
           <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">{user.email}</p>
-          <p className="text-[11px] text-zinc-400 dark:text-zinc-500">Signed in with {providerName(user.app_metadata?.provider)}</p>
+          <p className="text-[11px] text-zinc-400 dark:text-zinc-500">{m.signedInWith.replace("{p}", providerName(user.app_metadata?.provider))}</p>
         </div>
       </div>
       {!license.loading && (
         <Link href={license.tier === "free" ? "/upgrade" : "/settings"} onClick={onClose}
           aria-label={`Your plan: ${prettyTier(license.tier)}`}
           className="mb-2 flex items-center gap-2 rounded-xl border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-700/60">
-          <span className="text-zinc-500 dark:text-zinc-400">Plan</span>
+          <span className="text-zinc-500 dark:text-zinc-400">{m.plan}</span>
           <span className={license.tier === "free" ? "font-semibold text-[#22c55e]" : "font-semibold text-[#fbbf24]"}>{prettyTier(license.tier)}</span>
           <span className="ms-auto text-xs text-zinc-500 dark:text-zinc-400">
             {license.tier === "free"
-              ? <span className="font-medium text-indigo-600 dark:text-indigo-300">Upgrade ›</span>
-              : license.expiresAt ? `renews ${new Date(license.expiresAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}` : ""}
+              ? <span className="font-medium text-indigo-600 dark:text-indigo-300">{m.upgrade} ›</span>
+              : license.expiresAt ? m.renews.replace("{date}", new Date(license.expiresAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })) : ""}
           </span>
         </Link>
       )}
       <Link href="/settings" onClick={onClose} className={`${MENU_ROW_CLASS} ${MENU_ROW_IDLE}`}>
-        <SettingsIcon aria-hidden className="h-4 w-4 shrink-0 opacity-80" /><span>Settings</span>
+        <SettingsIcon aria-hidden className="h-4 w-4 shrink-0 opacity-80" /><span>{m.settings}</span>
       </Link>
       <button type="button" onClick={() => { onClose(); onSwitch(); }} className={`${MENU_ROW_CLASS} ${MENU_ROW_IDLE}`}>
-        <ArrowLeftRight aria-hidden className="h-4 w-4 shrink-0 opacity-80" /><span>Switch account</span>
+        <ArrowLeftRight aria-hidden className="h-4 w-4 shrink-0 opacity-80" /><span>{m.switchAccount}</span>
       </button>
       <button type="button" onClick={() => { onClose(); onSignOut(); }}
         className={`${MENU_ROW_CLASS} text-[#f87171] hover:bg-red-50 dark:hover:bg-white/5`}>
-        <LogOut aria-hidden className="h-4 w-4 shrink-0" /><span>Sign out</span>
+        <LogOut aria-hidden className="h-4 w-4 shrink-0" /><span>{m.signOut}</span>
       </button>
     </div>
   );
@@ -226,7 +232,10 @@ export default function SiteHeader() {
   const switchLinks = SWITCH_LINKS.filter((l) => l.href !== "/stars" || showStars);
   const [showYoga, setShowYoga] = useState(false);
   const [showStories, setShowStories] = useState(false);
-  const primaryLinks = PRIMARY_LINKS.filter((l) => (l.href !== "/connect" || showConnect) && (l.href !== "/yoga" || showYoga) && (l.href !== "/stories" || showStories));
+  const primaryLinks = PRIMARY_LINKS.filter((l) => (l.href !== "/connect" || showConnect) && (l.href !== "/yoga" || showYoga) && (l.href !== "/stories" || showStories) && (l.href !== "/stars" || showStars));
+  // #362/#363: the menu speaks the person's one Imotara language and switches the moment it changes.
+  const uiLang = useImotaraLang();
+  const m = menuStrings(uiLang);
 
   useEffect(() => {
     setMounted(true);
@@ -346,6 +355,8 @@ export default function SiteHeader() {
   // Close the ☰ menu when clicking/tapping outside it
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
+      // #362: the language list opens on top of the page (outside this panel) — tapping it is not "outside"
+      if ((e.target as Element | null)?.closest?.("[data-imotara-lang-sheet]")) return;
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setMenuOpen(false);
       }
@@ -382,7 +393,8 @@ export default function SiteHeader() {
 
   const moreSections = buildMoreSections({
     orgHref,
-    shareLabel: shareCopy("en").menu,
+    shareLabel: shareCopy(uiLang).menu,
+    m,
   });
 
   const close = () => setMenuOpen(false);
@@ -401,8 +413,29 @@ export default function SiteHeader() {
   // The ☰ panel — one renderer, one order, computer and phone (owner 21 Dec order kept; #354 icons).
   function renderMenu() {
     return (
-      <nav className="flex flex-col gap-0.5" aria-label="Site menu">
-        {primaryLinks.map((l) => menuRow(l.href, l.href, l.label, l.icon))}
+      <nav className="flex flex-col gap-0.5" aria-label={m.menu}>
+        {/* #362: the language first — one change here changes all of Imotara */}
+        <LanguageButton variant="row" className="mb-1" />
+        <p className="px-3 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-widest text-zinc-400 dark:text-zinc-500">{m.explore}</p>
+        <div className="grid grid-cols-3 gap-1.5 px-1 pb-1">
+          {primaryLinks.map((l) => {
+            const active = l.href.startsWith("/chat?") ? false : isOn(pathname ?? "", l.href);
+            return (
+              <Link key={l.href} href={l.href} aria-current={active ? "page" : undefined}
+                onClick={(e) => {
+                  // already in the chat: open the breathing exercise there (same page, no navigation)
+                  if (l.key === "breathing" && pathname === "/chat") { e.preventDefault(); window.dispatchEvent(new Event("imotara:open-breathing")); }
+                  close();
+                }}
+                className={`flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-xl border px-1 py-2 text-center text-[11.5px] leading-tight transition-colors ${active
+                  ? "border-violet-400/60 bg-violet-500/15 font-semibold text-zinc-900 dark:text-zinc-50"
+                  : "border-zinc-200 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700/60 dark:text-zinc-200 dark:hover:bg-white/5"}`}>
+                <l.icon aria-hidden className="h-5 w-5 opacity-90" />
+                <span>{m[l.key]}</span>
+              </Link>
+            );
+          })}
+        </div>
         {moreSections.map((section, sIdx) => (
           <div key={sIdx}>
             {divider}
@@ -486,7 +519,7 @@ export default function SiteHeader() {
                       }`}
                     >
                       <Icon aria-hidden className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                      {l.label}
+                      {m[l.key]}
                     </Link>
                   );
                 })}
@@ -499,7 +532,7 @@ export default function SiteHeader() {
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              aria-label="Search"
+              aria-label={m.search}
               className="hidden sm:flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs text-zinc-500 transition hover:bg-white/10 hover:text-zinc-300 dark:border-zinc-700/60"
             >
               <span aria-hidden>🔍</span>
@@ -545,7 +578,7 @@ export default function SiteHeader() {
                 </button>
                 {accountOpen && (
                   <AccountCard user={user} license={license} onClose={() => setAccountOpen(false)}
-                    onSwitch={() => void switchAccount()} onSignOut={() => void handleSignOut()} />
+                    onSwitch={() => void switchAccount()} onSignOut={() => void handleSignOut()} m={m} />
                 )}
               </div>
             ) : (
@@ -557,7 +590,7 @@ export default function SiteHeader() {
               >
                 <LogIn aria-hidden className="h-4 w-4" />
                 {/* Smallest phones (under 360 px): the icon alone, or it runs into the Chat | Stars switch. */}
-                <span className="max-[359px]:sr-only">{signingIn ? "Signing in…" : "Sign in"}</span>
+                <span className="max-[359px]:sr-only">{signingIn ? m.signingIn : m.signIn}</span>
               </button>
             ))}
 
@@ -574,7 +607,7 @@ export default function SiteHeader() {
               </button>
 
               {menuOpen && (
-                <div className="absolute end-0 top-full z-50 mt-2 max-h-[calc(100vh-5rem)] w-[min(17rem,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl border border-zinc-200 bg-white/95 p-1.5 shadow-lg backdrop-blur-xl dark:border-zinc-700/60 dark:bg-zinc-900/95">
+                <div className="absolute end-0 top-full z-50 mt-2 max-h-[calc(100vh-5rem)] w-[min(17rem,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-lg dark:border-zinc-700/60 dark:bg-zinc-900">
                   {/* Sign in / Sign out — menu. First thing in the menu, so nobody has to hunt for it.
                       Behind `mounted` (user is resolved client-side; no SSR guess). Tapping closes the
                       menu first, or it stays open over the page while the sign-in panel opens. */}
@@ -588,11 +621,11 @@ export default function SiteHeader() {
                       <button
                         type="button"
                         onClick={() => { setMenuOpen(false); handleSignOut(); }}
-                        aria-label="Sign out"
+                        aria-label={m.signOut}
                         className={`${MENU_ROW_CLASS} ${MENU_ROW_IDLE}`}
                       >
                         <LogOut aria-hidden className="h-4 w-4 shrink-0 opacity-80" />
-                        <span>Sign out</span>
+                        <span>{m.signOut}</span>
                       </button>
                     </>
                   ) : (
@@ -600,11 +633,11 @@ export default function SiteHeader() {
                       type="button"
                       onClick={() => { setMenuOpen(false); handleSignIn(); }}
                       disabled={signingIn}
-                      aria-label="Sign in"
+                      aria-label={m.signIn}
                       className={`${MENU_ROW_CLASS} font-medium text-indigo-600 hover:bg-indigo-50 disabled:opacity-60 dark:text-indigo-300 dark:hover:bg-white/5`}
                     >
                       <LogIn aria-hidden className="h-4 w-4 shrink-0" />
-                      <span>{signingIn ? "Signing in…" : "Sign in"}</span>
+                      <span>{signingIn ? m.signingIn : m.signIn}</span>
                     </button>
                   ))}
                   {/* #354 (as the app's ☰): the plan, signed in or not (owner 1 Oct: shown in BOTH states). */}
@@ -612,13 +645,13 @@ export default function SiteHeader() {
                     <Link href={license.tier === "free" ? "/upgrade" : "/settings"} onClick={close}
                       className={`${MENU_ROW_CLASS} ${MENU_ROW_IDLE}`}>
                       <Sparkles aria-hidden className="h-4 w-4 shrink-0 opacity-80" />
-                      <span>Plan: {prettyTier(license.tier)}</span>
-                      {license.tier === "free" && <span className="ms-auto text-xs font-medium text-indigo-600 dark:text-indigo-300">Upgrade ›</span>}
+                      <span>{m.plan}: {prettyTier(license.tier)}</span>
+                      {license.tier === "free" && <span className="ms-auto text-xs font-medium text-indigo-600 dark:text-indigo-300">{m.upgrade} ›</span>}
                     </Link>
                   )}
                   <button type="button" onClick={() => { close(); setSearchOpen(true); }}
                     className={`sm:hidden ${MENU_ROW_CLASS} ${MENU_ROW_IDLE}`}>
-                    <Search aria-hidden className="h-4 w-4 shrink-0 opacity-80" /><span>Search</span>
+                    <Search aria-hidden className="h-4 w-4 shrink-0 opacity-80" /><span>{m.search}</span>
                   </button>
                   {divider}
                   {renderMenu()}

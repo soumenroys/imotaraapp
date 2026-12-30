@@ -1496,6 +1496,15 @@ export default function ChatPage() {
 
   // Breathing widget visibility
   const [showBreathing, setShowBreathing] = useState(false);
+  // #363 (owner 31 Dec 2026): the ☰ menu's "Breathing" tile opens /chat?breathe=1 ⇒ the breathing exercise, open.
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      try { if (new URLSearchParams(window.location.search).get("breathe") === "1") setShowBreathing(true); } catch { /* ignore */ }
+    }, 0);
+    const open = () => setShowBreathing(true);
+    window.addEventListener("imotara:open-breathing", open);
+    return () => { window.clearTimeout(id); window.removeEventListener("imotara:open-breathing", open); };
+  }, []);
   // #8: Grow nudge dismissed flag (also reads permanent Settings key)
   const [growNudgeDismissed, setGrowNudgeDismissed] = useState(() => {
     if (typeof localStorage === "undefined") return false;

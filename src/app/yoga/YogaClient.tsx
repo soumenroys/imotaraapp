@@ -12,6 +12,8 @@ import { isCrisisTier2 } from "@/lib/emotion/keywordMaps";
 import { getCrisisResourcesForCountry } from "@/lib/safety/crisisResources";
 import { detectCountryCode } from "@/lib/safety/detectCountry";
 import { getImotaraProfile } from "@/lib/imotara/profile";
+import LanguageButton from "@/components/imotara/LanguageButton";
+import { useImotaraLang } from "@/lib/lang/imotaraLang";
 import { guestChatToken } from "@/lib/imotara/guestChatIdentity";
 import { appToken, askApp, followAppVoice, inApp, tvMode } from "@/lib/astro/inApp";
 import { tellApp } from "@/lib/connect/useAppToken";
@@ -95,18 +97,10 @@ export default function YogaClient() {
   const [minor, setMinor] = useState(false);
   const [under13, setUnder13] = useState(false);
   const [text, setText] = useState("");
-  const [lang, setLang] = useState("en");
+  // #362: the one Imotara language (the app's ?lang= inside the app); changes here or anywhere switch at once
+  const lang = useImotaraLang();
   const L = useMemo(() => yogaLang(lang), [lang]);
   const u = L.ui;
-  useEffect(() => {
-    // the app passes its language in the address (?lang=); the website follows the person's Imotara language
-    const id = window.setTimeout(() => {
-      const q = new URLSearchParams(window.location.search).get("lang");
-      const pref = String(q || getImotaraProfile()?.user?.preferredLang || "").trim().toLowerCase();
-      if (pref && pref !== "auto") setLang(pref);
-    }, 0);
-    return () => window.clearTimeout(id);
-  }, []);
   useEffect(() => {
     const id = window.setTimeout(() => {
       setSafety(readSafety());
@@ -205,7 +199,10 @@ export default function YogaClient() {
       {tv && <style>{`.yoga-tv button:focus,.yoga-tv a:focus,.yoga-tv summary:focus,.yoga-tv input:focus{outline:4px solid #a78bfa;outline-offset:3px}`}</style>}
       {view.v === "home" && (
         <>
-          <h1 className="text-xl font-bold text-zinc-900 dark:text-zinc-50">🧘 {u.title}</h1>
+          <div className="flex items-center justify-between gap-3">
+            <h1 className="text-xl font-bold text-zinc-900 dark:text-zinc-50">🧘 {u.title}</h1>
+            {!tv && <LanguageButton />}
+          </div>
           <p className="mb-4 text-sm text-zinc-500">{u.intro}</p>
           <h2 className="mb-2 font-semibold text-zinc-900 dark:text-zinc-50">{u.whatsBothering}</h2>
           <div className="flex flex-wrap gap-2">

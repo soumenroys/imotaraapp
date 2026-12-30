@@ -17,6 +17,7 @@ import { RTL_LANGUAGES } from "@/lib/social/languages";
 import { useStoryText, useTranslatedTitles } from "@/lib/stories/useTranslation";
 import { YOGA_SPEECH_TAG } from "@/lib/yoga/i18n";
 import { Art, FEEL_TINT, Heart, ReadMark, titleFont } from "../ui";
+import LanguageButton from "@/components/imotara/LanguageButton";
 
 const SIZES = ["text-[16px]", "text-[18px]", "text-[21px]"] as const;
 
@@ -168,6 +169,7 @@ export default function StoryReader({ story: s, same, chunk }: { story: Story; s
           ))}
         </svg>
         <Link href="/stories" className="absolute start-3 top-3 rounded-full bg-white/90 px-3 py-1.5 text-sm font-semibold text-zinc-800 shadow-sm">‹ {u.back}</Link>
+        <div className="absolute bottom-3 end-3 z-10 rounded-full bg-white/90 shadow-sm dark:bg-zinc-900/80"><LanguageButton /></div>
         <Art art={FEELING_ART[feel0]} size={56} className="absolute end-6 top-6 opacity-90" />
         <Art art={REGION_ART[s.region]} size={150} className="mb-[-6px]" />
       </div>

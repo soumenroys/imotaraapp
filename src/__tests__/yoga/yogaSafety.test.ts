@@ -121,7 +121,7 @@ describe("#358 menu + switch", () => {
   const src = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
   it("☰ row exists and follows the switch", () => {
     const h = src("src/components/SiteHeader.tsx");
-    expect(h).toMatch(/href: "\/yoga", label: "Yoga & mudras"/);
+    expect(h).toMatch(/href: "\/yoga", key: "yoga"/); // #363: the word comes from menuStrings (22 languages)
     expect(h).toMatch(/l\.href !== "\/yoga" \|\| showYoga/);
     expect(h).toMatch(/\/api\/yoga\/on/);
   });

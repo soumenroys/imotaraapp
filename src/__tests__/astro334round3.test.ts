@@ -133,9 +133,11 @@ describe("⑤ inside the free 20", () => {
 });
 
 describe("① own language + every screen in 22 languages", () => {
-  it("the stars language is saved with the birth details and wins over Imotara's", () => {
+  // #362 (owner 31 Dec 2026) replaced the Stars-only language: Stars follows the ONE Imotara language
+  // (oneLanguageEverywhere362.test.ts). The route still accepts a valid lang (old apps), the page sends none.
+  it("the route still validates a sent language; the page now follows the one Imotara language", () => {
     expect(read("src/app/api/astro/profile/route.ts")).toMatch(/lang = langIn && isSupportedLanguage\(langIn\)/);
-    expect(read("src/app/stars/StarsClient.tsx")).toMatch(/const lang = profileLang \|\| imotaraLang/);
+    expect(read("src/app/stars/StarsClient.tsx")).toMatch(/const lang = useImotaraLang\(\)/);
     // a language change alone keeps the cached readings (they are kept per language)
     expect(read("src/app/api/astro/profile/route.ts")).toMatch(/if \(!same\) await db\.from\("astro_readings"\)\.delete\(\)/);
   });

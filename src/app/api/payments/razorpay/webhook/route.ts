@@ -9,6 +9,7 @@ import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { grantLicense, isValidProductId, PRODUCT_CATALOG } from "@/lib/imotara/grantLicense";
 import { createInvoice, getProductDescription } from "@/lib/imotara/invoiceUtils";
 import { finishRechargeReceipt, finishFamilyTopUpReceipt } from "@/lib/connect/topUpReceipts";
+import { recordRefund } from "@/lib/imotara/paymentRefund";
 import { claimPayment, releasePayment } from "@/lib/imotara/claimPayment";
 import { fetchRzpOrder, orderNotes, paymentMatchesOrder, type RzpOrder } from "@/lib/imotara/razorpayOrder";
 import { creditFamilyTopUp, FAMILY_TOPUP_PURPOSE } from "@/lib/connect/family";
@@ -342,6 +343,23 @@ export async function POST(req: Request) {
         if (eventType === "refund.processed") {
             const refundEntity: any = event?.payload?.refund?.entity;
             const paymentId = refundEntity?.payment_id;
+            // #361 step 16: a refunded licence/pack payment ⇒ its bought tokens are taken back (ledger) and
+            // the refund is recorded (lib/imotara/paymentRefund.ts). Payments we never granted are recorded
+            // as unknown and change nothing. A failure here never stops the Connect handling below.
+            if (paymentId) {
+                try {
+                    const created = Number(refundEntity?.created_at);
+                    await recordRefund(getSupabaseAdmin(), {
+                        paymentId: String(paymentId),
+                        source: "razorpay",
+                        refundedAt: Number.isFinite(created) && created > 0 ? new Date(created * 1000).toISOString() : null,
+                        amountMinor: Number.isInteger(refundEntity?.amount) ? refundEntity.amount : null,
+                        currency: typeof refundEntity?.currency === "string" ? refundEntity.currency : null,
+                    });
+                } catch (e) {
+                    console.error("[razorpay/webhook] refund record failed:", e);
+                }
+            }
             if (paymentId) {
                 const supabase = getSupabaseAdmin();
                 const { data: recharge } = await supabase

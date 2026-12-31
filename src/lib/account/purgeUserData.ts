@@ -32,9 +32,16 @@ import { endFamilyForDeletedAccount } from "@/lib/connect/familySeats";
 export const USER_ID_TABLES = [
     "user_memory",
     "licenses",
-    "payment_licenses",
     "usage_events",
 ] as const;
+
+/**
+ * #361 step 16: MONEY records are KEPT, only unlinked from the person (user_id → null): tax records are
+ * kept 8 years, and payment_licenses.payment_id is the one-grant key — deleting it let the same store
+ * purchase be granted again to a new account. Invoices and token-ledger lines are unlinked by the
+ * database itself (on delete set null — docs/sql/tokens_p2_money_records.sql, tokens_p2_ledger.sql).
+ */
+export const ANONYMISE_TABLES = ["payment_licenses"] as const;
 
 export interface PurgeResult {
     /** Non-fatal problems. The purge continues past each one on purpose. */
@@ -68,6 +75,15 @@ export async function purgeUserData(userId: string): Promise<PurgeResult> {
     for (const table of USER_ID_TABLES) {
         try {
             const { error } = await admin.from(table).delete().eq("user_id", userId);
+            if (error) errors.push(`${table}: ${error.message}`);
+        } catch (e) {
+            errors.push(`${table}: ${String(e)}`);
+        }
+    }
+
+    for (const table of ANONYMISE_TABLES) {
+        try {
+            const { error } = await admin.from(table).update({ user_id: null }).eq("user_id", userId);
             if (error) errors.push(`${table}: ${error.message}`);
         } catch (e) {
             errors.push(`${table}: ${String(e)}`);

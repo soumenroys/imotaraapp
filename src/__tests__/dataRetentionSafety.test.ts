@@ -13,7 +13,7 @@ import {
     RETENTION_GRACE_DAYS,
     retentionEnforcing,
 } from "@/lib/account/retentionPolicy";
-import { USER_ID_TABLES } from "@/lib/account/purgeUserData";
+import { USER_ID_TABLES, ANONYMISE_TABLES } from "@/lib/account/purgeUserData";
 
 const ORIGINAL = process.env.IMOTARA_RETENTION_ENFORCE;
 
@@ -71,9 +71,13 @@ describe("the purge cascade", () => {
     // job, or vice versa, it is silent — and the data survives forever on the
     // accounts the privacy policy promises were erased.
     it("covers every table the account-delete cascade knew about", () => {
-        for (const table of ["user_memory", "licenses", "payment_licenses", "usage_events"]) {
+        for (const table of ["user_memory", "licenses", "usage_events"]) {
             expect(USER_ID_TABLES).toContain(table);
         }
+        // #361 step 16: the payment record is KEPT but unlinked from the person (tax record + one-grant
+        // key) — still covered by the cascade, just not deleted.
+        expect(ANONYMISE_TABLES).toContain("payment_licenses");
+        expect(USER_ID_TABLES).not.toContain("payment_licenses");
     });
 
     // imotara_history is keyed "<userId>:<rowId>", so it needs a LIKE and is

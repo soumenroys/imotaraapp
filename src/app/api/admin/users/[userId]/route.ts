@@ -87,7 +87,8 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   } catch (e) { errors.push(`licenses: ${String(e)}`); }
 
   try {
-    const { error } = await admin.from("payment_licenses").delete().eq("user_id", userId);
+    // #361 step 16: keep the payment, unlinked (tax record + one-grant key) — see lib/account/purgeUserData.ts.
+    const { error } = await admin.from("payment_licenses").update({ user_id: null }).eq("user_id", userId);
     if (error) errors.push(`payment_licenses: ${error.message}`);
   } catch (e) { errors.push(`payment_licenses: ${String(e)}`); }
 

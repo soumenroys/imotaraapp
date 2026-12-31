@@ -189,3 +189,52 @@ export async function acknowledgeGooglePlayPurchase(
     body:    "{}",
   }).catch((err) => console.error("[googlePlay] acknowledge failed:", err));
 }
+
+// ── #361 step 16: refunded / cancelled purchases (Voided Purchases API) ───────────────────────────
+// Real-time notifications are off in Play Console (needs Pub/Sub), so the daily store-renewals job
+// asks Google for every purchase voided in the last `days` days (refunds, chargebacks, cancels).
+// type=1 ⇒ one-time products AND subscriptions. Paged by Google's token. null ⇒ could not ask.
+export type VoidedPurchase = { purchaseToken: string; orderId: string | null; voidedTimeMillis: number | null; voidedReason: number | null };
+
+export async function listVoidedPurchases(packageName: string, days = 30, now = Date.now()): Promise<VoidedPurchase[] | null> {
+  const sa = getServiceAccount();
+  if (!sa) return null;
+  const accessToken = await getAccessToken(sa.client_email, sa.private_key);
+  if (!accessToken) return null;
+  const out: VoidedPurchase[] = [];
+  let pageToken: string | null = null;
+  try {
+    for (let page = 0; page < 20; page++) {
+      const q = new URLSearchParams({ startTime: String(now - days * 86_400_000), type: "1", maxResults: "1000" });
+      if (pageToken) q.set("token", pageToken);
+      const res = await fetch(
+        `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${packageName}/purchases/voidedpurchases?${q}`,
+        { headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(15_000) },
+      );
+      if (!res.ok) {
+        console.error("[googlePlay] voidedpurchases", res.status);
+        return null;
+      }
+      const data = (await res.json()) as {
+        voidedPurchases?: { purchaseToken?: string; orderId?: string; voidedTimeMillis?: string; voidedReason?: number }[];
+        tokenPagination?: { nextPageToken?: string };
+      };
+      for (const v of data.voidedPurchases ?? []) {
+        if (!v?.purchaseToken || !PLAY_PURCHASE_TOKEN.test(v.purchaseToken)) continue;
+        const t = Number(v.voidedTimeMillis);
+        out.push({
+          purchaseToken: v.purchaseToken,
+          orderId: v.orderId ?? null,
+          voidedTimeMillis: Number.isFinite(t) ? t : null,
+          voidedReason: typeof v.voidedReason === "number" ? v.voidedReason : null,
+        });
+      }
+      pageToken = data.tokenPagination?.nextPageToken ?? null;
+      if (!pageToken) break;
+    }
+    return out;
+  } catch (err) {
+    console.error("[googlePlay] voidedpurchases error:", err);
+    return null;
+  }
+}

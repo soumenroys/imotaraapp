@@ -33,6 +33,7 @@ import {
     retentionEnforcing,
 } from "@/lib/account/retentionPolicy";
 import { markCronFired } from "@/lib/cron/heartbeat";
+import { holdsPaidValue, purgeOldUnlinkedLedger } from "@/lib/account/paidValue";
 import { cleanupUnconfirmedEmailAccounts } from "@/lib/auth/cleanupUnconfirmed";
 
 const CRON_SECRET = process.env.CRON_SECRET ?? "";
@@ -96,7 +97,17 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ ok: false, error: "query_failed" }, { status: 500 });
     }
 
-    const candidates = (data ?? []) as Candidate[];
+    // #361 step 16: an account that still holds something PAID FOR (bought / converted tokens, family
+    // money, old credits) is never warned or erased by inactivity — that would erase money. A failed
+    // read also keeps the account. Checked 10 at a time.
+    const allCandidates = (data ?? []) as Candidate[];
+    const candidates: Candidate[] = [];
+    let keptForPaidValue = 0;
+    for (let i = 0; i < allCandidates.length; i += 10) {
+        const batch = allCandidates.slice(i, i + 10);
+        const keep = await Promise.all(batch.map((c) => holdsPaidValue(admin, c.user_id)));
+        batch.forEach((c, j) => (keep[j] ? keptForPaidValue++ : candidates.push(c)));
+    }
     const graceCutoff = Date.now() - GRACE_DAYS * 24 * 60 * 60 * 1000;
 
     const toWarn = candidates.filter((c) => c.warned_at === null);
@@ -160,6 +171,15 @@ export async function GET(req: NextRequest) {
         }
     }
 
+    // #361 step 16: the UNLINKED token ledger is kept 8 years (tax records), then removed. Only when
+    // retention is enforcing, like every other removal in this job.
+    let ledgerLinesRemoved = 0;
+    if (retentionEnforcing()) {
+        const n = await purgeOldUnlinkedLedger(admin);
+        if (n === null) errors.push("ledger: old unlinked lines not removed");
+        else ledgerLinesRemoved = n;
+    }
+
     const { error: runErr } = await admin.from("retention_runs").insert({
         enforced: enforce,
         candidates: candidates.length,
@@ -178,6 +198,8 @@ export async function GET(req: NextRequest) {
         warned,
         purged,
         abandonedRemoved,
+        keptForPaidValue,
+        ledgerLinesRemoved,
         errors: errors.length ? errors : undefined,
     });
 }

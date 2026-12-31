@@ -14,7 +14,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { markCronFired } from "@/lib/cron/heartbeat";
-import { verifyGooglePlaySubscription } from "@/lib/googlePlay";
+import { verifyGooglePlaySubscription, listVoidedPurchases } from "@/lib/googlePlay";
+import { recordRefund } from "@/lib/imotara/paymentRefund";
 import { sweepPlayRenewals, sweepAppleRenewals } from "@/lib/imotara/playRenewal";
 import { appleSubscriptionExpiry } from "@/lib/apple/storeServer";
 import { notifyGraceOnce } from "@/lib/imotara/billingIssue";
@@ -51,13 +52,32 @@ export async function GET(req: NextRequest) {
         send: async (m) => (await sendOne({ from: fromAddress("Imotara"), replyTo: "social@imotara.com", ...m })).ok,
       })
     : { sent: 0, errors: ["Resend not configured — grace emails not sent"] };
-  const errors = [...out.errors, ...apple.errors, ...notified.errors];
+  // #361 step 16: Play refunds — Google's voided purchases of the last 30 days, each handled once
+  // (bought tokens from that payment taken back, refund recorded). Payments we never granted change nothing.
+  const voided = { checked: 0, newRefunds: 0, errors: [] as string[] };
+  const list = await listVoidedPurchases(PACKAGE_NAME);
+  if (list === null) voided.errors.push("play voided purchases: could not ask Google");
+  else {
+    for (const v of list) {
+      voided.checked++;
+      const r = await recordRefund(db, {
+        paymentId: v.purchaseToken,
+        source: "google_play",
+        invoiceRefs: [v.orderId],
+        refundedAt: v.voidedTimeMillis ? new Date(v.voidedTimeMillis).toISOString() : null,
+      });
+      if (r.outcome === "recorded") voided.newRefunds++;
+      if (r.outcome === "error") voided.errors.push(`play refund ${v.orderId ?? "?"}: not recorded`);
+    }
+  }
+  const errors = [...out.errors, ...apple.errors, ...notified.errors, ...voided.errors];
   if (errors.length) console.error("[store-renewals]", errors.slice(0, 5));
   return NextResponse.json({
     ok: errors.length === 0,
     play: { checked: out.checked, extended: out.extended },
     apple: { checked: apple.checked, extended: apple.extended },
     graceEmails: notified.sent,
+    playRefunds: { checked: voided.checked, new: voided.newRefunds },
     errors: errors.length,
   });
 }

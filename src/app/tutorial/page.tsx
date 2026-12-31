@@ -8,7 +8,7 @@ import packageJson from "../../../package.json";
 
 function Phone({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={`relative mx-auto w-[200px] rounded-[28px] border-2 border-zinc-700 bg-zinc-900 shadow-2xl ${className}`} style={{ paddingTop: "28px", paddingBottom: "16px" }}>
+    <div className={`im-keep-dark relative mx-auto w-[200px] rounded-[28px] border-2 border-zinc-700 bg-zinc-900 shadow-2xl ${className}`} style={{ paddingTop: "28px", paddingBottom: "16px" }}>
       {/* Notch */}
       <div className="absolute top-[10px] left-1/2 -translate-x-1/2 w-16 h-3.5 rounded-full bg-zinc-800 border border-zinc-700" />
       {/* Screen */}

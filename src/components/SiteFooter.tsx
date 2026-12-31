@@ -264,7 +264,7 @@ export default function SiteFooter() {
                   <IconApple />
                 </span>
                 <div className="leading-tight">
-                  <p className="text-[9px] uppercase tracking-[0.15em] text-zinc-600">Download on the</p>
+                  <p className="text-[9px] uppercase tracking-[0.15em] text-zinc-500">Download on the</p>
                   <p className="text-xs font-semibold text-zinc-200">App Store</p>
                 </div>
               </a>
@@ -281,7 +281,7 @@ export default function SiteFooter() {
                   <IconAndroid />
                 </span>
                 <div className="leading-tight">
-                  <p className="text-[9px] uppercase tracking-[0.15em] text-zinc-600">Get it on</p>
+                  <p className="text-[9px] uppercase tracking-[0.15em] text-zinc-500">Get it on</p>
                   <p className="text-xs font-semibold text-zinc-200">Google Play</p>
                 </div>
               </a>

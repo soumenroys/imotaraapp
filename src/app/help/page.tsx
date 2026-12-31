@@ -191,7 +191,7 @@ export default function HelpPage() {
         {/* Category tree — browse readymade questions */}
         <aside className="w-full flex-shrink-0 lg:w-72">
           <div className="rounded-2xl border border-gray-200 bg-gray-50 p-2 dark:border-gray-700 dark:bg-gray-900/40 lg:sticky lg:top-6">
-            <p className="px-2 py-1.5 text-xs font-semibold uppercase tracking-wide text-gray-400">
+            <p className="px-2 py-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
               Browse by topic
             </p>
             <ul>
@@ -206,7 +206,7 @@ export default function HelpPage() {
                       className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-left text-sm font-medium text-gray-700 transition hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-800"
                     >
                       <span
-                        className={`text-xs text-gray-400 transition-transform ${open ? "rotate-90" : ""}`}
+                        className={`text-xs text-gray-500 dark:text-gray-400 transition-transform ${open ? "rotate-90" : ""}`}
                         aria-hidden
                       >
                         ▶
@@ -252,20 +252,20 @@ export default function HelpPage() {
                 <div
                   className={
                     turn.role === "user"
-                      ? "max-w-[85%] rounded-2xl rounded-br-sm bg-sky-600 px-4 py-2.5 text-sm text-white"
+                      ? "max-w-[85%] rounded-2xl rounded-br-sm bg-sky-700 px-4 py-2.5 text-sm text-white"
                       : "max-w-[85%] rounded-2xl rounded-bl-sm bg-gray-100 px-4 py-2.5 text-sm text-gray-900 dark:bg-gray-800 dark:text-gray-100"
                   }
                 >
                   <p className="whitespace-pre-wrap">{turn.content}</p>
                   {turn.role === "assistant" && turn.sources && turn.sources.length > 0 && (
-                    <p className="mt-2 text-xs text-gray-400">From: {turn.sources.join(" · ")}</p>
+                    <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">From: {turn.sources.join(" · ")}</p>
                   )}
                 </div>
               </div>
             ))}
             {busy && (
               <div className="flex justify-start">
-                <div className="rounded-2xl rounded-bl-sm bg-gray-100 px-4 py-2.5 text-sm text-gray-400 dark:bg-gray-800">
+                <div className="rounded-2xl rounded-bl-sm bg-gray-100 px-4 py-2.5 text-sm text-gray-500 dark:bg-gray-800 dark:text-gray-400">
                   Thinking…
                 </div>
               </div>
@@ -291,7 +291,7 @@ export default function HelpPage() {
             <button
               type="submit"
               disabled={busy || !input.trim()}
-              className="rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white transition disabled:opacity-40"
+              className="rounded-xl bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white transition disabled:opacity-40"
             >
               Ask
             </button>
@@ -299,7 +299,7 @@ export default function HelpPage() {
         </div>
       </div>
 
-      <footer className="mt-8 text-center text-xs text-gray-400">
+      <footer className="mt-8 text-center text-xs text-gray-500 dark:text-gray-400">
         Can&apos;t find your answer? Email{" "}
         <a href="mailto:social@imotara.com" className="underline">
           social@imotara.com

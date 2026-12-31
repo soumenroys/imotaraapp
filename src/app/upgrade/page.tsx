@@ -356,7 +356,7 @@ export default function UpgradePage() {
                         className={`flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition ${annual ? "bg-white/15 text-zinc-100" : "text-zinc-400 hover:text-zinc-200"}`}
                     >
                         Annual
-                        <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-400 border border-emerald-400/20">
+                        <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800 dark:text-emerald-400 border border-emerald-400/20">
                             Save ~25%
                         </span>
                     </button>

@@ -103,8 +103,8 @@
   --color-zinc-200: #1e293b;
   --color-zinc-300: #334155;
   --color-zinc-400: #475569;
-  --color-zinc-500: #64748b;
-  --color-zinc-600: #94a3b8;
+  --color-zinc-500: #556173;      /* #366: was #64748b (4.3:1 on grey cards) */
+  --color-zinc-600: #64748b;      /* #366: was #94a3b8 (2.45:1 — labels unreadable) */
   --color-indigo-200: #4338ca;
   --color-indigo-300: #4338ca;
   --color-indigo-400: #4338ca;
@@ -139,6 +139,100 @@ html[data-theme="light"] body {
     radial-gradient(circle at 100% 100%, #ede9fe 0%, transparent 50%),
     #f8fafc;
   color: #1e293b;
+}
+
+/* #366 (owner 31 Dec 2026): light-first BACKGROUNDS stay light.
+   The zinc variables above are inverted for TEXT, so a plain
+   bg-zinc-50/100/200 — and above all the hover/focus/active highlight on
+   menu rows (hover:bg-zinc-100) — used to paint dark slate behind dark text
+   (contrast ≈1.2, unreadable). Backgrounds get soft dark tints instead.
+   Kept ABOVE the component overrides so .im-quota-card etc. still win. */
+html[data-theme="light"] .bg-zinc-50,
+html[data-theme="light"] .bg-zinc-50\/80 { background-color: rgba(15, 23, 42, 0.03); }
+html[data-theme="light"] .bg-zinc-100    { background-color: rgba(15, 23, 42, 0.06); }
+html[data-theme="light"] .bg-zinc-200    { background-color: rgba(15, 23, 42, 0.09); }
+html[data-theme="light"] .hover\:bg-zinc-50:hover,
+html[data-theme="light"] .hover\:bg-zinc-100:hover,
+html[data-theme="light"] .hover\:bg-zinc-200:hover,
+html[data-theme="light"] .focus\:bg-zinc-100:focus,
+html[data-theme="light"] .focus-visible\:bg-zinc-100:focus-visible,
+html[data-theme="light"] .active\:bg-zinc-100:active { background-color: rgba(15, 23, 42, 0.07); }
+
+/* #366: a solid dark button with white text stays a dark button in light
+   (the bg-zinc-900 softening below turned "Sign in" into white-on-white). */
+html[data-theme="light"] .bg-zinc-900.text-white { background-color: #0f172a; }
+html[data-theme="light"] .bg-zinc-900.text-white.hover\:bg-zinc-700:hover { background-color: #334155; }
+/* see-through coloured buttons with white text: solid in light (white on indigo-500/80 was 3.4:1) */
+html[data-theme="light"] .bg-indigo-500\/80.text-white { background-color: #4f46e5; }
+html[data-theme="light"] .bg-violet-600\/80.text-white { background-color: #7c3aed; }
+
+/* #366 text-colour rules live in the utilities layer with a zero-specificity
+   theme guard: they replace the base colour but hover:/focus: variants still win. */
+@layer utilities {
+/* #366: bright accent TEXT (chosen for the dark page) gets the deep shade of
+   the same colour in light mode — text only, so coloured fills are untouched.
+   (indigo-400 and every -200/-300 are already handled by the variables above.) */
+:where(html[data-theme="light"]) .text-rose-400,    :where(html[data-theme="light"]) .text-rose-400\/70    { color: #be123c; }
+:where(html[data-theme="light"]) .text-red-400      { color: #b91c1c; }
+:where(html[data-theme="light"]) .text-emerald-400, :where(html[data-theme="light"]) .text-emerald-400\/80,
+:where(html[data-theme="light"]) .text-emerald-400\/90 { color: #047857; }
+:where(html[data-theme="light"]) .text-green-400    { color: #15803d; }
+:where(html[data-theme="light"]) .text-teal-400     { color: #0f766e; }
+:where(html[data-theme="light"]) .text-amber-400,   :where(html[data-theme="light"]) .text-amber-400\/80   { color: #b45309; }
+:where(html[data-theme="light"]) .text-orange-400   { color: #c2410c; }
+:where(html[data-theme="light"]) .text-violet-400,  :where(html[data-theme="light"]) .text-violet-400\/70  { color: #6d28d9; }
+:where(html[data-theme="light"]) .text-purple-400   { color: #7e22ce; }
+:where(html[data-theme="light"]) .text-sky-400      { color: #0369a1; }
+:where(html[data-theme="light"]) .text-cyan-400     { color: #0e7490; }
+:where(html[data-theme="light"]) .text-blue-400     { color: #1d4ed8; }
+/* pale headings on see-through tints (Terms emergency box, Contact crisis box, banners) */
+:where(html[data-theme="light"]) .text-amber-100,   :where(html[data-theme="light"]) .text-amber-100\/90   { color: #92400e; }
+:where(html[data-theme="light"]) .text-rose-100     { color: #9f1239; }
+:where(html[data-theme="light"]) .text-amber-200, :where(html[data-theme="light"]) .text-amber-200\/80,
+:where(html[data-theme="light"]) .text-amber-300 { color: #92400e; }   /* amber on amber tints */
+:where(html[data-theme="light"]) .text-emerald-300\/90 { color: #047857; }
+:where(html[data-theme="light"]) .text-sky-300\/90     { color: #0369a1; }
+/* …but inside pictures of the dark app they keep their bright colour */
+:where(html[data-theme="light"]) .im-keep-dark .text-rose-400    { color: #fb7185; }
+:where(html[data-theme="light"]) .im-keep-dark .text-red-400     { color: #f87171; }
+:where(html[data-theme="light"]) .im-keep-dark .text-emerald-400 { color: #34d399; }
+:where(html[data-theme="light"]) .im-keep-dark .text-green-400   { color: #4ade80; }
+:where(html[data-theme="light"]) .im-keep-dark .text-teal-400    { color: #2dd4bf; }
+:where(html[data-theme="light"]) .im-keep-dark .text-amber-400   { color: #fbbf24; }
+:where(html[data-theme="light"]) .im-keep-dark .text-orange-400  { color: #fb923c; }
+:where(html[data-theme="light"]) .im-keep-dark .text-violet-400  { color: #a78bfa; }
+:where(html[data-theme="light"]) .im-keep-dark .text-purple-400  { color: #c084fc; }
+:where(html[data-theme="light"]) .im-keep-dark .text-sky-400     { color: #38bdf8; }
+:where(html[data-theme="light"]) .im-keep-dark .text-cyan-400    { color: #22d3ee; }
+:where(html[data-theme="light"]) .im-keep-dark .text-blue-400    { color: #60a5fa; }
+:where(html[data-theme="light"]) .im-keep-dark .text-amber-200,
+:where(html[data-theme="light"]) .im-keep-dark .text-amber-200\/80 { color: #fde68a; }
+:where(html[data-theme="light"]) .im-keep-dark .text-amber-300   { color: #fcd34d; }
+
+/* #366: faint grey TEXT in dark mode was 2.5–3.9:1 on every page (footer,
+   "Also available in", small labels). Lifted just enough for 4.5:1 on the page
+   and ~4.4–5.3 on cards; 400 > 500 > 600 keeps its order. Text only. */
+:where(:root:not([data-theme="light"])) .text-zinc-500,
+:where(:root:not([data-theme="light"])) .dark\:text-zinc-500 { color: #8e8e98; }
+:where(:root:not([data-theme="light"])) .text-zinc-600,
+:where(:root:not([data-theme="light"])) .dark\:text-zinc-600 { color: #808089; }
+}
+
+/* #366: pictures of the (dark) app — e.g. the phone frames on /tutorial —
+   keep the real palette in light mode, so their text stays light-on-dark. */
+html[data-theme="light"] .im-keep-dark {
+  color-scheme: dark;
+  --color-zinc-50: #fafafa;  --color-zinc-100: #f4f4f5; --color-zinc-200: #e4e4e7;
+  --color-zinc-300: #d4d4d8; --color-zinc-400: #a1a1aa; --color-zinc-500: #71717a;
+  --color-zinc-600: #52525b;
+  --color-indigo-200: #c7d2fe; --color-indigo-300: #a5b4fc; --color-indigo-400: #818cf8;
+  --color-sky-200: #bae6fd;    --color-sky-300: #7dd3fc;
+  --color-emerald-200: #a7f3d0; --color-emerald-300: #6ee7b7;
+  --color-amber-200: #fde68a;  --color-amber-300: #fcd34d;
+  --color-violet-200: #ddd6fe; --color-violet-300: #c4b5fd;
+  --color-rose-200: #fecdd3;   --color-rose-300: #fda4af;
+  --color-red-200: #fecaca;    --color-red-300: #fca5a5;
+  --color-teal-300: #5eead4;   --color-orange-300: #fdba74;
 }
 
 /* Glass surfaces in light mode */
@@ -201,6 +295,7 @@ html[data-theme="light"] .im-seg-selected {
 
 /* Soften hard dark utility overrides in light mode */
 html[data-theme="light"] .bg-black\/50  { background-color: rgba(255,255,255,0.70); }
+html[data-theme="light"] .bg-black\/60  { background-color: rgba(255,255,255,0.78); } /* #366: lock overlays (Profile) */
 html[data-theme="light"] .bg-black\/20  { background-color: rgba(0,0,0,0.04); }
 html[data-theme="light"] .bg-white\/5   { background-color: rgba(0,0,0,0.04); }
 html[data-theme="light"] .bg-white\/8   { background-color: rgba(0,0,0,0.06); }

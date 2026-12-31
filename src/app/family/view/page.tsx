@@ -129,7 +129,7 @@ function SnapshotView() {
 
 export default function FamilyViewPage() {
   return (
-    <div className="min-h-screen bg-[#09090b] text-zinc-50">
+    <div className="min-h-screen bg-[#f8fafc] text-zinc-50 dark:bg-[#09090b]">
       <Suspense>
         <SnapshotView />
       </Suspense>

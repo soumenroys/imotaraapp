@@ -423,7 +423,7 @@ export default function PrivacyActionsPanel() {
                     type="button"
                     onClick={handleExport}
                     disabled={isBusy}
-                    className="inline-flex items-center justify-center gap-2 rounded-full border border-emerald-400/60 px-4 py-2 text-sm font-medium text-emerald-100 shadow-sm transition hover:bg-emerald-500/10 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="inline-flex items-center justify-center gap-2 rounded-full border border-emerald-400/60 px-4 py-2 text-sm font-medium text-emerald-800 dark:text-emerald-100 shadow-sm transition hover:bg-emerald-500/10 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                     <Download className="h-4 w-4" />
                     {exportState === "running"
@@ -440,7 +440,7 @@ export default function PrivacyActionsPanel() {
                     type="button"
                     onClick={handleCloudExport}
                     disabled={isBusy}
-                    className="inline-flex items-center justify-center gap-2 rounded-full border border-sky-400/70 px-4 py-2 text-sm font-medium text-sky-100 shadow-sm transition hover:bg-sky-500/10 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="inline-flex items-center justify-center gap-2 rounded-full border border-sky-400/70 px-4 py-2 text-sm font-medium text-sky-800 dark:text-sky-100 shadow-sm transition hover:bg-sky-500/10 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                     <CloudDownload className="h-4 w-4" />
                     {cloudExportState === "running"
@@ -458,7 +458,7 @@ export default function PrivacyActionsPanel() {
                     type="button"
                     onClick={handleRemoteDelete}
                     disabled={isBusy}
-                    className="inline-flex items-center justify-center gap-2 rounded-full border border-amber-400/80 px-4 py-2 text-sm font-medium text-amber-50/90 shadow-sm transition hover:bg-amber-500/10 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="inline-flex items-center justify-center gap-2 rounded-full border border-amber-400/80 px-4 py-2 text-sm font-medium text-amber-800 dark:text-amber-50/90 shadow-sm transition hover:bg-amber-500/10 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                     <CloudOff className="h-4 w-4" />
                     {remoteDeleteState === "running"
@@ -476,7 +476,7 @@ export default function PrivacyActionsPanel() {
                     type="button"
                     onClick={handleDelete}
                     disabled={isBusy}
-                    className="inline-flex items-center justify-center gap-2 rounded-full border border-rose-500/80 px-4 py-2 text-sm font-medium text-rose-100/90 shadow-sm transition hover:bg-rose-600/10 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="inline-flex items-center justify-center gap-2 rounded-full border border-rose-500/80 px-4 py-2 text-sm font-medium text-rose-800 dark:text-rose-100/90 shadow-sm transition hover:bg-rose-600/10 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                     <Trash2 className="h-4 w-4" />
                     {deleteState === "running" ? "Deleting…" : "Delete what’s stored on this device"}

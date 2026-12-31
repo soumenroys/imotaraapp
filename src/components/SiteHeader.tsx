@@ -189,7 +189,7 @@ const isOn = (pathname: string, href: string) =>
 const MENU_ROW_CLASS = "flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-start text-sm transition-colors";
 const MENU_ROW_ACTIVE = "bg-zinc-900/10 font-semibold text-zinc-900 dark:bg-white/10 dark:text-zinc-50";
 const MENU_ROW_IDLE = "text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-white/5";
-const MENU_ROW_FAINT = "text-xs text-zinc-400 hover:bg-zinc-100 dark:text-zinc-500 dark:hover:bg-white/5";
+const MENU_ROW_FAINT = "text-xs text-zinc-400 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-white/5";
 
 export default function SiteHeader() {
   const pathname = usePathname();
@@ -586,7 +586,7 @@ export default function SiteHeader() {
                 type="button"
                 onClick={() => { setMenuOpen(false); handleSignIn(); }}
                 disabled={signingIn}
-                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#38bdf8] px-2.5 py-1 text-[13px] font-medium sm:px-3 sm:py-1.5 sm:text-sm text-[#0ea5e9] transition hover:bg-sky-50 disabled:opacity-60 dark:text-[#38bdf8] dark:hover:bg-white/5"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#0369a1] dark:border-[#38bdf8] px-2.5 py-1 text-[13px] font-medium sm:px-3 sm:py-1.5 sm:text-sm text-[#0369a1] transition hover:bg-sky-50 disabled:opacity-60 dark:text-[#38bdf8] dark:hover:bg-white/5"
               >
                 <LogIn aria-hidden className="h-4 w-4" />
                 {/* Smallest phones (under 360 px): the icon alone, or it runs into the Chat | Stars switch. */}

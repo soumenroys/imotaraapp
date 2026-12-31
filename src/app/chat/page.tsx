@@ -5985,7 +5985,7 @@ export default function ChatPage() {
           {pendingVoiceTranscript && (
             <div className="mx-auto mb-1 max-w-3xl rounded-2xl border border-sky-400/30 bg-sky-500/10 text-xs text-sky-200 px-4 py-2.5">
               <p className="mb-2 font-medium text-sky-300">Use this transcription?</p>
-              <p className="mb-2 italic text-sky-100 leading-5">&ldquo;{pendingVoiceTranscript}&rdquo;</p>
+              <p className="mb-2 italic text-sky-900 dark:text-sky-100 leading-5">&ldquo;{pendingVoiceTranscript}&rdquo;</p>
               <div className="flex gap-3">
                 <button type="button" onClick={() => { setDraft((prev) => prev.trim() ? `${prev} ${pendingVoiceTranscript}` : pendingVoiceTranscript!); setPendingVoiceTranscript(null); }}
                   className="font-semibold underline underline-offset-2 hover:text-sky-100 transition">Use</button>
@@ -8160,7 +8160,7 @@ function Bubble({
               className={[
                 "ms-2 inline-flex items-center rounded-full border px-2 py-0.5 text-[11px]",
                 meta.compatibility.ok === true
-                  ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-100"
+                  ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-800 dark:text-emerald-100"
                   : "border-rose-400/40 bg-rose-400/10 text-rose-100",
               ].join(" ")}
             >

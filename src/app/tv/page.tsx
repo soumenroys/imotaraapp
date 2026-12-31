@@ -107,7 +107,7 @@ function TvApprove() {
                     {who.state === "loading" ? null : who.state === "none" ? (
                         <div className="flex flex-col gap-3">
                             <p className="text-zinc-600 dark:text-zinc-300">{t.needSignIn}</p>
-                            <button type="button" onClick={() => openSignIn(here)} className="rounded-xl bg-sky-500 px-4 py-3 text-lg font-semibold text-white hover:bg-sky-600">
+                            <button type="button" onClick={() => openSignIn(here)} className="rounded-xl bg-sky-700 px-4 py-3 text-lg font-semibold text-white hover:bg-sky-800">
                                 {t.signIn}
                             </button>
                         </div>
@@ -120,7 +120,7 @@ function TvApprove() {
                                 type="button"
                                 onClick={() => void approve()}
                                 disabled={phase === "busy" || code.replace(/[^A-Z0-9]/gi, "").length !== 8}
-                                className="rounded-xl bg-sky-500 px-4 py-3 text-lg font-semibold text-white hover:bg-sky-600 disabled:opacity-50"
+                                className="rounded-xl bg-sky-700 px-4 py-3 text-lg font-semibold text-white hover:bg-sky-800 disabled:opacity-50"
                             >
                                 {phase === "busy" ? "…" : t.approve}
                             </button>

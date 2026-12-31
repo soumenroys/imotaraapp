@@ -1129,7 +1129,7 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
       aria-label={t.timelineAria}
     >
       {state === "error" && lastError && (
-        <div className="mb-3 rounded-xl border border-red-500/60 bg-red-500/10 px-4 py-2 text-sm text-red-100 shadow-sm backdrop-blur-sm">
+        <div className="mb-3 rounded-xl border border-red-500/60 bg-red-500/10 px-4 py-2 text-sm text-red-800 dark:text-red-100 shadow-sm backdrop-blur-sm">
           {fmt(t.syncErrorX, { error: lastError })}
         </div>
       )}

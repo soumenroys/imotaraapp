@@ -182,6 +182,7 @@ import { createSentenceGatherer, finalPiecesFrom, interimTextFrom, VOICE_MODE_SE
 import { isStopPhrase, voiceStopStrings } from "@/lib/imotara/voiceStop";
 import { serverVoiceTurnsSupported, startVoiceTurnRecorder, type VoiceTurnRecorder } from "@/lib/imotara/voiceTurnRecorder";
 import { isMinorAgeRange, softwareNoticeBefore, softwareNoticeIsRtl, softwareNoticeText } from "@/lib/legal/softwareNotice";
+import { REENTRY_ID_PREFIX, dropBackToBackRepeats, endsWithUnansweredGreeting } from "@/lib/imotara/repeatedGreeting";
 
 // #344 (owner 28 Dec 2026, mock-up A; Washington ESHB 2225 from 1 Jan 2027): a quiet grey line —
 // "ⓘ Just so you know: Imotara isn't a person. …" (option B, 29 Dec) — above the first message of each visit and again
@@ -2907,8 +2908,11 @@ export default function ChatPage() {
     // Capitalise first letter (for English fallback)
     reentryText = reentryText.charAt(0).toUpperCase() + reentryText.slice(1);
 
+    // #370: never a second copy of an unanswered welcome-back greeting
+    if (endsWithUnansweredGreeting(msgs, reentryText)) return;
+
     const reentryMsg: Message = {
-      id: uid(),
+      id: `${REENTRY_ID_PREFIX}${uid()}`,
       role: "assistant",
       content: reentryText,
       createdAt: Date.now(),
@@ -5664,7 +5668,7 @@ export default function ChatPage() {
                   </div>
                 )}</SideSlot>
 
-                {activeThread.messages
+                {dropBackToBackRepeats(activeThread.messages)
                   .filter((m) =>
                     !m.isQuotaNotice && showBookmarksOnly ? bookmarks.has(m.id) : true
                   )

@@ -59,8 +59,15 @@ describe("#344 software line in the chat", () => {
         const steady = Array.from({ length: 25 }, (_, i) => i * 10 * MIN);
         expect(at(softwareNoticeBefore(steady, false))).toEqual([0, 18]);
         expect(at(softwareNoticeBefore(steady, true))).toEqual([0, 6, 12, 18, 24]);
-        // a new visit after 45 quiet minutes gets the line again
-        expect(at(softwareNoticeBefore([0, 5 * MIN, 50 * MIN, 52 * MIN], false))).toEqual([0, 2]);
+        // a new visit after 45 quiet minutes gets the line again — and #370 (owner 31 Dec 2026, "Minimum"):
+        // the older visit's line is no longer drawn
+        expect(at(softwareNoticeBefore([0, 5 * MIN, 50 * MIN, 52 * MIN], false))).toEqual([2]);
+        // three visits (the screenshot of 31 Dec): only the latest visit carries the line
+        expect(at(softwareNoticeBefore([0, 2 * 3600_000, 5 * 3600_000], false))).toEqual([2]);
+        // inside the current visit the 3-hour repeat still applies
+        const old = [0, 5 * MIN];
+        const now = Array.from({ length: 25 }, (_, i) => 10 * 3600_000 + i * 10 * MIN);
+        expect(at(softwareNoticeBefore([...old, ...now], false))).toEqual([2, 20]);
         expect(at(softwareNoticeBefore([], false))).toEqual([]);
     });
 

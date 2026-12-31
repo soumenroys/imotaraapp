@@ -1,4 +1,5 @@
 "use client";
+import { fullDate } from "@/lib/astro/fullDate";
 // #334 (owner 26 Dec 2026, approved mock-up "Today's sky"): under the birth chart and its legend, where the
 // planets are TODAY, drawn in this person's houses (counted from their lagna; from the Moon when the birth
 // time is unknown) with the same marks. Redrawn every day it is opened; calculated, no cost.
@@ -24,7 +25,7 @@ export default function TodaySky({ chart, lang, firstLabel, headers }: {
   if (!sky) return null;
   const lg = chartLegend(lang);
   let day = "";
-  try { day = new Intl.DateTimeFormat(lang, { day: "numeric", month: "long", year: "numeric" }).format(new Date(sky.at)); } catch { /* no date */ }
+  day = fullDate(new Date(sky.at), lang); // owner 31 Dec 2026: full date with the weekday
   return (
     <div className="mt-4 border-t border-dashed border-zinc-500/40 pt-3" data-testid="today-sky">
       <p className="mb-1 text-sm font-semibold text-indigo-700 dark:text-indigo-200">🌌 {lg.skyTitle}{day ? ` · ${day}` : ""}</p>

@@ -9,31 +9,34 @@ export interface TrailStrings {
   today: string;
   yesterday: string;
   close: string;
+  one: string;       // "{n} question" (n = 1)
+  many: string;      // "{n} questions"
+  allDates: string;  // back to the date list
 }
 
 const T: Record<string, TrailStrings> = {
-  en: { btn: "Earlier conversations", search: "Search your questions and answers…", noMatch: "Nothing found.", today: "Today", yesterday: "Yesterday", close: "Close" },
-  bn: { btn: "পুরনো আলোচনা", search: "তোমার প্রশ্ন আর উত্তরে খোঁজো…", noMatch: "কিছু পাওয়া গেল না।", today: "আজ", yesterday: "গতকাল", close: "বন্ধ করো" },
-  hi: { btn: "पुरानी बातचीत", search: "अपने सवाल और जवाब में खोजें…", noMatch: "कुछ नहीं मिला।", today: "आज", yesterday: "कल", close: "बंद करें" },
-  mr: { btn: "जुनी संभाषणे", search: "तुमचे प्रश्न आणि उत्तरे शोधा…", noMatch: "काहीही सापडले नाही.", today: "आज", yesterday: "काल", close: "बंद करा" },
-  ta: { btn: "முந்தைய உரையாடல்கள்", search: "உங்கள் கேள்விகளிலும் பதில்களிலும் தேடுங்கள்…", noMatch: "எதுவும் கிடைக்கவில்லை.", today: "இன்று", yesterday: "நேற்று", close: "மூடு" },
-  te: { btn: "పాత సంభాషణలు", search: "మీ ప్రశ్నలు, సమాధానాల్లో వెతకండి…", noMatch: "ఏమీ దొరకలేదు.", today: "ఈరోజు", yesterday: "నిన్న", close: "మూసివేయండి" },
-  kn: { btn: "ಹಿಂದಿನ ಸಂಭಾಷಣೆಗಳು", search: "ನಿಮ್ಮ ಪ್ರಶ್ನೆ ಮತ್ತು ಉತ್ತರಗಳಲ್ಲಿ ಹುಡುಕಿ…", noMatch: "ಏನೂ ಸಿಗಲಿಲ್ಲ.", today: "ಇಂದು", yesterday: "ನಿನ್ನೆ", close: "ಮುಚ್ಚಿ" },
-  ml: { btn: "പഴയ സംഭാഷണങ്ങൾ", search: "നിങ്ങളുടെ ചോദ്യങ്ങളിലും ഉത്തരങ്ങളിലും തിരയൂ…", noMatch: "ഒന്നും കണ്ടെത്തിയില്ല.", today: "ഇന്ന്", yesterday: "ഇന്നലെ", close: "അടയ്ക്കൂ" },
-  gu: { btn: "જૂની વાતચીત", search: "તમારા પ્રશ્નો અને જવાબોમાં શોધો…", noMatch: "કંઈ મળ્યું નહીં.", today: "આજે", yesterday: "ગઈકાલે", close: "બંધ કરો" },
-  pa: { btn: "ਪੁਰਾਣੀਆਂ ਗੱਲਾਂ", search: "ਆਪਣੇ ਸਵਾਲਾਂ ਤੇ ਜਵਾਬਾਂ ਵਿੱਚ ਲੱਭੋ…", noMatch: "ਕੁਝ ਨਹੀਂ ਮਿਲਿਆ।", today: "ਅੱਜ", yesterday: "ਕੱਲ੍ਹ", close: "ਬੰਦ ਕਰੋ" },
-  or: { btn: "ପୁରୁଣା କଥାବାର୍ତ୍ତା", search: "ତୁମ ପ୍ରଶ୍ନ ଓ ଉତ୍ତରରେ ଖୋଜ…", noMatch: "କିଛି ମିଳିଲା ନାହିଁ।", today: "ଆଜି", yesterday: "ଗତକାଲି", close: "ବନ୍ଦ କର" },
-  ur: { btn: "پرانی گفتگو", search: "اپنے سوالوں اور جوابوں میں تلاش کرو…", noMatch: "کچھ نہیں ملا۔", today: "آج", yesterday: "کل", close: "بند کرو" },
-  ar: { btn: "المحادثات السابقة", search: "ابحث في أسئلتك وإجاباتك…", noMatch: "لم يُعثر على شيء.", today: "اليوم", yesterday: "أمس", close: "إغلاق" },
-  he: { btn: "שיחות קודמות", search: "חיפוש בשאלות ובתשובות שלכם…", noMatch: "לא נמצא דבר.", today: "היום", yesterday: "אתמול", close: "סגירה" },
-  zh: { btn: "以前的对话", search: "搜索你的问题和回答…", noMatch: "没有找到。", today: "今天", yesterday: "昨天", close: "关闭" },
-  ja: { btn: "これまでの会話", search: "質問と答えを検索…", noMatch: "見つかりませんでした。", today: "今日", yesterday: "昨日", close: "閉じる" },
-  id: { btn: "Percakapan sebelumnya", search: "Cari di pertanyaan dan jawabanmu…", noMatch: "Tidak ada yang ditemukan.", today: "Hari ini", yesterday: "Kemarin", close: "Tutup" },
-  es: { btn: "Conversaciones anteriores", search: "Busca en tus preguntas y respuestas…", noMatch: "No se encontró nada.", today: "Hoy", yesterday: "Ayer", close: "Cerrar" },
-  fr: { btn: "Conversations précédentes", search: "Rechercher dans vos questions et réponses…", noMatch: "Rien trouvé.", today: "Aujourd’hui", yesterday: "Hier", close: "Fermer" },
-  de: { btn: "Frühere Gespräche", search: "In deinen Fragen und Antworten suchen…", noMatch: "Nichts gefunden.", today: "Heute", yesterday: "Gestern", close: "Schließen" },
-  pt: { btn: "Conversas anteriores", search: "Pesquise nas suas perguntas e respostas…", noMatch: "Nada encontrado.", today: "Hoje", yesterday: "Ontem", close: "Fechar" },
-  ru: { btn: "Прошлые разговоры", search: "Поиск по вашим вопросам и ответам…", noMatch: "Ничего не найдено.", today: "Сегодня", yesterday: "Вчера", close: "Закрыть" },
+  en: { btn: "Earlier conversations", search: "Search your questions and answers…", noMatch: "Nothing found.", today: "Today", yesterday: "Yesterday", close: "Close", one: "{n} question", many: "{n} questions", allDates: "All dates" },
+  bn: { btn: "পুরনো আলোচনা", search: "তোমার প্রশ্ন আর উত্তরে খোঁজো…", noMatch: "কিছু পাওয়া গেল না।", today: "আজ", yesterday: "গতকাল", close: "বন্ধ করো", one: "{n}টি প্রশ্ন", many: "{n}টি প্রশ্ন", allDates: "সব তারিখ" },
+  hi: { btn: "पुरानी बातचीत", search: "अपने सवाल और जवाब में खोजें…", noMatch: "कुछ नहीं मिला।", today: "आज", yesterday: "कल", close: "बंद करें", one: "{n} सवाल", many: "{n} सवाल", allDates: "सभी तारीखें" },
+  mr: { btn: "जुनी संभाषणे", search: "तुमचे प्रश्न आणि उत्तरे शोधा…", noMatch: "काहीही सापडले नाही.", today: "आज", yesterday: "काल", close: "बंद करा", one: "{n} प्रश्न", many: "{n} प्रश्न", allDates: "सर्व तारखा" },
+  ta: { btn: "முந்தைய உரையாடல்கள்", search: "உங்கள் கேள்விகளிலும் பதில்களிலும் தேடுங்கள்…", noMatch: "எதுவும் கிடைக்கவில்லை.", today: "இன்று", yesterday: "நேற்று", close: "மூடு", one: "கேள்விகள்: {n}", many: "கேள்விகள்: {n}", allDates: "எல்லா தேதிகளும்" },
+  te: { btn: "పాత సంభాషణలు", search: "మీ ప్రశ్నలు, సమాధానాల్లో వెతకండి…", noMatch: "ఏమీ దొరకలేదు.", today: "ఈరోజు", yesterday: "నిన్న", close: "మూసివేయండి", one: "ప్రశ్నలు: {n}", many: "ప్రశ్నలు: {n}", allDates: "అన్ని తేదీలు" },
+  kn: { btn: "ಹಿಂದಿನ ಸಂಭಾಷಣೆಗಳು", search: "ನಿಮ್ಮ ಪ್ರಶ್ನೆ ಮತ್ತು ಉತ್ತರಗಳಲ್ಲಿ ಹುಡುಕಿ…", noMatch: "ಏನೂ ಸಿಗಲಿಲ್ಲ.", today: "ಇಂದು", yesterday: "ನಿನ್ನೆ", close: "ಮುಚ್ಚಿ", one: "ಪ್ರಶ್ನೆಗಳು: {n}", many: "ಪ್ರಶ್ನೆಗಳು: {n}", allDates: "ಎಲ್ಲಾ ದಿನಾಂಕಗಳು" },
+  ml: { btn: "പഴയ സംഭാഷണങ്ങൾ", search: "നിങ്ങളുടെ ചോദ്യങ്ങളിലും ഉത്തരങ്ങളിലും തിരയൂ…", noMatch: "ഒന്നും കണ്ടെത്തിയില്ല.", today: "ഇന്ന്", yesterday: "ഇന്നലെ", close: "അടയ്ക്കൂ", one: "ചോദ്യങ്ങൾ: {n}", many: "ചോദ്യങ്ങൾ: {n}", allDates: "എല്ലാ തീയതികളും" },
+  gu: { btn: "જૂની વાતચીત", search: "તમારા પ્રશ્નો અને જવાબોમાં શોધો…", noMatch: "કંઈ મળ્યું નહીં.", today: "આજે", yesterday: "ગઈકાલે", close: "બંધ કરો", one: "પ્રશ્નો: {n}", many: "પ્રશ્નો: {n}", allDates: "બધી તારીખો" },
+  pa: { btn: "ਪੁਰਾਣੀਆਂ ਗੱਲਾਂ", search: "ਆਪਣੇ ਸਵਾਲਾਂ ਤੇ ਜਵਾਬਾਂ ਵਿੱਚ ਲੱਭੋ…", noMatch: "ਕੁਝ ਨਹੀਂ ਮਿਲਿਆ।", today: "ਅੱਜ", yesterday: "ਕੱਲ੍ਹ", close: "ਬੰਦ ਕਰੋ", one: "{n} ਸਵਾਲ", many: "{n} ਸਵਾਲ", allDates: "ਸਾਰੀਆਂ ਤਾਰੀਖਾਂ" },
+  or: { btn: "ପୁରୁଣା କଥାବାର୍ତ୍ତା", search: "ତୁମ ପ୍ରଶ୍ନ ଓ ଉତ୍ତରରେ ଖୋଜ…", noMatch: "କିଛି ମିଳିଲା ନାହିଁ।", today: "ଆଜି", yesterday: "ଗତକାଲି", close: "ବନ୍ଦ କର", one: "{n}ଟି ପ୍ରଶ୍ନ", many: "{n}ଟି ପ୍ରଶ୍ନ", allDates: "ସବୁ ତାରିଖ" },
+  ur: { btn: "پرانی گفتگو", search: "اپنے سوالوں اور جوابوں میں تلاش کرو…", noMatch: "کچھ نہیں ملا۔", today: "آج", yesterday: "کل", close: "بند کرو", one: "{n} سوال", many: "{n} سوال", allDates: "تمام تاریخیں" },
+  ar: { btn: "المحادثات السابقة", search: "ابحث في أسئلتك وإجاباتك…", noMatch: "لم يُعثر على شيء.", today: "اليوم", yesterday: "أمس", close: "إغلاق", one: "الأسئلة: {n}", many: "الأسئلة: {n}", allDates: "كل التواريخ" },
+  he: { btn: "שיחות קודמות", search: "חיפוש בשאלות ובתשובות שלכם…", noMatch: "לא נמצא דבר.", today: "היום", yesterday: "אתמול", close: "סגירה", one: "שאלות: {n}", many: "שאלות: {n}", allDates: "כל התאריכים" },
+  zh: { btn: "以前的对话", search: "搜索你的问题和回答…", noMatch: "没有找到。", today: "今天", yesterday: "昨天", close: "关闭", one: "{n} 个问题", many: "{n} 个问题", allDates: "所有日期" },
+  ja: { btn: "これまでの会話", search: "質問と答えを検索…", noMatch: "見つかりませんでした。", today: "今日", yesterday: "昨日", close: "閉じる", one: "質問 {n} 件", many: "質問 {n} 件", allDates: "すべての日付" },
+  id: { btn: "Percakapan sebelumnya", search: "Cari di pertanyaan dan jawabanmu…", noMatch: "Tidak ada yang ditemukan.", today: "Hari ini", yesterday: "Kemarin", close: "Tutup", one: "{n} pertanyaan", many: "{n} pertanyaan", allDates: "Semua tanggal" },
+  es: { btn: "Conversaciones anteriores", search: "Busca en tus preguntas y respuestas…", noMatch: "No se encontró nada.", today: "Hoy", yesterday: "Ayer", close: "Cerrar", one: "{n} pregunta", many: "{n} preguntas", allDates: "Todas las fechas" },
+  fr: { btn: "Conversations précédentes", search: "Rechercher dans vos questions et réponses…", noMatch: "Rien trouvé.", today: "Aujourd’hui", yesterday: "Hier", close: "Fermer", one: "{n} question", many: "{n} questions", allDates: "Toutes les dates" },
+  de: { btn: "Frühere Gespräche", search: "In deinen Fragen und Antworten suchen…", noMatch: "Nichts gefunden.", today: "Heute", yesterday: "Gestern", close: "Schließen", one: "{n} Frage", many: "{n} Fragen", allDates: "Alle Daten" },
+  pt: { btn: "Conversas anteriores", search: "Pesquise nas suas perguntas e respostas…", noMatch: "Nada encontrado.", today: "Hoje", yesterday: "Ontem", close: "Fechar", one: "{n} pergunta", many: "{n} perguntas", allDates: "Todas as datas" },
+  ru: { btn: "Прошлые разговоры", search: "Поиск по вашим вопросам и ответам…", noMatch: "Ничего не найдено.", today: "Сегодня", yesterday: "Вчера", close: "Закрыть", one: "Вопросов: {n}", many: "Вопросов: {n}", allDates: "Все даты" },
 };
 
 export const TRAIL_LANGS = Object.keys(T);
@@ -79,4 +82,16 @@ export function dayLabel(key: string, lang: string, now: Date = new Date()): str
   } catch {
     return key;
   }
+}
+
+/** "3 questions" in the page language (digits in the language's own script). */
+export function questionCount(n: number, lang: string, numFn: (n: number, lang: string) => string): string {
+  const s = trailStrings(lang);
+  return (n === 1 ? s.one : s.many).replace("{n}", numFn(n, lang));
+}
+
+/** The Date for a local day key "YYYY-MM-DD" (noon, so no day slips). */
+export function dateOfKey(key: string): Date {
+  const [Y, M, D] = key.split("-").map(Number);
+  return new Date(Y, (M || 1) - 1, D || 1, 12);
 }

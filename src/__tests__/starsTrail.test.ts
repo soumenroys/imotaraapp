@@ -2,7 +2,9 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { trailStrings, TRAIL_LANGS, groupTrail, dayLabel, dayKey, type TrailItem } from "@/lib/astro/trailStrings";
+import { trailStrings, TRAIL_LANGS, groupTrail, dayLabel, dayKey, questionCount, dateOfKey, type TrailItem } from "@/lib/astro/trailStrings";
+import { fullDate, fullDateYmd, fullDateTime, monthYear, dayMonthWeekday, timeOfDay, clockText } from "@/lib/astro/fullDate";
+import { num } from "@/lib/astro/names";
 
 const LANGS = ["en", "bn", "hi", "mr", "ta", "te", "kn", "ml", "gu", "pa", "or", "ur", "ar", "he", "zh", "ja", "id", "es", "fr", "de", "pt", "ru"];
 const read = (p: string) => fs.readFileSync(path.join(__dirname, "..", p), "utf8");
@@ -15,7 +17,8 @@ describe("trail words", () => {
       const s = trailStrings(l);
       for (const k of Object.keys(en) as (keyof typeof en)[]) {
         expect(s[k].trim().length, `${l}.${k}`).toBeGreaterThan(0);
-        if (l !== "en") expect(s[k], `${l}.${k}`).not.toBe(en[k]);
+        const sameOk = l === "fr" && (k === "one" || k === "many"); // "question(s)" is French too
+        if (l !== "en" && !sameOk) expect(s[k], `${l}.${k}`).not.toBe(en[k]);
       }
       expect(JSON.stringify(s)).not.toMatch(/\bAI\b|chatbot|\bbot\b/i);
     }
@@ -54,6 +57,12 @@ describe("grouping", () => {
 describe("wiring", () => {
   const client = read("app/stars/StarsClient.tsx");
   const trail = read("components/astro/StarsTrail.tsx");
+  it("history opens on the DATE LIST; a date opens only that day, with ‹ › and ← back (owner 31 Dec)", () => {
+    expect(trail).toContain('data-testid="trail-date"');
+    expect(trail).toContain('data-testid="trail-older"');
+    expect(trail).toContain('data-testid="trail-newer"');
+    expect(trail).toMatch(/useState<string \| null>\(null\)/); // nothing open at first ⇒ dates only
+  });
   it("big button at the top + small button both open the trail; old inline list gone", () => {
     expect(client).toContain('data-testid="stars-trail-open"');
     expect(client).toContain("<StarsTrail ");
@@ -72,5 +81,55 @@ describe("wiring", () => {
     const api = read("app/api/astro/history/route.ts");
     expect(api).toContain('.eq("user_id", uid)');
     expect(api).toContain(".limit(500)");
+  });
+});
+
+describe("full dates with the weekday (owner 31 Dec 2026)", () => {
+  const d = new Date(2026, 11, 24, 12);
+  it("English: 24th December 2026 (Thursday)", () => {
+    expect(fullDate(d, "en")).toBe("24th December 2026 (Thursday)");
+    expect(fullDate(new Date(2026, 11, 1, 12), "en")).toBe("1st December 2026 (Tuesday)");
+    expect(fullDate(new Date(2026, 11, 12, 12), "en")).toBe("12th December 2026 (Saturday)");
+    expect(fullDate(new Date(2026, 11, 22, 12), "en")).toBe("22nd December 2026 (Tuesday)");
+  });
+  it("Bengali, Hindi, Arabic, Japanese write their own month and weekday", () => {
+    expect(fullDate(d, "bn")).toBe("২৪ ডিসেম্বর, ২০২৬ (বৃহস্পতিবার)");
+    expect(fullDate(d, "hi")).toContain("गुरुवार");
+    expect(fullDate(d, "ar")).toContain("الخميس");
+    expect(fullDate(d, "ja")).toMatch(/2026年12月24日（木曜日）/);
+  });
+  it("every language has a weekday and no slashes", () => {
+    for (const l of LANGS) {
+      const s = fullDate(d, l);
+      expect(s, l).not.toMatch(/\//);
+      expect(s, l).toMatch(/[（(].+[)）]$/);
+    }
+  });
+  it("birth date: no time-zone slip; months in full; date + time", () => {
+    expect(fullDateYmd("1990-05-15", "en")).toBe("15th May 1990 (Tuesday)");
+    expect(monthYear("2027-03", "en")).toBe("March 2027");
+    expect(monthYear("2027-03", "bn")).toBe("মার্চ ২০২৭");
+    expect(fullDateTime(new Date(2026, 11, 28, 9, 4), "en")).toMatch(/^28th December 2026 \(Monday\), 9:04/);
+    expect(dayMonthWeekday(dateOfKey("2026-12-24"), "bn")).toBe("২৪ ডিসেম্বর (বৃহস্পতিবার)");
+  });
+  it("times say morning / evening in words in Indian languages (no AM/PM)", () => {
+    expect(timeOfDay(new Date(2026, 11, 28, 9, 4), "bn")).toBe("৯:০৪ সকাল");
+    expect(timeOfDay(new Date(2026, 11, 28, 18, 0), "hi")).toBe("शाम 6:00");
+    expect(timeOfDay(new Date(2026, 11, 28, 9, 4), "or")).toBe("ସକାଳ 9:04");
+    expect(clockText("08:30", "bn")).toBe("৮:৩০ সকাল");
+    for (const l of ["bn", "hi", "mr", "ta", "te", "kn", "ml", "gu", "pa", "or", "ur"]) {
+      expect(timeOfDay(new Date(2026, 11, 28, 18, 0), l), l).not.toMatch(/AM|PM/i);
+    }
+  });
+  it("question counts", () => {
+    expect(questionCount(1, "en", num)).toBe("1 question");
+    expect(questionCount(3, "en", num)).toBe("3 questions");
+    expect(questionCount(2, "bn", num)).toBe("২টি প্রশ্ন");
+  });
+  it("Stars page has no number/slash dates left", () => {
+    const c = read("app/stars/StarsClient.tsx");
+    expect(c).not.toContain('.reverse().join(" / ")');
+    expect(c).not.toMatch(/toLocaleString\(lang\)/);
+    expect(read("components/astro/TodaySky.tsx")).toContain("fullDate(");
   });
 });

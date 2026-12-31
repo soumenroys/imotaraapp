@@ -1,4 +1,5 @@
 "use client";
+import { monthYear } from "@/lib/astro/fullDate";
 // #334 round 4 "Life trends" (owner 26 Dec 2026, approved mock-up Reports/334_Astrology_Round4_Mockup_26Dec2026):
 // career · money · relationships · education · home, 12 months back and 12 ahead — line chart with turning
 // points, this month as bars, the next 12 months as a donut, strongest months ahead, and the reasons for any
@@ -113,6 +114,8 @@ export default function TrendsCard({ system, lang, t, headers, onTalk }: {
   const talkMonth = data.months[talkIdx];
   const talkArea = sel !== null ? (shown.length ? [...shown].sort((a, b) => talkMonth.scores[b.key] - talkMonth.scores[a.key])[0].key : topArea) : topArea;
   const mLabel = (i: number) => monthText(data.months[i].month, lang);
+  // Owner 31 Dec 2026: months written in words use the full name ("March 2027"); the chart axis stays short.
+  const mFull = (i: number) => monthYear(data.months[i].month, lang);
 
   // donut
   const R = 78, r0 = 46, cx = 90, cy = 90;
@@ -169,20 +172,20 @@ export default function TrendsCard({ system, lang, t, headers, onTalk }: {
         {data.months.map((m, i) => (
           <rect key={`hit-${m.month}`} x={X(i) - (W - PL - PR) / (n - 1) / 2} y={PT} width={(W - PL - PR) / (n - 1)} height={H - PT - PB}
             fill="transparent" style={{ cursor: "pointer" }} onClick={() => setSel(i)} data-testid={`trend-month-${i}`}>
-            <title>{mLabel(i)}</title>
+            <title>{mFull(i)}</title>
           </rect>
         ))}
       </svg>
       {marks.length > 0 && (
         <p className="text-[11px] leading-5 text-zinc-400">
-          {marks.map((m, k) => <span key={k} className="me-3 inline-block">{num(k + 1, lang)} {mLabel(m.i)}: {turningText(m.x, t, lang)}</span>)}
+          {marks.map((m, k) => <span key={k} className="me-3 inline-block">{num(k + 1, lang)} {mFull(m.i)}: {turningText(m.x, t, lang)}</span>)}
         </p>
       )}
 
       {sel !== null && (
         <div className={`${card} mt-2`} data-testid="trend-reasons">
           <div className="mb-1 flex items-center justify-between">
-            <b className="text-sm text-zinc-100">{t.reasonsFor(mLabel(sel))}</b>
+            <b className="text-sm text-zinc-100">{t.reasonsFor(mFull(sel))}</b>
             <button type="button" onClick={() => setSel(null)} className="text-xs text-zinc-400 underline">{t.close}</button>
           </div>
           {shown.map((a) => {
@@ -203,7 +206,7 @@ export default function TrendsCard({ system, lang, t, headers, onTalk }: {
 
       <div className="mt-3 grid gap-3 md:grid-cols-2">
         <div className={card}>
-          <b className="text-sm text-zinc-100">📊 {t.thisMonth(mLabel(ti))}</b>
+          <b className="text-sm text-zinc-100">📊 {t.thisMonth(mFull(ti))}</b>
           <div className="mt-2 space-y-2" data-testid="trends-bars">
             {AREAS.map((a) => (
               <div key={a.key} className="flex items-center gap-2 text-xs">
@@ -228,16 +231,16 @@ export default function TrendsCard({ system, lang, t, headers, onTalk }: {
           <ul className="text-xs leading-5 text-zinc-300">
             {AREAS.map((a) => {
               const top = [...ahead].sort((x, y) => y.scores[a.key] - x.scores[a.key]).slice(0, 2);
-              return <li key={a.key}><span style={{ color: a.color }}>{areaName(a.key, t, lang)}</span>: {top.map((m) => monthText(m.month, lang)).join(" · ")}</li>;
+              return <li key={a.key}><span style={{ color: a.color }}>{areaName(a.key, t, lang)}</span>: {top.map((m) => monthYear(m.month, lang)).join(" · ")}</li>;
             })}
           </ul>
         </div>
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button type="button" data-testid="trends-talk" onClick={() => onTalk(t.talkQuestion(mLabel(talkIdx), areaName(talkArea, t, lang)))}
+        <button type="button" data-testid="trends-talk" onClick={() => onTalk(t.talkQuestion(mFull(talkIdx), areaName(talkArea, t, lang)))}
           className="rounded-full bg-gradient-to-r from-violet-500 to-teal-400 px-4 py-2 text-sm font-semibold text-white hover:opacity-95">
-          💬 {t.talkAbout(mLabel(talkIdx))}
+          💬 {t.talkAbout(mFull(talkIdx))}
         </button>
         <button type="button" onClick={() => setShowBasis((v) => !v)} aria-expanded={showBasis} className="text-xs text-zinc-400 underline">🧮 {t.builtFrom}</button>
       </div>

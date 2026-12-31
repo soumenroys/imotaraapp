@@ -11,7 +11,8 @@ import type { StarsStrings } from "@/lib/astro/strings";
 import type { Round3Strings, TopicKey } from "@/lib/astro/strings3";
 import type { Round4Strings } from "@/lib/astro/strings4";
 import { RTL_LANGUAGES } from "@/lib/social/languages";
-import { trailStrings, groupTrail, dayLabel, type TrailItem } from "@/lib/astro/trailStrings";
+import { trailStrings, groupTrail, dayKey, dateOfKey, questionCount, type TrailItem, type TrailDay } from "@/lib/astro/trailStrings";
+import { fullDate, dayMonthWeekday, monthYear, timeOfDay } from "@/lib/astro/fullDate";
 
 const CLOSE_KEYS = new Set(["Escape", "Backspace", "GoBack", "BrowserBack"]);
 
@@ -53,7 +54,8 @@ function Bubbles({ item, t, t3, t4, big }: { item: TrailItem; t: StarsStrings; t
   );
 }
 
-/** Phones + computers: full-screen chat trail with search. */
+/** Phones + computers (owner 31 Dec 2026, mock-up ①②): first ONLY the dates (newest first, by month, with
+ *  search); tap a date → only that day's conversation, ‹ › to the previous / next date, ← back to the dates. */
 export function StarsTrail({ lang, t, t3, t4, headers, onClose }: {
   lang: string; t: StarsStrings; t3: Round3Strings; t4: Round4Strings;
   headers: () => Promise<Record<string, string>>; onClose: () => void;
@@ -61,19 +63,44 @@ export function StarsTrail({ lang, t, t3, t4, headers, onClose }: {
   const s = trailStrings(lang);
   const items = useTrailItems(headers);
   const [query, setQuery] = useState("");
-  const days = useMemo(() => groupTrail(items ?? [], query), [items, query]);
-  const endRef = useRef<HTMLDivElement | null>(null);
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const allDays = useMemo(() => groupTrail(items ?? []), [items]);           // oldest → newest
+  const listDays = useMemo(() => groupTrail(items ?? [], query).reverse(), [items, query]); // newest first
   const closeRef = useRef<HTMLButtonElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => { closeRef.current?.focus(); }, []);
-  useEffect(() => { if (items && !query) endRef.current?.scrollIntoView({ block: "end" }); }, [items, query]);
+  useEffect(() => { closeRef.current?.focus(); scrollRef.current?.scrollTo({ top: 0 }); }, [openKey]);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); onClose(); } };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      if (openKey) setOpenKey(null); else onClose();
+    };
     window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose, openKey]);
+  useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = prev; };
-  }, [onClose]);
+    return () => { document.body.style.overflow = prev; };
+  }, []);
+
+  const idx = openKey ? allDays.findIndex((d) => d.key === openKey) : -1;
+  const day = idx >= 0 ? allDays[idx] : null;
+  const older = idx > 0 ? allDays[idx - 1] : null;
+  const newer = idx >= 0 && idx < allDays.length - 1 ? allDays[idx + 1] : null;
+  const todayKey = dayKey(new Date().toISOString());
+  const yest = new Date(); yest.setDate(yest.getDate() - 1);
+  const yesterdayKey = dayKey(yest.toISOString());
+  const rel = (k: string) => (k === todayKey ? s.today : k === yesterdayKey ? s.yesterday : "");
+
+  // Month headings for the date list.
+  const months: { m: string; days: TrailDay[] }[] = [];
+  for (const d of listDays) {
+    const m = d.key.slice(0, 7);
+    const last = months[months.length - 1];
+    if (last && last.m === m) last.days.push(d); else months.push({ m, days: [d] });
+  }
 
   // Portal to <body>: the page's own layers (site header) must never cover the trail's header.
   if (typeof document === "undefined") return null;
@@ -81,26 +108,59 @@ export function StarsTrail({ lang, t, t3, t4, headers, onClose }: {
     <div role="dialog" aria-modal="true" aria-label={s.btn} data-testid="stars-trail" dir={RTL_LANGUAGES.has(lang) ? "rtl" : undefined} lang={lang}
       className="fixed inset-0 z-[80] flex flex-col bg-[#0e0e19] text-zinc-100">
       <div className="mx-auto flex w-full max-w-3xl items-center gap-2 border-b border-zinc-700/60 px-3 py-3" style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}>
-        <button ref={closeRef} type="button" onClick={onClose} data-testid="stars-trail-close" aria-label={s.close}
+        <button ref={closeRef} type="button" onClick={() => (day ? setOpenKey(null) : onClose())} data-testid="stars-trail-close"
+          aria-label={day ? s.allDates : s.close}
           className="shrink-0 rounded-full px-2 py-1 text-lg text-zinc-300 hover:bg-white/10"><span className="inline-block rtl:rotate-180">←</span></button>
-        <p className="shrink-0 font-semibold">🗂️ {s.btn}</p>
-        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={s.search} aria-label={s.search}
-          data-testid="stars-trail-search"
-          className="ms-auto min-w-0 flex-1 rounded-xl border border-zinc-600 bg-black/30 px-3 py-1.5 text-sm text-zinc-100 placeholder:text-zinc-500 sm:max-w-xs" />
+        {day ? (
+          <p data-testid="trail-day-title" className="min-w-0 font-semibold">{fullDate(dateOfKey(day.key), lang)}</p>
+        ) : (
+          <>
+            <p className="shrink-0 font-semibold">🗂️ {s.btn}</p>
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={s.search} aria-label={s.search}
+              data-testid="stars-trail-search"
+              className="ms-auto min-w-0 flex-1 rounded-xl border border-zinc-600 bg-black/30 px-3 py-1.5 text-sm text-zinc-100 placeholder:text-zinc-500 sm:max-w-xs" />
+          </>
+        )}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-3 py-3">
           {items === null ? <p className="py-10 text-center text-sm text-zinc-400">{t.loading}</p>
             : items.length === 0 ? <p className="py-10 text-center text-sm text-zinc-400">{t3.historyEmpty}</p>
-            : days.length === 0 ? <p className="py-10 text-center text-sm text-zinc-400">{s.noMatch}</p>
-            : days.map((d) => (
-              <section key={d.key} data-testid="trail-day" className="flex flex-col gap-2">
-                <p className="my-2 text-center text-[11px] text-zinc-400">{dayLabel(d.key, lang)}</p>
-                {d.items.map((it) => <Bubbles key={it.id} item={it} t={t} t3={t3} t4={t4} />)}
+            : day ? (
+              <section data-testid="trail-day" className="flex flex-col gap-2">
+                {day.items.map((it) => (
+                  <div key={it.id} className="flex flex-col gap-2">
+                    <p className="mt-2 text-[11px] text-zinc-400">{timeOfDay(new Date(it.at), lang)}</p>
+                    <Bubbles item={it} t={t} t3={t3} t4={t4} />
+                  </div>
+                ))}
+                <div className="mt-4 flex items-center justify-between gap-3 text-sm text-indigo-200">
+                  {older ? <button type="button" data-testid="trail-older" onClick={() => setOpenKey(older.key)} className="rounded-full px-2 py-1 hover:bg-white/10">‹ {dayMonthWeekday(dateOfKey(older.key), lang)}</button> : <span />}
+                  {newer ? <button type="button" data-testid="trail-newer" onClick={() => setOpenKey(newer.key)} className="rounded-full px-2 py-1 hover:bg-white/10">{dayMonthWeekday(dateOfKey(newer.key), lang)} ›</button> : <span />}
+                </div>
+              </section>
+            )
+            : listDays.length === 0 ? <p className="py-10 text-center text-sm text-zinc-400">{s.noMatch}</p>
+            : months.map((g) => (
+              <section key={g.m} className="flex flex-col gap-2">
+                <p className="mt-2 px-1 text-[11px] tracking-wide text-zinc-400">{monthYear(g.m, lang)}</p>
+                {g.days.map((d) => {
+                  const r = rel(d.key);
+                  const lastSys = d.items[d.items.length - 1].system;
+                  return (
+                    <button key={d.key} type="button" data-testid="trail-date" onClick={() => setOpenKey(d.key)}
+                      className="flex items-center justify-between gap-3 rounded-2xl border border-zinc-700 bg-white/[0.04] px-3 py-2.5 text-start hover:bg-white/[0.08]">
+                      <span className="min-w-0">
+                        <b className="block text-[15px] text-zinc-50">{fullDate(dateOfKey(d.key), lang)}</b>
+                        <span className="text-xs text-zinc-400">{r ? `${r} · ` : ""}{questionCount(d.items.length, lang, num)} · {sysName(lastSys, t, t4)}</span>
+                      </span>
+                      <span className="shrink-0 text-lg text-indigo-300"><span className="inline-block rtl:rotate-180">›</span></span>
+                    </button>
+                  );
+                })}
               </section>
             ))}
           <p className="mt-4 text-center text-[11px] text-zinc-500">{t3.historyNote}</p>
-          <div ref={endRef} />
         </div>
       </div>
     </div>,
@@ -144,7 +204,7 @@ export function StarsTrailTv({ lang, t, t3, t4, headers, onClose }: {
             <button key={d.key} ref={i === 0 ? firstRef : undefined} type="button" data-testid="trail-tv-day"
               onFocus={() => setPick(i)} onClick={() => setPick(i)} aria-pressed={pick === i}
               className={`${RING} px-4 py-2 text-start text-lg ${pick === i ? "border-indigo-300 bg-indigo-500/25" : "border-white/20 bg-white/5"}`}>
-              {dayLabel(d.key, lang)} · {sysName(d.items[d.items.length - 1].system, t, t4)} · {num(d.items.length, lang)}
+              {fullDate(dateOfKey(d.key), lang)} · {questionCount(d.items.length, lang, num)}
             </button>
           ))}
         </div>
@@ -153,7 +213,7 @@ export function StarsTrailTv({ lang, t, t3, t4, headers, onClose }: {
         {items === null ? <p className="text-2xl text-zinc-400">{t.loading}</p>
           : !day ? <p className="text-2xl text-zinc-300">{t3.historyEmpty}</p>
           : <>
-              <p className="text-center text-base text-zinc-400">{dayLabel(day.key, lang)}</p>
+              <p className="text-center text-base text-zinc-400">{fullDate(dateOfKey(day.key), lang)}</p>
               {day.items.map((it) => <Bubbles key={it.id} item={it} t={t} t3={t3} t4={t4} big />)}
             </>}
       </section>

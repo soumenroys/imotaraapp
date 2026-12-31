@@ -27,6 +27,7 @@ import { STARS_ANSWER_COST, starsAnswersLeft } from "@/lib/astro/sharedQuota";
 import StarsTv, { type TvAnswer } from "@/app/stars/StarsTv";
 import { StarsTrail, StarsTrailTv } from "@/components/astro/StarsTrail";
 import { trailStrings } from "@/lib/astro/trailStrings";
+import { fullDateYmd, fullDateTime, monthYear, clockText } from "@/lib/astro/fullDate";
 import { takeStarsDraft } from "@/lib/imotara/nextStepClient";
 import { nextStepStrings } from "@/lib/imotara/nextStepStrings";
 import { readShowConnect } from "@/lib/imotara/connectVisibility";
@@ -87,9 +88,8 @@ function tvAnswerOf(qa: QA[], t: StarsStrings, t3: Round3Strings, t4: Round4Stri
 /** Owner 27 Dec 2026: the person's own Vedic / Western / KP tab choice (a preference, nothing personal). */
 const SYSTEM_KEY = "imotara.stars.system.v1";
 
-const fmtMonth = (iso: string, lang: string) => {
-  try { return new Date(iso).toLocaleDateString(lang, { month: "short", year: "numeric" }); } catch { return iso.slice(0, 7); }
-};
+// Owner 31 Dec 2026: a whole month in full ("March 2027"); single days in full with the weekday (fullDate).
+const fmtMonth = (iso: string, lang: string) => monthYear(iso, lang);
 
 /**
  * Owner 27 Dec 2026 — privacy: everything below belongs to ONE person. When the person changes (sign-out,
@@ -464,7 +464,7 @@ function StarsForOnePerson() {
   const periodLabel = { today: t.today, week: t.week, month: t.month }[period];
   const sysLabel = system === "kp" ? t4.kp : system === "vedic" ? t.vedic : t.western;
   const timeTag = timeInfo?.mode === "estimated" ? ` (${t3.estimatedTag})` : timeInfo?.mode === "rough" ? ` (${t3.roughTag})` : "";
-  const placeLine = profile ? `${profile.place_name} · ${profile.birth_date.split("-").reverse().join(" / ")} · ${profile.time_known && profile.birth_time ? `${profile.birth_time.slice(0, 5)}${timeTag}` : t.unknownTime}` : t.subtitle;
+  const placeLine = profile ? `${profile.place_name} · ${fullDateYmd(profile.birth_date, lang)} · ${profile.time_known && profile.birth_time ? `${clockText(profile.birth_time.slice(0, 5), lang)}${timeTag}` : t.unknownTime}` : t.subtitle;
 
   const Disclaimer = <p className="my-3 rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-xs leading-5 text-amber-800 dark:text-amber-200">ⓘ {t.disclaimer}</p>;
   const Foot = (
@@ -831,7 +831,7 @@ function CalcPanel({ t, t5, lang, b }: { t: StarsStrings; t5: Round5Strings; lan
         {b.moonNowNakshatra && <li>{t.moonNakNow}: {T(b.moonNowNakshatra)}</li>}
         {b.dasha && <li>{t.runningPeriod}: {T(b.dasha.maha)} → {T(b.dasha.antar)}</li>}
       </ul>
-      <p className="mt-2 text-[11px] text-zinc-500">{t.skyAsOf} {new Date(b.asOf).toLocaleString(lang)} · {t.calcNote}</p>
+      <p className="mt-2 text-[11px] text-zinc-500">{t.skyAsOf} {fullDateTime(new Date(b.asOf), lang)} · {t.calcNote}</p>
     </div>
   );
 }
@@ -931,7 +931,7 @@ function KpCalcPanel({ t, t4, lang, b, kp }: { t: StarsStrings; t4: Round4String
         {b.moonNowNakshatra && <li>{t.moonNakNow}: {T(b.moonNowNakshatra)}</li>}
         {b.dasha && <li>{t.runningPeriod}: {T(b.dasha.maha)} → {T(b.dasha.antar)}</li>}
       </ul>
-      <p className="mt-2 text-[11px] text-zinc-500">{t.skyAsOf} {new Date(b.asOf).toLocaleString(lang)} · {t.calcNote}</p>
+      <p className="mt-2 text-[11px] text-zinc-500">{t.skyAsOf} {fullDateTime(new Date(b.asOf), lang)} · {t.calcNote}</p>
     </div>
   );
 }
@@ -1003,7 +1003,7 @@ function KeyFacts({ t, t5, chart, system, dashaNow, lang }: { t: StarsStrings; t
 
 /** "On 14 Dec 2026, 9:40 pm" in the reader's own clock and language. */
 function whenLocal(iso: string, lang: string): string {
-  try { return new Date(iso).toLocaleString(lang, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }); } catch { return iso.slice(0, 16).replace("T", " "); }
+  return fullDateTime(new Date(iso), lang) || iso.slice(0, 16);
 }
 
 /** Round 3: "📅 You asked this on 14 Dec, 9:40 pm — I said: … — ✓ Still holds / ↻ Changed" above the new answer. */

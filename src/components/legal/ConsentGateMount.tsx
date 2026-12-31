@@ -7,6 +7,8 @@
 // both, so gating them would mean a person cannot read what they are being
 // asked to agree to — the links would loop back into the gate. /admin is
 // excluded too: it is Imotara's own internal panel, not a product surface.
+// #368 (31 Dec 2026): /crisis-protocol too — the published crisis & safety page (#344) must be readable at
+// once by anyone, also by someone in crisis opening it from the TV or phone menu, never behind a gate.
 
 import { useCallback, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -17,7 +19,7 @@ import type { TermsAcceptance } from "@/lib/legal/termsVersion";
 const PROFILE_STORAGE_KEY = "imotara.profile.v1";
 
 /** Prefixes the gate must never cover. */
-const UNGATED = ["/terms", "/privacy", "/admin"];
+const UNGATED = ["/terms", "/privacy", "/admin", "/crisis-protocol"];
 
 function readStoredLang(): string | undefined {
     try {

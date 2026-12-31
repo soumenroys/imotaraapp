@@ -7,12 +7,14 @@ import { embedTheme } from "@/lib/theme/embedTheme";
 const read = (p: string) => fs.readFileSync(path.join(process.cwd(), p), "utf8");
 
 describe("pages inside the app follow the app's theme", () => {
-  it("uses ?theme=, else the remembered one, else dark; the TV is always dark", () => {
+  it("uses ?theme=, else the remembered one, else dark; the TV follows the app too (#368)", () => {
     expect(embedTheme("?theme=light", null)).toBe("light");
     expect(embedTheme("?theme=dark", "light")).toBe("dark");
     expect(embedTheme("", "light")).toBe("light");
     expect(embedTheme("", null)).toBe("dark");
-    expect(embedTheme("?tv=1&theme=light", "light")).toBe("dark");
+    expect(embedTheme("?tv=1&theme=light", null)).toBe("light");
+    expect(embedTheme("?tv=1&theme=dark", "light")).toBe("dark");
+    expect(embedTheme("?tv=1", null)).toBe("dark");
     expect(embedTheme("?theme=pink", null)).toBe("dark");
     // calls and family pages stay dark whatever the app or a remembered page says (#281)
     expect(embedTheme("?theme=light", "light", "/embed/call")).toBe("dark");
@@ -22,7 +24,8 @@ describe("pages inside the app follow the app's theme", () => {
   it("the boot script and AppearanceInit both handle /embed/ the same way", () => {
     const layout = read("src/app/layout.tsx");
     expect(layout).toMatch(/imotara\.embed\.theme/);
-    expect(layout).toContain('q.get("tv")==="1"||!/^[/]embed[/](stars|yoga|stories)([/]|$)/.test(location.pathname))th="dark"');
+    expect(layout).toContain('if(!/^[/]embed[/](stars|yoga|stories)([/]|$)/.test(location.pathname))th="dark"');
+    expect(layout).not.toContain('q.get("tv")==="1"||');
     const init = read("src/components/imotara/AppearanceInit.tsx");
     expect(init).toMatch(/embedTheme\(/);
   });
@@ -58,7 +61,8 @@ describe("the pre-paint boot script really runs (not just matches text)", () => 
     expect(run("/embed/stars", "?theme=dark", "light")).toBe("dark");
     expect(run("/embed/yoga", "", "light")).toBe("light");
     expect(run("/embed/stories", "", null)).toBe("dark");
-    expect(run("/embed/stars", "?tv=1&theme=light", "light")).toBe("dark");
+    expect(run("/embed/stars", "?tv=1&theme=light", null)).toBe("light");
+    expect(run("/embed/yoga", "?tv=1&theme=dark", "light")).toBe("dark");
     expect(run("/embed/call", "?theme=light", "light")).toBe("dark");
     expect(run("/embed/family", "", "light")).toBe("dark");
   });

@@ -170,6 +170,8 @@ describe("the gate is mounted, and does not trap the pages it links to", () => {
         const list = m![1];
         expect(list).toContain("/terms");
         expect(list).toContain("/privacy");
+        // #368: the published crisis & safety page is never behind the gate either
+        expect(list).toContain("/crisis-protocol");
     });
 
     it("⛔ never passes \"auto\" through as a language", () => {

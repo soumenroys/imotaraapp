@@ -50,6 +50,7 @@ function staticRoutes(): string[] {
  */
 const EXCLUDED: Record<string, string> = {
     "/embed/yoga": "app-only embedded page (noindex)",
+    "/embed/stories": "app-only embedded page (noindex) — #364",
     "/admin": "staff only", "/admin/analytics": "staff only",
     "/admin/crisis-events": "staff only", "/admin/guide": "staff only",
     "/admin/voice": "staff only",

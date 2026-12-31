@@ -20,7 +20,8 @@ const FILTER_KEY = "imotara.stories.filter.v1"; // this tab only: coming Back fr
 type F = { feel: FeelingId | null; region: RegionId; sub: string | null; unreadOnly: boolean; savedOnly: boolean; shown: number };
 const START: F = { feel: null, region: "all", sub: null, unreadOnly: false, savedOnly: false, shown: PAGE };
 
-export default function StoriesClient({ cards }: { cards: StoryCard[] }) {
+/** base/q (#364): inside the phone/TV app the pages live at /embed/stories and keep ?lang=&tv= on every link. */
+export default function StoriesClient({ cards, base = "/stories", q = "" }: { cards: StoryCard[]; base?: string; q?: string }) {
   const { lang, minor } = usePerson();
   const L = useMemo(() => storiesLang(lang), [lang]);
   const u = L.ui;
@@ -144,7 +145,7 @@ export default function StoriesClient({ cards }: { cards: StoryCard[] }) {
                 const isRead = read.has(s.id); const t = REGION_TINT[s.region];
                 return (
                   <li key={s.id}>
-                    <Link href={`/stories/${s.id}`}
+                    <Link href={`${base}/${s.id}${q}`}
                       className={`flex items-center gap-3 rounded-2xl border bg-white p-2.5 hover:border-orange-300 dark:bg-white/5 ${isRead ? "border-emerald-200 dark:border-emerald-500/30" : "border-zinc-200 dark:border-white/10"}`}>
                       <span className="relative flex h-14 w-14 flex-none items-center justify-center rounded-xl" style={{ background: t.bg }}>
                         <Art art={REGION_ART[s.region]} size={36} />

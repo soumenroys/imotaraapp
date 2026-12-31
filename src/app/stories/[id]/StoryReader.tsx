@@ -17,11 +17,14 @@ import { RTL_LANGUAGES } from "@/lib/social/languages";
 import { useStoryText, useTranslatedTitles } from "@/lib/stories/useTranslation";
 import { YOGA_SPEECH_TAG } from "@/lib/yoga/i18n";
 import { Art, FEEL_TINT, Heart, ReadMark, titleFont } from "../ui";
+import { appToken, askApp, inApp } from "@/lib/astro/inApp";
 import LanguageButton from "@/components/imotara/LanguageButton";
 
 const SIZES = ["text-[16px]", "text-[18px]", "text-[21px]"] as const;
 
 async function voiceHeaders(): Promise<Record<string, string>> {
+  const app = appToken(); // #364: inside the phone/TV app the app's own sign-in (like Yoga)
+  if (app) return { Authorization: `Bearer ${app}` };
   const g = await guestChatToken(); // pressing Listen is a real action — allowed to make the guest identity (#352)
   return g ? { "x-imotara-guest-token": g } : {};
 }
@@ -104,7 +107,7 @@ function SourceText({ text }: { text: string }) {
   })}</>;
 }
 
-export default function StoryReader({ story: s, same, chunk }: { story: Story; same: StoryCard[]; chunk: number }) {
+export default function StoryReader({ story: s, same, chunk, base = "/stories", q = "" }: { story: Story; same: StoryCard[]; chunk: number; base?: string; q?: string }) {
   const router = useRouter();
   const { lang, minor } = usePerson();
   const L = useMemo(() => storiesLang(lang), [lang]);
@@ -116,7 +119,7 @@ export default function StoryReader({ story: s, same, chunk }: { story: Story; s
   const bigger = () => setSize((x) => { const n = (x + 1) % SIZES.length; try { localStorage.setItem(SIZE_KEY, String(n)); } catch { /* none */ } return n; });
 
   // owner answer ③: "teen: no" stories are not for 13–17 — back to the list
-  useEffect(() => { if (minor && !s.teen) router.replace("/stories"); }, [minor, s.teen, router]);
+  useEffect(() => { if (minor && !s.teen) router.replace(`${base}${q}`); }, [minor, s.teen, router, base, q]);
 
   // read mark: the lesson box has been seen
   const lessonRef = useRef<HTMLDivElement | null>(null);
@@ -151,7 +154,10 @@ export default function StoryReader({ story: s, same, chunk }: { story: Story; s
   const feel0 = s.feelings[0];
 
   const talk = () => {
-    saveLandingDraft(fill(u.talkDraft, { title: T.title }, L));
+    const draft = fill(u.talkDraft, { title: T.title }, L);
+    // #364: inside the app the page can't leave /embed/ — the app opens its own chat with the line in the box
+    if (inApp()) { askApp({ type: "talk", text: draft }); return; }
+    saveLandingDraft(draft);
     router.push("/chat");
   };
 
@@ -168,8 +174,8 @@ export default function StoryReader({ story: s, same, chunk }: { story: Story; s
             <path key={i} d={`M${x} ${y - r * 2}l${r * 0.6} ${r * 1.4} ${r * 1.4} ${r * 0.6} -${r * 1.4} ${r * 0.6} -${r * 0.6} ${r * 1.4} -${r * 0.6} -${r * 1.4} -${r * 1.4} -${r * 0.6} ${r * 1.4} -${r * 0.6}z`} fill="#f59e0b" opacity="0.7" />
           ))}
         </svg>
-        <Link href="/stories" className="absolute start-3 top-3 rounded-full bg-white/90 px-3 py-1.5 text-sm font-semibold text-zinc-800 shadow-sm">‹ {u.back}</Link>
-        <div className="absolute bottom-3 end-3 z-10 rounded-full bg-white/90 shadow-sm dark:bg-zinc-900/80"><LanguageButton /></div>
+        <Link href={`${base}${q}`} className="absolute start-3 top-3 rounded-full bg-white/90 px-3 py-1.5 text-sm font-semibold text-zinc-800 shadow-sm">‹ {u.back}</Link>
+        <div className="absolute bottom-3 end-3 z-10 rounded-full bg-white/90 shadow-sm empty:hidden dark:bg-zinc-900/80"><LanguageButton /></div>
         <Art art={FEELING_ART[feel0]} size={56} className="absolute end-6 top-6 opacity-90" />
         <Art art={REGION_ART[s.region]} size={150} className="mb-[-6px]" />
       </div>
@@ -235,7 +241,7 @@ export default function StoryReader({ story: s, same, chunk }: { story: Story; s
           </button>
         </div>
         {nxt && (
-          <Link href={`/stories/${nxt.id}`} className="mt-2 flex items-center justify-between gap-2 rounded-2xl border border-orange-200 px-4 py-3 text-sm dark:border-orange-400/30">
+          <Link href={`${base}/${nxt.id}${q}`} className="mt-2 flex items-center justify-between gap-2 rounded-2xl border border-orange-200 px-4 py-3 text-sm dark:border-orange-400/30">
             <span className="min-w-0">
               <span className="block text-xs font-semibold text-[#9a3412] dark:text-orange-300">{u.nextStory} · {L.feelings[feel0]}</span>
               <span lang={titles[nxt.id] ? lang : "en"} className="block truncate font-semibold text-zinc-900 dark:text-zinc-50">{titles[nxt.id] ?? nxt.title}</span>

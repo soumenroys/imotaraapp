@@ -104,6 +104,7 @@ import { PageTutorial } from "@/app/admin/_components/PageTutorial";
 import { CronHealth } from "@/app/admin/_components/CronHealth";
 import { ServiceHealth } from "@/app/admin/_components/ServiceHealth";
 import { PaymentsRenewals } from "@/app/admin/_components/PaymentsRenewals";
+import { TokenPrices } from "@/app/admin/_components/TokenPrices";
 import { ADMIN_TUTORIALS } from "@/app/admin/_components/adminTutorials";
 import { MESSAGE_RANGES, formatIST, type GuestMode } from "@/lib/admin/userListFilters";
 import { formatMoney, type PaymentSummary } from "@/lib/admin/paymentsSummary";
@@ -4339,7 +4340,7 @@ export default function AdminPage() {
         </>
       )}
 
-      {section === "licenses"      && <LicensesSection      token={token} myRole={myRole} />}
+      {section === "licenses"      && <><LicensesSection      token={token} myRole={myRole} /><div className="mt-6"><TokenPrices /></div></>}
       {section === "organizations" && <OrganizationsSection token={token} myRole={myRole} />}
       {section === "connect"       && <ConnectSection       token={token} />}
       {section === "superadmins"   && <SuperAdminsSection   token={token} />}

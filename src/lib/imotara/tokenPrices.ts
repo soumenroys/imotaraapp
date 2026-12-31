@@ -61,7 +61,8 @@ export function pricesFrom(value: unknown): TokenPrices {
 export async function readTokenPrices(db: SupabaseClient): Promise<TokenPrices> {
   try {
     const { data } = await db.from("app_settings").select("value").eq("key", TOKEN_PRICES_KEY).maybeSingle();
-    return pricesFrom(data?.value);
+    // Stored as { prices, by } by the admin screen.
+    return pricesFrom((data?.value as { prices?: unknown } | null)?.prices);
   } catch {
     return { ...DEFAULT_TOKEN_PRICES };
   }

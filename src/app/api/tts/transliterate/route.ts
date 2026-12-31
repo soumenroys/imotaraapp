@@ -12,6 +12,7 @@ import { createClient } from "@supabase/supabase-js";
 import { supabaseUserServer } from "@/lib/supabase/userServer";
 import { getClientIp, checkPersistentIpRateLimit } from "@/lib/imotara/ipRateLimit";
 import { needsTtsTransliteration, transliterateForTts } from "@/lib/azure-tts/transliterate";
+import { withinPersonDailyCap } from "@/lib/imotara/dailyCaps";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -46,6 +47,10 @@ export async function POST(req: NextRequest) {
         user = cookieUser;
     }
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    // #361 Phase 1 step 8: per-person daily cap (dailyCaps.ts).
+    if (!(await withinPersonDailyCap("transliterate", user.id))) {
+        return NextResponse.json({ error: "Daily limit reached. Please try again tomorrow." }, { status: 429 });
+    }
 
     let body: { text?: string; lang?: string };
     try {

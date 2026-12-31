@@ -9,6 +9,7 @@ export const maxDuration = 15;
 import { NextRequest, NextResponse } from "next/server";
 import { getConnectUser } from "@/lib/connect/auth";
 import { translateText, detectScript } from "@/lib/connect/translate";
+import { withinPersonDailyCap } from "@/lib/imotara/dailyCaps";
 
 // Per-user rate limit: max 60 translation requests per 60-second window.
 const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
@@ -33,6 +34,10 @@ export async function POST(req: NextRequest) {
 
   if (!checkRateLimit(user.id)) {
     return NextResponse.json({ ok: false, error: "Too many translation requests — please wait a moment" }, { status: 429 });
+  }
+  // #361 Phase 1 step 8: per-person daily cap (dailyCaps.ts).
+  if (!(await withinPersonDailyCap("connectTranslate", user.id))) {
+    return NextResponse.json({ ok: false, error: "Daily translation limit reached — please try again tomorrow" }, { status: 429 });
   }
 
   const body = await req.json().catch(() => null);

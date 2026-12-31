@@ -8,6 +8,7 @@ import { NextResponse } from "next/server";
 import { callImotaraAI } from "@/lib/imotara/aiClient";
 import { supabaseUserServer } from "@/lib/supabase/userServer";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
+import { withinPersonDailyCap } from "@/lib/imotara/dailyCaps";
 
 export const maxDuration = 60;
 
@@ -50,6 +51,12 @@ export async function POST(req: Request) {
       user = data?.user ? { id: data.user.id } : null;
     }
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+    // #361 Phase 1 step 8: per-person daily cap (dailyCaps.ts). The History screens show their normal
+    // "couldn't load" state for any non-OK answer.
+    if (!(await withinPersonDailyCap("mindset", user.id))) {
+      return NextResponse.json({ error: "daily_limit", analysis: "", advice: "" }, { status: 429 });
+    }
 
     const body = await req.json();
     const messages: string[] = Array.isArray(body.messages) ? body.messages : [];

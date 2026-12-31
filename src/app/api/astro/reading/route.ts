@@ -10,6 +10,7 @@ import { rulingPlanets, kpNow } from "@/lib/astro/kp";
 import { breakdownFor } from "@/lib/astro/breakdown";
 import { isSupportedLanguage } from "@/lib/social/languages";
 import crypto from "crypto";
+import { withinPersonDailyCap } from "@/lib/imotara/dailyCaps";
 
 export async function GET(req: NextRequest) {
   if (!astrologyOn()) return NextResponse.json({ error: "not found" }, { status: 404 });
@@ -51,6 +52,11 @@ export async function GET(req: NextRequest) {
   if (cached && cached.chart_hash === hash) return NextResponse.json({ reading: cached.body, periodKey: key, cached: true, breakdown, kp: kpPanel });
 
   // Round 3: a rough / estimated birth time adds a note. Round 4: KP adds its own facts on the Vedic base.
+  // #361 Phase 1 step 8: only a NEW (paid) reading is counted; cached ones above are free. The page shows
+  // its normal translated "try again later" for any non-OK answer.
+  if (!(await withinPersonDailyCap("astroReadingWrite", uid))) {
+    return NextResponse.json({ error: "daily_limit", kind: "dailyLimit" }, { status: 429 });
+  }
   const facts = systemFacts(profile, chart, system, now, period, false);
   const r = await writeReading(facts, lang, period, system);
   if (!r) return NextResponse.json({ error: "Couldn't write a reading right now — please try again later." }, { status: 503 });

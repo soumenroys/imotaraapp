@@ -18,7 +18,7 @@ import { eatingSafetyLine, noMethodsLine } from "@/lib/imotara/selfHarmSafety";
 import { minorLimitsLine } from "@/lib/imotara/minorLimits";
 import { isEatingDisorderRisk } from "@/lib/safety/eatingDisorder22";
 import { sharedUnitsToday, FREE_DAILY_MESSAGES } from "@/lib/astro/sharedQuota";
-import { claimReply, cleanMessageId, mustAwaitClaim, type ClaimArgs, type ClaimOutcome } from "@/lib/imotara/claimReply";
+import { claimReply, cleanMessageId, mustAwaitClaim, NO_IDENTITY_DAILY_PER_ADDRESS, DAY_SECONDS, type ClaimArgs, type ClaimOutcome } from "@/lib/imotara/claimReply";
 import { nameAllowedThisReply, nameInstruction, clientLocalTime, timeInstruction, asksAboutTime } from "@/lib/imotara/replyNameAndTime";
 import { NextResponse, after } from "next/server";
 import { callImotaraAI, streamImotaraAI } from "@/lib/imotara/aiClient";
@@ -788,6 +788,24 @@ export async function POST(req: Request) {
     // (!verified), redo them once, keyed on the real authedUserId, instead
     // of skipping outright. The bearer/mobile path (verified === true)
     // keeps its original zero-extra-round-trip behavior unchanged.
+    // #361 Phase 1 step 7: NO identity at all ⇒ a daily limit per network address (claimReply.ts),
+    // answered with the same limit shape the page and every app version already handle. Never for a
+    // crisis turn. Fail-open, like every rate check here.
+    if (!authedUserId && !isCrisisAdjacent) {
+      const withinDay = await checkPersistentIpRateLimit("chat-reply-noid-day", getClientIp(req), NO_IDENTITY_DAILY_PER_ADDRESS, DAY_SECONDS);
+      if (!withinDay) {
+        if (process.env.NODE_ENV !== "test") {
+          console.warn(`[/api/chat-reply] quota_exceeded — no identity, daily limit per address reached (limit=${NO_IDENTITY_DAILY_PER_ADDRESS})`);
+        }
+        const noIdRes = NextResponse.json(
+          { text: "", meta: { from: "quota_exceeded", reason: "daily_limit", used: NO_IDENTITY_DAILY_PER_ADDRESS, limit: NO_IDENTITY_DAILY_PER_ADDRESS } },
+          { status: 200 },
+        );
+        noIdRes.headers.set("Cache-Control", "no-store");
+        return noIdRes;
+      }
+    }
+
     // #361 Phase 1 step 5: the one ID the page / app sends for this message (null from old apps).
     const claimMessageId = cleanMessageId((body as { messageId?: unknown } | null)?.messageId);
     // True once this reply's usage row is written (by the claim, or the old insert below).

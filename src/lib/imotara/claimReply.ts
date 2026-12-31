@@ -73,3 +73,13 @@ export async function claimReply(db: RpcDb, a: ClaimArgs): Promise<ClaimOutcome 
     return null;
   }
 }
+
+/**
+ * #361 Phase 1 step 7: a request with NO identity at all (no account, no guest sign-in) had no daily
+ * limit — only 30 a minute. It is now limited per network address per day. Generous on purpose: in
+ * India many phones share one address through the carrier, and a request without identity is rare
+ * (the page and the app sign a guest in first), so this stops scripted unlimited use without
+ * stopping real people. A crisis message is never stopped by it.
+ */
+export const NO_IDENTITY_DAILY_PER_ADDRESS = 60;
+export const DAY_SECONDS = 86_400;

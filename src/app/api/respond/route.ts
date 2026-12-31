@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { sharedUnitsToday, FREE_DAILY_MESSAGES } from "@/lib/astro/sharedQuota";
-import { claimReply, cleanMessageId } from "@/lib/imotara/claimReply";
+import { claimReply, cleanMessageId, NO_IDENTITY_DAILY_PER_ADDRESS, DAY_SECONDS } from "@/lib/imotara/claimReply";
 import { recordUsageGeo } from "@/lib/analytics/usageGeo";
 import { createHash } from "crypto";
 import { runImotara } from "@/lib/ai/orchestrator/runImotara";
@@ -1040,6 +1040,20 @@ export async function POST(req: Request) {
   // ── Quota gate (mirrors /api/chat-reply LIC-2) ────────────────────────────
   // /api/respond is the fallback AI path — protect it identically.
   // Fail-open: DB errors never block a reply.
+  // #361 Phase 1 step 7: NO identity at all ⇒ a daily limit per network address (lib/imotara/claimReply.ts),
+  // never for a crisis message; fail-open like every rate check.
+  if (!quotaUserId && !isCrisisTier2(message)) {
+    const withinDay = await checkPersistentIpRateLimit("respond-noid-day", ip, NO_IDENTITY_DAILY_PER_ADDRESS, DAY_SECONDS);
+    if (!withinDay) {
+      const r = NextResponse.json(
+        { message: "", meta: { from: "quota_exceeded", reason: "daily_limit", limit: NO_IDENTITY_DAILY_PER_ADDRESS } },
+        { status: 200 },
+      );
+      r.headers.set("Cache-Control", "no-store");
+      return r;
+    }
+  }
+
   // #361 Phase 1 step 6: a crisis message (the same check as the crisis card) is never stopped at the
   // limit and never costs a credit.
   if (quotaUserId && !isCrisisTier2(message)) {

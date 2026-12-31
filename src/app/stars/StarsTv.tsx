@@ -36,6 +36,8 @@ export default function StarsTv(props: {
   listening: boolean; speaking: boolean;
   headers: () => Promise<Record<string, string>>;
   onMic: () => void; onListen: () => void; onTalk: () => void;
+  /** Owner 31 Dec 2026 (mock-up A): 🗂️ earlier conversations (TV: day list + chat). */
+  onHistory?: () => void; historyLabel?: string;
 }) {
   const { lang, t, t4, chart, system } = props;
   const tv = starsTvStrings(lang);
@@ -104,6 +106,9 @@ export default function StarsTv(props: {
         )}
         {chart && system !== "western" && (
           <button type="button" data-testid="stars-tv-sky-btn" onClick={() => setSkyBig(true)} className={BTN}>🌌 {tv.sky}</button>
+        )}
+        {props.onHistory && (
+          <button type="button" data-testid="stars-tv-history-btn" onClick={props.onHistory} className={BTN}>🗂️ {props.historyLabel}</button>
         )}
       </section>
 

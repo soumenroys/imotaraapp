@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
   if (!uid) return NextResponse.json({ error: "sign in first" }, { status: 401 });
   const { data, error } = await getSupabaseAdmin().from("astro_asks")
     .select("id, created_at, system, topic, question, answer").eq("user_id", uid)
-    .order("created_at", { ascending: false }).limit(200);
+    .order("created_at", { ascending: false }).limit(500);
   if (error) return NextResponse.json({ error: "Could not load — please try again." }, { status: 500 });
   return NextResponse.json({ items: (data ?? []).map((r) => ({ id: r.id, at: r.created_at, system: r.system, topic: r.topic, question: r.question, answer: r.answer })) }, { headers: { "Cache-Control": "private, no-store" } });
 }

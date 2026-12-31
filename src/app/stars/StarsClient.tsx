@@ -25,6 +25,8 @@ import { PERSON_CHANGED, followWebSignIn } from "@/lib/astro/personSwitch";
 import { round5Strings, VEDIC_FIRST_LANGS, edgeNeighbour, type Round5Strings } from "@/lib/astro/strings5";
 import { STARS_ANSWER_COST, starsAnswersLeft } from "@/lib/astro/sharedQuota";
 import StarsTv, { type TvAnswer } from "@/app/stars/StarsTv";
+import { StarsTrail, StarsTrailTv } from "@/components/astro/StarsTrail";
+import { trailStrings } from "@/lib/astro/trailStrings";
 import { takeStarsDraft } from "@/lib/imotara/nextStepClient";
 import { nextStepStrings } from "@/lib/imotara/nextStepStrings";
 import { readShowConnect } from "@/lib/imotara/connectVisibility";
@@ -479,18 +481,27 @@ function StarsForOnePerson() {
   const tvListenText = tvAnswer?.text ?? reading?.text ?? "";
 
   return tv ? (
-    !loaded ? <p className="px-6 py-16 text-center text-2xl text-zinc-400">…</p> : (
+    !loaded ? <p className="px-6 py-16 text-center text-2xl text-zinc-400">…</p> : showHistory && profile ? (
+      <StarsTrailTv lang={lang} t={t} t3={t3} t4={t4} headers={peekHeaders} onClose={() => setShowHistory(false)} />
+    ) : (
       <StarsTv lang={lang} t={t} t4={t4} hasProfile={Boolean(profile)} chart={chart} system={system} setSystem={(s) => setSystem(s)}
         reading={reading?.text ?? null} readingLoading={readingState === "loading"} answer={tvAnswer} asking={asking}
         listening={tvListening} speaking={Boolean(speakingId)} headers={authHeaders}
-        onMic={tvMic} onListen={() => tvListen(tvListenText)} onTalk={() => talk(t.title, tvListenText)} />
+        onMic={tvMic} onListen={() => tvListen(tvListenText)} onTalk={() => talk(t.title, tvListenText)} onHistory={() => setShowHistory(true)} historyLabel={trailStrings(lang).btn} />
     )
   ) : (
     <main className="mx-auto w-full max-w-5xl px-4 pb-16 pt-6" dir={RTL_LANGUAGES.has(lang) ? "rtl" : undefined} lang={lang}>
       <header className="mb-3">
         <div className="flex items-center justify-between gap-3">
           <h1 className="text-2xl font-semibold text-zinc-50">✨ {t.title}</h1>
-          <LanguageButton />
+          <div className="flex items-center gap-2">
+            {/* Owner 31 Dec 2026 (mock-up A): the earlier conversations, easy to find at the top. */}
+            {loaded && profile && !editing && (
+              <button type="button" onClick={() => setShowHistory(true)} data-testid="stars-trail-open"
+                className="rounded-full bg-indigo-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-indigo-500">🗂️ {trailStrings(lang).btn}</button>
+            )}
+            <LanguageButton />
+          </div>
         </div>
         <p className="text-sm text-zinc-400">{placeLine}</p>
       </header>
@@ -577,10 +588,9 @@ function StarsForOnePerson() {
             <div ref={askRef} className="imotara-glass-soft mt-4 scroll-mt-20 rounded-2xl p-4">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <p className="text-xs text-zinc-400">{t.askTitle}</p>
-                <button type="button" onClick={() => setShowHistory((v) => !v)} aria-expanded={showHistory}
+                <button type="button" onClick={() => setShowHistory(true)} data-testid="stars-history-small"
                   className="shrink-0 rounded-full border border-zinc-500/40 px-2.5 py-1 text-xs text-zinc-300 hover:bg-white/5">🗂️ {t3.historyBtn}</button>
               </div>
-              {showHistory && <History t={t} t3={t3} lang={lang} onClose={() => setShowHistory(false)} />}
               {usage && (
                 <div className="mb-3" data-testid="stars-usage">
                   <p className="text-[11px] text-zinc-400">💬 {t3.usedToday(usage.used, usage.limit)}</p>
@@ -715,6 +725,9 @@ function StarsForOnePerson() {
           </section>
           <div className="md:col-span-2">{Foot}</div>
         </div>
+      )}
+      {showHistory && profile && (
+        <StarsTrail lang={lang} t={t} t3={t3} t4={t4} headers={peekHeaders} onClose={() => setShowHistory(false)} />
       )}
     </main>
   );
@@ -1008,44 +1021,3 @@ function RefCard({ t3, lang, r }: { t3: Round3Strings; lang: string; r: Ref }) {
   );
 }
 
-interface HistoryItem { id: string; at: string; system: System; topic: string | null; question: string; answer: string }
-
-/** Round 3 "🗂️ My stars history": every earlier question, newest first; tap one to read the answer. */
-function History({ t, t3, lang, onClose }: { t: StarsStrings; t3: Round3Strings; lang: string; onClose: () => void }) {
-  const [items, setItems] = useState<HistoryItem[] | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
-  useEffect(() => {
-    let gone = false;
-    (async () => {
-      try {
-        const res = await fetch("/api/astro/history", { headers: await peekHeaders(), cache: "no-store" });
-        const j = await res.json().catch(() => ({}));
-        if (!gone) setItems(res.ok && Array.isArray(j.items) ? j.items : []);
-      } catch { if (!gone) setItems([]); }
-    })();
-    return () => { gone = true; };
-  }, []);
-  return (
-    <div className="mb-3 rounded-xl border border-zinc-500/30 bg-black/15 p-3 text-sm" data-testid="stars-history">
-      <div className="mb-1 flex items-center justify-between">
-        <p className="font-semibold text-zinc-100">🗂️ {t3.historyTitle}</p>
-        <button type="button" onClick={onClose} className="text-xs text-zinc-400 underline">{t3.closeHistory}</button>
-      </div>
-      {items === null ? <p className="text-xs text-zinc-400">{t.loading}</p> : items.length === 0 ? <p className="text-xs text-zinc-400">{t3.historyEmpty}</p> : (
-        <ul className="max-h-80 overflow-y-auto">
-          {items.map((h) => (
-            <li key={h.id} className="border-b border-zinc-500/20 py-1.5 last:border-0">
-              <button type="button" onClick={() => setOpen(open === h.id ? null : h.id)} aria-expanded={open === h.id} className="w-full text-start">
-                <span className="text-[11px] text-zinc-500">{whenLocal(h.at, lang)} · {h.system === "kp" ? "KP" : h.system === "vedic" ? t.vedic : t.western}</span>
-                {h.topic && <span className="ms-1.5 rounded-full bg-teal-400/15 px-1.5 text-[10px] text-teal-800 dark:text-teal-200">{t3.topics[h.topic as TopicKey] ?? h.topic}</span>}
-                <span className="block text-zinc-100">{h.question}</span>
-              </button>
-              {open === h.id && <p className="mt-1 rounded-lg bg-black/20 px-2 py-1.5 text-[13px] leading-6 text-zinc-200">{h.answer}</p>}
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="mt-2 text-[11px] text-zinc-500">{t3.historyNote}</p>
-    </div>
-  );
-}

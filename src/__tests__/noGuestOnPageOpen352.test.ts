@@ -27,10 +27,14 @@ describe("#352 no guest identity on page open", () => {
     for (const re of [
       /fetch\("\/api\/astro\/profile", \{ headers: await peekHeaders\(\)/,
       /fetch\(`\/api\/astro\/reading\?\$\{qs\}`, \{ headers: await peekHeaders\(\)/,
-      /fetch\("\/api\/astro\/history", \{ headers: await peekHeaders\(\)/,
       /method: "DELETE", headers: await peekHeaders\(\)/,
     ]) expect(s).toMatch(re);
     expect(s).toMatch(/async function peekHeaders[\s\S]*?existingGuestChatToken\(\)/);
+    // Owner 31 Dec 2026: the history (chat trail) moved to StarsTrail — it reads with the headers it is
+    // given, and the page gives it peekHeaders (opening the history never makes a guest).
+    expect(s).toMatch(/<StarsTrail [^>]*headers=\{peekHeaders\}/);
+    expect(s).toMatch(/<StarsTrailTv [^>]*headers=\{peekHeaders\}/);
+    expect(read("src/components/astro/StarsTrail.tsx")).toMatch(/fetch\("\/api\/astro\/history", \{ headers: await headers\(\)/);
     // asking still makes an identity (a real action)
     expect(s).toMatch(/fetch\("\/api\/astro\/ask",[\s\S]{0,120}await authHeaders\(\)/);
   });

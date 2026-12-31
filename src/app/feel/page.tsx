@@ -5,18 +5,21 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Toast, { type ToastType } from "@/components/imotara/Toast";
 import { hapticTap, hapticSuccess } from "@/lib/imotara/haptic";
+import { usePageText, fmt, fmtNodes, timeAgoIn } from "@/lib/lang/pageText";
+import FEEL_EN from "@/lib/lang/pageText/feel/en.json";
+import LanguageButton from "@/components/imotara/LanguageButton";
 
 const HISTORY_KEY = "imotara:history:v1";
 
 const MOODS = [
-  { emoji: "😊", label: "Joyful",    emotion: "joy",      bg: "from-amber-400/20 to-amber-500/10",    border: "border-amber-400/40",    text: "text-amber-200" },
-  { emoji: "😌", label: "Calm",      emotion: "neutral",  bg: "from-emerald-400/20 to-emerald-500/10", border: "border-emerald-400/40",  text: "text-emerald-200" },
-  { emoji: "😔", label: "Sad",       emotion: "sad",      bg: "from-sky-400/20 to-sky-500/10",        border: "border-sky-400/40",      text: "text-sky-200" },
-  { emoji: "😟", label: "Anxious",   emotion: "anxious",  bg: "from-violet-400/20 to-violet-500/10",  border: "border-violet-400/40",   text: "text-violet-200" },
-  { emoji: "😰", label: "Stressed",  emotion: "stressed", bg: "from-orange-400/20 to-orange-500/10",  border: "border-orange-400/40",   text: "text-orange-200" },
-  { emoji: "😤", label: "Angry",     emotion: "angry",    bg: "from-rose-400/20 to-rose-500/10",      border: "border-rose-400/40",     text: "text-rose-200" },
-  { emoji: "🌧️", label: "Lonely",   emotion: "lonely",   bg: "from-indigo-400/20 to-indigo-500/10",  border: "border-indigo-400/40",   text: "text-indigo-200" },
-  { emoji: "😮", label: "Surprised", emotion: "surprise", bg: "from-fuchsia-400/20 to-fuchsia-500/10",border: "border-fuchsia-400/40",  text: "text-fuchsia-200" },
+  { emoji: "😊", label: "joyful",    emotion: "joy",      bg: "from-amber-400/20 to-amber-500/10",    border: "border-amber-400/40",    text: "text-amber-200" },
+  { emoji: "😌", label: "calm",      emotion: "neutral",  bg: "from-emerald-400/20 to-emerald-500/10", border: "border-emerald-400/40",  text: "text-emerald-200" },
+  { emoji: "😔", label: "sad",       emotion: "sad",      bg: "from-sky-400/20 to-sky-500/10",        border: "border-sky-400/40",      text: "text-sky-200" },
+  { emoji: "😟", label: "anxious",   emotion: "anxious",  bg: "from-violet-400/20 to-violet-500/10",  border: "border-violet-400/40",   text: "text-violet-200" },
+  { emoji: "😰", label: "stressed",  emotion: "stressed", bg: "from-orange-400/20 to-orange-500/10",  border: "border-orange-400/40",   text: "text-orange-200" },
+  { emoji: "😤", label: "angry",     emotion: "angry",    bg: "from-rose-400/20 to-rose-500/10",      border: "border-rose-400/40",     text: "text-rose-200" },
+  { emoji: "🌧️", label: "lonely",   emotion: "lonely",   bg: "from-indigo-400/20 to-indigo-500/10",  border: "border-indigo-400/40",   text: "text-indigo-200" },
+  { emoji: "😮", label: "surprised", emotion: "surprise", bg: "from-fuchsia-400/20 to-fuchsia-500/10",border: "border-fuchsia-400/40",  text: "text-fuchsia-200" },
 ] as const;
 
 type MoodEmotion = typeof MOODS[number]["emotion"];
@@ -59,14 +62,6 @@ function logToHistory(c: CheckIn) {
   } catch { /* ignore */ }
 }
 
-function timeAgo(ms: number): string {
-  const d = Date.now() - ms;
-  if (d < 60_000) return "just now";
-  if (d < 3_600_000) return `${Math.floor(d / 60_000)}m ago`;
-  if (d < 86_400_000) return `${Math.floor(d / 3_600_000)}h ago`;
-  return new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-}
-
 export default function FeelPage() {
   const [mounted, setMounted] = useState(false);
   const [checkins, setCheckins] = useState<CheckIn[]>([]);
@@ -74,6 +69,8 @@ export default function FeelPage() {
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<{ message: string; type?: ToastType } | null>(null);
+  // #362: every word follows the one Imotara language (labels in MOODS are keys into feel/<lang>.json)
+  const { t, lang } = usePageText("feel", FEEL_EN);
 
   useEffect(() => {
     setCheckins(loadCheckIns());
@@ -102,7 +99,7 @@ export default function FeelPage() {
     setSelected(null);
     setNote("");
     setSaving(false);
-    setToast({ message: "Check-in logged ✓" });
+    setToast({ message: t.logged });
   }
 
   const selectedMood = MOODS.find((m) => m.emotion === selected);
@@ -132,14 +129,17 @@ export default function FeelPage() {
         {/* Header */}
         <div className="flex items-center justify-between gap-3">
           <div>
-            <h1 className="text-base font-semibold text-zinc-100">How are you feeling?</h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-base font-semibold text-zinc-100">{t.title}</h1>
+              <LanguageButton />
+            </div>
             <p className="text-[11px] text-zinc-500">
-              {new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
+              {new Date().toLocaleDateString(lang, { weekday: "long", month: "long", day: "numeric" })}
             </p>
           </div>
           {streak >= 1 && (
             <div className="flex shrink-0 items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-300">
-              🔥 {streak} day{streak !== 1 ? "s" : ""}
+              {fmt(streak === 1 ? t.streakOne : t.streakMany, { n: streak })}
             </div>
           )}
         </div>
@@ -158,7 +158,7 @@ export default function FeelPage() {
               }`}
             >
               <span className="text-2xl leading-none" aria-hidden>{m.emoji}</span>
-              <span className="text-[10px] font-medium leading-tight">{m.label}</span>
+              <span className="text-[10px] font-medium leading-tight">{t[m.label]}</span>
             </button>
           ))}
         </div>
@@ -169,20 +169,20 @@ export default function FeelPage() {
             <div className="flex items-center gap-2">
               <span className="text-2xl">{selectedMood?.emoji}</span>
               <div>
-                <p className="text-sm font-medium text-zinc-100">Feeling {selectedMood?.label}</p>
-                <p className="text-[11px] text-zinc-500">Add a short note (optional)</p>
+                <p className="text-sm font-medium text-zinc-100">{selectedMood ? fmt(t.feelingX, { mood: t[selectedMood.label] }) : null}</p>
+                <p className="text-[11px] text-zinc-500">{t.addNote}</p>
               </div>
             </div>
             <textarea
               value={note}
               onChange={(e) => setNote(e.target.value)}
               rows={2}
-              placeholder="What's on your mind right now…"
+              placeholder={t.notePlaceholder}
               className="w-full resize-none rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 outline-none focus:border-white/25"
             />
             <div className="flex items-center justify-between gap-2">
               <button type="button" onClick={() => { setSelected(null); setNote(""); }} className="text-xs text-zinc-500 hover:text-zinc-300 transition">
-                Cancel
+                {t.cancel}
               </button>
               <button
                 type="button"
@@ -190,7 +190,7 @@ export default function FeelPage() {
                 disabled={saving}
                 className="im-cta-bg rounded-full px-5 py-2 text-sm font-medium text-black shadow transition hover:brightness-110 disabled:opacity-50"
               >
-                {saving ? "Saving…" : "Log check-in"}
+                {saving ? t.saving : t.logCheckIn}
               </button>
             </div>
           </div>
@@ -199,7 +199,7 @@ export default function FeelPage() {
         {/* Recent check-ins */}
         {mounted && checkins.length > 0 && (
           <div className="space-y-2">
-            <p className="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Recent</p>
+            <p className="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">{t.recent}</p>
             <ul className="space-y-1.5">
               {checkins.slice(0, 7).map((c) => {
                 const mood = MOODS.find((m) => m.emotion === c.emotion);
@@ -208,10 +208,10 @@ export default function FeelPage() {
                     <span className="mt-0.5 text-lg leading-none">{mood?.emoji ?? "💭"}</span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span className={`text-xs font-medium capitalize ${mood?.text ?? "text-zinc-300"}`}>
-                          {mood?.label ?? c.emotion}
+                        <span className={`text-xs font-medium ${mood?.text ?? "text-zinc-300"}`}>
+                          {mood ? t[mood.label] : c.emotion}
                         </span>
-                        <span className="shrink-0 text-[10px] text-zinc-600">{timeAgo(c.createdAt)}</span>
+                        <span className="shrink-0 text-[10px] text-zinc-600">{timeAgoIn(lang, c.createdAt)}</span>
                       </div>
                       {c.note && (
                         <p className="mt-0.5 truncate text-[11px] leading-snug text-zinc-500">{c.note}</p>
@@ -227,12 +227,12 @@ export default function FeelPage() {
         {/* Empty state */}
         {mounted && checkins.length === 0 && !selected && (
           <div className="rounded-2xl border border-dashed border-white/10 px-6 py-10 text-center">
-            <p className="text-sm text-zinc-400">Tap a mood above to log your first check-in.</p>
+            <p className="text-sm text-zinc-400">{t.emptyFirst}</p>
             <p className="mt-1 text-[11px] text-zinc-600">
-              Or go deeper in{" "}
-              <Link href="/chat" className="underline decoration-indigo-400/60 hover:text-indigo-300">Chat</Link>
-              {" "}or{" "}
-              <Link href="/grow" className="underline decoration-indigo-400/60 hover:text-indigo-300">Grow</Link>.
+              {fmtNodes(t.emptyMore, {
+                chat: <Link key="c" href="/chat" className="underline decoration-indigo-400/60 hover:text-indigo-300">{t.chat}</Link>,
+                grow: <Link key="g" href="/grow" className="underline decoration-indigo-400/60 hover:text-indigo-300">{t.grow}</Link>,
+              })}
             </p>
           </div>
         )}

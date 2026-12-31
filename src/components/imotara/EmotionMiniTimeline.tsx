@@ -2,6 +2,7 @@
 "use client";
 
 import type { EmotionRecord } from "@/types/history";
+import { useHistoryText, emotionName } from "@/components/imotara/historyText";
 
 type TimelineRecord = EmotionRecord & {
   pending?: boolean;
@@ -19,6 +20,8 @@ type Props = {
  * - Parent (EmotionTimeline) is responsible for the background rail + legend
  */
 export default function EmotionMiniTimeline({ records }: Props) {
+  // #362: tooltip words follow the one Imotara language
+  const { t } = useHistoryText();
   // Defensive: always operate on a safe array
   const safeRecords = Array.isArray(records) ? records : [];
   if (!safeRecords.length) return null;
@@ -32,7 +35,7 @@ export default function EmotionMiniTimeline({ records }: Props) {
 
   const times = sorted
     .map((r) => r.createdAt ?? r.updatedAt ?? 0)
-    .filter((t) => t);
+    .filter((v) => v);
 
   if (times.length === 0) return null;
 
@@ -47,11 +50,11 @@ export default function EmotionMiniTimeline({ records }: Props) {
       aria-hidden="true"
     >
       {sorted.map((record) => {
-        const t = record.createdAt ?? record.updatedAt ?? 0;
-        if (!t) return null;
+        const ts = record.createdAt ?? record.updatedAt ?? 0;
+        if (!ts) return null;
 
         // If all timestamps are identical, place dots in the middle instead of far-left.
-        const x = span === 0 ? 50 : ((t - minTs) / safeSpan) * 100;
+        const x = span === 0 ? 50 : ((ts - minTs) / safeSpan) * 100;
 
         const isPending = Boolean(record.pending ?? (record as any).localOnly);
         const hasConflict = Boolean(record.conflict);
@@ -91,20 +94,20 @@ export default function EmotionMiniTimeline({ records }: Props) {
         const rawSource = record.source;
         const sourceLabel =
           rawSource === "chat"
-            ? "Chat"
+            ? t.srcChat
             : rawSource === "local"
-              ? "Local"
+              ? t.srcLocal
               : rawSource === "remote"
-                ? "Remote"
+                ? t.srcRemote
                 : rawSource === "merged"
-                  ? "Merged"
+                  ? t.srcMerged
                   : undefined;
 
         const parts: string[] = [];
         if (sourceLabel) parts.push(`[${sourceLabel}]`);
-        const msg = record.message?.trim() || "(no message)";
+        const msg = record.message?.trim() || t.noMessage;
         parts.push(msg);
-        if (record.emotion) parts.push(`(${record.emotion})`);
+        if (record.emotion) parts.push(`(${emotionName(t, record.emotion)})`);
         const label = parts.join(" ");
 
         return (

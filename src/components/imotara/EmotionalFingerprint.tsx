@@ -1,9 +1,14 @@
 // src/components/imotara/EmotionalFingerprint.tsx
 // Compact "emotional fingerprint" card — shown on Settings page.
 // Reads localStorage directly (client-only). Returns null if no data.
+// #362: words follow the one Imotara language, like the rest of Settings (settings/<lang>.json).
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePageText, fmt } from "@/lib/lang/pageText";
+import SETTINGS_EN from "@/lib/lang/pageText/settings/en.json";
+
+type SettingsText = typeof SETTINGS_EN;
 
 const HISTORY_KEY = "imotara:history:v1";
 
@@ -29,18 +34,20 @@ const EMOTION_COLOR: Record<string, string> = {
 
 function emoji(e: string) { return EMOTION_EMOJI[e?.toLowerCase()] ?? "💭"; }
 function color(e: string) { return EMOTION_COLOR[e?.toLowerCase()] ?? "#6366f1"; }
-function label(e: string) {
+// Values are keys into settings/<lang>.json.
+const LABEL_KEY: Record<string, keyof SettingsText> = {
+    joy: "fpJoyful", happy: "fpHappy", happiness: "fpHappy",
+    sad: "fpSad", sadness: "fpSad", lonely: "fpLonely",
+    angry: "fpFrustrated", anger: "fpFrustrated",
+    stressed: "fpStressed", stress: "fpStressed",
+    anxious: "fpAnxious", anxiety: "fpAnxious", fear: "fpWorried",
+    hopeful: "fpHopeful", confused: "fpConfused", gratitude: "fpGrateful",
+    neutral: "fpNeutral",
+};
+function label(e: string, t: SettingsText) {
     const k = e?.toLowerCase()?.trim() ?? "";
-    const MAP: Record<string, string> = {
-        joy: "Joyful", happy: "Happy", happiness: "Happy",
-        sad: "Sad", sadness: "Sad", lonely: "Lonely",
-        angry: "Frustrated", anger: "Frustrated",
-        stressed: "Stressed", stress: "Stressed",
-        anxious: "Anxious", anxiety: "Anxious", fear: "Worried",
-        hopeful: "Hopeful", confused: "Confused", gratitude: "Grateful",
-        neutral: "Neutral",
-    };
-    return MAP[k] ?? (e.charAt(0).toUpperCase() + e.slice(1).toLowerCase());
+    const key = LABEL_KEY[k];
+    return key ? t[key] : (e.charAt(0).toUpperCase() + e.slice(1).toLowerCase());
 }
 
 type FingerprintData = {
@@ -115,6 +122,7 @@ function computeFingerprint(): FingerprintData | null {
 const DAYS_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export default function EmotionalFingerprint() {
+    const { t, lang } = usePageText("settings", SETTINGS_EN);
     const [data, setData] = useState<FingerprintData | null>(null);
 
     useEffect(() => {
@@ -127,17 +135,21 @@ export default function EmotionalFingerprint() {
     const weekDayLabels = Array.from({ length: 7 }, (_, i) => {
         const daysBack = 6 - i;
         const d = new Date(Date.now() - daysBack * 86_400_000);
-        return DAYS_SHORT[d.getDay()];
+        if (lang === "en") return DAYS_SHORT[d.getDay()];
+        try { return d.toLocaleDateString(lang, { weekday: "short" }); } catch { return DAYS_SHORT[d.getDay()]; }
     });
 
     return (
         <section className="imotara-glass-soft rounded-2xl px-4 py-4 sm:px-5 sm:py-5 space-y-4">
             <div className="flex items-center justify-between gap-2">
                 <div>
-                    <h2 className="text-sm font-semibold text-zinc-50 sm:text-base">Your emotional fingerprint</h2>
+                    <h2 className="text-sm font-semibold text-zinc-50 sm:text-base">{t.fpTitle}</h2>
                     <p className="mt-0.5 text-xs text-zinc-500">
-                        Patterns across {data.totalRecords} moments
-                        {data.spanDays > 1 ? ` over ${data.spanDays < 30 ? data.spanDays + " days" : Math.round(data.spanDays / 30) + " months"}` : " today"}.
+                        {data.spanDays > 1
+                            ? data.spanDays < 30
+                                ? fmt(t.fpPatternsDays, { n: data.totalRecords, d: data.spanDays })
+                                : fmt(t.fpPatternsMonths, { n: data.totalRecords, m: Math.round(data.spanDays / 30) })
+                            : fmt(t.fpPatternsToday, { n: data.totalRecords })}
                     </p>
                 </div>
                 {data.trend && (
@@ -148,14 +160,14 @@ export default function EmotionalFingerprint() {
                             ? "border-amber-400/40 bg-amber-500/10 text-amber-300"
                             : "border-zinc-500/40 bg-zinc-800/40 text-zinc-400"
                     }`}>
-                        {data.trend === "lighter" ? "Easing ↓" : data.trend === "heavier" ? "Intensifying ↑" : "Steady →"}
+                        {data.trend === "lighter" ? t.fpEasing : data.trend === "heavier" ? t.fpIntensifying : t.fpSteady}
                     </span>
                 )}
             </div>
 
             {/* 7-day week dots */}
             <div>
-                <p className="mb-1.5 text-[10px] uppercase tracking-widest text-zinc-600">This week</p>
+                <p className="mb-1.5 text-[10px] uppercase tracking-widest text-zinc-600">{t.fpThisWeek}</p>
                 <div className="flex gap-1.5">
                     {data.weekDots.map((e, i) => (
                         <div key={i} className="flex flex-col items-center gap-1">
@@ -165,7 +177,7 @@ export default function EmotionalFingerprint() {
                                     backgroundColor: e ? `${color(e)}22` : "rgba(255,255,255,0.04)",
                                     border: `1px solid ${e ? `${color(e)}55` : "rgba(255,255,255,0.08)"}`,
                                 }}
-                                title={e ? label(e) : "No data"}
+                                title={e ? label(e, t) : t.fpNoData}
                             >
                                 {e ? emoji(e) : <span className="text-[10px] text-zinc-600">–</span>}
                             </div>
@@ -178,11 +190,11 @@ export default function EmotionalFingerprint() {
             {/* Top emotions bar chart */}
             {data.topEmotions.length > 0 && (
                 <div>
-                    <p className="mb-2 text-[10px] uppercase tracking-widest text-zinc-600">Most frequent (30 days)</p>
+                    <p className="mb-2 text-[10px] uppercase tracking-widest text-zinc-600">{t.fpMostFrequent}</p>
                     <div className="space-y-1.5">
                         {data.topEmotions.map(({ emotion, pct }) => (
                             <div key={emotion} className="flex items-center gap-2">
-                                <span className="w-14 shrink-0 text-[11px] text-zinc-400">{label(emotion)}</span>
+                                <span className="w-14 shrink-0 text-[11px] text-zinc-400">{label(emotion, t)}</span>
                                 <div className="relative h-1.5 flex-1 rounded-full bg-white/8">
                                     <div
                                         className="absolute inset-y-0 left-0 rounded-full transition-all duration-500"

@@ -2,15 +2,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useHistoryText, emotionName, capFirst } from "@/components/imotara/historyText";
 
 const AXES = [
-  { key: "joy",      label: "Joy",     keys: ["joy","happy","happiness"] },
-  { key: "calm",     label: "Calm",    keys: ["neutral","calm","content"] },
-  { key: "surprise", label: "Surprise",keys: ["surprise","gratitude"] },
-  { key: "stress",   label: "Stress",  keys: ["stressed","stress"] },
-  { key: "anxiety",  label: "Anxiety", keys: ["anxious","anxiety","fear"] },
-  { key: "sadness",  label: "Sadness", keys: ["sad","sadness","lonely","isolation"] },
-  { key: "anger",    label: "Anger",   keys: ["angry","anger","disgust"] },
+  // #362: the label is the axis key's display name (history/<lang>.json emo*)
+  { key: "joy",      keys: ["joy","happy","happiness"] },
+  { key: "calm",     keys: ["neutral","calm","content"] },
+  { key: "surprise", keys: ["surprise","gratitude"] },
+  { key: "stress",   keys: ["stressed","stress"] },
+  { key: "anxiety",  keys: ["anxious","anxiety","fear"] },
+  { key: "sadness",  keys: ["sad","sadness","lonely","isolation"] },
+  { key: "anger",    keys: ["angry","anger","disgust"] },
 ] as const;
 
 const AXIS_COLORS: Record<string, string> = {
@@ -65,6 +67,8 @@ function pointsToPath(pts: { x: number; y: number }[]): string {
 
 export default function EmotionRadarChart() {
   const [data, setData] = useState<RadarPoint[] | null>(null);
+  const { t, lang } = useHistoryText();
+  const axisLabel = (key: string) => capFirst(emotionName(t, key), lang);
 
   useEffect(() => {
     setData(computeRadar());
@@ -94,7 +98,7 @@ export default function EmotionRadarChart() {
   return (
     <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-4 shadow-sm backdrop-blur-md">
       <p className="mb-3 text-[10px] font-semibold uppercase tracking-widest text-zinc-500">
-        Emotion distribution
+        {t.radarTitle}
       </p>
 
       <div className="flex items-center justify-center gap-6 flex-wrap">
@@ -103,7 +107,7 @@ export default function EmotionRadarChart() {
           viewBox={`0 0 ${size} ${size}`}
           width={size}
           height={size}
-          aria-label="Emotion radar chart"
+          aria-label={t.radarAria}
           className="shrink-0"
         >
           {/* Ring levels */}
@@ -173,7 +177,7 @@ export default function EmotionRadarChart() {
                 fontWeight="500"
                 className="font-sans"
               >
-                {ax.label}
+                {axisLabel(ax.key)}
               </text>
             );
           })}
@@ -193,7 +197,7 @@ export default function EmotionRadarChart() {
                     className="h-2 w-2 rounded-full shrink-0"
                     style={{ background: AXIS_COLORS[d.key] }}
                   />
-                  <span className="text-[11px] capitalize text-zinc-300">{ax.label}</span>
+                  <span className="text-[11px] capitalize text-zinc-300">{axisLabel(ax.key)}</span>
                   <span className="ml-auto text-[10px] text-zinc-500 tabular-nums">
                     {Math.round(d.value * 100)}%
                   </span>
@@ -204,7 +208,7 @@ export default function EmotionRadarChart() {
       </div>
 
       <p className="mt-3 text-[10px] text-zinc-600">
-        Based on all your logged emotion moments.
+        {t.radarBasis}
       </p>
     </div>
   );

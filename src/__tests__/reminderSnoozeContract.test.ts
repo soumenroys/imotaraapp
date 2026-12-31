@@ -176,6 +176,9 @@ describe("the API refuses what the tier may not do", () => {
 
 describe("the settings UI offers what the tier allows — and says what cannot be taken away", () => {
     const UI = () => fs.readFileSync(path.join(process.cwd(), "src/app/settings/page.tsx"), "utf8");
+    // #362: the words live in settings/en.json; the page uses them by key.
+    const EN = () =>
+        JSON.parse(fs.readFileSync(path.join(process.cwd(), "src/lib/lang/pageText/settings/en.json"), "utf8")) as Record<string, string>;
 
     it("offers 3 and 5 day pauses", () => {
         expect(UI()).toMatch(/\(\[3,\s*5\]\s*as const\)/);
@@ -192,7 +195,8 @@ describe("the settings UI offers what the tier allows — and says what cannot b
         // Silent resumption is what produces "this app won't stop notifying
         // me" reviews — on a 3-day cycle it would happen often.
         const src = UI();
-        expect(src).toMatch(/reminders resume on/i);
+        expect(EN().pausedUntil).toMatch(/reminders resume on \{date\}/i);
+        expect(src).toMatch(/fmtNodes\(t\.pausedUntil, \{\s*date:[\s\S]{0,200}reminderSnoozedUntil/);
         expect(src).toMatch(/reminderSnoozedUntil/);
     });
 
@@ -201,7 +205,9 @@ describe("the settings UI offers what the tier allows — and says what cannot b
         // switch is only defensible because silencing Imotara at the system
         // level is free to everyone. If people are not told, it is not a
         // remedy they have.
-        expect(UI()).toMatch(/system notification settings/);
+        expect(EN().silence).toMatch(/system notification settings/);
+        expect(EN().silenceAnyTime).toMatch(/system notification settings/);
+        expect(UI()).toMatch(/\? t\.silenceAnyTime\s*:\s*t\.silence\}/);
     });
 
     it("sends the reminder hour to the SERVER, not just localStorage", () => {

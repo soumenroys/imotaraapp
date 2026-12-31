@@ -11,20 +11,73 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
     searchSettingsSections,
+    SETTINGS_SECTIONS,
     OPEN_SECTION_EVENT,
     type SectionResult,
 } from "@/data/settingsSections";
+import { usePageText, fmt } from "@/lib/lang/pageText";
+import SETTINGS_EN from "@/lib/lang/pageText/settings/en.json";
+
+// #362: each section's heading key in settings/<lang>.json. The page shows its headings in the person's
+// language, so results show that same title and the scroll below finds the heading by it (the English
+// catalogue titles would no longer match a translated heading).
+const SECTION_TITLE_KEY: Record<string, keyof typeof SETTINGS_EN> = {
+    "tone-context": "toneTitle",
+    "data-on-device": "dataTitle",
+    "sign-in": "signInTitle",
+    "your-plan": "planTitle",
+    "family-profiles": "familyProfilesTitle",
+    "donate": "donateTitle",
+    "your-donations": "donationsTitle",
+    "browser-notifications": "notifTitle",
+    "chat-behaviour": "chatTitle",
+    "grow-wellbeing": "growTitle",
+    "mindset-analysis": "mindsetTitle",
+    "appearance": "appearanceTitle",
+    "emotion-analysis-mode": "emotionModeTitle",
+    "safety-crisis": "safetyTitle",
+    "local-data-controls": "localDataTitle",
+    "export-data": "exportTitle",
+    "remote-history-sync": "cloudBackupTitle",
+    "device-sync": "deviceSyncTitle",
+    "companion-insights": "insightsTitle",
+    "history-management": "historyMgmtTitle",
+    "tips-tours": "tipsTitle",
+    "companion-memory": "memoryTitle",
+    "family-snapshot": "snapshotTitle",
+    "how-to-use-imotara": "howToTitle",
+    "network": "networkTitle",
+    "data-privacy": "dataPrivacyTitle",
+    "delete-account": "deleteAccountTitle",
+};
 
 export default function SettingsSearch() {
+    const { t, lang } = usePageText("settings", SETTINGS_EN);
+    const titleOf = useCallback(
+        (id: string, fallback: string) => {
+            const k = SECTION_TITLE_KEY[id];
+            return k ? t[k] : fallback;
+        },
+        [t],
+    );
     const [query, setQuery] = useState("");
     const [results, setResults] = useState<SectionResult[]>([]);
     const [active, setActive] = useState(0);
     const boxRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
-        setResults(searchSettingsSections(query));
+        const found = searchSettingsSections(query);
+        // Not English: a section whose heading (in the person's language) contains the words is found too.
+        const q = query.trim().toLocaleLowerCase(lang);
+        if (lang !== "en" && q) {
+            for (const s of SETTINGS_SECTIONS) {
+                if (found.some((r) => r.id === s.id)) continue;
+                if (titleOf(s.id, s.title).toLocaleLowerCase(lang).includes(q)) found.push({ ...s, score: 0 });
+            }
+        }
+        setResults(found.slice(0, 6));
         setActive(0);
-    }, [query]);
+    }, [query, lang, titleOf]);
 
     const go = useCallback((r: SectionResult) => {
         window.dispatchEvent(new CustomEvent(OPEN_SECTION_EVENT, { detail: r.id }));
@@ -35,14 +88,14 @@ export default function SettingsSearch() {
         requestAnimationFrame(() => requestAnimationFrame(() => {
             const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
             const target = Array.from(document.querySelectorAll("h2"))
-                .find((h) => norm(h.textContent ?? "").startsWith(norm(r.title)));
+                .find((h) => norm(h.textContent ?? "").startsWith(norm(titleOf(r.id, r.title))));
             if (!target) return;
             target.scrollIntoView({ behavior: "smooth", block: "start" });
             // Announce where they landed; the heading is not focusable by default.
             target.setAttribute("tabindex", "-1");
             (target as HTMLElement).focus({ preventScroll: true });
         }));
-    }, []);
+    }, [titleOf]);
 
     const onKeyDown = (e: React.KeyboardEvent) => {
         if (!results.length) return;
@@ -63,14 +116,14 @@ export default function SettingsSearch() {
 
     return (
         <div ref={boxRef} className="relative mb-5">
-            <label htmlFor="settings-search" className="sr-only">Search settings</label>
+            <label htmlFor="settings-search" className="sr-only">{t.searchLabel}</label>
             <input
                 id="settings-search"
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={onKeyDown}
-                placeholder="Search settings — try “dark mode” or “timeout”"
+                placeholder={t.searchPlaceholder}
                 autoComplete="off"
                 role="combobox"
                 aria-expanded={results.length > 0}
@@ -83,7 +136,7 @@ export default function SettingsSearch() {
                 <ul
                     id="settings-search-results"
                     role="listbox"
-                    aria-label="Matching settings sections"
+                    aria-label={t.searchResultsAria}
                     className="absolute z-30 mt-1 w-full overflow-hidden rounded-xl border border-black/10 bg-white shadow-xl dark:border-white/10 dark:bg-zinc-900"
                 >
                     {results.map((r, i) => (
@@ -104,7 +157,7 @@ export default function SettingsSearch() {
                                         : "text-zinc-700 hover:bg-black/5 dark:text-zinc-300 dark:hover:bg-white/5"
                                 }`}
                             >
-                                {r.title}
+                                {titleOf(r.id, r.title)}
                             </button>
                         </li>
                     ))}
@@ -112,7 +165,7 @@ export default function SettingsSearch() {
             )}
             {query.trim() && results.length === 0 && (
                 <p className="absolute z-30 mt-1 w-full rounded-xl border border-black/10 bg-white px-3.5 py-2.5 text-sm text-zinc-500 shadow-xl dark:border-white/10 dark:bg-zinc-900">
-                    Nothing matches “{query.trim()}”.
+                    {fmt(t.searchNothing, { q: query.trim() })}
                 </p>
             )}
         </div>

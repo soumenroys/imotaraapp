@@ -31,6 +31,11 @@ import {
 import SsoIcon from "@/components/imotara/SsoIcon";
 import { normaliseTier, prettyTier } from "@/types/license";
 import { reminderAuthHeaders } from "@/lib/imotara/enableDailyCheckIn";
+// #362: every word on this page follows the one Imotara language (settings/<lang>.json).
+import { usePageText, fmt, fmtNodes } from "@/lib/lang/pageText";
+import SETTINGS_EN from "@/lib/lang/pageText/settings/en.json";
+
+type SettingsTextKey = keyof typeof SETTINGS_EN;
 
 const CHAT_STORAGE_KEY = "imotara.chat.v1";
 
@@ -255,7 +260,7 @@ const PREVIEW_TEXT_BY_LANG: Record<string, string> = {
     ja: "こんにちは、私はイモタラです。ここにいますよ。",
 };
 
-function speakPreview(gender: string, lang: string, name?: string, onResult?: (info: string, missing: boolean) => void) {
+function speakPreview(gender: string, lang: string, name?: string, onResult?: (info: string, missing: boolean) => void, hdLabel = "HD voice") {
     if (typeof window === "undefined" || !window.speechSynthesis) return;
     const synth = window.speechSynthesis;
 
@@ -294,7 +299,7 @@ function speakPreview(gender: string, lang: string, name?: string, onResult?: (i
         if (lang !== "en") {
             const genderFile = previewGenderFile(gender);
             const src = `/tts-preview/${lang}-${genderFile}.mp3`;
-            onResult?.(`HD voice (${lang}-${genderFile})`, false);
+            onResult?.(`${hdLabel} (${lang}-${genderFile})`, false);
             const audio = new Audio(src);
             audio.playbackRate = 0.95;
             _previewAudio = audio;
@@ -377,13 +382,15 @@ function AvatarSlider({
     onChange: (age: number) => void;
     name?: string;
 }) {
+    const { t } = usePageText("settings", SETTINGS_EN);
+    const ageLabel = (a: number) => (a === 6 ? t.ageUnder13 : AVATAR_AGE_LABEL[a]);
     const enabled = gender === "male" || gender === "female";
     const idx = AVATAR_AGES.indexOf(ageValue);
     const safeIdx = idx === -1 ? 2 : idx;
 
     return (
         <div className="grid gap-2">
-            <span className="text-xs text-zinc-300">Avatar appearance</span>
+            <span className="text-xs text-zinc-300">{t.avatarAppearance}</span>
             {enabled ? (
                 <div className="flex items-center gap-3">
                     <div className="flex-shrink-0 flex flex-col items-center gap-1">
@@ -391,7 +398,7 @@ function AvatarSlider({
                             <Image
                                 key={`${gender}-${AVATAR_AGES[safeIdx]}`}
                                 src={`/avatars/${gender}/${AVATAR_AGES[safeIdx]}.webp`}
-                                alt={`${gender} age ${AVATAR_AGES[safeIdx]}`}
+                                alt={fmt(gender === "male" ? t.avatarAltMale : t.avatarAltFemale, { age: AVATAR_AGES[safeIdx] })}
                                 width={64}
                                 height={64}
                                 className="h-full w-full object-cover"
@@ -414,16 +421,19 @@ function AvatarSlider({
                                gender), so it gets a name rather than an id —
                                two elements cannot share one. aria-valuetext
                                makes it read the age band, not "3 of 9". */
-                            aria-label={name ? `${name} age` : "Companion age"}
-                            aria-valuetext={AVATAR_AGE_LABEL[AVATAR_AGES[safeIdx]]}
+                            aria-label={name ? fmt(t.nameAge, { name }) : t.companionAge}
+                            aria-valuetext={ageLabel(AVATAR_AGES[safeIdx])}
                             className="w-full accent-emerald-400"
                         />
-                        <span className="text-[11px] text-zinc-400 text-center">{AVATAR_AGE_LABEL[AVATAR_AGES[safeIdx]]}</span>
+                        <span className="text-[11px] text-zinc-400 text-center">{ageLabel(AVATAR_AGES[safeIdx])}</span>
                     </div>
                 </div>
             ) : (
                 <p className="text-[11px] text-zinc-500">
-                    Set Gender to <strong className="text-zinc-300">Male</strong> or <strong className="text-zinc-300">Female</strong> above to choose an avatar.
+                    {fmtNodes(t.avatarNeedGender, {
+                        male: <strong key="m" className="text-zinc-300">{t.genderMale}</strong>,
+                        female: <strong key="f" className="text-zinc-300">{t.genderFemale}</strong>,
+                    })}
                 </p>
             )}
         </div>
@@ -507,6 +517,7 @@ function SectionToggleHeader({
 }
 
 function ToneAndContextTile() {
+    const { t } = usePageText("settings", SETTINGS_EN);
     const [loaded, setLoaded] = useState(false);
     const [toast, setToast] = useState<{ message: string; type: "auto" | "manual" | "error" | "reset" } | null>(null);
     const [compVoiceInfo, setCompVoiceInfo] = useState<{ text: string; missing: boolean } | null>(null);
@@ -735,11 +746,11 @@ function ToneAndContextTile() {
         try {
             window.localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
             window.dispatchEvent(new CustomEvent("imotara:profile-updated", { detail: profile }));
-            setToast({ message: "Saved ✓", type: "manual" });
+            setToast({ message: t.toastSaved, type: "manual" });
             window.setTimeout(() => setToast(null), 1800);
         } catch (e) {
             console.error("[imotara] profile save failed:", e);
-            setToast({ message: "Save failed", type: "error" });
+            setToast({ message: t.toastSaveFailed, type: "error" });
             window.setTimeout(() => setToast(null), 2200);
         }
         // Sync age-gate status to server so Connect API can enforce age server-side.
@@ -772,7 +783,7 @@ function ToneAndContextTile() {
         setCompRel("prefer_not");
         setUserAvatarAge(26);
         setCompAvatarAge(26);
-        setToast({ message: "Reset ✓", type: "reset" });
+        setToast({ message: t.toastReset, type: "reset" });
         window.setTimeout(() => setToast(null), 1800);
 
         // ✅ NEW: notify listeners immediately that profile is cleared
@@ -792,9 +803,9 @@ function ToneAndContextTile() {
                     <SectionToggleHeader
                         title={
                             <span className="inline-flex flex-wrap items-center gap-2">
-                                Tone &amp; Context Preferences
-                                <TinyBadge>optional</TinyBadge>
-                                <TinyBadge>local-only</TinyBadge>
+                                {t.toneTitle}
+                                <TinyBadge>{t.badgeOptional}</TinyBadge>
+                                <TinyBadge>{t.badgeLocalOnly}</TinyBadge>
                             </span>
                         }
                         open={toneOpen}
@@ -803,11 +814,11 @@ function ToneAndContextTile() {
 
                     {toneOpen && (<>
                     <p className="mt-1 text-xs leading-6 text-zinc-400 sm:text-sm">
-                        This helps Imotara adjust communication tone based on your context and the kind of companion voice you prefer.
+                        {t.toneIntro}
                     </p>
 
                     <p className="mt-2 text-[11px] text-zinc-500">
-                        Imotara does not replace human relationships. These settings only guide how reflections are written.
+                        {t.toneNotReplace}
                     </p>
                     </>)}
                 </div>
@@ -819,14 +830,14 @@ function ToneAndContextTile() {
                         onClick={reset}
                         className="rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-zinc-100 shadow-sm transition hover:bg-white/20"
                     >
-                        Reset
+                        {t.reset}
                     </button>
                     <button
                         type="button"
                         onClick={save}
                         className="rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-zinc-100 shadow-sm transition hover:bg-white/20"
                     >
-                        Save
+                        {t.save}
                     </button>
                 </div>
                 )}
@@ -850,15 +861,15 @@ function ToneAndContextTile() {
             <div className="mt-4 grid gap-4 md:grid-cols-2">
                 {/* Personal info */}
                 <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-                    <p className="text-[11px] uppercase tracking-[0.2em] text-zinc-400">Personal info</p>
+                    <p className="text-[11px] uppercase tracking-[0.2em] text-zinc-400">{t.personalInfo}</p>
 
                     <div className="mt-3 grid gap-3">
                         <label className="grid gap-1">
-                            <span className="text-xs text-zinc-300">Name (optional)</span>
+                            <span className="text-xs text-zinc-300">{t.nameOptional}</span>
                             <input
                                 value={userName}
                                 onChange={(e) => setUserName(e.target.value)}
-                                placeholder="e.g., Sam"
+                                placeholder={t.namePlaceholder}
                                 maxLength={USER_NAME_MAX}
                                 onFocus={() => setUserNameFocused(true)}
                                 onBlur={() => setUserNameFocused(false)}
@@ -871,7 +882,7 @@ function ToneAndContextTile() {
 
                         <div className="flex gap-3">
                             <label className="flex min-w-0 flex-1 flex-col gap-1">
-                                <span className="text-xs text-zinc-300">Age range</span>
+                                <span className="text-xs text-zinc-300">{t.ageRange}</span>
                                 <select
                                     value={userAge}
                                     onChange={(e) => {
@@ -884,7 +895,7 @@ function ToneAndContextTile() {
                                         selectActiveClass(userAge !== "prefer_not"),
                                     ].join(" ")}
                                 >
-                                    <option value="prefer_not">Prefer not to say</option>
+                                    <option value="prefer_not">{t.preferNotToSay}</option>
                                     <option value="13_17">13–17</option>
                                     <option value="18_24">18–24</option>
                                     <option value="25_34">25–34</option>
@@ -896,7 +907,7 @@ function ToneAndContextTile() {
                             </label>
 
                             <label className="flex min-w-0 flex-1 flex-col gap-1">
-                                <span className="text-xs text-zinc-300">Gender</span>
+                                <span className="text-xs text-zinc-300">{t.gender}</span>
                                 <select
                                     value={userGender}
                                     onChange={(e) => setUserGender(e.target.value as Gender)}
@@ -905,11 +916,11 @@ function ToneAndContextTile() {
                                         selectActiveClass(userGender !== "prefer_not"),
                                     ].join(" ")}
                                 >
-                                    <option value="prefer_not">Prefer not to say</option>
-                                    <option value="female">Female</option>
-                                    <option value="male">Male</option>
-                                    <option value="nonbinary">Non-binary</option>
-                                    <option value="other">Other</option>
+                                    <option value="prefer_not">{t.preferNotToSay}</option>
+                                    <option value="female">{t.genderFemale}</option>
+                                    <option value="male">{t.genderMale}</option>
+                                    <option value="nonbinary">{t.genderNonbinary}</option>
+                                    <option value="other">{t.genderOther}</option>
                                 </select>
                             </label>
                         </div>
@@ -923,12 +934,12 @@ function ToneAndContextTile() {
 
                         {userAge === "13_17" && (
                             <p className="text-[10px] text-amber-400/80">
-                                If you are under 13, please use Imotara with a parent or guardian.
+                                {t.under13Guardian}
                             </p>
                         )}
 
                         <label className="grid gap-1">
-                            <span className="text-xs text-zinc-300">Preferred language</span>
+                            <span className="text-xs text-zinc-300">{t.preferredLanguage}</span>
                             <select
                                 value={preferredLang}
                                 onChange={(e) => setPreferredLang(e.target.value as SupportedLang | "auto")}
@@ -939,11 +950,11 @@ function ToneAndContextTile() {
                                     selectActiveClass(preferredLang !== "auto"),
                                 ].join(" ")}
                             >
-                                <option value="auto">Auto-detect</option>
+                                <option value="auto">{t.autoDetect}</option>
                                 <optgroup label="English">
                                     <option value="en">English</option>
                                 </optgroup>
-                                <optgroup label="Indian Languages">
+                                <optgroup label={t.langGroupIndian}>
                                     <option value="bn">Bengali (বাংলা)</option>
                                     <option value="gu">Gujarati (ગુજરાતી)</option>
                                     <option value="hi">Hindi (हिंदी)</option>
@@ -956,7 +967,7 @@ function ToneAndContextTile() {
                                     <option value="te">Telugu (తెలుగు)</option>
                                     <option value="ur">Urdu (اردو)</option>
                                 </optgroup>
-                                <optgroup label="Other Languages">
+                                <optgroup label={t.langGroupOther}>
                                     <option value="ar">Arabic (العربية)</option>
                                     <option value="zh">Chinese — Mandarin (普通话)</option>
                                     <option value="fr">French (Français)</option>
@@ -971,7 +982,7 @@ function ToneAndContextTile() {
                             </select>
                         </label>
 
-                        <p className="text-[11px] text-zinc-500">Used only to make wording feel more natural. Not shared.</p>
+                        <p className="text-[11px] text-zinc-500">{t.langNotShared}</p>
                     </div>
                 </div>
 
@@ -979,9 +990,9 @@ function ToneAndContextTile() {
                 <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
                     <div className="flex items-start justify-between gap-3">
                         <div>
-                            <p className="text-[11px] uppercase tracking-[0.2em] text-zinc-400">Expected companion tone</p>
+                            <p className="text-[11px] uppercase tracking-[0.2em] text-zinc-400">{t.compToneTitle}</p>
                             <p className="mt-1 text-[11px] text-zinc-500">
-                                Optional. This is tone guidance only (not identity simulation).
+                                {t.compToneNote}
                             </p>
                         </div>
 
@@ -1012,7 +1023,7 @@ function ToneAndContextTile() {
                                     return next;
                                 });
                             }}
-                            aria-label="Toggle expected companion tone"
+                            aria-label={t.compToggleAria}
                             role="switch"
                             aria-checked={compEnabled}
                             className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${compEnabled ? "bg-sky-500" : "bg-zinc-600"}`}
@@ -1022,15 +1033,15 @@ function ToneAndContextTile() {
                     </div>
 
                     {!compEnabled ? (
-                        <p className="mt-3 text-[11px] text-zinc-400">Turn on to set preferred companion characteristics.</p>
+                        <p className="mt-3 text-[11px] text-zinc-400">{t.compTurnOn}</p>
                     ) : (
                         <div className="mt-3 grid gap-3">
                             <label className="grid gap-1">
-                                <span className="text-xs text-zinc-300">Companion name (optional)</span>
+                                <span className="text-xs text-zinc-300">{t.compNameOptional}</span>
                                 <input
                                     value={compName}
                                     onChange={(e) => setCompName(e.target.value)}
-                                    placeholder="e.g., A calm friend voice"
+                                    placeholder={t.compNamePlaceholder}
                                     maxLength={COMP_NAME_MAX}
                                     onFocus={() => setCompNameFocused(true)}
                                     onBlur={() => setCompNameFocused(false)}
@@ -1043,7 +1054,7 @@ function ToneAndContextTile() {
 
                             <div className="flex gap-3">
                                 <label className="flex min-w-0 flex-1 flex-col gap-1">
-                                    <span className="text-xs text-zinc-300">Age range</span>
+                                    <span className="text-xs text-zinc-300">{t.ageRange}</span>
                                     <select
                                         value={compAge}
                                         onChange={(e) => {
@@ -1056,8 +1067,8 @@ function ToneAndContextTile() {
                                             selectActiveClass(compAge !== "prefer_not"),
                                         ].join(" ")}
                                     >
-                                        <option value="prefer_not">Prefer not to say</option>
-                                        <option value="under_13">Under 13</option>
+                                        <option value="prefer_not">{t.preferNotToSay}</option>
+                                        <option value="under_13">{t.ageUnder13}</option>
                                         <option value="13_17">13–17</option>
                                         <option value="18_24">18–24</option>
                                         <option value="25_34">25–34</option>
@@ -1069,7 +1080,7 @@ function ToneAndContextTile() {
                                 </label>
 
                                 <label className="flex min-w-0 flex-1 flex-col gap-1">
-                                    <span className="text-xs text-zinc-300">Gender</span>
+                                    <span className="text-xs text-zinc-300">{t.gender}</span>
                                     <select
                                         value={compGender}
                                         onChange={(e) => setCompGender(e.target.value as Gender)}
@@ -1078,18 +1089,18 @@ function ToneAndContextTile() {
                                             selectActiveClass(compGender !== "prefer_not"),
                                         ].join(" ")}
                                     >
-                                        <option value="prefer_not">Prefer not to say</option>
-                                        <option value="female">Female</option>
-                                        <option value="male">Male</option>
-                                        <option value="nonbinary">Non-binary</option>
-                                        <option value="other">Other</option>
+                                        <option value="prefer_not">{t.preferNotToSay}</option>
+                                        <option value="female">{t.genderFemale}</option>
+                                        <option value="male">{t.genderMale}</option>
+                                        <option value="nonbinary">{t.genderNonbinary}</option>
+                                        <option value="other">{t.genderOther}</option>
                                     </select>
                                     <button
                                         type="button"
-                                        onClick={() => speakPreview(compGender, preferredLang, compName.trim(), (text, missing) => setCompVoiceInfo({ text, missing }))}
+                                        onClick={() => speakPreview(compGender, preferredLang, compName.trim(), (text, missing) => setCompVoiceInfo({ text, missing }), t.hdVoice)}
                                         className="mt-0.5 flex items-center gap-1 self-start text-[11px] text-zinc-400 transition hover:text-zinc-200"
                                     >
-                                        🔊 Preview voice
+                                        {t.previewVoice}
                                     </button>
                                     {compVoiceInfo && (
                                         <span className="text-[10px] text-amber-400/80 font-mono leading-snug">
@@ -1107,7 +1118,7 @@ function ToneAndContextTile() {
                             />
 
                             <label className="grid gap-1">
-                                <span className="text-xs text-zinc-300">Relationship vibe</span>
+                                <span className="text-xs text-zinc-300">{t.relationshipVibe}</span>
                                 <select
                                     value={compRel}
                                     onChange={(e) => {
@@ -1137,20 +1148,20 @@ function ToneAndContextTile() {
                                         selectActiveClass(compRel !== "prefer_not"),
                                     ].join(" ")}
                                 >
-                                    <option value="prefer_not">Prefer not to specify</option>
-                                    <option value="mentor">Mentor</option>
-                                    <option value="elder">Elder</option>
-                                    <option value="friend">Friend</option>
-                                    <option value="coach">Coach</option>
-                                    <option value="sibling">Sibling (younger/peer vibe)</option>
-                                    <option value="junior_buddy">Junior buddy (younger vibe)</option>
-                                    <option value="parent_like">Parent-like (tone only)</option>
-                                    <option value="partner_like">Partner-like (tone only)</option>
+                                    <option value="prefer_not">{t.preferNotToSpecify}</option>
+                                    <option value="mentor">{t.relMentor}</option>
+                                    <option value="elder">{t.relElder}</option>
+                                    <option value="friend">{t.relFriend}</option>
+                                    <option value="coach">{t.relCoach}</option>
+                                    <option value="sibling">{t.relSibling}</option>
+                                    <option value="junior_buddy">{t.relJuniorBuddy}</option>
+                                    <option value="parent_like">{t.relParentLike}</option>
+                                    <option value="partner_like">{t.relPartnerLike}</option>
                                 </select>
                             </label>
 
                             <label className="grid gap-1">
-                                <span className="text-xs text-zinc-300">Response style</span>
+                                <span className="text-xs text-zinc-300">{t.responseStyle}</span>
                                 <select
                                     value={responseStyle}
                                     onChange={(e) => setResponseStyle(e.target.value as ResponseStyle | "auto")}
@@ -1159,25 +1170,25 @@ function ToneAndContextTile() {
                                         selectActiveClass(responseStyle !== "auto"),
                                     ].join(" ")}
                                 >
-                                    <option value="auto">Let Imotara decide</option>
-                                    <option value="comfort">Comfort me — be present &amp; warm</option>
-                                    <option value="reflect">Help me reflect — ask gentle questions</option>
-                                    <option value="motivate">Motivate me — be encouraging &amp; energetic</option>
-                                    <option value="advise">Give advice — practical next steps</option>
+                                    <option value="auto">{t.styleAuto}</option>
+                                    <option value="comfort">{t.styleComfort}</option>
+                                    <option value="reflect">{t.styleReflect}</option>
+                                    <option value="motivate">{t.styleMotivate}</option>
+                                    <option value="advise">{t.styleAdvise}</option>
                                 </select>
                                 {responseStyle !== "auto" && (
                                     <p className="mt-0.5 rounded-xl border border-white/8 bg-white/5 px-3 py-2 text-[11px] italic leading-snug text-zinc-400">
-                                        {responseStyle === "comfort"  && "\u201cThat sounds really hard. I\u2019m here with you \u2014 take all the time you need.\u201d"}
-                                        {responseStyle === "reflect"  && "\u201cWhat do you think that feeling is trying to tell you?\u201d"}
-                                        {responseStyle === "motivate" && "\u201cYou\u2019re doing better than you think. One small step is all it takes today.\u201d"}
-                                        {responseStyle === "advise"   && "\u201cHere\u2019s what might help: start with the smallest task, just to build momentum.\u201d"}
+                                        {responseStyle === "comfort"  && t.styleExampleComfort}
+                                        {responseStyle === "reflect"  && t.styleExampleReflect}
+                                        {responseStyle === "motivate" && t.styleExampleMotivate}
+                                        {responseStyle === "advise"   && t.styleExampleAdvise}
                                     </p>
                                 )}
-                                <p className="text-[10px] text-zinc-500">You can always override this in conversation.</p>
+                                <p className="text-[10px] text-zinc-500">{t.overrideInConversation}</p>
                             </label>
 
                             <p className="text-[11px] text-zinc-500">
-                                This only influences how Imotara phrases reflections (warmth, directness, pacing).
+                                {t.compInfluence}
                             </p>
                         </div>
                     )}
@@ -1187,8 +1198,8 @@ function ToneAndContextTile() {
             {/* GAP-12: Teen Mode toggle */}
             <div className="mt-4 flex items-center justify-between rounded-xl border border-violet-500/20 bg-sky-500/6 px-4 py-3">
                 <div>
-                    <p className="text-sm font-medium text-violet-200">Teen Insights Mode</p>
-                    <p className="mt-0.5 text-[11px] text-zinc-500">Shows age-appropriate reflections with peer-supportive language and enhanced safety filters.</p>
+                    <p className="text-sm font-medium text-violet-200">{t.teenTitle}</p>
+                    <p className="mt-0.5 text-[11px] text-zinc-500">{t.teenDesc}</p>
                 </div>
                 <button
                     type="button"
@@ -1204,10 +1215,10 @@ function ToneAndContextTile() {
             {/* Child-safe mode — gated: Family/EDU/Enterprise */}
             <div className={`mt-3 flex items-center justify-between rounded-xl border px-4 py-3 ${childSafeModeGate.allowed ? "border-emerald-500/20 bg-emerald-500/6" : "border-white/8 bg-white/3 opacity-60"}`}>
                 <div className="min-w-0">
-                    <p className="text-sm font-medium text-zinc-200">Child-safe Mode</p>
-                    <p className="mt-0.5 text-[11px] text-zinc-500">Applies strict content filters — removes adult themes, violence, and scary content from all reflections.</p>
+                    <p className="text-sm font-medium text-zinc-200">{t.childSafeTitle}</p>
+                    <p className="mt-0.5 text-[11px] text-zinc-500">{t.childSafeDesc}</p>
                     {childSafeModeGate.nudge && (
-                        <p className="mt-0.5 text-[10px] text-amber-400">{childSafeModeGate.reason ?? "Requires Family, EDU, or Enterprise plan."}</p>
+                        <p className="mt-0.5 text-[10px] text-amber-400">{childSafeModeGate.reason ?? t.childSafeNeedsPlan}</p>
                     )}
                 </div>
                 <button
@@ -1222,7 +1233,7 @@ function ToneAndContextTile() {
                 </button>
             </div>
 
-            <p className="mt-3 text-[11px] text-zinc-500">Stored only in this browser. Reset clears it.</p>
+            <p className="mt-3 text-[11px] text-zinc-500">{t.storedInBrowser}</p>
 
             </>)}
         </section>
@@ -1275,11 +1286,12 @@ function DataDashboard({ getStorageSummary }: { getStorageSummary: () => { histo
     const [clearDays, setClearDays] = useState<30 | 60 | 90>(30);
     const [clearMsg, setClearMsg] = useState<string | null>(null);
     const [dataOpen, toggleDataOpen] = useSectionOpen("data-on-device", false);
+    const { t } = usePageText("settings", SETTINGS_EN);
 
     useEffect(() => { setSummary(getStorageSummary()); }, [getStorageSummary]);
 
     function autoClear() {
-        if (!confirm(`Delete emotion history older than ${clearDays} days?`)) return;
+        if (!confirm(fmt(t.confirmDeleteOlder, { n: clearDays }))) return;
         setClearing(true);
         try {
             const raw = localStorage.getItem("imotara:history:v1");
@@ -1288,25 +1300,25 @@ function DataDashboard({ getStorageSummary }: { getStorageSummary: () => { histo
                 const cutoff = Date.now() - clearDays * 86_400_000;
                 const kept = all.filter((r) => r.createdAt >= cutoff);
                 localStorage.setItem("imotara:history:v1", JSON.stringify(kept));
-                setClearMsg(`Removed ${all.length - kept.length} entries older than ${clearDays} days.`);
+                setClearMsg(fmt(all.length - kept.length === 1 ? t.removedEntriesOne : t.removedEntriesMany, { count: all.length - kept.length, n: clearDays }));
                 setSummary(getStorageSummary());
             }
-        } catch { setClearMsg("Could not clear — storage may be restricted."); }
+        } catch { setClearMsg(t.couldNotClear); }
         setClearing(false);
     }
 
     return (
         <section className="imotara-glass-soft rounded-2xl px-4 py-4 sm:px-5 sm:py-5">
-            <SectionToggleHeader title="Data on this device" open={dataOpen} onToggle={toggleDataOpen} />
+            <SectionToggleHeader title={t.dataTitle} open={dataOpen} onToggle={toggleDataOpen} />
             {dataOpen && (<>
-            <p className="mt-1 text-xs leading-6 text-zinc-400">A quick summary of what Imotara stores locally in your browser.</p>
+            <p className="mt-1 text-xs leading-6 text-zinc-400">{t.dataIntro}</p>
 
             {summary && (
                 <div className="mt-3 grid grid-cols-3 gap-2">
                     {[
-                        { label: "Emotion entries", value: summary.historyCount },
-                        { label: "Chat messages",   value: summary.chatCount },
-                        { label: "Reflections",     value: summary.reflectionCount },
+                        { label: t.dataEmotionEntries, value: summary.historyCount },
+                        { label: t.dataChatMessages,   value: summary.chatCount },
+                        { label: t.dataReflections,     value: summary.reflectionCount },
                     ].map(({ label, value }) => (
                         <div key={label} className="rounded-xl border border-white/8 bg-white/5 px-3 py-2 text-center">
                             <p className="text-lg font-semibold text-zinc-100 tabular-nums">{value}</p>
@@ -1317,14 +1329,14 @@ function DataDashboard({ getStorageSummary }: { getStorageSummary: () => { histo
             )}
             {summary && (
                 <p className="mt-2 text-[11px] text-zinc-600">
-                    Approx. {summary.totalKB} KB used in localStorage
+                    {fmt(t.dataApproxKB, { n: summary.totalKB })}
                 </p>
             )}
 
             {/* Auto-clear */}
             <div className="mt-4 rounded-xl border border-white/8 bg-white/5 px-3 py-3">
-                <p className="text-xs font-medium text-zinc-300">Auto-clear old history</p>
-                <p className="mt-0.5 text-[11px] text-zinc-500">Remove emotion entries older than a chosen number of days. Chat and reflections are not affected.</p>
+                <p className="text-xs font-medium text-zinc-300">{t.autoClearTitle}</p>
+                <p className="mt-0.5 text-[11px] text-zinc-500">{t.autoClearDesc}</p>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                     <div className="flex flex-wrap gap-2">
                         {([30, 60, 90] as const).map((d) => (
@@ -1334,7 +1346,7 @@ function DataDashboard({ getStorageSummary }: { getStorageSummary: () => { histo
                                 onClick={() => setClearDays(d)}
                                 className={`rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors ${clearDays === d ? "border-sky-400/60 bg-sky-500/12 text-sky-200" : "border-white/15 bg-white/4 text-zinc-400 hover:border-white/25 hover:text-zinc-200"}`}
                             >
-                                {d}d
+                                {fmt(t.daysShort, { n: d })}
                             </button>
                         ))}
                     </div>
@@ -1344,7 +1356,7 @@ function DataDashboard({ getStorageSummary }: { getStorageSummary: () => { histo
                         disabled={clearing}
                         className="rounded-full border border-red-400/25 bg-red-500/10 px-3 py-1 text-xs text-red-300 transition hover:bg-red-500/20 disabled:opacity-50"
                     >
-                        {clearing ? "Clearing…" : `Clear older than ${clearDays} days`}
+                        {clearing ? t.clearing : fmt(t.clearOlderThan, { n: clearDays })}
                     </button>
                 </div>
                 {clearMsg && <p className="mt-1.5 text-[11px] text-emerald-400">{clearMsg}</p>}
@@ -1354,19 +1366,19 @@ function DataDashboard({ getStorageSummary }: { getStorageSummary: () => { histo
     );
 }
 
-const ACCENT_OPTIONS: { value: Accent; label: string; color: string; gradient?: string }[] = [
-    { value: "twilight", label: "Twilight", color: "#6366f1", gradient: "linear-gradient(to right, #6366f1, #0ea5e9, #34d399)" },
-    { value: "indigo",   label: "Indigo",   color: "#6366f1" },
-    { value: "teal",     label: "Teal",     color: "#14b8a6" },
-    { value: "rose",     label: "Rose",     color: "#f43f5e" },
-    { value: "amber",    label: "Amber",    color: "#f59e0b" },
-    { value: "emerald",  label: "Emerald",  color: "#10b981" },
+const ACCENT_OPTIONS: { value: Accent; label: SettingsTextKey; color: string; gradient?: string }[] = [
+    { value: "twilight", label: "accentTwilight", color: "#6366f1", gradient: "linear-gradient(to right, #6366f1, #0ea5e9, #34d399)" },
+    { value: "indigo",   label: "accentIndigo",   color: "#6366f1" },
+    { value: "teal",     label: "accentTeal",     color: "#14b8a6" },
+    { value: "rose",     label: "accentRose",     color: "#f43f5e" },
+    { value: "amber",    label: "accentAmber",    color: "#f59e0b" },
+    { value: "emerald",  label: "accentEmerald",  color: "#10b981" },
 ];
 
-const FONT_OPTIONS: { value: FontSize; label: string }[] = [
-    { value: "sm", label: "Small" },
-    { value: "md", label: "Medium" },
-    { value: "lg", label: "Large" },
+const FONT_OPTIONS: { value: FontSize; label: SettingsTextKey }[] = [
+    { value: "sm", label: "fontSmall" },
+    { value: "md", label: "fontMedium" },
+    { value: "lg", label: "fontLarge" },
 ];
 
 const HISTORY_KEY = "imotara:history:v1";
@@ -1396,6 +1408,9 @@ function getStorageSummary() {
 }
 
 export default function SettingsPage() {
+    // #362: the page's words in the one Imotara language — the Preferred language select above writes it,
+    // so the page switches as soon as the person picks a language there (no Save needed).
+    const { t, lang } = usePageText("settings", SETTINGS_EN);
     const { mode } = useAnalysisConsent();
     const { accent, setAccent, fontSize, setFontSize, colorMode, themePref, setThemePref } = useAppearance();
 
@@ -1556,16 +1571,16 @@ export default function SettingsPage() {
             if (!next) {
                 localStorage.removeItem(CHAT_LINK_KEY);
                 setLinkKey("");
-                setLinkKeyStatus("Link Key cleared.");
+                setLinkKeyStatus(t.linkKeyCleared);
                 return;
             }
             // keep reasonably short (server also sanitizes)
             const safe = next.slice(0, 80);
             localStorage.setItem(CHAT_LINK_KEY, safe);
             setLinkKey(safe);
-            setLinkKeyStatus("Link Key saved on this device.");
+            setLinkKeyStatus(t.linkKeySaved);
         } catch {
-            setLinkKeyStatus("Could not save Link Key (storage blocked).");
+            setLinkKeyStatus(t.linkKeyBlocked);
         }
     }
 
@@ -1574,20 +1589,20 @@ export default function SettingsPage() {
             localStorage.removeItem(CHAT_LINK_KEY);
         } catch { }
         setLinkKey("");
-        setLinkKeyStatus("Link Key cleared.");
+        setLinkKeyStatus(t.linkKeyCleared);
     }
 
     async function copyLinkKey() {
         const v = (linkKey ?? "").trim();
         if (!v) {
-            setLinkKeyStatus("Nothing to copy.");
+            setLinkKeyStatus(t.nothingToCopy);
             return;
         }
         try {
             await navigator.clipboard.writeText(v);
-            setLinkKeyStatus("Copied.");
+            setLinkKeyStatus(t.copied);
         } catch {
-            setLinkKeyStatus("Copy failed. You can select and copy manually.");
+            setLinkKeyStatus(t.copyFailed);
         }
     }
 
@@ -1694,7 +1709,7 @@ export default function SettingsPage() {
                 setNotifSubscribed(true);
             } else {
                 console.error("[push] subscribe failed: server returned", pushRes.status);
-                setNotifToast("Could not save notification subscription — please try again");
+                setNotifToast(t.notifSaveFailed);
                 window.setTimeout(() => setNotifToast(null), 3000);
             }
         } catch (e) {
@@ -1723,10 +1738,10 @@ export default function SettingsPage() {
 
     const consentLabel =
         mode === "allow-remote"
-            ? "Remote analysis allowed"
+            ? t.consentRemote
             : mode === "auto"
-                ? "Auto (smart routing)"
-                : "On-device only (local analysis)";
+                ? t.consentAuto
+                : t.consentLocal;
 
     const consentBadgeClass =
         mode === "allow-remote"
@@ -1860,7 +1875,7 @@ export default function SettingsPage() {
         if (typeof window === "undefined") return;
 
         const ok = window.confirm(
-            "Clear all chat conversations on this device? This cannot be undone."
+            t.confirmClearChat
         );
         if (!ok) return;
 
@@ -1868,10 +1883,10 @@ export default function SettingsPage() {
             setBusy("chat");
             setStatus(null);
             window.localStorage.removeItem(CHAT_STORAGE_KEY);
-            setStatus("Chat conversations cleared on this device.");
+            setStatus(t.chatCleared);
         } catch (err) {
             console.error("[imotara] failed to clear chat conversations:", err);
-            setStatus("Something went wrong while clearing chat.");
+            setStatus(t.clearChatFailed);
         } finally {
             setBusy(null);
         }
@@ -1881,7 +1896,7 @@ export default function SettingsPage() {
         const ok =
             typeof window !== "undefined"
                 ? window.confirm(
-                    "Clear all emotion history on this device? This cannot be undone."
+                    t.confirmClearHistory
                 )
                 : true;
         if (!ok) return;
@@ -1890,10 +1905,10 @@ export default function SettingsPage() {
             setBusy("history");
             setStatus(null);
             await saveHistory([]);
-            setStatus("Emotion history cleared on this device.");
+            setStatus(t.historyCleared);
         } catch (err) {
             console.error("[imotara] failed to clear emotion history:", err);
-            setStatus("Something went wrong while clearing emotion history.");
+            setStatus(t.clearHistoryFailed);
         } finally {
             setBusy(null);
         }
@@ -1903,7 +1918,7 @@ export default function SettingsPage() {
         if (typeof window === "undefined") return;
 
         const ok = window.confirm(
-            "Clear ALL local Imotara data (chat + emotion history) on this device? This cannot be undone."
+            t.confirmClearAll
         );
         if (!ok) return;
 
@@ -1913,11 +1928,11 @@ export default function SettingsPage() {
             window.localStorage.removeItem(CHAT_STORAGE_KEY);
             await saveHistory([]);
             setStatus(
-                "All local Imotara data (chat + emotion history) cleared on this device."
+                t.allCleared
             );
         } catch (err) {
             console.error("[imotara] failed to clear all local data:", err);
-            setStatus("Something went wrong while clearing local data.");
+            setStatus(t.clearAllFailed);
         } finally {
             setBusy(null);
         }
@@ -1948,7 +1963,7 @@ export default function SettingsPage() {
             a.click();
             URL.revokeObjectURL(url);
         } catch {
-            setStatus("Export failed. Please try again.");
+            setStatus(t.exportFailed);
         } finally {
             setExportBusy(false);
         }
@@ -1966,14 +1981,14 @@ export default function SettingsPage() {
         setCloudBackupOn(on);
         setCloudBackup(on);
         setSyncMsg(on
-            ? "Cloud backup is on — new chats are copied to Imotara's secure cloud."
-            : "Cloud backup is off — new chats stay only in this browser. Copies already in the cloud are kept; you can delete them under Privacy.");
+            ? t.cloudBackupOnMsg
+            : t.cloudBackupOffMsg);
     }
 
     async function handleSyncNow() {
         if (syncBusy) return;
         if (!isCloudBackupOn()) {
-            setSyncMsg("Turn cloud backup on first.");
+            setSyncMsg(t.turnBackupOnFirst);
             return;
         }
         setSyncBusy(true);
@@ -1991,20 +2006,20 @@ export default function SettingsPage() {
                 }),
             });
             if (res.status === 401) {
-                setSyncMsg("Sign in to sync your history across devices.");
+                setSyncMsg(t.signInToSync);
                 return;
             }
             if (!res.ok) {
-                setSyncMsg("Sync failed — please try again.");
+                setSyncMsg(t.syncFailedRetry);
                 return;
             }
             const json = await res.json();
             const serverChanges: unknown[] = Array.isArray(json?.serverChanges) ? json.serverChanges : [];
             setSyncMsg(serverChanges.length > 0
-                ? `Sync complete — ${serverChanges.length} new record${serverChanges.length !== 1 ? "s" : ""} from the cloud.`
-                : "Sync complete — you are up to date.");
+                ? fmt(serverChanges.length === 1 ? t.syncCompleteOne : t.syncCompleteMany, { n: serverChanges.length })
+                : t.syncUpToDate);
         } catch {
-            setSyncMsg("Sync failed — check your connection.");
+            setSyncMsg(t.syncFailedConnection);
         } finally {
             setSyncBusy(false);
         }
@@ -2263,6 +2278,11 @@ export default function SettingsPage() {
         { code: "IE", label: "Ireland" }, { code: "DE", label: "Germany" },
         { code: "FR", label: "France" }, { code: "NL", label: "Netherlands" },
     ];
+    // Country names in the person's language (the browser knows them all); English keeps the list as written.
+    const regionNames = useMemo(() => {
+        if (lang === "en") return null;
+        try { return new Intl.DisplayNames([lang], { type: "region" }); } catch { return null; }
+    }, [lang]);
     const [crisisCountry, setCrisisCountry] = useState("auto");
     useEffect(() => {
         try { setCrisisCountry(localStorage.getItem(CRISIS_COUNTRY_KEY) ?? "auto"); } catch { /* ignore */ }
@@ -2300,7 +2320,7 @@ export default function SettingsPage() {
     const [discoveryResetMsg, setDiscoveryResetMsg] = useState<string | null>(null);
     function handleDiscoveryReset() {
         try { localStorage.removeItem(DISCOVERY_KEY); } catch { /* ignore */ }
-        setDiscoveryResetMsg("Discovery cards reset — they will reappear next time you open Chat.");
+        setDiscoveryResetMsg(t.discoveryResetMsg);
     }
 
     // ─── O-1b: Feature discovery cards visibility ────────────────────────────
@@ -2360,12 +2380,12 @@ export default function SettingsPage() {
     const ONBOARDING_DONE_KEY = "imotara.onboarding.done.v1";
     const [onboardingResetMsg, setOnboardingResetMsg] = useState<string | null>(null);
     function handleRestartOnboarding() {
-        if (!window.confirm("Restart onboarding? Your data, history, and settings are not affected.")) return;
+        if (!window.confirm(t.confirmRestartOnboarding)) return;
         try {
             localStorage.removeItem(ONBOARDING_DONE_KEY);
             localStorage.removeItem(DISCOVERY_KEY);
         } catch { /* ignore */ }
-        setOnboardingResetMsg("Onboarding will appear next time you open Imotara.");
+        setOnboardingResetMsg(t.onboardingResetMsg);
     }
 
     // ─── O-3: First-message tip reset ────────────────────────────────────────
@@ -2373,7 +2393,7 @@ export default function SettingsPage() {
     const [firstMsgResetMsg, setFirstMsgResetMsg] = useState<string | null>(null);
     function handleFirstMsgReset() {
         try { localStorage.removeItem(FIRST_MSG_KEY); } catch { /* ignore */ }
-        setFirstMsgResetMsg("Welcome tip reset — it will appear again on your next Chat visit.");
+        setFirstMsgResetMsg(t.firstMsgResetMsg);
     }
 
     // ─── U-1: Trial banner permanent dismiss ─────────────────────────────────
@@ -2556,7 +2576,7 @@ export default function SettingsPage() {
         setVoiceMaxDuration(secs);
         try { localStorage.setItem(VOICE_MAX_DURATION_KEY, String(secs)); } catch { /* ignore */ }
     }
-    const voiceDurationLabel = (s: number) => s < 60 ? `${s}s` : `${s / 60} min`;
+    const voiceDurationLabel = (s: number) => s < 60 ? fmt(t.durSeconds, { n: s }) : fmt(t.durMinutes, { n: s / 60 });
 
     // ─── V-2: Recording quality picker ───────────────────────────────────────
     const VOICE_QUALITY_KEY = "imotara.voice.quality.v1";
@@ -2629,7 +2649,7 @@ export default function SettingsPage() {
 
     // ─── S-1: Breathing default pattern ─────────────────────────────────────
     const BREATHING_PATTERN_KEY = "imotara.breathing.defaultPattern.v1";
-    const BREATHING_PATTERN_LABELS = ["Box (4-4-4-4)", "4-7-8 Calming", "Simple (4-0-6-0)"] as const;
+    const BREATHING_PATTERN_LABELS = ["breathBox", "breath478", "breathSimple"] as const; // keys into settings/<lang>.json
     const [breathingDefaultPattern, setBreathingDefaultPattern] = useState(0);
     useEffect(() => {
         try { const n = parseInt(localStorage.getItem(BREATHING_PATTERN_KEY) ?? "0", 10); if ([0,1,2].includes(n)) setBreathingDefaultPattern(n); } catch { /* ignore */ }
@@ -2844,6 +2864,7 @@ export default function SettingsPage() {
     // ─── Delete Account ──────────────────────────────────────────────────────
     const [deletingAccount, setDeletingAccount] = useState(false);
     const [deleteAccountMsg, setDeleteAccountMsg] = useState<string | null>(null);
+    const [deleteAccountFailed, setDeleteAccountFailed] = useState(false); // shown in red (was msg.startsWith("Could not"))
 
     function clearAllLocalImotaraData() {
         const keysToRemove = [
@@ -2866,16 +2887,17 @@ export default function SettingsPage() {
     async function handleDeleteAccount() {
         if (deletingAccount) return;
         const step1 = typeof window !== "undefined"
-            ? window.confirm("Delete your account? This will permanently remove all your conversations, memories, and settings. This cannot be undone.")
+            ? window.confirm(t.confirmDeleteAccount1)
             : false;
         if (!step1) return;
         const step2 = typeof window !== "undefined"
-            ? window.confirm("This is irreversible. Are you absolutely sure?")
+            ? window.confirm(t.confirmDeleteAccount2)
             : false;
         if (!step2) return;
 
         setDeletingAccount(true);
         setDeleteAccountMsg(null);
+        setDeleteAccountFailed(false);
         try {
             const { createBrowserClient } = await import("@supabase/ssr");
             const sb = createBrowserClient(
@@ -2890,23 +2912,24 @@ export default function SettingsPage() {
                 if (res.ok || res.status === 404) {
                     clearAllLocalImotaraData();
                     setSbEmail(null);
-                    setDeleteAccountMsg("Account deleted. All your data has been removed.");
+                    setDeleteAccountMsg(t.accountDeleted);
                     try { await sb.auth.signOut(); } catch { /* already gone */ } setCloudBackupOn(false); // #94
                 } else {
                     const json = await res.json().catch(() => null);
+                    setDeleteAccountFailed(true);
                     setDeleteAccountMsg(
                         json?.detail
-                            ? `Could not delete account: ${json.detail}`
-                            : "Could not delete account — please contact support at social@imotara.com"
+                            ? fmt(t.deleteFailedDetail, { detail: json.detail })
+                            : t.deleteFailedContact
                     );
                 }
             } else {
                 // Local-only user — no cloud account; just clear device data
                 clearAllLocalImotaraData();
-                setDeleteAccountMsg("All local data has been cleared from this device.");
+                setDeleteAccountMsg(t.localDataCleared);
             }
         } catch {
-            setDeleteAccountMsg("Something went wrong. Please try again.");
+            setDeleteAccountMsg(t.somethingWrongRetry);
         } finally {
             setDeletingAccount(false);
         }
@@ -3045,7 +3068,7 @@ export default function SettingsPage() {
             if (!(window as any).Razorpay) {
                 const scriptOk = await loadRazorpayScript();
                 if (!scriptOk) {
-                    setDonateStatus("Checkout is still loading. Please try again in a moment.");
+                    setDonateStatus(t.checkoutLoading);
                     return;
                 }
             }
@@ -3063,7 +3086,7 @@ export default function SettingsPage() {
             const json = (await res.json()) as DonationIntentResponse;
 
             if (!res.ok || !json.ok || !json.razorpay) {
-                setDonateStatus(json?.error || "Donation order failed.");
+                setDonateStatus(json?.error || t.donationOrderFailed);
                 return;
             }
 
@@ -3103,14 +3126,14 @@ export default function SettingsPage() {
                         setDonations(loadLocalDonations());
                     }
 
-                    setDonateStatus("Donation received — thank you for supporting Imotara 🙏");
+                    setDonateStatus(t.donationReceived);
 
                     // Also attempt server refresh (succeeds when user is signed in)
                     void refreshDonations();
                 },
                 modal: {
                     ondismiss: function () {
-                        setDonateStatus("Checkout closed. No payment was made.");
+                        setDonateStatus(t.checkoutClosed);
                     },
                 },
             };
@@ -3123,13 +3146,13 @@ export default function SettingsPage() {
                     resp?.error?.description ||
                     resp?.error?.reason ||
                     resp?.error?.code ||
-                    "Please try again.";
-                setDonateStatus(`Payment failed. ${msg}`);
+                    t.pleaseTryAgain;
+                setDonateStatus(fmt(t.paymentFailed, { msg }));
             });
 
             rzp.open();
         } catch (e: any) {
-            setDonateStatus(e?.message || "Donation failed.");
+            setDonateStatus(e?.message || t.donationFailed);
         } finally {
             setDonating(false);
         }
@@ -3168,14 +3191,13 @@ export default function SettingsPage() {
                 {/* Page header */}
                 <header className="imotara-glass-card rounded-2xl px-4 py-5 sm:px-5 sm:py-6">
                     <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-zinc-400">
-                        Imotara · Settings
+                        {t.pageEyebrow}
                     </p>
                     <h1 className="mt-2 text-xl font-semibold tracking-tight text-zinc-50 sm:text-2xl">
-                        Settings &amp; Data
+                        {t.pageTitle}
                     </h1>
                     <p className="mt-2 text-xs leading-6 text-zinc-400 sm:text-sm">
-                        A single place to see your current analysis mode and manage how
-                        Imotara stores data on this device.
+                        {t.pageIntro}
                     </p>
                 </header>
 
@@ -3197,10 +3219,10 @@ export default function SettingsPage() {
                                 <SsoIcon className="h-6 w-6 text-white" />
                             </div>
                             <div className="flex-1">
-                                <SectionToggleHeader title="Sign in" open={signInOpen} onToggle={toggleSignInOpen} />
+                                <SectionToggleHeader title={t.signInTitle} open={signInOpen} onToggle={toggleSignInOpen} />
                                 {signInOpen && (<>
                                 <p className="mt-1 text-xs leading-5 text-zinc-400">
-                                    Sign in to sync your history across devices, manage your plan, or access an organisation account.
+                                    {t.signInIntro}
                                 </p>
                                 <div className="mt-3 flex flex-wrap gap-2">
                                     <button
@@ -3210,13 +3232,13 @@ export default function SettingsPage() {
                                         className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-medium text-zinc-100 transition hover:bg-white/10 disabled:opacity-50"
                                     >
                                         <SsoIcon className="h-3.5 w-3.5" />
-                                        {signingIn ? "Redirecting…" : "Sign in"}
+                                        {signingIn ? t.redirecting : t.signIn}
                                     </button>
                                     <Link
                                         href={emailPasswordHref}
                                         className="inline-flex items-center rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-xs font-medium text-zinc-300 transition hover:bg-white/10"
                                     >
-                                        or sign in with email &amp; password
+                                        {t.signInEmailPassword}
                                     </Link>
                                 </div>
                                 </>)}
@@ -3227,7 +3249,7 @@ export default function SettingsPage() {
 
                 {/* ── Group 1: Your companion ──────────────────────────── */}
                 <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold uppercase tracking-widest text-zinc-400 shrink-0">Your companion</span>
+                    <span className="text-xs font-semibold uppercase tracking-widest text-zinc-400 shrink-0">{t.groupCompanion}</span>
                     <div className="flex-1 h-px bg-white/10" />
                 </div>
 
@@ -3236,7 +3258,7 @@ export default function SettingsPage() {
 
                 {/* ── Group 2: Plan & support ──────────────────────────── */}
                 <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold uppercase tracking-widest text-zinc-400 shrink-0">Plan &amp; support</span>
+                    <span className="text-xs font-semibold uppercase tracking-widest text-zinc-400 shrink-0">{t.groupPlan}</span>
                     <div className="flex-1 h-px bg-white/10" />
                 </div>
 
@@ -3244,7 +3266,7 @@ export default function SettingsPage() {
                 <section className="imotara-glass-soft rounded-2xl px-4 py-4 sm:px-5 sm:py-5">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
-                            <SectionToggleHeader title="Your plan" open={planOpen} onToggle={togglePlanOpen} />
+                            <SectionToggleHeader title={t.planTitle} open={planOpen} onToggle={togglePlanOpen} />
                         </div>
                         {planOpen && (
                         <button
@@ -3253,7 +3275,7 @@ export default function SettingsPage() {
                             disabled={licLoading}
                             className="text-[11px] text-zinc-500 hover:text-zinc-300 transition disabled:opacity-40"
                         >
-                            {licLoading ? "Refreshing…" : "Refresh"}
+                            {licLoading ? t.refreshing : t.refresh}
                         </button>
                         )}
                     </div>
@@ -3274,13 +3296,16 @@ export default function SettingsPage() {
                                 <span className="text-lg leading-none">🎁</span>
                                 <div>
                                     <p className="text-sm font-semibold text-emerald-200">
-                                        Launch offer — everything free for everyone
+                                        {t.launchOfferTitle}
                                     </p>
                                     <p className="mt-0.5 text-xs text-emerald-300/80">
-                                        All Imotara Plus features are available at no cost until{" "}
-                                        <span className="font-medium">
-                                            {endsAt.toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}
-                                        </span>.
+                                        {fmtNodes(t.launchOfferUntil, {
+                                            date: (
+                                                <span key="d" className="font-medium">
+                                                    {endsAt.toLocaleDateString(lang, { day: "numeric", month: "long", year: "numeric" })}
+                                                </span>
+                                            ),
+                                        })}
                                     </p>
                                 </div>
                             </div>
@@ -3301,7 +3326,7 @@ export default function SettingsPage() {
                                 </span>
                                 {lic?.license?.status === "trial" && (
                                     <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-300 border border-amber-400/20">
-                                        Trial
+                                        {t.trial}
                                     </span>
                                 )}
                             </div>
@@ -3311,13 +3336,13 @@ export default function SettingsPage() {
                         {lic?.license?.source && lic.license.source !== "default" && lic.license.source !== "personal" && (
                             <div className="mt-2 rounded-xl border border-white/8 bg-white/4 px-3 py-2 text-[11px] text-zinc-400">
                                 {lic.license.source === "org" && lic.org && (
-                                    <>🏢 Managed by <span className="font-medium text-zinc-200">{lic.org.orgName}</span> · your role: {lic.org.orgRole}</>
+                                    <>{fmtNodes(t.licManagedBy, { org: <span key="o" className="font-medium text-zinc-200">{lic.org.orgName}</span>, role: lic.org.orgRole })}</>
                                 )}
                                 {lic.license.source === "org_override" && lic.org && (
-                                    <>🏢 License assigned by <span className="font-medium text-zinc-200">{lic.org.orgName}</span> (custom tier)</>
+                                    <>{fmtNodes(t.licAssignedBy, { org: <span key="o" className="font-medium text-zinc-200">{lic.org.orgName}</span> })}</>
                                 )}
                                 {lic.license.source === "pool_assignment" && lic.org && (
-                                    <>🎫 License from <span className="font-medium text-zinc-200">{lic.org.orgName}</span>&apos;s license pool</>
+                                    <>{fmtNodes(t.licFromPool, { org: <span key="o" className="font-medium text-zinc-200">{lic.org.orgName}</span> })}</>
                                 )}
                             </div>
                         )}
@@ -3327,21 +3352,21 @@ export default function SettingsPage() {
                             {(tier === "plus" ? [
                                 // One paid tier. Grandfathered subscribers on the
                                 // old price see this same list — same plan (L10).
-                                "Unlimited replies",
-                                "Unlimited history",
-                                "Emotion insights (radar & heatmap)",
-                                "Companion letters & growth arc",
-                                "Data export (JSON)",
-                                "Account backup",
+                                t.featUnlimitedReplies,
+                                t.featUnlimitedHistory,
+                                t.featInsights,
+                                t.featLetters,
+                                t.featExport,
+                                t.featBackup,
                             ] : tier === "family" ? [
-                                "Unlimited history",
-                                "Account backup",
-                                "Multi-profile support",
-                                "Child-safe mode",
+                                t.featUnlimitedHistory,
+                                t.featBackup,
+                                t.featMultiProfile,
+                                t.featChildSafe,
                             ] : [
-                                "20 replies / day",
-                                "On-device replies (unlimited)",
-                                "7-day history",
+                                t.featRepliesPerDay,
+                                t.featOnDevice,
+                                t.feat7DayHistory,
                             ]).map((f) => (
                                 <li key={f} className="flex items-center gap-2 text-xs text-zinc-300">
                                     <span className="h-1 w-1 flex-shrink-0 rounded-full bg-emerald-400" />
@@ -3355,21 +3380,21 @@ export default function SettingsPage() {
                     {tier === "free" && (
                         <div className="mt-4">
                             <p className="mb-2 text-xs text-zinc-400">
-                                Remove the daily reply limit, unlock unlimited history, and see your insights.
+                                {t.upgradeCta}
                             </p>
                             <Link
                                 href="/upgrade"
                                 className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-400/30 bg-indigo-500/15 px-4 py-2 text-sm font-semibold text-indigo-200 transition hover:bg-indigo-500/25"
                             >
-                                View plans &amp; upgrade →
+                                {t.viewPlans}
                             </Link>
                         </div>
                     )}
                     {(tier === "plus" || tier === "family") && (
                         <p className="mt-3 text-xs text-zinc-500">
-                            Need to manage your subscription?{" "}
+                            {t.manageSubscription}{" "}
                             <Link href="/upgrade" className="text-zinc-300 underline underline-offset-2 hover:text-zinc-100 transition">
-                                Visit the upgrade page
+                                {t.visitUpgrade}
                             </Link>
                         </p>
                     )}
@@ -3389,25 +3414,25 @@ export default function SettingsPage() {
                 {/* Multi-profile — gated: Family plan */}
                 {multiProfileGate.allowed && (
                     <section className="imotara-glass-soft rounded-2xl px-4 py-4 sm:px-5 sm:py-5">
-                        <SectionToggleHeader title="Family Profiles" open={familyProfilesOpen} onToggle={toggleFamilyProfilesOpen} />
+                        <SectionToggleHeader title={t.familyProfilesTitle} open={familyProfilesOpen} onToggle={toggleFamilyProfilesOpen} />
                         {familyProfilesOpen && (<>
                         <p className="mt-1 text-xs leading-5 text-zinc-400">
-                            Manage separate profiles for each family member. Each profile keeps its own settings, companion, and reflection history.
+                            {t.familyProfilesIntro}
                         </p>
                         <div className="mt-3 rounded-xl border border-white/10 bg-white/4 px-4 py-3 text-xs text-zinc-400 space-y-1">
-                            <p className="font-medium text-zinc-300">Coming soon</p>
-                            <p>Full profile switcher is being built. You&apos;ll be able to create up to 6 profiles — each with its own companion and history.</p>
+                            <p className="font-medium text-zinc-300">{t.comingSoon}</p>
+                            <p>{t.familyProfilesSoon}</p>
                         </div>
                         </>)}
                     </section>
                 )}
                 {multiProfileGate.nudge && !multiProfileGate.allowed && (
                     <section className="imotara-glass-soft rounded-2xl px-4 py-4 sm:px-5 sm:py-5 opacity-60">
-                        <SectionToggleHeader title="Family Profiles" open={familyProfilesOpen} onToggle={toggleFamilyProfilesOpen} />
+                        <SectionToggleHeader title={t.familyProfilesTitle} open={familyProfilesOpen} onToggle={toggleFamilyProfilesOpen} />
                         {familyProfilesOpen && (<>
-                        <p className="mt-1 text-xs leading-5 text-zinc-400">{multiProfileGate.reason ?? "Upgrade to the Family plan to create separate profiles for each family member."}</p>
+                        <p className="mt-1 text-xs leading-5 text-zinc-400">{multiProfileGate.reason ?? t.familyProfilesNudge}</p>
                         <Link href="/upgrade" className="mt-2 inline-flex items-center gap-1 rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-300 transition hover:bg-emerald-500/20">
-                            Upgrade to Family →
+                            {t.upgradeToFamily}
                         </Link>
                         </>)}
                     </section>
@@ -3418,11 +3443,10 @@ export default function SettingsPage() {
 
                 {/* Donations (web) */}
                 <section className="imotara-glass-soft rounded-2xl px-4 py-4 sm:px-5 sm:py-5">
-                    <SectionToggleHeader title="Support Imotara (Donate)" open={donateOpen} onToggle={toggleDonateOpen} />
+                    <SectionToggleHeader title={t.donateTitle} open={donateOpen} onToggle={toggleDonateOpen} />
                     {donateOpen && (<>
                     <p className="mt-1 text-xs leading-6 text-zinc-400 sm:text-sm">
-                        Imotara is privacy-first and non-commercial. Donations help keep it
-                        running and improving. (UPI preferred)
+                        {t.donateIntro}
                     </p>
 
                     <div className="mt-4 flex flex-wrap gap-2 text-xs sm:text-sm">
@@ -3433,9 +3457,9 @@ export default function SettingsPage() {
                                 onClick={() => handleDonate(p.id, p.label)}
                                 disabled={donating || rzLoading || !rzReady}
                                 className="rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-zinc-100 shadow-sm transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-60"
-                                title={`Donate ${formatINRFromPaise(p.amount)}`}
+                                title={fmt(t.donateAmount, { amount: formatINRFromPaise(p.amount) })}
                             >
-                                {donating ? "Opening…" : p.label}
+                                {donating ? t.opening : p.label}
                             </button>
                         ))}
                     </div>
@@ -3445,7 +3469,7 @@ export default function SettingsPage() {
                     )}
 
                     <p className="mt-3 text-[11px] text-zinc-500">
-                        Note: Final confirmation is recorded via secure server webhook after payment.
+                        {t.donateNote}
                     </p>
                     </>)}
                 </section>
@@ -3455,10 +3479,10 @@ export default function SettingsPage() {
                     <section className="imotara-glass-soft rounded-2xl px-4 py-4 sm:px-5 sm:py-5">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                             <div className="min-w-0 flex-1">
-                                <SectionToggleHeader title="Your Donations" open={donationsOpen} onToggle={toggleDonationsOpen} />
+                                <SectionToggleHeader title={t.donationsTitle} open={donationsOpen} onToggle={toggleDonationsOpen} />
                                 {donationsOpen && (
                                 <p className="mt-1 text-xs leading-6 text-zinc-400 sm:text-sm">
-                                    Receipts are saved on this device immediately. Server records sync when you&apos;re signed in.
+                                    {t.donationsIntro}
                                 </p>
                                 )}
                             </div>
@@ -3470,7 +3494,7 @@ export default function SettingsPage() {
                                 disabled={donLoading}
                                 className="rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-zinc-100 shadow-sm transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-60"
                             >
-                                {donLoading ? "Refreshing…" : "Refresh"}
+                                {donLoading ? t.refreshing : t.refresh}
                             </button>
                             )}
                         </div>
@@ -3478,7 +3502,7 @@ export default function SettingsPage() {
                         {donationsOpen && (<>
                         {donations.length === 0 && (
                             <p className="mt-3 text-[11px] text-zinc-500">
-                                No donations yet on this device.
+                                {t.noDonations}
                             </p>
                         )}
 
@@ -3499,12 +3523,12 @@ export default function SettingsPage() {
                                                 </span>
                                                 {d.is_test && (
                                                     <span className="rounded-full border border-amber-400/40 bg-amber-500/10 px-1.5 py-0.5 text-[10px] text-amber-300">
-                                                        TEST
+                                                        {t.donTest}
                                                     </span>
                                                 )}
                                                 {d._source === "local" && (
                                                     <span className="rounded-full border border-sky-400/30 bg-sky-500/10 px-1.5 py-0.5 text-[10px] text-sky-300">
-                                                        local
+                                                        {t.donLocal}
                                                     </span>
                                                 )}
                                             </div>
@@ -3514,7 +3538,7 @@ export default function SettingsPage() {
                                         </p>
                                         <p className="mt-0.5 text-[11px] text-zinc-500">
                                             {d.created_at
-                                                ? new Date(d.created_at).toLocaleString()
+                                                ? new Date(d.created_at).toLocaleString(lang)
                                                 : ""}
                                         </p>
                                     </div>
@@ -3527,22 +3551,22 @@ export default function SettingsPage() {
 
                 {/* ── Group 3: Experience ──────────────────────────────── */}
                 <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold uppercase tracking-widest text-zinc-400 shrink-0">Experience</span>
+                    <span className="text-xs font-semibold uppercase tracking-widest text-zinc-400 shrink-0">{t.groupExperience}</span>
                     <div className="flex-1 h-px bg-white/10" />
                 </div>
 
                 {/* Browser push notifications — #344 ⑤ (WA ESHB 2225): hidden under 18; the server never sends them a nudge */}
                 {mounted && "Notification" in window && "PushManager" in window && !isUnder18(getImotaraProfile()?.user?.ageRange) && (
                 <section className="imotara-glass-soft rounded-2xl px-4 py-4 sm:px-5 sm:py-5">
-                    <SectionToggleHeader title="Browser notifications" open={browserNotifOpen} onToggle={toggleBrowserNotifOpen} />
+                    <SectionToggleHeader title={t.notifTitle} open={browserNotifOpen} onToggle={toggleBrowserNotifOpen} />
                     {browserNotifOpen && (<>
                     <p className="mt-1 text-xs leading-5 text-zinc-400">
-                        Get a gentle daily reminder to check in, even when the tab is closed.
+                        {t.notifIntro}
                     </p>
                     <div className="mt-3 flex items-center gap-3">
                         {notifPermission === "denied" ? (
                             <p className="text-xs text-rose-400">
-                                Notifications blocked by your browser. Allow them in your browser&apos;s site settings, then reload.
+                                {t.notifBlocked}
                             </p>
                         ) : notifSubscribed ? (
                             <button
@@ -3551,7 +3575,7 @@ export default function SettingsPage() {
                                 disabled={notifLoading}
                                 className="rounded-xl border border-white/15 bg-white/8 px-4 py-2 text-xs text-zinc-300 transition hover:bg-white/15 disabled:opacity-50"
                             >
-                                {notifLoading ? "Disabling…" : "Disable notifications"}
+                                {notifLoading ? t.disabling : t.disableNotifications}
                             </button>
                         ) : (
                             <button
@@ -3560,11 +3584,11 @@ export default function SettingsPage() {
                                 disabled={notifLoading}
                                 className="im-cta-bg rounded-xl px-4 py-2 text-xs font-medium text-black shadow transition hover:brightness-110 disabled:opacity-50"
                             >
-                                {notifLoading ? "Enabling…" : "Enable notifications"}
+                                {notifLoading ? t.enabling : t.enableNotifications}
                             </button>
                         )}
                         {notifSubscribed && (
-                            <span className="text-xs text-emerald-400">Active ✓</span>
+                            <span className="text-xs text-emerald-400">{t.notifActive}</span>
                         )}
                     </div>
                     {notifToast && (
@@ -3574,8 +3598,8 @@ export default function SettingsPage() {
                     {notifSubscribed && (
                     <div className="mt-4 space-y-4">
                         <div>
-                            <p className="text-xs font-medium text-zinc-300">Preferred reminder time</p>
-                            <p className="mt-0.5 text-[11px] text-zinc-500">Daily check-in reminder fires around this time</p>
+                            <p className="text-xs font-medium text-zinc-300">{t.reminderTime}</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">{t.reminderTimeDesc}</p>
                             <input
                                 type="time"
                                 value={notifReminderTime}
@@ -3591,18 +3615,21 @@ export default function SettingsPage() {
                             so it is said here rather than left implied. */}
                         <div>
                             <p className="text-xs font-medium text-zinc-300">
-                                {tier === "free" ? "Pause reminders" : "Reminders"}
+                                {tier === "free" ? t.pauseReminders : t.reminders}
                             </p>
 
                             {reminderSnoozedUntil ? (
                                 <div className="mt-2 flex flex-wrap items-center gap-3">
                                     <span className="text-[11px] text-zinc-400">
-                                        Paused — reminders resume on{" "}
-                                        <span className="text-zinc-200">
-                                            {new Date(reminderSnoozedUntil).toLocaleDateString(undefined, {
-                                                day: "numeric", month: "long",
-                                            })}
-                                        </span>
+                                        {fmtNodes(t.pausedUntil, {
+                                            date: (
+                                                <span key="d" className="text-zinc-200">
+                                                    {new Date(reminderSnoozedUntil).toLocaleDateString(lang, {
+                                                        day: "numeric", month: "long",
+                                                    })}
+                                                </span>
+                                            ),
+                                        })}
                                     </span>
                                     <button
                                         type="button"
@@ -3610,7 +3637,7 @@ export default function SettingsPage() {
                                         disabled={reminderBusy}
                                         className="rounded-lg border border-white/15 bg-white/5 px-3 py-1 text-[11px] text-zinc-300 transition hover:bg-white/10 disabled:opacity-50"
                                     >
-                                        Resume now
+                                        {t.resumeNow}
                                     </button>
                                 </div>
                             ) : (
@@ -3623,7 +3650,7 @@ export default function SettingsPage() {
                                             disabled={reminderBusy}
                                             className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs text-zinc-300 transition hover:bg-white/10 disabled:opacity-50"
                                         >
-                                            Pause {d} days
+                                            {fmt(t.pauseDays, { n: d })}
                                         </button>
                                     ))}
                                     {tier !== "free" && (
@@ -3633,7 +3660,7 @@ export default function SettingsPage() {
                                             disabled={reminderBusy}
                                             className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs text-zinc-300 transition hover:bg-white/10 disabled:opacity-50"
                                         >
-                                            Turn off
+                                            {t.turnOff}
                                         </button>
                                     )}
                                 </div>
@@ -3641,12 +3668,12 @@ export default function SettingsPage() {
 
                             <p className="mt-2 text-[11px] text-zinc-500">
                                 {tier === "free"
-                                    ? "You can also silence Imotara entirely in your browser or system notification settings, at any time."
-                                    : "You can also silence Imotara entirely in your browser or system notification settings."}
+                                    ? t.silenceAnyTime
+                                    : t.silence}
                             </p>
                         </div>
                         <div>
-                            <p className="text-xs font-medium text-zinc-300">Remind me if I haven&apos;t visited in</p>
+                            <p className="text-xs font-medium text-zinc-300">{t.remindIfNotVisited}</p>
                             <div className="mt-2 flex flex-wrap gap-2">
                                 {([24, 48, 72, 168] as const).map((h) => (
                                     <button
@@ -3655,7 +3682,7 @@ export default function SettingsPage() {
                                         onClick={() => handleNotifInactivityChange(h)}
                                         className={`rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors ${notifInactivityHours === h ? "border-sky-400/60 bg-sky-500/12 text-sky-200" : "border-white/15 bg-white/4 text-zinc-400 hover:border-white/25 hover:text-zinc-200"}`}
                                     >
-                                        {h === 168 ? "7 days" : h === 24 ? "24 h" : `${h} h`}
+                                        {h === 168 ? fmt(t.nDays, { n: 7 }) : fmt(t.nHours, { n: h })}
                                     </button>
                                 ))}
                             </div>
@@ -3671,15 +3698,15 @@ export default function SettingsPage() {
 
                 {/* ── Chat behaviour preferences ──────────────────────── */}
                 <section className="imotara-glass-soft rounded-2xl px-4 py-4 sm:px-5 sm:py-5">
-                    <SectionToggleHeader title="Chat behaviour" open={chatBehaviourOpen} onToggle={toggleChatBehaviourOpen} />
+                    <SectionToggleHeader title={t.chatTitle} open={chatBehaviourOpen} onToggle={toggleChatBehaviourOpen} />
                     {chatBehaviourOpen && (<>
-                    <p className="mt-1 text-xs leading-5 text-zinc-400">Control what appears in your chat window.</p>
+                    <p className="mt-1 text-xs leading-5 text-zinc-400">{t.chatIntro}</p>
 
                     {/* Hands-free mode */}
                     <div className="mt-4 flex items-center justify-between gap-4 rounded-xl border border-violet-500/20 bg-sky-500/8 px-3 py-3">
                         <div>
-                            <p className="text-xs font-medium text-zinc-200">Hands-free conversation</p>
-                            <p className="mt-0.5 text-[11px] text-zinc-500">Speak → {companionDisplayName || "Imotara"} types, replies, and reads aloud — no tapping needed</p>
+                            <p className="text-xs font-medium text-zinc-200">{t.handsfreeTitle}</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">{fmt(t.handsfreeDesc, { name: companionDisplayName || "Imotara" })}</p>
                         </div>
                         <button
                             type="button"
@@ -3695,8 +3722,8 @@ export default function SettingsPage() {
                     {/* G-4: Grow nudge permanent dismiss */}
                     <div className="mt-2 flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                         <div>
-                            <p className="text-xs font-medium text-zinc-200">Hide &quot;Grow&quot; nudge</p>
-                            <p className="mt-0.5 text-[11px] text-zinc-500">Permanently hide the Grow feature suggestion in Chat</p>
+                            <p className="text-xs font-medium text-zinc-200">{t.hideGrowNudge}</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">{t.hideGrowNudgeDesc}</p>
                         </div>
                         <button
                             type="button"
@@ -3712,8 +3739,8 @@ export default function SettingsPage() {
                     {/* A-4: Tone reflection visibility */}
                     <div className="mt-2 flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                         <div>
-                            <p className="text-xs font-medium text-zinc-200">Show tone reflection card</p>
-                            <p className="mt-0.5 text-[11px] text-zinc-500">Show the emotion summary card after sessions</p>
+                            <p className="text-xs font-medium text-zinc-200">{t.toneReflectTitle}</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">{t.toneReflectDesc}</p>
                         </div>
                         <button
                             type="button"
@@ -3729,8 +3756,8 @@ export default function SettingsPage() {
                     {/* U-1: Trial banner permanent dismiss */}
                     <div className="mt-2 flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                         <div>
-                            <p className="text-xs font-medium text-zinc-200">Hide upgrade banner</p>
-                            <p className="mt-0.5 text-[11px] text-zinc-500">Permanently hide the upgrade notice in Chat (not just for today)</p>
+                            <p className="text-xs font-medium text-zinc-200">{t.hideUpgradeBanner}</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">{t.hideUpgradeBannerDesc}</p>
                         </div>
                         <button
                             type="button"
@@ -3745,8 +3772,8 @@ export default function SettingsPage() {
 
                     {/* C-4: Return greeting threshold */}
                     <div className="mt-4">
-                        <p className="mb-1 text-xs font-medium text-zinc-400">Return greeting after</p>
-                        <p className="mb-2 text-[11px] text-zinc-500">Imotara greets you warmly when you haven&apos;t chatted for this long</p>
+                        <p className="mb-1 text-xs font-medium text-zinc-400">{t.returnGreetingAfter}</p>
+                        <p className="mb-2 text-[11px] text-zinc-500">{t.returnGreetingAfterDesc}</p>
                         <div className="flex flex-wrap gap-2">
                             {RETURN_GREETING_OPTIONS.map((h) => (
                                 <button
@@ -3759,7 +3786,7 @@ export default function SettingsPage() {
                                             : "border-white/15 bg-white/4 text-zinc-400 hover:border-white/25 hover:text-zinc-200"
                                     }`}
                                 >
-                                    {h}h
+                                    {fmt(t.hoursShort, { n: h })}
                                 </button>
                             ))}
                         </div>
@@ -3770,12 +3797,12 @@ export default function SettingsPage() {
                     <div className="mt-4 flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                         <div>
                             <div className="flex items-center gap-2">
-                                <p className="text-xs font-medium text-zinc-200">Exact history search</p>
+                                <p className="text-xs font-medium text-zinc-200">{t.exactSearch}</p>
                                 {searchModeGate.nudge && (
                                     <Link href="/upgrade" className="rounded-full bg-indigo-500/15 px-2 py-0.5 text-[10px] font-semibold text-indigo-300 hover:bg-indigo-500/25 transition">Plus+</Link>
                                 )}
                             </div>
-                            <p className="mt-0.5 text-[11px] text-zinc-500">Match only exact phrases in history search (off = fuzzy match)</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">{t.exactSearchDesc}</p>
                         </div>
                         <button
                             type="button"
@@ -3790,16 +3817,16 @@ export default function SettingsPage() {
                     ) : (
                     <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-white/8 bg-white/4 px-3 py-3 opacity-60">
                         <div>
-                            <p className="text-xs font-medium text-zinc-300">Exact history search</p>
+                            <p className="text-xs font-medium text-zinc-300">{t.exactSearch}</p>
                             <p className="mt-0.5 text-[11px] text-zinc-500">{searchModeGate.reason}</p>
                         </div>
-                        <Link href="/upgrade" className="shrink-0 rounded-full bg-indigo-500/20 px-2.5 py-1 text-[10px] font-semibold text-indigo-300 hover:bg-indigo-500/30 transition">Upgrade →</Link>
+                        <Link href="/upgrade" className="shrink-0 rounded-full bg-indigo-500/20 px-2.5 py-1 text-[10px] font-semibold text-indigo-300 hover:bg-indigo-500/30 transition">{t.upgradeArrow}</Link>
                     </div>
                     )}
 
                     {/* U-2: Reactions set */}
                     <div className="mt-4">
-                        <p className="mb-2 text-xs font-medium text-zinc-400">Message reactions</p>
+                        <p className="mb-2 text-xs font-medium text-zinc-400">{t.messageReactions}</p>
                         <div className="flex flex-wrap gap-2">
                             {(["minimal", "default", "extended"] as const).map((v) => (
                                 <button
@@ -3812,18 +3839,18 @@ export default function SettingsPage() {
                                             : "border-white/15 bg-white/4 text-zinc-400 hover:border-white/25 hover:text-zinc-200"
                                     }`}
                                 >
-                                    {v === "minimal" ? "Minimal" : v === "default" ? "Default" : "Extended"}
+                                    {v === "minimal" ? t.reactMinimal : v === "default" ? t.reactDefault : t.reactExtended}
                                 </button>
                             ))}
                         </div>
-                        <p className="mt-1 text-[11px] text-zinc-500">Controls the number of emoji reactions shown on messages.</p>
+                        <p className="mt-1 text-[11px] text-zinc-500">{t.reactionsDesc}</p>
                     </div>
 
                     {/* Companion emoji reactions */}
                     <div className="mt-2 flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                         <div>
-                            <p className="text-xs font-medium text-zinc-200">Companion reactions</p>
-                            <p className="mt-0.5 text-[11px] text-zinc-500">Your companion reacts to your messages with mood-relevant emoji ❤️ 🌟 🤗</p>
+                            <p className="text-xs font-medium text-zinc-200">{t.companionReactions}</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">{t.companionReactionsDesc}</p>
                         </div>
                         <button
                             type="button"
@@ -3839,8 +3866,8 @@ export default function SettingsPage() {
                     {/* Sentiment seed chips */}
                     <div className="mt-2 flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                         <div>
-                            <p className="text-xs font-medium text-zinc-200">Sentiment seed chips</p>
-                            <p className="mt-0.5 text-[11px] text-zinc-500">Show quick-tap mood hint chips above the message input</p>
+                            <p className="text-xs font-medium text-zinc-200">{t.seedChips}</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">{t.seedChipsDesc}</p>
                         </div>
                         <button
                             type="button"
@@ -3856,8 +3883,8 @@ export default function SettingsPage() {
                     {/* Weekly mood recap banner */}
                     <div className="mt-2 flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                         <div>
-                            <p className="text-xs font-medium text-zinc-200">Weekly mood recap</p>
-                            <p className="mt-0.5 text-[11px] text-zinc-500">Show the weekly mood summary banner in Chat</p>
+                            <p className="text-xs font-medium text-zinc-200">{t.weeklyRecap}</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">{t.weeklyRecapDesc}</p>
                         </div>
                         <button
                             type="button"
@@ -3873,8 +3900,8 @@ export default function SettingsPage() {
                     {/* Daily check-in capsule */}
                     <div className="mt-2 flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                         <div>
-                            <p className="text-xs font-medium text-zinc-200">Daily check-in</p>
-                            <p className="mt-0.5 text-[11px] text-zinc-500">Show the &quot;How are you right now?&quot; prompt once per day</p>
+                            <p className="text-xs font-medium text-zinc-200">{t.dailyCheckin}</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">{t.dailyCheckinDesc}</p>
                         </div>
                         <button
                             type="button"
@@ -3890,8 +3917,8 @@ export default function SettingsPage() {
                     {/* Return greeting */}
                     <div className="mt-2 flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                         <div>
-                            <p className="text-xs font-medium text-zinc-200">Return greeting</p>
-                            <p className="mt-0.5 text-[11px] text-zinc-500">Show the &quot;Welcome back&quot; banner after an absence</p>
+                            <p className="text-xs font-medium text-zinc-200">{t.returnGreeting}</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">{t.returnGreetingDesc}</p>
                         </div>
                         <button
                             type="button"
@@ -3907,8 +3934,8 @@ export default function SettingsPage() {
                     {/* Collective pulse capsule */}
                     <div className="mt-2 flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                         <div>
-                            <p className="text-xs font-medium text-zinc-200">Collective pulse</p>
-                            <p className="mt-0.5 text-[11px] text-zinc-500">Show anonymous community mood insight in Chat</p>
+                            <p className="text-xs font-medium text-zinc-200">{t.collectivePulse}</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">{t.collectivePulseDesc}</p>
                         </div>
                         <button
                             type="button"
@@ -3924,8 +3951,8 @@ export default function SettingsPage() {
                     {/* Milestone celebration capsule */}
                     <div className="mt-2 flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                         <div>
-                            <p className="text-xs font-medium text-zinc-200">Milestone celebration</p>
-                            <p className="mt-0.5 text-[11px] text-zinc-500">Show the &quot;You closed a loop&quot; milestone card</p>
+                            <p className="text-xs font-medium text-zinc-200">{t.milestone}</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">{t.milestoneDesc}</p>
                         </div>
                         <button
                             type="button"
@@ -3941,8 +3968,8 @@ export default function SettingsPage() {
                     {/* Unsent Letter hint */}
                     <div className="mt-2 flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                         <div>
-                            <p className="text-xs font-medium text-zinc-200">Unsent Letter hint</p>
-                            <p className="mt-0.5 text-[11px] text-zinc-500">Show the contextual Unsent Letter suggestion in Chat</p>
+                            <p className="text-xs font-medium text-zinc-200">{t.unsentHint}</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">{t.unsentHintDesc}</p>
                         </div>
                         <button
                             type="button"
@@ -3958,8 +3985,8 @@ export default function SettingsPage() {
                     {/* Mood glimpse capsule */}
                     <div className="mt-2 flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                         <div>
-                            <p className="text-xs font-medium text-zinc-200">Mood glimpse</p>
-                            <p className="mt-0.5 text-[11px] text-zinc-500">Show latest detected mood at the top of Chat</p>
+                            <p className="text-xs font-medium text-zinc-200">{t.moodGlimpse}</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">{t.moodGlimpseDesc}</p>
                         </div>
                         <button
                             type="button"
@@ -3975,8 +4002,8 @@ export default function SettingsPage() {
                     {/* 30-day mood line chart */}
                     <div className="mt-2 flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                         <div>
-                            <p className="text-xs font-medium text-zinc-200">30-day mood chart</p>
-                            <p className="mt-0.5 text-[11px] text-zinc-500">Show the 30-day mood line chart on the History page</p>
+                            <p className="text-xs font-medium text-zinc-200">{t.moodChart}</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">{t.moodChartDesc}</p>
                         </div>
                         <button
                             type="button"
@@ -3992,8 +4019,8 @@ export default function SettingsPage() {
                     {/* Message undo */}
                     <div className="mt-2 flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                         <div>
-                            <p className="text-xs font-medium text-zinc-200">Message undo (5s window)</p>
-                            <p className="mt-0.5 text-[11px] text-zinc-500">Allow undoing a sent message within 5 seconds of sending</p>
+                            <p className="text-xs font-medium text-zinc-200">{t.messageUndo}</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">{t.messageUndoDesc}</p>
                         </div>
                         <button
                             type="button"
@@ -4009,8 +4036,8 @@ export default function SettingsPage() {
                     {/* S-2: Session greeting */}
                     <div className="mt-2 flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                         <div>
-                            <p className="text-xs font-medium text-zinc-200">Session greeting</p>
-                            <p className="mt-0.5 text-[11px] text-zinc-500">Show a time-of-day greeting banner when you open a chat</p>
+                            <p className="text-xs font-medium text-zinc-200">{t.sessionGreeting}</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">{t.sessionGreetingDesc}</p>
                         </div>
                         <button
                             type="button"
@@ -4026,8 +4053,8 @@ export default function SettingsPage() {
                     {/* S-5: Companion memory auto-capture */}
                     <div className="mt-2 flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                         <div>
-                            <p className="text-xs font-medium text-zinc-200">Companion memory auto-capture</p>
-                            <p className="mt-0.5 text-[11px] text-zinc-500">Automatically save important details from conversations to companion memory</p>
+                            <p className="text-xs font-medium text-zinc-200">{t.memoryCapture}</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">{t.memoryCaptureDesc}</p>
                         </div>
                         <button
                             type="button"
@@ -4043,8 +4070,8 @@ export default function SettingsPage() {
                     {/* S-7: TTS auto-read */}
                     <div className="mt-2 flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                         <div>
-                            <p className="text-xs font-medium text-zinc-200">Auto-read assistant replies</p>
-                            <p className="mt-0.5 text-[11px] text-zinc-500">Automatically read out new assistant messages using text-to-speech</p>
+                            <p className="text-xs font-medium text-zinc-200">{t.autoRead}</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">{t.autoReadDesc}</p>
                         </div>
                         <button
                             type="button"
@@ -4061,15 +4088,15 @@ export default function SettingsPage() {
 
                 {/* ── Grow & Wellbeing ─────────────────────────────────── */}
                 <section className="imotara-glass-soft rounded-2xl px-4 py-4 sm:px-5 sm:py-5">
-                    <SectionToggleHeader title="Grow & Wellbeing" open={growWellbeingOpen} onToggle={toggleGrowWellbeingOpen} />
+                    <SectionToggleHeader title={t.growTitle} open={growWellbeingOpen} onToggle={toggleGrowWellbeingOpen} />
                     {growWellbeingOpen && (<>
                     <p className="mt-1 text-xs leading-5 text-zinc-400">
-                        Control which wellbeing features and widgets appear across the app.
+                        {t.growIntro}
                     </p>
 
                     {/* S-1: Breathing default pattern */}
                     <div className="mt-3">
-                        <p className="mb-1.5 text-xs font-medium text-zinc-300">Default breathing pattern</p>
+                        <p className="mb-1.5 text-xs font-medium text-zinc-300">{t.breathingDefault}</p>
                         <div className="flex flex-wrap gap-2">
                             {BREATHING_PATTERN_LABELS.map((label, idx) => (
                                 <button
@@ -4078,18 +4105,18 @@ export default function SettingsPage() {
                                     onClick={() => handleBreathingPatternChange(idx)}
                                     className={`rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors ${breathingDefaultPattern === idx ? "border-sky-400/60 bg-sky-500/12 text-sky-200" : "border-white/15 bg-white/4 text-zinc-400 hover:border-white/25 hover:text-zinc-200"}`}
                                 >
-                                    {label}
+                                    {t[label]}
                                 </button>
                             ))}
                         </div>
-                        <p className="mt-1.5 text-[11px] text-zinc-500">The pattern selected when you open the breathing exercise</p>
+                        <p className="mt-1.5 text-[11px] text-zinc-500">{t.breathingDefaultDesc}</p>
                     </div>
 
                     {/* S-4: 30-day challenge */}
                     <div className="mt-3 flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                         <div>
-                            <p className="text-xs font-medium text-zinc-200">30-day challenge widget</p>
-                            <p className="mt-0.5 text-[11px] text-zinc-500">Show the 30-day emotional wellness challenge on the Grow page</p>
+                            <p className="text-xs font-medium text-zinc-200">{t.challengeWidget}</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">{t.challengeWidgetDesc}</p>
                         </div>
                         <button
                             type="button"
@@ -4106,8 +4133,8 @@ export default function SettingsPage() {
                     <div className="mt-3 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                         <div className="flex items-center justify-between gap-4">
                             <div>
-                                <p className="text-xs font-medium text-zinc-200">Reflection journal</p>
-                                <p className="mt-0.5 text-[11px] text-zinc-500">Show the reflection journal section on the Grow page</p>
+                                <p className="text-xs font-medium text-zinc-200">{t.journal}</p>
+                                <p className="mt-0.5 text-[11px] text-zinc-500">{t.journalDesc}</p>
                             </div>
                             <button
                                 type="button"
@@ -4122,7 +4149,7 @@ export default function SettingsPage() {
                         {journalShow && (
                             <div className="mt-3 space-y-2 border-t border-white/8 pt-3">
                                 <div>
-                                    <p className="mb-1.5 text-[11px] font-medium text-zinc-400">Max journal entries</p>
+                                    <p className="mb-1.5 text-[11px] font-medium text-zinc-400">{t.journalMax}</p>
                                     <div className="flex flex-wrap gap-2">
                                         {JOURNAL_MAX_OPTIONS.map((n) => (
                                             <button
@@ -4131,13 +4158,13 @@ export default function SettingsPage() {
                                                 onClick={() => handleJournalMaxChange(n)}
                                                 className={`rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors ${journalMaxEntries === n ? "border-sky-400/60 bg-sky-500/12 text-sky-200" : "border-white/15 bg-white/4 text-zinc-400 hover:border-white/25 hover:text-zinc-200"}`}
                                             >
-                                                {n === 0 ? "Unlimited" : String(n)}
+                                                {n === 0 ? t.unlimited : String(n)}
                                             </button>
                                         ))}
                                     </div>
                                 </div>
                                 <div>
-                                    <p className="mb-1.5 text-[11px] font-medium text-zinc-400">Auto-delete entries after</p>
+                                    <p className="mb-1.5 text-[11px] font-medium text-zinc-400">{t.journalAutoDelete}</p>
                                     <div className="flex flex-wrap gap-2">
                                         {JOURNAL_DELETE_OPTIONS.map((d) => (
                                             <button
@@ -4146,7 +4173,7 @@ export default function SettingsPage() {
                                                 onClick={() => handleJournalAutoDeleteChange(d)}
                                                 className={`rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors ${journalAutoDeleteDays === d ? "border-sky-400/60 bg-sky-500/12 text-sky-200" : "border-white/15 bg-white/4 text-zinc-400 hover:border-white/25 hover:text-zinc-200"}`}
                                             >
-                                                {d === 0 ? "Never" : `${d} days`}
+                                                {d === 0 ? t.never : fmt(t.nDays, { n: d })}
                                             </button>
                                         ))}
                                     </div>
@@ -4158,8 +4185,8 @@ export default function SettingsPage() {
                     {/* S-3: On This Day */}
                     <div className="mt-3 flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                         <div>
-                            <p className="text-xs font-medium text-zinc-200">On This Day card</p>
-                            <p className="mt-0.5 text-[11px] text-zinc-500">Show past entries from this date on the History page</p>
+                            <p className="text-xs font-medium text-zinc-200">{t.otdCard}</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">{t.otdCardDesc}</p>
                         </div>
                         <button
                             type="button"
@@ -4175,8 +4202,8 @@ export default function SettingsPage() {
                     {/* S-9: Emotional fingerprint */}
                     <div className="mt-3 flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                         <div>
-                            <p className="text-xs font-medium text-zinc-200">Emotional fingerprint</p>
-                            <p className="mt-0.5 text-[11px] text-zinc-500">Show your unique emotional pattern analysis on the History page</p>
+                            <p className="text-xs font-medium text-zinc-200">{t.fingerprint}</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">{t.fingerprintDesc}</p>
                         </div>
                         <button
                             type="button"
@@ -4193,16 +4220,16 @@ export default function SettingsPage() {
 
                 {/* ── Mindset Analysis Toggles ─────────────────────── */}
                 <section className="imotara-glass-soft rounded-2xl px-4 py-4 sm:px-5 sm:py-5">
-                    <SectionToggleHeader title="Mindset Analysis" open={mindsetOpen} onToggle={toggleMindsetOpen} />
+                    <SectionToggleHeader title={t.mindsetTitle} open={mindsetOpen} onToggle={toggleMindsetOpen} />
                     {mindsetOpen && (<>
                     <p className="mt-1 text-xs leading-5 text-zinc-400">
-                        Choose which time windows appear as psychological summaries on your History page.
+                        {t.mindsetIntro}
                     </p>
                     {([
-                        { key: "today",   label: "Today's mindset analysis",       desc: "A psychological snapshot of today's conversations." },
-                        { key: "week7",   label: "Last 7 days mindset analysis",   desc: "A 7-day emotional pattern overview." },
-                        { key: "days30",  label: "Last 30 days mindset analysis",  desc: "A 30-day mood trend summary." },
-                        { key: "allTime", label: "All time mindset analysis",      desc: "A complete overview since you started." },
+                        { key: "today",   label: t.mindsetToday,       desc: t.mindsetTodayDesc },
+                        { key: "week7",   label: t.mindsetWeek7,   desc: t.mindsetWeek7Desc },
+                        { key: "days30",  label: t.mindsetDays30,  desc: t.mindsetDays30Desc },
+                        { key: "allTime", label: t.mindsetAllTime,      desc: t.mindsetAllTimeDesc },
                     ] as { key: keyof MindsetPrefs; label: string; desc: string }[]).map(({ key, label, desc }) => (
                         <div key={key} className="mt-2 flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                             <div>
@@ -4225,13 +4252,13 @@ export default function SettingsPage() {
 
                 {/* ── Appearance ─────────────────────────────────────── */}
                 <section className="imotara-glass-soft rounded-2xl px-4 py-4 sm:px-5 sm:py-5">
-                    <SectionToggleHeader title="Appearance" open={appearanceOpen} onToggle={toggleAppearanceOpen} />
+                    <SectionToggleHeader title={t.appearanceTitle} open={appearanceOpen} onToggle={toggleAppearanceOpen} />
                     {appearanceOpen && (<>
-                    <p className="mt-1 text-xs leading-6 text-zinc-400">Accent colour and text size — saved on this device.</p>
+                    <p className="mt-1 text-xs leading-6 text-zinc-400">{t.appearanceIntro}</p>
 
                     {/* Accent picker */}
                     <div className="mt-4">
-                        <p className="mb-2 text-xs font-medium text-zinc-400">Accent colour</p>
+                        <p className="mb-2 text-xs font-medium text-zinc-400">{t.accentColour}</p>
                         <div className="flex flex-wrap gap-2">
                             {ACCENT_OPTIONS.map((o) => {
                                 const active = accent === o.value;
@@ -4243,7 +4270,7 @@ export default function SettingsPage() {
                                         key={o.value}
                                         type="button"
                                         onClick={() => setAccent(o.value)}
-                                        title={o.value === "twilight" ? "Twilight (default)" : o.label}
+                                        title={o.value === "twilight" ? t.accentTwilightDefault : t[o.label]}
                                         className="flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs transition"
                                         style={active ? {
                                             borderColor: o.color,
@@ -4259,7 +4286,7 @@ export default function SettingsPage() {
                                         }}
                                     >
                                         <span className="h-3 w-3 rounded-full shrink-0" style={swatchStyle} />
-                                        {o.label}
+                                        {t[o.label]}
                                         {active && <span className="ms-0.5 text-[10px] opacity-60">✓</span>}
                                     </button>
                                 );
@@ -4269,7 +4296,7 @@ export default function SettingsPage() {
 
                     {/* Font size */}
                     <div className="mt-4">
-                        <p className="mb-2 text-xs font-medium text-zinc-400">Text size</p>
+                        <p className="mb-2 text-xs font-medium text-zinc-400">{t.textSize}</p>
                         <div className="flex flex-wrap gap-2">
                             {FONT_OPTIONS.map((o) => (
                                 <button
@@ -4283,7 +4310,7 @@ export default function SettingsPage() {
                                     }`}
                                     style={{ fontSize: o.value === "sm" ? "11px" : o.value === "lg" ? "15px" : "13px" }}
                                 >
-                                    {o.label}
+                                    {t[o.label]}
                                 </button>
                             ))}
                         </div>
@@ -4291,12 +4318,12 @@ export default function SettingsPage() {
 
                     {/* Color mode — three-way, defaulting to the device (UX-20) */}
                     <div className="mt-4">
-                        <p className="mb-2 text-xs font-medium text-zinc-400">Color mode</p>
-                        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Color mode">
+                        <p className="mb-2 text-xs font-medium text-zinc-400">{t.colorMode}</p>
+                        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t.colorMode}>
                             {([
-                                { key: "system", label: "System", icon: "💻" },
-                                { key: "light",  label: "Light",  icon: "☀️" },
-                                { key: "dark",   label: "Dark",   icon: "🌙" },
+                                { key: "system", label: "modeSystem", icon: "💻" },
+                                { key: "light",  label: "modeLight",  icon: "☀️" },
+                                { key: "dark",   label: "modeDark",   icon: "🌙" },
                             ] as const).map((o) => (
                                 <button
                                     key={o.key}
@@ -4305,8 +4332,8 @@ export default function SettingsPage() {
                                     aria-checked={themePref === o.key}
                                     aria-label={
                                         o.key === "system"
-                                            ? "Color mode: match my device"
-                                            : `Color mode: always ${o.label.toLowerCase()}`
+                                            ? t.colorModeAriaSystem
+                                            : o.key === "light" ? t.colorModeAriaLight : t.colorModeAriaDark
                                     }
                                     onClick={() => setThemePref(o.key)}
                                     className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors ${
@@ -4316,21 +4343,21 @@ export default function SettingsPage() {
                                     }`}
                                 >
                                     <span aria-hidden>{o.icon}</span>
-                                    {o.label}
+                                    {t[o.label]}
                                 </button>
                             ))}
                         </div>
                         <p className="mt-2 text-[11px] text-zinc-500">
                             {themePref === "system"
-                                ? `Following your device — currently ${colorMode}`
-                                : `Always ${themePref}`}
+                                ? fmt(t.followingDevice, { mode: colorMode === "light" ? t.modeLightLower : t.modeDarkLower })
+                                : themePref === "light" ? t.alwaysLight : t.alwaysDark}
                         </p>
                     </div>
 
                     {/* H-1: Haptic intensity */}
                     <div className="mt-5 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
-                        <p className="text-xs font-medium text-zinc-200">Haptic feedback</p>
-                        <p className="mt-0.5 text-[11px] text-zinc-500">Vibration intensity on taps and emotion moments (mobile browsers)</p>
+                        <p className="text-xs font-medium text-zinc-200">{t.haptic}</p>
+                        <p className="mt-0.5 text-[11px] text-zinc-500">{t.hapticDesc}</p>
                         <div className="mt-2 flex gap-2">
                             {(["off", "light", "strong"] as const).map((level) => (
                                 <button
@@ -4339,7 +4366,7 @@ export default function SettingsPage() {
                                     onClick={() => handleHapticIntensityChange(level)}
                                     className={`rounded-xl border px-3.5 py-2 text-xs font-medium capitalize transition-colors ${hapticIntensity === level ? "border-sky-400/60 bg-sky-500/12 text-sky-200" : "border-white/15 bg-white/4 text-zinc-400 hover:border-white/25 hover:text-zinc-200"}`}
                                 >
-                                    {level}
+                                    {level === "off" ? t.hapticOff : level === "light" ? t.hapticLight : t.hapticStrong}
                                 </button>
                             ))}
                         </div>
@@ -4348,8 +4375,8 @@ export default function SettingsPage() {
                     {/* C-2: Reduced motion */}
                     <div className="mt-2 flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                         <div>
-                            <p className="text-xs font-medium text-zinc-200">Reduced motion</p>
-                            <p className="mt-0.5 text-[11px] text-zinc-500">Use instant scroll instead of smooth animation (helps with motion sensitivity)</p>
+                            <p className="text-xs font-medium text-zinc-200">{t.reducedMotion}</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">{t.reducedMotionDesc}</p>
                         </div>
                         <button
                             type="button"
@@ -4365,8 +4392,8 @@ export default function SettingsPage() {
                     {/* C-3: Show timestamps */}
                     <div className="mt-2 flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                         <div>
-                            <p className="text-xs font-medium text-zinc-200">Show message timestamps</p>
-                            <p className="mt-0.5 text-[11px] text-zinc-500">Display time sent on each chat bubble</p>
+                            <p className="text-xs font-medium text-zinc-200">{t.showTimestamps}</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">{t.showTimestampsDesc}</p>
                         </div>
                         <button
                             type="button"
@@ -4383,7 +4410,7 @@ export default function SettingsPage() {
                     {replyCadenceGate.allowed ? (
                     <div className="mt-4">
                         <div className="flex items-center gap-2 mb-2">
-                            <p className="text-xs font-medium text-zinc-400">Typing indicator speed</p>
+                            <p className="text-xs font-medium text-zinc-400">{t.typingSpeed}</p>
                             {replyCadenceGate.nudge && (
                                 <Link href="/upgrade" className="rounded-full bg-indigo-500/15 px-2 py-0.5 text-[10px] font-semibold text-indigo-300 hover:bg-indigo-500/25 transition">Plus+</Link>
                             )}
@@ -4400,19 +4427,19 @@ export default function SettingsPage() {
                                             : "border-white/15 bg-white/4 text-zinc-400 hover:border-white/25 hover:text-zinc-200"
                                     }`}
                                 >
-                                    {v === "slow" ? "Slow" : v === "normal" ? "Normal" : "Fast"}
+                                    {v === "slow" ? t.speedSlow : v === "normal" ? t.speedNormal : t.speedFast}
                                 </button>
                             ))}
                         </div>
-                        <p className="mt-1 text-[11px] text-zinc-500">Speed of the animated dots while Imotara is composing a reply.</p>
+                        <p className="mt-1 text-[11px] text-zinc-500">{t.typingSpeedDesc}</p>
                     </div>
                     ) : (
                     <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-white/8 bg-white/4 px-3 py-2.5 opacity-60">
                         <div>
-                            <p className="text-xs font-medium text-zinc-300">Typing indicator speed</p>
+                            <p className="text-xs font-medium text-zinc-300">{t.typingSpeed}</p>
                             <p className="mt-0.5 text-[11px] text-zinc-500">{replyCadenceGate.reason}</p>
                         </div>
-                        <Link href="/upgrade" className="shrink-0 rounded-full bg-indigo-500/20 px-2.5 py-1 text-[10px] font-semibold text-indigo-300 hover:bg-indigo-500/30 transition">Upgrade →</Link>
+                        <Link href="/upgrade" className="shrink-0 rounded-full bg-indigo-500/20 px-2.5 py-1 text-[10px] font-semibold text-indigo-300 hover:bg-indigo-500/30 transition">{t.upgradeArrow}</Link>
                     </div>
                     )}
 
@@ -4420,14 +4447,14 @@ export default function SettingsPage() {
                     {ttsAdvancedGate.allowed ? (
                     <div className="mt-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3 space-y-3">
                         <div className="flex items-center justify-between gap-2">
-                            <p className="text-xs font-medium text-zinc-200">Voice playback speed &amp; pitch</p>
+                            <p className="text-xs font-medium text-zinc-200">{t.ttsSpeedPitch}</p>
                             {ttsAdvancedGate.nudge && (
                                 <Link href="/upgrade" className="shrink-0 rounded-full bg-indigo-500/15 px-2 py-0.5 text-[10px] font-semibold text-indigo-300 hover:bg-indigo-500/25 transition">Plus+</Link>
                             )}
                         </div>
                         <div className="space-y-1">
                             <div className="flex justify-between text-[11px] text-zinc-400">
-                                <span>Speed: {ttsRate.toFixed(2)}×</span>
+                                <span>{fmt(t.ttsSpeed, { n: ttsRate.toFixed(2) })}</span>
                                 <span className="text-zinc-600">0.50 — 1.50</span>
                             </div>
                             <input type="range" min="0.5" max="1.5" step="0.05" value={ttsRate}
@@ -4436,29 +4463,29 @@ export default function SettingsPage() {
                         </div>
                         <div className="space-y-1">
                             <div className="flex justify-between text-[11px] text-zinc-400">
-                                <span>Pitch: {ttsPitch.toFixed(2)}</span>
+                                <span>{fmt(t.ttsPitch, { n: ttsPitch.toFixed(2) })}</span>
                                 <span className="text-zinc-600">0.50 — 1.50</span>
                             </div>
                             <input type="range" min="0.5" max="1.5" step="0.05" value={ttsPitch}
                                 onChange={(e) => handleTtsPitchChange(parseFloat(e.target.value))}
                                 className="w-full accent-sky-400 cursor-pointer" />
                         </div>
-                        <p className="text-[10px] text-zinc-600">Applies to voice preview on avatar taps in Chat.</p>
+                        <p className="text-[10px] text-zinc-600">{t.ttsAppliesTo}</p>
                     </div>
                     ) : (
                     <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-white/8 bg-white/4 px-3 py-3 opacity-60">
                         <div>
-                            <p className="text-xs font-medium text-zinc-300">Voice playback speed &amp; pitch</p>
+                            <p className="text-xs font-medium text-zinc-300">{t.ttsSpeedPitch}</p>
                             <p className="mt-0.5 text-[11px] text-zinc-500">{ttsAdvancedGate.reason}</p>
                         </div>
-                        <Link href="/upgrade" className="shrink-0 rounded-full bg-indigo-500/20 px-2.5 py-1 text-[10px] font-semibold text-indigo-300 hover:bg-indigo-500/30 transition">Upgrade →</Link>
+                        <Link href="/upgrade" className="shrink-0 rounded-full bg-indigo-500/20 px-2.5 py-1 text-[10px] font-semibold text-indigo-300 hover:bg-indigo-500/30 transition">{t.upgradeArrow}</Link>
                     </div>
                     )}
 
                     {/* V-1: Voice max duration */}
                     <div className="mt-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
-                        <p className="text-xs font-medium text-zinc-200">Max recording duration</p>
-                        <p className="mt-0.5 text-[11px] text-zinc-500">How long the microphone records before auto-stopping</p>
+                        <p className="text-xs font-medium text-zinc-200">{t.maxRecording}</p>
+                        <p className="mt-0.5 text-[11px] text-zinc-500">{t.maxRecordingDesc}</p>
                         <div className="mt-2 flex flex-wrap gap-2">
                             {(VOICE_DURATION_OPTIONS as readonly number[]).map((s) => (
                                 <button key={s} type="button" onClick={() => handleVoiceDurationChange(s)}
@@ -4471,13 +4498,13 @@ export default function SettingsPage() {
 
                     {/* V-2: Recording quality */}
                     <div className="mt-2 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
-                        <p className="text-xs font-medium text-zinc-200">Recording quality</p>
-                        <p className="mt-0.5 text-[11px] text-zinc-500">Higher quality uses more data and processing time</p>
+                        <p className="text-xs font-medium text-zinc-200">{t.recordingQuality}</p>
+                        <p className="mt-0.5 text-[11px] text-zinc-500">{t.recordingQualityDesc}</p>
                         <div className="mt-2 flex gap-2">
                             {(["high", "low"] as const).map((v) => (
                                 <button key={v} type="button" onClick={() => handleVoiceQualityChange(v)}
                                     className={`rounded-xl border px-3.5 py-2 text-xs font-medium capitalize transition-colors ${voiceQuality === v ? "border-sky-400/60 bg-sky-500/12 text-sky-200" : "border-white/15 bg-white/4 text-zinc-400 hover:border-white/25 hover:text-zinc-200"}`}>
-                                    {v}
+                                    {v === "high" ? t.qualityHigh : t.qualityLow}
                                 </button>
                             ))}
                         </div>
@@ -4486,8 +4513,8 @@ export default function SettingsPage() {
                     {/* V-3: Cloud transcription */}
                     <div className="mt-2 flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                         <div>
-                            <p className="text-xs font-medium text-zinc-200">Cloud transcription</p>
-                            <p className="mt-0.5 text-[11px] text-zinc-500">Send audio to server for higher-accuracy speech recognition</p>
+                            <p className="text-xs font-medium text-zinc-200">{t.cloudTranscription}</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">{t.cloudTranscriptionDesc}</p>
                         </div>
                         <button type="button" role="switch" aria-checked={voiceCloudTranscription}
                             onClick={() => handleVoiceCloudToggle(!voiceCloudTranscription)}
@@ -4499,8 +4526,8 @@ export default function SettingsPage() {
                     {/* V-4: Confirm transcript before send */}
                     <div className="mt-2 flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                         <div>
-                            <p className="text-xs font-medium text-zinc-200">Confirm before sending</p>
-                            <p className="mt-0.5 text-[11px] text-zinc-500">Review and edit the transcript before it is sent as a message</p>
+                            <p className="text-xs font-medium text-zinc-200">{t.confirmBeforeSend}</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">{t.confirmBeforeSendDesc}</p>
                         </div>
                         <button type="button" role="switch" aria-checked={voiceConfirm}
                             onClick={() => handleVoiceConfirmToggle(!voiceConfirm)}
@@ -4512,10 +4539,10 @@ export default function SettingsPage() {
                     {/* Owner 18 Dec 2026: the status capsule above the mic */}
                     <div className="mt-2 flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                         <div>
-                            <p className="text-xs font-medium text-zinc-200">Show voice status</p>
-                            <p className="mt-0.5 text-[11px] text-zinc-500">The card above the mic that shows what Imotara is doing (listening, writing, speaking…). When it is off, a short line under the mic shows it instead.</p>
+                            <p className="text-xs font-medium text-zinc-200">{t.showVoiceStatus}</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">{t.showVoiceStatusDesc}</p>
                         </div>
-                        <button type="button" role="switch" aria-checked={showVoiceStatus} aria-label="Show voice status"
+                        <button type="button" role="switch" aria-checked={showVoiceStatus} aria-label={t.showVoiceStatus}
                             onClick={() => handleShowVoiceStatusToggle(!showVoiceStatus)}
                             className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${showVoiceStatus ? "bg-sky-500" : "bg-zinc-600"}`}>
                             <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${showVoiceStatus ? "translate-x-4" : "translate-x-0"}`} />
@@ -4525,10 +4552,10 @@ export default function SettingsPage() {
                     {/* Owner 18 Dec 2026: the voice guide lines in the chat */}
                     <div className="mt-2 flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                         <div>
-                            <p className="text-xs font-medium text-zinc-200">Show guidance</p>
-                            <p className="mt-0.5 text-[11px] text-zinc-500">Short tips in the voice status card (speak now, pause and I&apos;ll answer…). On for your first 3 days.</p>
+                            <p className="text-xs font-medium text-zinc-200">{t.showGuidance}</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">{t.showGuidanceDesc}</p>
                         </div>
-                        <button type="button" role="switch" aria-checked={showGuidance} aria-label="Show guidance"
+                        <button type="button" role="switch" aria-checked={showGuidance} aria-label={t.showGuidance}
                             onClick={() => handleShowGuidanceToggle(!showGuidance)}
                             className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${showGuidance ? "bg-sky-500" : "bg-zinc-600"}`}>
                             <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${showGuidance ? "translate-x-4" : "translate-x-0"}`} />
@@ -4538,10 +4565,10 @@ export default function SettingsPage() {
                     {/* #108 (owner 22 Nov 2026): Connect tab — OFF by default, shown only when switched on */}
                     <div className="mt-2 flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                         <div>
-                            <p className="text-xs font-medium text-zinc-200">Show Connect</p>
-                            <p className="mt-0.5 text-[11px] text-zinc-500">Adds Connect to the menu — for booking a session with a human wellness companion. Off by default.</p>
+                            <p className="text-xs font-medium text-zinc-200">{t.showConnect}</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">{t.showConnectDesc}</p>
                         </div>
-                        <button type="button" role="switch" aria-checked={showConnectTab} aria-label="Show Connect"
+                        <button type="button" role="switch" aria-checked={showConnectTab} aria-label={t.showConnect}
                             onClick={() => handleShowConnectToggle(!showConnectTab)}
                             className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${showConnectTab ? "bg-sky-500" : "bg-zinc-600"}`}>
                             <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${showConnectTab ? "translate-x-4" : "translate-x-0"}`} />
@@ -4552,10 +4579,10 @@ export default function SettingsPage() {
                     {nextStepAvailable && (
                     <div className="mt-2 flex items-center justify-between gap-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                         <div>
-                            <p className="text-xs font-medium text-zinc-200">{nextStepStrings("en").setting}</p>
-                            <p className="mt-0.5 text-[11px] text-zinc-500">One small suggestion and two questions you could ask next, under the newest reply.</p>
+                            <p className="text-xs font-medium text-zinc-200">{nextStepStrings(lang).setting}</p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">{t.nextStepDesc}</p>
                         </div>
-                        <button type="button" role="switch" aria-checked={nextStepOn} aria-label="Suggest a next step under replies"
+                        <button type="button" role="switch" aria-checked={nextStepOn} aria-label={t.nextStepAria}
                             onClick={() => handleNextStepToggle(!nextStepOn)}
                             className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${nextStepOn ? "bg-sky-500" : "bg-zinc-600"}`}>
                             <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${nextStepOn ? "translate-x-4" : "translate-x-0"}`} />
@@ -4567,17 +4594,16 @@ export default function SettingsPage() {
 
                 {/* ── Group 4: Privacy & safety ────────────────────────── */}
                 <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold uppercase tracking-widest text-zinc-400 shrink-0">Privacy &amp; safety</span>
+                    <span className="text-xs font-semibold uppercase tracking-widest text-zinc-400 shrink-0">{t.groupPrivacy}</span>
                     <div className="flex-1 h-px bg-white/10" />
                 </div>
 
                 {/* Analysis mode overview */}
                 <section className="imotara-glass-soft rounded-2xl px-4 py-4 sm:px-5 sm:py-5">
-                    <SectionToggleHeader title="Emotion analysis mode" open={emotionModeOpen} onToggle={toggleEmotionModeOpen} />
+                    <SectionToggleHeader title={t.emotionModeTitle} open={emotionModeOpen} onToggle={toggleEmotionModeOpen} />
                     {emotionModeOpen && (<>
                     <p className="mt-1 text-xs leading-6 text-zinc-400 sm:text-sm">
-                        This mode is shared between Chat, History, and Settings and is stored only in
-                        this browser.
+                        {t.emotionModeIntro}
                     </p>
 
                     <div className="mt-3 inline-flex flex-wrap items-center gap-2">
@@ -4595,7 +4621,7 @@ export default function SettingsPage() {
                         </span>
 
                         <span className="rounded-full border border-white/10 bg-black/20 px-2.5 py-1 text-[11px] text-zinc-300">
-                            Change this from the Chat page using the toggle.
+                            {t.emotionModeChange}
                         </span>
                     </div>
 
@@ -4604,13 +4630,13 @@ export default function SettingsPage() {
                             href="/chat"
                             className="rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-zinc-100 shadow-sm transition hover:bg-white/20"
                         >
-                            Go to Chat
+                            {t.goToChat}
                         </Link>
                         <Link
                             href="/history"
                             className="rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-zinc-100 shadow-sm transition hover:bg-white/20"
                         >
-                            View Emotion History
+                            {t.viewEmotionHistory}
                         </Link>
                     </div>
                     </>)}
@@ -4618,33 +4644,35 @@ export default function SettingsPage() {
 
                 {/* ── Safety settings ──────────────────────────────────── */}
                 <section className="imotara-glass-soft rounded-2xl px-4 py-4 sm:px-5 sm:py-5">
-                    <SectionToggleHeader title="Safety & crisis resources" open={safetyOpen} onToggle={toggleSafetyOpen} />
+                    <SectionToggleHeader title={t.safetyTitle} open={safetyOpen} onToggle={toggleSafetyOpen} />
                     {safetyOpen && (<>
 
                     {/* A-3: Auto-routing transparency */}
                     <p className="mt-1 text-xs leading-5 text-zinc-400">
-                        In <span className="text-zinc-200 font-medium">Auto</span> mode, Imotara tries local analysis first. Data is sent to the cloud only when local confidence is low.
-                        Use <span className="text-zinc-200 font-medium">Local only</span> to keep everything on-device.
+                        {fmtNodes(t.autoRoutingInfo, {
+                            auto: <span key="a" className="text-zinc-200 font-medium">{t.modeAuto}</span>,
+                            local: <span key="l" className="text-zinc-200 font-medium">{t.modeLocalOnly}</span>,
+                        })}
                     </p>
 
                     {/* P-3: Crisis country override */}
                     <div className="mt-4">
-                        <p className="mb-2 text-xs font-medium text-zinc-400">Crisis resources country</p>
-                        <p className="mb-2 text-[11px] text-zinc-500">By default, resources are auto-detected from your browser locale. Override if you need resources for a different country.</p>
+                        <p className="mb-2 text-xs font-medium text-zinc-400">{t.crisisCountry}</p>
+                        <p className="mb-2 text-[11px] text-zinc-500">{t.crisisCountryDesc}</p>
                         <select
                             value={crisisCountry}
                             onChange={(e) => handleCrisisCountryChange(e.target.value)}
                             className="w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-zinc-200 outline-none focus:border-white/20"
                         >
                             {CRISIS_COUNTRIES.map((c) => (
-                                <option key={c.code} value={c.code}>{c.label}</option>
+                                <option key={c.code} value={c.code}>{c.code === "auto" ? t.autoDetect : (regionNames?.of(c.code) ?? c.label)}</option>
                             ))}
                         </select>
                     </div>
 
                     {/* P-1: Content guard sensitivity */}
                     <div className="mt-4">
-                        <p className="mb-2 text-xs font-medium text-zinc-400">Content sensitivity</p>
+                        <p className="mb-2 text-xs font-medium text-zinc-400">{t.contentSensitivity}</p>
                         <div className="flex flex-wrap gap-2">
                             {(["relaxed", "standard", "strict"] as const).map((v) => (
                                 <button
@@ -4657,16 +4685,16 @@ export default function SettingsPage() {
                                             : "border-white/15 bg-white/4 text-zinc-400 hover:border-white/25 hover:text-zinc-200"
                                     }`}
                                 >
-                                    {v === "relaxed" ? "Relaxed" : v === "standard" ? "Standard" : "Strict"}
+                                    {v === "relaxed" ? t.guardRelaxed : v === "standard" ? t.levelStandard : t.guardStrict}
                                 </button>
                             ))}
                         </div>
-                        <p className="mt-1 text-[11px] text-zinc-500">Strict blocks adult content; Relaxed turns off the content filter.</p>
+                        <p className="mt-1 text-[11px] text-zinc-500">{t.contentSensitivityDesc}</p>
                     </div>
 
                     {/* P-2: Crisis detection threshold */}
                     <div className="mt-4">
-                        <p className="mb-2 text-xs font-medium text-zinc-400">Crisis detection sensitivity</p>
+                        <p className="mb-2 text-xs font-medium text-zinc-400">{t.crisisSensitivity}</p>
                         <div className="flex flex-wrap gap-2">
                             {(["sensitive", "standard", "conservative"] as const).map((v) => (
                                 <button
@@ -4679,27 +4707,26 @@ export default function SettingsPage() {
                                             : "border-white/15 bg-white/4 text-zinc-400 hover:border-white/25 hover:text-zinc-200"
                                     }`}
                                 >
-                                    {v === "sensitive" ? "Sensitive" : v === "standard" ? "Standard" : "Conservative"}
+                                    {v === "sensitive" ? t.crisisSensitive : v === "standard" ? t.levelStandard : t.crisisConservative}
                                 </button>
                             ))}
                         </div>
-                        <p className="mt-1 text-[11px] text-zinc-500">Sensitive surfaces resources at earliest signs; Conservative only for clear distress.</p>
+                        <p className="mt-1 text-[11px] text-zinc-500">{t.crisisSensitivityDesc}</p>
                     </div>
                     </>)}
                 </section>
 
                 {/* Local data controls */}
                 <section className="imotara-glass-soft rounded-2xl px-4 py-4 sm:px-5 sm:py-5">
-                    <SectionToggleHeader title="Local data controls" open={localDataOpen} onToggle={toggleLocalDataOpen} />
+                    <SectionToggleHeader title={t.localDataTitle} open={localDataOpen} onToggle={toggleLocalDataOpen} />
                     {localDataOpen && (<>
                     <p className="mt-1 text-xs leading-6 text-zinc-400 sm:text-sm">
-                        These actions affect only this browser on this device. They do not
-                        touch any future cloud backups or accounts.
+                        {t.localDataIntro}
                     </p>
 
                     {/* S-6: Chat thread auto-cleanup */}
                     <div className="mt-3">
-                        <p className="mb-1.5 text-xs font-medium text-zinc-300">Auto-delete chat threads older than</p>
+                        <p className="mb-1.5 text-xs font-medium text-zinc-300">{t.chatCleanup}</p>
                         <div className="flex flex-wrap gap-2">
                             {CHAT_CLEANUP_OPTIONS.map((d) => (
                                 <button
@@ -4708,12 +4735,12 @@ export default function SettingsPage() {
                                     onClick={() => handleChatCleanupChange(d)}
                                     className={`rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors ${chatCleanupDays === d ? "border-sky-400/60 bg-sky-500/12 text-sky-200" : "border-white/15 bg-white/4 text-zinc-400 hover:border-white/25 hover:text-zinc-200"}`}
                                 >
-                                    {d === 0 ? "Never" : `${d} days`}
+                                    {d === 0 ? t.never : fmt(t.nDays, { n: d })}
                                 </button>
                             ))}
                         </div>
                         {chatCleanupDays > 0 && (
-                            <p className="mt-1.5 text-[11px] text-zinc-500">Threads older than {chatCleanupDays} days were removed. This setting applies immediately.</p>
+                            <p className="mt-1.5 text-[11px] text-zinc-500">{fmt(t.chatCleanupDone, { n: chatCleanupDays })}</p>
                         )}
                     </div>
 
@@ -4724,7 +4751,7 @@ export default function SettingsPage() {
                             disabled={busy !== null}
                             className="rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-zinc-100 shadow-sm transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-60"
                         >
-                            {busy === "chat" || busy === "all" ? "Clearing chat…" : "Clear Chat conversations"}
+                            {busy === "chat" || busy === "all" ? t.clearingChat : t.clearChat}
                         </button>
 
                         <button
@@ -4733,7 +4760,7 @@ export default function SettingsPage() {
                             disabled={busy !== null}
                             className="rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-zinc-100 shadow-sm transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-60"
                         >
-                            {busy === "history" || busy === "all" ? "Clearing history…" : "Clear Emotion History"}
+                            {busy === "history" || busy === "all" ? t.clearingHistory : t.clearHistory}
                         </button>
 
                         <button
@@ -4742,7 +4769,7 @@ export default function SettingsPage() {
                             disabled={busy !== null}
                             className="rounded-xl border border-rose-400/50 bg-rose-600/20 px-3 py-1.5 text-zinc-100 shadow-sm transition hover:bg-rose-500/30 disabled:cursor-not-allowed disabled:opacity-60"
                         >
-                            {busy === "all" ? "Clearing all…" : "Clear ALL local Imotara data"}
+                            {busy === "all" ? t.clearingAll : t.clearAll}
                         </button>
                     </div>
 
@@ -4752,10 +4779,10 @@ export default function SettingsPage() {
 
                 {/* ── Export Data (JSON) ──────────────────────────────── */}
                 <section className="imotara-glass-soft rounded-2xl px-4 py-4 sm:px-5 sm:py-5">
-                    <SectionToggleHeader title="Export data" open={exportDataOpen} onToggle={toggleExportDataOpen} />
+                    <SectionToggleHeader title={t.exportTitle} open={exportDataOpen} onToggle={toggleExportDataOpen} />
                     {exportDataOpen && (<>
                     <p className="mt-1 text-xs leading-5 text-zinc-400">
-                        Download all your local chat history as a JSON file. This only includes messages stored on this device.
+                        {t.exportIntro}
                     </p>
                     <button
                         type="button"
@@ -4763,25 +4790,25 @@ export default function SettingsPage() {
                         disabled={exportBusy}
                         className="mt-3 rounded-xl border border-sky-400/30 bg-sky-500/10 px-4 py-2 text-xs font-medium text-sky-200 transition hover:bg-sky-500/20 disabled:opacity-50"
                     >
-                        {exportBusy ? "Preparing…" : "Download JSON"}
+                        {exportBusy ? t.preparing : t.downloadJson}
                     </button>
                     </>)}
                 </section>
 
                 {/* ── Remote History Sync ─────────────────────────────── */}
                 <section className="imotara-glass-soft rounded-2xl px-4 py-4 sm:px-5 sm:py-5">
-                    <SectionToggleHeader title="Cloud backup" open={remoteSyncOpen} onToggle={toggleRemoteSyncOpen} />
+                    <SectionToggleHeader title={t.cloudBackupTitle} open={remoteSyncOpen} onToggle={toggleRemoteSyncOpen} />
                     {remoteSyncOpen && (<>
                     {sbEmail && (
-                        <p className="mt-1 text-[11px] text-emerald-400">Signed in as {sbEmail}</p>
+                        <p className="mt-1 text-[11px] text-emerald-400">{fmt(t.signedInAs, { email: sbEmail })}</p>
                     )}
                     <p className="mt-1 text-xs leading-5 text-zinc-400">
-                        Off by default. When it is on, your chats are copied to Imotara&apos;s secure cloud so you can restore them or see them on another device. When it is off, your chat history stays only in this browser. Free for everyone who is signed in.
+                        {t.cloudBackupIntro}
                     </p>
                     {sbEmail ? (<>
                         {/* Same switch as every other Settings toggle (owner, 14 Nov 2026) */}
                         <div className="mt-3 flex items-center justify-between gap-3">
-                            <span id="cloud-backup-label" className="text-xs text-zinc-200">Back up my chats to Imotara&apos;s cloud</span>
+                            <span id="cloud-backup-label" className="text-xs text-zinc-200">{t.cloudBackupSwitch}</span>
                             <button
                                 type="button"
                                 role="switch"
@@ -4795,7 +4822,7 @@ export default function SettingsPage() {
                             </button>
                         </div>
                         <p id="cloud-backup-help" className="mt-1 text-[11px] text-zinc-500">
-                            {cloudBackup ? "On — new chats are backed up." : "Off — nothing is copied to the cloud."}
+                            {cloudBackup ? t.cloudBackupOnHelp : t.cloudBackupOffHelp}
                         </p>
                         <div className="mt-3 flex flex-wrap gap-2">
                             <button
@@ -4804,7 +4831,7 @@ export default function SettingsPage() {
                                 disabled={syncBusy || !cloudBackup}
                                 className="rounded-xl border border-indigo-400/30 bg-indigo-500/10 px-4 py-2 text-xs font-medium text-indigo-200 transition hover:bg-indigo-500/20 disabled:opacity-50"
                             >
-                                {syncBusy ? "Saving…" : "Back up now"}
+                                {syncBusy ? t.saving : t.backUpNow}
                             </button>
                             <button
                                 type="button"
@@ -4812,12 +4839,12 @@ export default function SettingsPage() {
                                 disabled={signingOut}
                                 className="rounded-xl border border-zinc-500/40 bg-zinc-700/30 px-4 py-2 text-xs font-medium text-zinc-300 transition hover:bg-zinc-600/30 disabled:opacity-50"
                             >
-                                {signingOut ? "Signing out…" : "Sign out"}
+                                {signingOut ? t.signingOut : t.signOut}
                             </button>
                         </div>
                     </>) : (
                         <p className="mt-2 text-[11px] text-zinc-500">
-                            To use cloud backup, sign in using the <strong className="text-zinc-400">Sign in</strong> section at the top of this page.
+                            {fmtNodes(t.cloudBackupSignIn, { signIn: <strong key="s" className="text-zinc-400">{t.signIn}</strong> })}
                         </p>
                     )}
                     {syncMsg && <p className="mt-2 text-[11px] text-zinc-400">{syncMsg}</p>}
@@ -4826,11 +4853,10 @@ export default function SettingsPage() {
 
                 {/* Cross-device continuity (optional) */}
                 <section className="imotara-glass-soft rounded-2xl px-4 py-4 sm:px-5 sm:py-5">
-                    <SectionToggleHeader title="Sync with another device (optional)" open={deviceSyncOpen} onToggle={toggleDeviceSyncOpen} />
+                    <SectionToggleHeader title={t.deviceSyncTitle} open={deviceSyncOpen} onToggle={toggleDeviceSyncOpen} />
                     {deviceSyncOpen && (<>
                     <p className="mt-1 text-xs leading-6 text-zinc-400 sm:text-sm">
-                        If you enter the same Link Key on both Web and Mobile, your remote chat history
-                        will appear on both. Treat this key like a private password.
+                        {t.deviceSyncIntro}
                     </p>
 
                     <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto] sm:items-center">
@@ -4840,7 +4866,7 @@ export default function SettingsPage() {
                                 setLinkKey(e.target.value);
                                 setLinkKeyStatus(null);
                             }}
-                            placeholder="Paste a Link Key (e.g., 8–20 characters)"
+                            placeholder={t.linkKeyPlaceholder}
                             className="rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 outline-none focus:border-white/20"
                         />
                         <div className="flex flex-wrap gap-2">
@@ -4849,21 +4875,21 @@ export default function SettingsPage() {
                                 onClick={saveLinkKey}
                                 className="rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs text-zinc-100 shadow-sm transition hover:bg-white/20"
                             >
-                                Save
+                                {t.save}
                             </button>
                             <button
                                 type="button"
                                 onClick={copyLinkKey}
                                 className="rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs text-zinc-100 shadow-sm transition hover:bg-white/20"
                             >
-                                Copy
+                                {t.copy}
                             </button>
                             <button
                                 type="button"
                                 onClick={clearLinkKey}
                                 className="rounded-xl border border-white/15 bg-black/30 px-3 py-2 text-xs text-zinc-100 shadow-sm transition hover:bg-black/45"
                             >
-                                Clear
+                                {t.clear}
                             </button>
                         </div>
                     </div>
@@ -4873,7 +4899,7 @@ export default function SettingsPage() {
                     ) : null}
 
                     <p className="mt-3 text-[11px] text-zinc-500">
-                        Tip: Use a short memorable phrase (no spaces) and set the same value on mobile later.
+                        {t.linkKeyTip}
                     </p>
                     </>)}
                 </section>
@@ -4883,26 +4909,26 @@ export default function SettingsPage() {
                     every section below is now individually collapsible, same as the
                     rest of the page (see useSectionOpen / SectionToggleHeader). */}
                 <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold uppercase tracking-widest text-zinc-400 shrink-0">Advanced</span>
+                    <span className="text-xs font-semibold uppercase tracking-widest text-zinc-400 shrink-0">{t.groupAdvanced}</span>
                     <div className="flex-1 h-px bg-white/10" />
                 </div>
 
                 {/* ── Companion insights ───────────────────────────────── */}
                 <section className="imotara-glass-soft rounded-2xl px-4 py-4 sm:px-5 sm:py-5">
-                    <SectionToggleHeader title="Companion insights" open={companionInsightsOpen} onToggle={toggleCompanionInsightsOpen} />
+                    <SectionToggleHeader title={t.insightsTitle} open={companionInsightsOpen} onToggle={toggleCompanionInsightsOpen} />
                     {companionInsightsOpen && (<>
-                    <p className="mt-1 text-xs leading-5 text-zinc-400">Control how often Imotara generates your emotional arc, companion letter, and open-loop prompts.</p>
+                    <p className="mt-1 text-xs leading-5 text-zinc-400">{t.insightsIntro}</p>
 
                     {/* G-1: Emotional arc cadence — gated: Imotara Plus (GROWTH_ARC) */}
                     {growthArcGate.allowed ? (
                     <div className="mt-4">
                         <div className="flex items-center gap-2 mb-1">
-                            <p className="text-xs font-medium text-zinc-400">Emotional arc — every</p>
+                            <p className="text-xs font-medium text-zinc-400">{t.arcEvery}</p>
                             {growthArcGate.nudge && (
                                 <Link href="/upgrade" className="rounded-full bg-indigo-500/15 px-2 py-0.5 text-[10px] font-semibold text-indigo-300 hover:bg-indigo-500/25 transition">Plus</Link>
                             )}
                         </div>
-                        <p className="mb-2 text-[11px] text-zinc-500">How many days between narrative summaries of your emotional journey</p>
+                        <p className="mb-2 text-[11px] text-zinc-500">{t.arcEveryDesc}</p>
                         <div className="flex flex-wrap gap-2">
                             {[7, 14, 30, 60].map((d) => (
                                 <button
@@ -4915,7 +4941,7 @@ export default function SettingsPage() {
                                             : "border-white/15 bg-white/4 text-zinc-400 hover:border-white/25 hover:text-zinc-200"
                                     }`}
                                 >
-                                    {d} days
+                                    {fmt(t.nDays, { n: d })}
                                 </button>
                             ))}
                         </div>
@@ -4923,10 +4949,10 @@ export default function SettingsPage() {
                     ) : (
                     <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-white/8 bg-white/4 px-3 py-2.5 opacity-60">
                         <div>
-                            <p className="text-xs font-medium text-zinc-300">Emotional arc cadence</p>
+                            <p className="text-xs font-medium text-zinc-300">{t.arcCadence}</p>
                             <p className="mt-0.5 text-[11px] text-zinc-500">{growthArcGate.reason}</p>
                         </div>
-                        <Link href="/upgrade" className="shrink-0 rounded-full bg-indigo-500/20 px-2.5 py-1 text-[10px] font-semibold text-indigo-300 hover:bg-indigo-500/30 transition">Upgrade →</Link>
+                        <Link href="/upgrade" className="shrink-0 rounded-full bg-indigo-500/20 px-2.5 py-1 text-[10px] font-semibold text-indigo-300 hover:bg-indigo-500/30 transition">{t.upgradeArrow}</Link>
                     </div>
                     )}
 
@@ -4934,12 +4960,12 @@ export default function SettingsPage() {
                     {companionLetterGate.allowed ? (
                     <div className="mt-4">
                         <div className="flex items-center gap-2 mb-1">
-                            <p className="text-xs font-medium text-zinc-400">Companion letter — every</p>
+                            <p className="text-xs font-medium text-zinc-400">{t.letterEvery}</p>
                             {companionLetterGate.nudge && (
                                 <Link href="/upgrade" className="rounded-full bg-indigo-500/15 px-2 py-0.5 text-[10px] font-semibold text-indigo-300 hover:bg-indigo-500/25 transition">Plus</Link>
                             )}
                         </div>
-                        <p className="mb-2 text-[11px] text-zinc-500">How many days between personal letters from your companion</p>
+                        <p className="mb-2 text-[11px] text-zinc-500">{t.letterEveryDesc}</p>
                         <div className="flex flex-wrap gap-2">
                             {[7, 14, 30, 60].map((d) => (
                                 <button
@@ -4952,7 +4978,7 @@ export default function SettingsPage() {
                                             : "border-white/15 bg-white/4 text-zinc-400 hover:border-white/25 hover:text-zinc-200"
                                     }`}
                                 >
-                                    {d} days
+                                    {fmt(t.nDays, { n: d })}
                                 </button>
                             ))}
                         </div>
@@ -4960,10 +4986,10 @@ export default function SettingsPage() {
                     ) : (
                     <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-white/8 bg-white/4 px-3 py-2.5 opacity-60">
                         <div>
-                            <p className="text-xs font-medium text-zinc-300">Companion letter cadence</p>
+                            <p className="text-xs font-medium text-zinc-300">{t.letterCadence}</p>
                             <p className="mt-0.5 text-[11px] text-zinc-500">{companionLetterGate.reason}</p>
                         </div>
-                        <Link href="/upgrade" className="shrink-0 rounded-full bg-indigo-500/20 px-2.5 py-1 text-[10px] font-semibold text-indigo-300 hover:bg-indigo-500/30 transition">Upgrade →</Link>
+                        <Link href="/upgrade" className="shrink-0 rounded-full bg-indigo-500/20 px-2.5 py-1 text-[10px] font-semibold text-indigo-300 hover:bg-indigo-500/30 transition">{t.upgradeArrow}</Link>
                     </div>
                     )}
 
@@ -4972,15 +4998,15 @@ export default function SettingsPage() {
                     <div className="mt-6">
                         <div className="flex items-center justify-between mb-3">
                             <div>
-                                <p className="text-xs font-semibold text-zinc-300">💌 Letters from Imotara</p>
-                                <p className="text-[11px] text-zinc-500 mt-0.5">{letterArchive.length} letter{letterArchive.length !== 1 ? "s" : ""} saved — react, reply, or listen</p>
+                                <p className="text-xs font-semibold text-zinc-300">{t.lettersFrom}</p>
+                                <p className="text-[11px] text-zinc-500 mt-0.5">{fmt(letterArchive.length === 1 ? t.lettersSavedOne : t.lettersSavedMany, { n: letterArchive.length })}</p>
                             </div>
                         </div>
                         <div className="space-y-3">
                             {letterArchive.map((letter) => {
                                 const isOpen = expandedLetterId === letter.id;
                                 const isSpeaking = speakingLetterId === letter.id;
-                                const date = new Date(letter.generatedAt).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+                                const date = new Date(letter.generatedAt).toLocaleDateString(lang, { day: "numeric", month: "long", year: "numeric" });
                                 return (
                                     <div key={letter.id} className="rounded-2xl border border-violet-400/20 bg-violet-500/5 overflow-hidden">
                                         {/* Header */}
@@ -4992,13 +5018,13 @@ export default function SettingsPage() {
                                             <div className="flex items-center gap-3">
                                                 <span className="text-lg">💌</span>
                                                 <div>
-                                                    <p className="text-xs font-semibold text-zinc-200">From {letter.companionName}</p>
+                                                    <p className="text-xs font-semibold text-zinc-200">{fmt(t.letterFrom, { name: letter.companionName })}</p>
                                                     <p className="text-[11px] text-zinc-500">{date}</p>
                                                 </div>
                                             </div>
                                             <div className="flex items-center gap-2">
                                                 {letter.reaction && <span className="text-sm">{letter.reaction}</span>}
-                                                {letter.reply && <span className="text-[10px] text-indigo-400">replied</span>}
+                                                {letter.reply && <span className="text-[10px] text-indigo-400">{t.replied}</span>}
                                                 <span className="text-zinc-600 text-xs">{isOpen ? "▲" : "▼"}</span>
                                             </div>
                                         </button>
@@ -5018,21 +5044,21 @@ export default function SettingsPage() {
                                                         className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${isSpeaking ? "border-indigo-400/40 bg-indigo-500/15 text-indigo-300" : "border-white/15 bg-white/5 text-zinc-400 hover:bg-white/10"}`}
                                                     >
                                                         <span>{isSpeaking ? "⏹" : "🔊"}</span>
-                                                        {isSpeaking ? "Stop" : "Listen"}
+                                                        {isSpeaking ? t.stop : t.listen}
                                                     </button>
                                                     <button
                                                         type="button"
                                                         onClick={() => setExpandedLetterId(`${letter.id}-react`)}
                                                         className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-400 hover:bg-white/10 transition"
                                                     >
-                                                        <span>{letter.reaction ?? "🤍"}</span> React
+                                                        <span>{letter.reaction ?? "🤍"}</span> {t.react}
                                                     </button>
                                                     <button
                                                         type="button"
                                                         onClick={() => setExpandedLetterId(`${letter.id}-reply`)}
                                                         className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-400 hover:bg-white/10 transition"
                                                     >
-                                                        ↩ {letter.reply ? "Edit reply" : "Write reply"}
+                                                        ↩ {letter.reply ? t.editReply : t.writeReply}
                                                     </button>
                                                 </div>
 
@@ -5059,11 +5085,11 @@ export default function SettingsPage() {
                                                 {/* Reply box */}
                                                 {expandedLetterId === `${letter.id}-reply` && (
                                                     <div className="px-4 pb-4 space-y-2">
-                                                        <p className="text-[11px] text-zinc-500">Your reply to {letter.companionName}:</p>
+                                                        <p className="text-[11px] text-zinc-500">{fmt(t.yourReplyTo, { name: letter.companionName })}</p>
                                                         <textarea
                                                             value={letterReplyDraft[letter.id] ?? letter.reply ?? ""}
                                                             onChange={(e) => setLetterReplyDraft((prev) => ({ ...prev, [letter.id]: e.target.value }))}
-                                                            placeholder={`Write back to ${letter.companionName}…`}
+                                                            placeholder={fmt(t.writeBackTo, { name: letter.companionName })}
                                                             rows={4}
                                                             className="w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-sm text-zinc-200 placeholder-zinc-600 resize-none focus:outline-none focus:border-indigo-400/40"
                                                         />
@@ -5078,11 +5104,11 @@ export default function SettingsPage() {
                                                             disabled={!(letterReplyDraft[letter.id] ?? "").trim()}
                                                             className="rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 px-4 py-2 text-xs font-semibold text-white transition"
                                                         >
-                                                            Save reply
+                                                            {t.saveReply}
                                                         </button>
                                                         {letter.reply && (
                                                             <p className="text-[10px] text-zinc-600">
-                                                                ✓ Replied {letter.replyAt ? new Date(letter.replyAt).toLocaleDateString() : ""}
+                                                                {fmt(t.repliedOn, { date: letter.replyAt ? new Date(letter.replyAt).toLocaleDateString(lang) : "" })}
                                                             </p>
                                                         )}
                                                     </div>
@@ -5098,9 +5124,9 @@ export default function SettingsPage() {
 
                     {/* G-3: Open-loop thresholds */}
                     <div className="mt-4 rounded-xl border border-white/8 bg-white/4 px-3 py-3 space-y-3">
-                        <p className="text-xs font-medium text-zinc-200">Open-loop detection</p>
+                        <p className="text-xs font-medium text-zinc-200">{t.openLoop}</p>
                         <div className="space-y-1">
-                            <p className="mb-1 text-[11px] text-zinc-400">Minimum threads before showing a prompt</p>
+                            <p className="mb-1 text-[11px] text-zinc-400">{t.openLoopThreads}</p>
                             <div className="flex flex-wrap gap-2">
                                 {[2, 3, 5, 8].map((n) => (
                                     <button
@@ -5119,7 +5145,7 @@ export default function SettingsPage() {
                             </div>
                         </div>
                         <div className="space-y-1">
-                            <p className="mb-1 text-[11px] text-zinc-400">Minimum days since last mention</p>
+                            <p className="mb-1 text-[11px] text-zinc-400">{t.openLoopDays}</p>
                             <div className="flex flex-wrap gap-2">
                                 {[7, 14, 21, 30].map((d) => (
                                     <button
@@ -5132,7 +5158,7 @@ export default function SettingsPage() {
                                                 : "border-white/15 bg-white/4 text-zinc-400 hover:border-white/25 hover:text-zinc-200"
                                         }`}
                                     >
-                                        {d}d
+                                        {fmt(t.daysShort, { n: d })}
                                     </button>
                                 ))}
                             </div>
@@ -5143,13 +5169,13 @@ export default function SettingsPage() {
 
                 {/* ── History management ───────────────────────────────── */}
                 <section className="imotara-glass-soft rounded-2xl px-4 py-4 sm:px-5 sm:py-5">
-                    <SectionToggleHeader title="History management" open={historyMgmtOpen} onToggle={toggleHistoryMgmtOpen} />
+                    <SectionToggleHeader title={t.historyMgmtTitle} open={historyMgmtOpen} onToggle={toggleHistoryMgmtOpen} />
                     {historyMgmtOpen && (<>
-                    <p className="mt-1 text-xs leading-5 text-zinc-400">Auto-delete emotion history older than a chosen threshold to manage storage.</p>
+                    <p className="mt-1 text-xs leading-5 text-zinc-400">{t.historyMgmtIntro}</p>
 
                     {/* M-2: Auto-cleanup */}
                     <div className="mt-4">
-                        <p className="mb-2 text-xs font-medium text-zinc-400">Auto-delete records older than</p>
+                        <p className="mb-2 text-xs font-medium text-zinc-400">{t.autoCleanup}</p>
                         <div className="flex flex-wrap gap-2">
                             {AUTO_CLEANUP_OPTIONS.map((d) => (
                                 <button
@@ -5162,12 +5188,12 @@ export default function SettingsPage() {
                                             : "border-white/15 bg-white/4 text-zinc-400 hover:border-white/25 hover:text-zinc-200"
                                     }`}
                                 >
-                                    {d === 0 ? "Never" : `${d} days`}
+                                    {d === 0 ? t.never : fmt(t.nDays, { n: d })}
                                 </button>
                             ))}
                         </div>
                         {autoCleanupDays > 0 && (
-                            <p className="mt-2 text-[11px] text-zinc-500">Records older than {autoCleanupDays} days will be removed when you open this page.</p>
+                            <p className="mt-2 text-[11px] text-zinc-500">{fmt(t.autoCleanupNote, { n: autoCleanupDays })}</p>
                         )}
                     </div>
                     </>)}
@@ -5175,16 +5201,16 @@ export default function SettingsPage() {
 
                 {/* ── Tips, tours & notices ────────────────────────────── */}
                 <section className="imotara-glass-soft rounded-2xl px-4 py-4 sm:px-5 sm:py-5">
-                    <SectionToggleHeader title="Tips & tours" open={tipsToursOpen} onToggle={toggleTipsToursOpen} />
+                    <SectionToggleHeader title={t.tipsTitle} open={tipsToursOpen} onToggle={toggleTipsToursOpen} />
                     {tipsToursOpen && (<>
-                    <p className="mt-1 text-xs leading-5 text-zinc-400">Reset in-app tips and feature discovery cards.</p>
+                    <p className="mt-1 text-xs leading-5 text-zinc-400">{t.tipsIntro}</p>
                     <div className="mt-4 space-y-3">
                         {/* O-1: Discovery reset + O-1b: visibility toggle */}
                         <div className="rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                             <div className="flex flex-wrap items-center justify-between gap-3">
                                 <div>
-                                    <p className="text-xs font-medium text-zinc-200">Feature discovery cards</p>
-                                    <p className="mt-0.5 text-[11px] text-zinc-500">Cards that introduce Trends, Offline mode, Companion, and more</p>
+                                    <p className="text-xs font-medium text-zinc-200">{t.discoveryCards}</p>
+                                    <p className="mt-0.5 text-[11px] text-zinc-500">{t.discoveryCardsDesc}</p>
                                 </div>
                                 <button
                                     type="button"
@@ -5197,13 +5223,13 @@ export default function SettingsPage() {
                                 </button>
                             </div>
                             <div className="mt-3 flex items-center justify-between gap-3 border-t border-white/8 pt-3">
-                                <p className="text-[11px] text-zinc-500">Already dismissed a card? Reset to see them again.</p>
+                                <p className="text-[11px] text-zinc-500">{t.discoveryDismissed}</p>
                                 <button
                                     type="button"
                                     onClick={handleDiscoveryReset}
                                     className="shrink-0 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs text-zinc-300 transition hover:bg-white/10"
                                 >
-                                    Reset
+                                    {t.reset}
                                 </button>
                             </div>
                         </div>
@@ -5212,15 +5238,15 @@ export default function SettingsPage() {
                         {/* O-3: First-message tip reset */}
                         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                             <div>
-                                <p className="text-xs font-medium text-zinc-200">Welcome tip</p>
-                                <p className="mt-0.5 text-[11px] text-zinc-500">The starter prompt shown when you open Chat for the first time</p>
+                                <p className="text-xs font-medium text-zinc-200">{t.welcomeTip}</p>
+                                <p className="mt-0.5 text-[11px] text-zinc-500">{t.welcomeTipDesc}</p>
                             </div>
                             <button
                                 type="button"
                                 onClick={handleFirstMsgReset}
                                 className="rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs text-zinc-300 transition hover:bg-white/10"
                             >
-                                Reset
+                                {t.reset}
                             </button>
                         </div>
                         {firstMsgResetMsg && <p className="text-[11px] text-sky-400">{firstMsgResetMsg}</p>}
@@ -5228,15 +5254,15 @@ export default function SettingsPage() {
                         {/* O-2: Restart onboarding */}
                         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                             <div>
-                                <p className="text-xs font-medium text-zinc-200">Restart onboarding</p>
-                                <p className="mt-0.5 text-[11px] text-zinc-500">Walk through the intro flow again. Your data, history, and settings are not affected.</p>
+                                <p className="text-xs font-medium text-zinc-200">{t.restartOnboarding}</p>
+                                <p className="mt-0.5 text-[11px] text-zinc-500">{t.restartOnboardingDesc}</p>
                             </div>
                             <button
                                 type="button"
                                 onClick={handleRestartOnboarding}
                                 className="rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs text-zinc-300 transition hover:bg-white/10"
                             >
-                                Restart
+                                {t.restart}
                             </button>
                         </div>
                         {onboardingResetMsg && <p className="text-[11px] text-sky-400">{onboardingResetMsg}</p>}
@@ -5254,10 +5280,10 @@ export default function SettingsPage() {
                         <button
                             type="button"
                             onClick={() => handleFingerprintShowToggle(false)}
-                            title="Hide emotional fingerprint"
+                            title={t.hideFingerprint}
                             className="absolute end-3 top-3 rounded-lg border border-white/10 bg-black/30 px-2 py-1 text-[10px] text-zinc-400 transition hover:bg-white/10 hover:text-zinc-200"
                         >
-                            Hide
+                            {t.hide}
                         </button>
                     </div>
                 )}
@@ -5266,10 +5292,10 @@ export default function SettingsPage() {
                 <section className="imotara-glass-soft rounded-2xl px-4 py-4 sm:px-5 sm:py-5">
                     <div className="flex items-center justify-between gap-3">
                         <div className="min-w-0 flex-1">
-                            <SectionToggleHeader title="Companion memory" open={companionMemoryOpen} onToggle={toggleCompanionMemoryOpen} />
+                            <SectionToggleHeader title={t.memoryTitle} open={companionMemoryOpen} onToggle={toggleCompanionMemoryOpen} />
                             {companionMemoryOpen && (
                             <p className="mt-0.5 text-xs text-zinc-500">
-                                Things Imotara has learned about you — used to personalise responses.
+                                {t.memoryIntro}
                             </p>
                             )}
                         </div>
@@ -5280,7 +5306,7 @@ export default function SettingsPage() {
                             disabled={memoriesLoading}
                             className="shrink-0 rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] text-zinc-300 transition hover:bg-white/10 disabled:opacity-50"
                         >
-                            {memoriesLoading ? "Loading…" : "Refresh"}
+                            {memoriesLoading ? t.loading : t.refresh}
                         </button>
                         )}
                     </div>
@@ -5288,7 +5314,7 @@ export default function SettingsPage() {
                     {companionMemoryOpen && (<>
                     {memories.length === 0 && !memoriesLoading && (
                         <p className="mt-3 text-xs text-zinc-500 italic">
-                            No memories yet — Imotara will pick up facts as you chat.
+                            {t.noMemories}
                         </p>
                     )}
 
@@ -5302,17 +5328,17 @@ export default function SettingsPage() {
                                     <div className="min-w-0 flex-1">
                                         <p className="truncate text-xs text-zinc-100">{m.value}</p>
                                         <p className="mt-0.5 text-[10px] text-zinc-500">
-                                            {m.type} · {m.key} · {Math.round(m.confidence * 100)}% confidence
+                                            {m.type} · {m.key} · {fmt(t.memoryConfidence, { n: Math.round(m.confidence * 100) })}
                                         </p>
                                     </div>
                                     <button
                                         type="button"
                                         onClick={() => deleteMemory(m.id)}
                                         disabled={memoriesDeletingId === m.id}
-                                        aria-label="Forget this memory"
+                                        aria-label={t.forgetMemory}
                                         className="shrink-0 rounded-md px-2 py-0.5 text-[10px] text-zinc-500 transition hover:bg-red-500/20 hover:text-red-400 disabled:opacity-40"
                                     >
-                                        {memoriesDeletingId === m.id ? "…" : "Forget"}
+                                        {memoriesDeletingId === m.id ? "…" : t.forget}
                                     </button>
                                 </li>
                             ))}
@@ -5321,13 +5347,13 @@ export default function SettingsPage() {
 
                     {/* M-1: Memory cap */}
                     <div className="mt-4">
-                        <p className="text-xs font-medium text-zinc-300">Memory cap</p>
-                        <p className="mt-0.5 text-[11px] text-zinc-500">Maximum number of facts Imotara retains about you</p>
+                        <p className="text-xs font-medium text-zinc-300">{t.memoryCap}</p>
+                        <p className="mt-0.5 text-[11px] text-zinc-500">{t.memoryCapDesc}</p>
                         <div className="mt-2 flex flex-wrap gap-2">
                             {(MEMORY_MAX_OPTIONS as readonly number[]).map((n) => (
                                 <button key={n} type="button" onClick={() => handleMemoryMaxItemsChange(n)}
                                     className={`rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors ${memoryMaxItems === n ? "border-sky-400/60 bg-sky-500/12 text-sky-200" : "border-white/15 bg-white/4 text-zinc-400 hover:border-white/25 hover:text-zinc-200"}`}>
-                                    {n} items
+                                    {fmt(t.nItems, { n })}
                                 </button>
                             ))}
                         </div>
@@ -5338,10 +5364,10 @@ export default function SettingsPage() {
                 {/* NF-3: Family Emotional Snapshot */}
                 <section className="imotara-glass-soft rounded-2xl px-4 py-4 sm:px-5 sm:py-5">
                     <div className="mb-3">
-                        <SectionToggleHeader title="Family Snapshot" open={familySnapshotOpen} onToggle={toggleFamilySnapshotOpen} />
+                        <SectionToggleHeader title={t.snapshotTitle} open={familySnapshotOpen} onToggle={toggleFamilySnapshotOpen} />
                         {familySnapshotOpen && (
                         <p className="mt-1 text-xs text-zinc-400">
-                            Share a private link showing your week&apos;s emotional tone. No account needed — it&apos;s encoded in the link.
+                            {t.snapshotIntro}
                         </p>
                         )}
                     </div>
@@ -5351,7 +5377,7 @@ export default function SettingsPage() {
                         onClick={generateFamilySnapshot}
                         className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[11px] font-medium text-emerald-300 transition hover:bg-emerald-500/20"
                     >
-                        Generate snapshot link
+                        {t.snapshotGenerate}
                     </button>
                     {familySnapUrl && (
                         <div className="mt-3 space-y-2 animate-fade-in">
@@ -5364,7 +5390,7 @@ export default function SettingsPage() {
                                     onClick={copyFamilySnapUrl}
                                     className="text-[11px] text-indigo-400 underline underline-offset-2 hover:text-indigo-300 transition"
                                 >
-                                    {familySnapCopied ? "Copied ✓" : "Copy link"}
+                                    {familySnapCopied ? t.copiedCheck : t.copyLink}
                                 </button>
                                 <a
                                     href={familySnapUrl}
@@ -5372,10 +5398,10 @@ export default function SettingsPage() {
                                     rel="noopener noreferrer"
                                     className="text-[11px] text-zinc-500 hover:text-zinc-300 transition underline underline-offset-2"
                                 >
-                                    Preview →
+                                    {t.previewArrow}
                                 </a>
                             </div>
-                            <p className="text-[10px] text-zinc-600">This link encodes your data locally — nothing is sent to a server.</p>
+                            <p className="text-[10px] text-zinc-600">{t.snapshotLocal}</p>
                         </div>
                     )}
                     </>)}
@@ -5388,7 +5414,7 @@ export default function SettingsPage() {
                             title={
                                 <span className="inline-flex items-center gap-2">
                                     <span className="text-base">ℹ️</span>
-                                    How to use Imotara
+                                    {t.howToTitle}
                                 </span>
                             }
                             open={howToUseOpen}
@@ -5398,10 +5424,10 @@ export default function SettingsPage() {
                     {howToUseOpen && (<>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         {([
-                            { icon: "💬", title: "Just talk", body: "Share what's on your mind — worries, stress, or how your day went. No right way to start. Imotara listens without judgement." },
-                            { icon: "🌐", title: "Works everywhere", body: "Online? Imotara crafts thoughtful replies. Offline? Local mode keeps conversations going — no interruptions." },
-                            { icon: "🎨", title: "Make it yours", body: "Choose your companion's name, tone, language, and response style. Adjust accent colour and text size in Appearance above." },
-                            { icon: "🔒", title: "Your data, your control", body: "Everything stays on this device unless you choose to sync. Nothing is sold. Export or delete your history anytime from Settings." },
+                            { icon: "💬", title: t.howToTalk, body: t.howToTalkBody },
+                            { icon: "🌐", title: t.howToEverywhere, body: t.howToEverywhereBody },
+                            { icon: "🎨", title: t.howToYours, body: t.howToYoursBody },
+                            { icon: "🔒", title: t.howToData, body: t.howToDataBody },
                         ] as { icon: string; title: string; body: string }[]).map((step) => (
                             <div key={step.title} className="flex items-start gap-3 rounded-xl border border-white/8 bg-white/4 px-3 py-3">
                                 <span className="mt-0.5 text-xl shrink-0">{step.icon}</span>
@@ -5417,19 +5443,19 @@ export default function SettingsPage() {
                             href="/guide"
                             className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-400/30 bg-indigo-500/10 px-4 py-2 text-xs font-medium text-indigo-200 transition hover:bg-indigo-500/20"
                         >
-                            Full guide →
+                            {t.fullGuide}
                         </Link>
                         <Link
                             href="/privacy"
                             className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs text-zinc-300 transition hover:bg-white/10"
                         >
-                            Privacy policy
+                            {t.privacyPolicy}
                         </Link>
                         <Link
                             href="/terms"
                             className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs text-zinc-300 transition hover:bg-white/10"
                         >
-                            Terms
+                            {t.terms}
                         </Link>
                     </div>
                     </>)}
@@ -5437,19 +5463,19 @@ export default function SettingsPage() {
 
                 {/* ── Network ──────────────────────────────────────────── */}
                 <section className="imotara-glass-soft rounded-2xl px-4 py-4 sm:px-5 sm:py-5">
-                    <SectionToggleHeader title="Network" open={networkOpen} onToggle={toggleNetworkOpen} />
+                    <SectionToggleHeader title={t.networkTitle} open={networkOpen} onToggle={toggleNetworkOpen} />
                     {networkOpen && (<>
-                    <p className="mt-1 text-xs text-zinc-400">Fine-tune how Imotara communicates with its backend.</p>
+                    <p className="mt-1 text-xs text-zinc-400">{t.networkIntro}</p>
 
                     {/* M-3: Status poll interval */}
                     <div className="mt-4">
-                        <p className="text-xs font-medium text-zinc-300">Online status poll interval</p>
-                        <p className="mt-0.5 text-[11px] text-zinc-500">How often to check connection status (seconds)</p>
+                        <p className="text-xs font-medium text-zinc-300">{t.pollInterval}</p>
+                        <p className="mt-0.5 text-[11px] text-zinc-500">{t.pollIntervalDesc}</p>
                         <div className="mt-2 flex flex-wrap gap-2">
                             {(STATUS_POLL_OPTIONS as readonly number[]).map((s) => (
                                 <button key={s} type="button" onClick={() => handleStatusPollChange(s)}
                                     className={`rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors ${statusPollInterval === s ? "border-sky-400/60 bg-sky-500/12 text-sky-200" : "border-white/15 bg-white/4 text-zinc-400 hover:border-white/25 hover:text-zinc-200"}`}>
-                                    {s}s
+                                    {fmt(t.durSeconds, { n: s })}
                                 </button>
                             ))}
                         </div>
@@ -5457,13 +5483,13 @@ export default function SettingsPage() {
 
                     {/* G-M11: API timeout */}
                     <div className="mt-4">
-                        <p className="text-xs font-medium text-zinc-300">API request timeout</p>
-                        <p className="mt-0.5 text-[11px] text-zinc-500">Maximum wait time before a request is considered failed</p>
+                        <p className="text-xs font-medium text-zinc-300">{t.apiTimeout}</p>
+                        <p className="mt-0.5 text-[11px] text-zinc-500">{t.apiTimeoutDesc}</p>
                         <div className="mt-2 flex flex-wrap gap-2">
                             {(API_TIMEOUT_OPTIONS as readonly number[]).map((s) => (
                                 <button key={s} type="button" onClick={() => handleApiTimeoutChange(s)}
                                     className={`rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors ${apiTimeoutSecs === s ? "border-sky-400/60 bg-sky-500/12 text-sky-200" : "border-white/15 bg-white/4 text-zinc-400 hover:border-white/25 hover:text-zinc-200"}`}>
-                                    {s}s
+                                    {fmt(t.durSeconds, { n: s })}
                                 </button>
                             ))}
                         </div>
@@ -5473,42 +5499,35 @@ export default function SettingsPage() {
 
                 {/* Data & privacy copy */}
                 <section className="imotara-glass-soft rounded-2xl px-4 py-4 sm:px-5 sm:py-5">
-                    <SectionToggleHeader title="Data & privacy" open={dataPrivacyOpen} onToggle={toggleDataPrivacyOpen} />
+                    <SectionToggleHeader title={t.dataPrivacyTitle} open={dataPrivacyOpen} onToggle={toggleDataPrivacyOpen} />
                     {dataPrivacyOpen && (<>
                     <p className="mt-1 text-xs leading-6 text-zinc-400 sm:text-sm">
-                        Your conversations are kept in this browser. Cloud backup is off unless
-                        you switch it on (see Cloud backup above). To reply, messages go to our service providers.
-                        No ads, nothing sold — and you can delete your account and everything
-                        in it below.
+                        {t.dataPrivacyIntro}
                     </p>
 
 {orgMember && !reportConsentApplicable && (
                         <p className="mt-4 rounded-xl border border-white/10 bg-white/4 px-4 py-3 text-[11px] leading-5 text-zinc-400">
-                            {reportConsentOrg ?? "Your organisation"} sees only weekly totals of how its teams feel, for groups of
-                            10 or more people — never your words, and never your own mood.
+                            {fmt(t.orgSeesTotals, { org: reportConsentOrg ?? t.yourOrganisation })}
                         </p>
                     )}
 
 {reportConsentApplicable && (
                         <div className="mt-4 flex items-start justify-between rounded-xl border border-sky-500/20 bg-sky-500/6 px-4 py-3">
                             <div className="min-w-0 pe-4">
-                                <p className="text-sm font-medium text-sky-200">Share my individual wellbeing trends</p>
+                                <p className="text-sm font-medium text-sky-200">{t.shareTrends}</p>
                                 <p className="mt-0.5 text-[11px] text-zinc-400">
-                                    {reportConsentOrg ? `${reportConsentOrg}'s` : "Your organisation's"} admin can see your own
-                                    mood trends alongside other members.
+                                    {reportConsentOrg ? fmt(t.orgAdminNamed, { org: reportConsentOrg }) : t.orgAdminGeneric}
                                 </p>
                                 <p className="mt-1 text-[11px] text-zinc-500">
-                                    Turn this off and they will see <strong className="text-zinc-400">no information about you
-                                    specifically</strong>. Your conversations still count towards the organisation&apos;s overall
-                                    figures, anonymously — so turning it off never makes you look absent.
+                                    {fmtNodes(t.consentOffBody, { strong: <strong key="s" className="text-zinc-400">{t.consentOffStrong}</strong> })}
                                 </p>
-                                <p className="mt-1 text-[11px] text-zinc-500">Imotara never shows anyone the contents of your conversations.</p>
+                                <p className="mt-1 text-[11px] text-zinc-500">{t.neverShowsContents}</p>
                             </div>
                             <button
                                 type="button"
                                 role="switch"
                                 aria-checked={reportConsent}
-                                aria-label="Share my individual wellbeing trends with my organisation"
+                                aria-label={t.shareTrendsAria}
                                 disabled={reportConsentSaving}
                                 onClick={toggleReportConsent}
                                 className={`relative ms-4 mt-1 inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors disabled:opacity-60 ${reportConsent ? "bg-sky-500" : "bg-zinc-600"}`}
@@ -5519,23 +5538,22 @@ export default function SettingsPage() {
                     )}
 
                     <p className="mt-3 text-xs text-zinc-500">
-                        For full details, see our{" "}
-                        <Link href="/privacy" className="underline underline-offset-2 hover:text-zinc-300">Privacy</Link>{" "}
-                        and{" "}
-                        <Link href="/terms" className="underline underline-offset-2 hover:text-zinc-300">Terms</Link>{" "}
-                        pages.
+                        {fmtNodes(t.fullDetails, {
+                            privacy: <Link key="p" href="/privacy" className="underline underline-offset-2 hover:text-zinc-300">{t.privacy}</Link>,
+                            terms: <Link key="t" href="/terms" className="underline underline-offset-2 hover:text-zinc-300">{t.terms}</Link>,
+                        })}
                     </p>
                     </>)}
                 </section>
 
                 {/* ── Delete Account ───────────────────────────────────── */}
                 <section className="imotara-glass-soft rounded-2xl border border-rose-500/15 px-4 py-4 sm:px-5 sm:py-5">
-                    <SectionToggleHeader title="Delete account" open={deleteAccountOpen} onToggle={toggleDeleteAccountOpen} titleClassName="text-sm font-semibold text-rose-300 sm:text-base" />
+                    <SectionToggleHeader title={t.deleteAccountTitle} open={deleteAccountOpen} onToggle={toggleDeleteAccountOpen} titleClassName="text-sm font-semibold text-rose-300 sm:text-base" />
                     {deleteAccountOpen && (<>
                     <p className="mt-1 text-xs leading-5 text-zinc-400">
                         {sbEmail
-                            ? "Permanently delete your Imotara account and all associated cloud data — conversations, memories, and settings. This cannot be undone."
-                            : "Clear all Imotara data from this device — conversations, memories, and settings. If you have a cloud account on another device, sign in first to delete it there too."}
+                            ? t.deleteAccountSignedIn
+                            : t.deleteAccountLocal}
                     </p>
                     <button
                         type="button"
@@ -5543,10 +5561,10 @@ export default function SettingsPage() {
                         disabled={deletingAccount}
                         className="mt-3 rounded-xl border border-rose-500/40 bg-rose-600/15 px-4 py-2 text-xs font-medium text-rose-300 transition hover:bg-rose-600/25 disabled:opacity-50"
                     >
-                        {deletingAccount ? "Deleting…" : sbEmail ? "Delete my account" : "Clear all local data"}
+                        {deletingAccount ? t.deleting : sbEmail ? t.deleteMyAccount : t.clearAllLocal}
                     </button>
                     {deleteAccountMsg && (
-                        <p className={`mt-2 text-[11px] ${deleteAccountMsg.startsWith("Could not") ? "text-rose-400" : "text-zinc-400"}`}>{deleteAccountMsg}</p>
+                        <p className={`mt-2 text-[11px] ${deleteAccountFailed ? "text-rose-400" : "text-zinc-400"}`}>{deleteAccountMsg}</p>
                     )}
                     </>)}
                 </section>
@@ -5559,18 +5577,19 @@ export default function SettingsPage() {
 
 // ── Cancel Subscription Panel ─────────────────────────────────────────────────
 function CancelSubscriptionPanel({ tierLabel }: { tierLabel: string }) {
+    const { t } = usePageText("settings", SETTINGS_EN);
     const [show, setShow] = React.useState(false);
     const [cancelling, setCancelling] = React.useState(false);
     const [msg, setMsg] = React.useState("");
 
     async function handleCancel() {
-        if (!confirm(`Cancel your ${tierLabel} subscription? You'll keep access until the end of your billing period.`)) return;
+        if (!confirm(fmt(t.confirmCancelSub, { tier: tierLabel }))) return;
         setCancelling(true);
         try {
             const r = await fetch("/api/subscription/cancel", { method: "POST", credentials: "same-origin" });
             const j = await r.json();
-            if (r.ok) { setMsg(j.message ?? "Subscription cancelled."); setShow(false); }
-            else { setMsg(j.error ?? "Failed to cancel."); }
+            if (r.ok) { setMsg(j.message ?? t.subCancelled); setShow(false); }
+            else { setMsg(j.error ?? t.cancelFailed); }
         } finally { setCancelling(false); }
     }
 
@@ -5578,18 +5597,18 @@ function CancelSubscriptionPanel({ tierLabel }: { tierLabel: string }) {
         <div className="mt-4 border-t border-white/8 pt-3">
             {!show ? (
                 <button onClick={() => setShow(true)} className="text-xs text-zinc-600 hover:text-zinc-400 transition underline underline-offset-2">
-                    Cancel subscription
+                    {t.cancelSubscription}
                 </button>
             ) : (
                 <div className="space-y-2">
-                    <p className="text-xs text-zinc-400">You will keep access to {tierLabel} until the end of your current billing period. After that, your plan reverts to Free.</p>
+                    <p className="text-xs text-zinc-400">{fmt(t.keepAccessUntil, { tier: tierLabel })}</p>
                     {msg && <p className="text-xs text-emerald-400">{msg}</p>}
                     <div className="flex gap-2">
                         <button onClick={handleCancel} disabled={cancelling}
                             className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs text-rose-400 transition hover:bg-rose-500/20 disabled:opacity-50">
-                            {cancelling ? "Cancelling…" : "Confirm cancel"}
+                            {cancelling ? t.cancelling : t.confirmCancel}
                         </button>
-                        <button onClick={() => setShow(false)} className="text-xs text-zinc-500 hover:text-zinc-300 transition">Keep subscription</button>
+                        <button onClick={() => setShow(false)} className="text-xs text-zinc-500 hover:text-zinc-300 transition">{t.keepSubscription}</button>
                     </div>
                 </div>
             )}
@@ -5599,6 +5618,7 @@ function CancelSubscriptionPanel({ tierLabel }: { tierLabel: string }) {
 
 // ── Payment History Panel ─────────────────────────────────────────────────────
 function PaymentHistoryPanel() {
+    const { t, lang } = usePageText("settings", SETTINGS_EN);
     interface Invoice { id: string; invoice_number: string; description: string; amount_paise: number; currency: string; payment_gateway: string; status: string; issued_at: string; tier: string | null }
     const [invoices, setInvoices] = React.useState<Invoice[]>([]);
     const [loading, setLoading] = React.useState(false);
@@ -5616,7 +5636,7 @@ function PaymentHistoryPanel() {
     function formatAmt(smallestUnit: number, currency: string) {
         if (smallestUnit === 0) return "—";
         try {
-            return new Intl.NumberFormat("en", {
+            return new Intl.NumberFormat(lang, {
                 style: "currency", currency,
                 minimumFractionDigits: 2, maximumFractionDigits: 2,
             }).format(smallestUnit / 100);
@@ -5625,33 +5645,33 @@ function PaymentHistoryPanel() {
         }
     }
 
-    const GATEWAY: Record<string, string> = { razorpay:"Card / UPI", apple:"Apple", google_play:"Google Play", stripe:"Card" };
+    const GATEWAY: Record<string, string> = { razorpay: t.gatewayCardUpi, apple:"Apple", google_play:"Google Play", stripe: t.gatewayCard };
 
     return (
         <section className="imotara-glass-soft rounded-2xl px-4 py-4 sm:px-5 sm:py-5">
             <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-zinc-50 sm:text-base">Payment history</h2>
+                <h2 className="text-sm font-semibold text-zinc-50 sm:text-base">{t.paymentHistory}</h2>
                 <button onClick={() => { setShow((v) => !v); if (!show) load(); }}
                     className="text-xs text-zinc-500 hover:text-zinc-300 transition">
-                    {show ? "Hide" : "View"}
+                    {show ? t.hide : t.view}
                 </button>
             </div>
             {show && (
-                loading ? <p className="mt-3 text-xs text-zinc-500">Loading…</p>
-                : invoices.length === 0 ? <p className="mt-3 text-xs text-zinc-500">No payment records found.</p>
+                loading ? <p className="mt-3 text-xs text-zinc-500">{t.loading}</p>
+                : invoices.length === 0 ? <p className="mt-3 text-xs text-zinc-500">{t.noPayments}</p>
                 : (
                     <div className="mt-3 space-y-2">
                         {invoices.map((inv) => (
                             <div key={inv.id} className="flex items-center justify-between rounded-xl border border-white/8 bg-white/4 px-3 py-2">
                                 <div className="min-w-0">
                                     <p className="text-xs font-medium text-zinc-200 truncate">{inv.description}</p>
-                                    <p className="text-[10px] text-zinc-500">{new Date(inv.issued_at).toLocaleDateString("en-IN", { day:"numeric", month:"short", year:"numeric" })} · {GATEWAY[inv.payment_gateway] ?? inv.payment_gateway}</p>
+                                    <p className="text-[10px] text-zinc-500">{new Date(inv.issued_at).toLocaleDateString(lang === "en" ? "en-IN" : lang, { day:"numeric", month:"short", year:"numeric" })} · {GATEWAY[inv.payment_gateway] ?? inv.payment_gateway}</p>
                                 </div>
                                 <div className="flex items-center gap-2 shrink-0 ms-2">
                                     <span className="text-xs font-semibold text-zinc-200">{formatAmt(inv.amount_paise, inv.currency)}</span>
                                     <a href={`/api/invoice/${inv.id}?download=1`} target="_blank" rel="noopener noreferrer"
                                         className="rounded-lg border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-zinc-400 hover:text-zinc-200 transition">
-                                        Receipt
+                                        {t.receipt}
                                     </a>
                                 </div>
                             </div>

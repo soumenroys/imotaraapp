@@ -14,6 +14,8 @@ const read = (p: string) => fs.readFileSync(path.join(process.cwd(), p), "utf8")
 const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^[ \t]*\/\/.*$/gm, "");
 const CHAT = strip(read("src/app/chat/page.tsx"));
 const SETTINGS = strip(read("src/app/settings/page.tsx"));
+// #362: Settings words live in settings/en.json; the page uses them by key (t.<key>).
+const SETTINGS_EN = JSON.parse(read("src/lib/lang/pageText/settings/en.json")) as Record<string, string>;
 const REPLY = strip(read("src/app/api/chat-reply/route.ts"));
 // The safety rules both prompts share — see replySafetyRules.test.ts.
 const SAFETY = read("src/lib/imotara/replySafetyRules.ts");
@@ -101,8 +103,9 @@ describe("settings page: the hands-free description names the companion", () => 
     // the one web string of the same family. Settings is where the person just
     // renamed the companion, so it is the worst place to still say "Imotara".
     it("uses the chosen name", () => {
+        expect(SETTINGS_EN.handsfreeDesc).toMatch(/^Speak → \{name\} types, replies, and reads aloud/);
         expect(SETTINGS).toMatch(
-            /Speak → \{companionDisplayName \|\| "Imotara"\} types, replies, and reads aloud/,
+            /fmt\(t\.handsfreeDesc, \{ name: companionDisplayName \|\| "Imotara" \}\)/,
         );
     });
 

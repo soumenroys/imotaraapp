@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useMemo } from "react";
+import { fmt, fmtNodes } from "@/lib/lang/pageText";
+import { useHistoryText, emotionName, capFirst } from "@/components/imotara/historyText";
 
 export type EmotionSummary = {
   total: number;
@@ -49,6 +51,7 @@ function Sparkline({
   series: number[];
   mode?: "absolute" | "relative";
 }) {
+  const { t } = useHistoryText();
   const w = 120;
   const h = 28;
   const pad = 3;
@@ -65,7 +68,7 @@ function Sparkline({
 
   if (!n) {
     return (
-      <svg width={w} height={h} role="img" aria-label="No data">
+      <svg width={w} height={h} role="img" aria-label={t.noData}>
         <rect x="0" y="0" width={w} height={h} rx="4" ry="4" fill="none" />
       </svg>
     );
@@ -100,7 +103,7 @@ function Sparkline({
       height={h}
       viewBox={`0 0 ${w} ${h}`}
       role="img"
-      aria-label={`7-day intensity sparkline (${mode} scale)`}
+      aria-label={mode === "relative" ? t.sparkAriaRel : t.sparkAriaAbs}
     >
       <polyline
         points={pts}
@@ -116,12 +119,14 @@ function Sparkline({
 
 export default function EmotionSummaryCard({ summary }: Props) {
   const [scaleMode, setScaleMode] = useState<"absolute" | "relative">("absolute");
+  // #362: words follow the one Imotara language (history/<lang>.json)
+  const { t, lang } = useHistoryText();
 
   // Loading state – keep behavior, just slightly nicer text hierarchy
   if (!summary) {
     return (
       <div className="w-full text-sm text-zinc-400">
-        <div className="animate-pulse">Computing emotion summary…</div>
+        <div className="animate-pulse">{t.summaryComputing}</div>
       </div>
     );
   }
@@ -139,15 +144,13 @@ export default function EmotionSummaryCard({ summary }: Props) {
   const pct = (n: number | null | undefined) =>
     typeof n === "number" && isFinite(n) ? `${Math.round(n * 100)}%` : "—";
 
-  const last7dTip =
-    "Average intensity of entries from the last 7 days. Shows recent mood pressure (0% = calm, 100% = intense).";
-  const avgTip =
-    "Average intensity across all saved entries. Higher = more intense feelings overall.";
-  const domTip = "Most frequent emotion label in your saved history.";
+  const last7dTip = t.last7Tip;
+  const avgTip = t.avgTip;
+  const domTip = t.domTip;
 
   const top3 = topK(frequency, 3, total);
 
-  const dominantLabel = dominantEmotion ? titleCase(dominantEmotion) : "—";
+  const dominantLabel = dominantEmotion ? capFirst(emotionName(t, dominantEmotion), lang) : "—";
   const dominantEmoji = dominantEmotion
     ? EMOJI[dominantEmotion] ?? "🙂"
     : null;
@@ -158,10 +161,10 @@ export default function EmotionSummaryCard({ summary }: Props) {
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h3 className="text-base font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
-            Emotion Summary
+            {t.summaryTitle}
           </h3>
           <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-            A quick snapshot of how your emotions show up over time.
+            {t.summarySub}
           </p>
         </div>
 
@@ -171,10 +174,13 @@ export default function EmotionSummaryCard({ summary }: Props) {
             className="text-xs text-zinc-500 dark:text-zinc-400"
             title={last7dTip}
           >
-            Last 7 days intensity:{" "}
-            <strong className="font-medium text-zinc-800 dark:text-zinc-100">
-              {pct(last7dAvgIntensity)}
-            </strong>
+            {fmtNodes(t.last7Intensity, {
+              value: (
+                <strong key="v" className="font-medium text-zinc-800 dark:text-zinc-100">
+                  {pct(last7dAvgIntensity)}
+                </strong>
+              ),
+            })}
           </span>
 
           <div className="mt-1 flex items-center gap-2 text-zinc-500 dark:text-zinc-400">
@@ -200,17 +206,17 @@ export default function EmotionSummaryCard({ summary }: Props) {
               aria-pressed={scaleMode === "relative"}
               aria-label={
                 scaleMode === "absolute"
-                  ? "Switch to relative scale (auto min–max)"
-                  : "Switch to absolute scale (0 to 1)"
+                  ? t.scaleToRelAria
+                  : t.scaleToAbsAria
               }
               title={
                 scaleMode === "absolute"
-                  ? "Switch to relative scale (auto min–max)"
-                  : "Switch to absolute scale (0–1)"
+                  ? t.scaleToRelAria
+                  : t.scaleToAbsTitle
               }
               data-testid="sparkline-scale-toggle"
             >
-              Scale: {scaleMode === "absolute" ? "Abs" : "Rel"}
+              {scaleMode === "absolute" ? t.scaleAbs : t.scaleRel}
             </button>
           </div>
         </div>
@@ -219,17 +225,17 @@ export default function EmotionSummaryCard({ summary }: Props) {
       {/* Key stats row */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Stat
-          label="Entries"
+          label={t.statEntries}
           value={String(total)}
-          title="Total number of emotion records in your history."
+          title={t.statEntriesTip}
         />
         <Stat
-          label="Avg intensity"
+          label={t.statAvg}
           value={pct(avgIntensity)}
           title={avgTip}
         />
         <Stat
-          label="Dominant emotion"
+          label={t.statDominant}
           value={
             dominantEmoji
               ? `${dominantEmoji} ${dominantLabel}`
@@ -244,23 +250,23 @@ export default function EmotionSummaryCard({ summary }: Props) {
       {top3.length > 0 && (
         <div className="space-y-1">
           <p className="text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-            Top emotions
+            {t.topEmotions}
           </p>
           <ul className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            {top3.map((t) => (
+            {top3.map((e) => (
               <li
-                key={t.label}
+                key={e.label}
                 className="flex items-center justify-between rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm shadow-sm backdrop-blur-sm dark:border-white/10 dark:bg-white/5"
-                title={`${t.label}: ${t.pct}% of ${total} entries`}
+                title={fmt(t.topTip, { emotion: emotionName(t, e.label), pct: e.pct, total })}
               >
                 <span className="inline-flex items-center gap-2">
-                  <span className="text-base leading-none">{t.emoji}</span>
+                  <span className="text-base leading-none">{e.emoji}</span>
                   <span className="text-zinc-900 dark:text-zinc-100">
-                    {t.label.replace(/\b\w/g, (c) => c.toUpperCase())}
+                    {capFirst(emotionName(t, e.label), lang)}
                   </span>
                 </span>
                 <span className="text-xs tabular-nums text-zinc-600 dark:text-zinc-400">
-                  {t.pct}%
+                  {e.pct}%
                 </span>
               </li>
             ))}
@@ -271,7 +277,7 @@ export default function EmotionSummaryCard({ summary }: Props) {
       {/* Global empty-state when total = 0 (logic unchanged) */}
       {total === 0 && (
         <div className="rounded-xl border border-dashed border-zinc-300 px-3 py-2 text-xs text-zinc-600 dark:border-zinc-700 dark:text-zinc-400">
-          No history yet — add your first entry to see trends here.
+          {t.summaryEmpty}
         </div>
       )}
     </div>
@@ -316,8 +322,4 @@ function Stat({
       <div className={valueClasses}>{value}</div>
     </div>
   );
-}
-
-function titleCase(s: string) {
-  return s.replace(/\b\w/g, (c) => c.toUpperCase());
 }

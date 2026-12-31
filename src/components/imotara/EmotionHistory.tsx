@@ -37,6 +37,8 @@ import { useAnalysisConsent } from "@/hooks/useAnalysisConsent";
 import { buildTeenInsight } from "@/lib/imotara/buildTeenInsight";
 
 import { AlertTriangle } from "lucide-react";
+import { fmt, fmtNodes } from "@/lib/lang/pageText";
+import { useHistoryText, emotionName, capFirst, type HistoryText } from "@/components/imotara/historyText";
 
 const ENABLE_REMOTE_SYNC = true;
 
@@ -63,26 +65,27 @@ const EMOJI: Record<string, string> = {
   neutral: "😐",
 };
 
+// #362: which display name each stored emotion id shows (names live in history/<lang>.json)
 const LABEL: Record<string, string> = {
-  joy: "Joy",
-  happiness: "Happiness",
-  happy: "Happy",
-  sadness: "Sadness",
-  sad: "Sad",
-  anger: "Anger",
-  angry: "Anger",
-  fear: "Fear",
-  anxious: "Anxious",
-  anxiety: "Anxious",
-  stress: "Stress",
-  stressed: "Stressed",
-  disgust: "Disgust",
-  surprise: "Surprise",
-  lonely: "Lonely",
-  isolation: "Lonely",
-  gratitude: "Gratitude",
-  mixed: "Mixed",
-  neutral: "Neutral",
+  joy: "joy",
+  happiness: "happiness",
+  happy: "happy",
+  sadness: "sadness",
+  sad: "sad",
+  anger: "anger",
+  angry: "anger",
+  fear: "fear",
+  anxious: "anxious",
+  anxiety: "anxious",
+  stress: "stress",
+  stressed: "stressed",
+  disgust: "disgust",
+  surprise: "surprise",
+  lonely: "lonely",
+  isolation: "lonely",
+  gratitude: "gratitude",
+  mixed: "mixed",
+  neutral: "neutral",
 };
 
 // simple upsert merge (remote -> local)
@@ -193,6 +196,13 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
   const [pushInfo, setPushInfo] = useState<string>("");
   const [apiInfo, setApiInfo] = useState<string>("");
   const [pendingCount, setPendingCount] = useState<number>(0);
+  // #362: every word follows the one Imotara language. Handlers that run later
+  // (sync, online event, timers) read tRef so they never use a stale language.
+  const { t, lang } = useHistoryText();
+  const tRef = useRef<HistoryText>(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
 
   // manual sync state
   const [state, setState] = useState<"idle" | "syncing" | "synced" | "error">(
@@ -262,8 +272,8 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
   useEffect(() => {
     if (!urlMessageId) return;
     setShowDeepLinkHint(true);
-    const t = setTimeout(() => setShowDeepLinkHint(false), 5000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setShowDeepLinkHint(false), 5000);
+    return () => clearTimeout(timer);
   }, [urlMessageId]);
 
   // ⬇️ NEW (Step 17.2): track if user manually changed the filter, and
@@ -293,10 +303,10 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
   const { mode: consentMode } = useAnalysisConsent();
   const consentLabel =
     consentMode === "allow-remote"
-      ? "Remote analysis allowed"
+      ? t.consentRemote
       : consentMode === "auto"
-        ? "Auto (smart routing)"
-        : "On-device only";
+        ? t.consentAuto
+        : t.consentLocalShort;
 
   const consentClass =
     consentMode === "allow-remote"
@@ -461,29 +471,29 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
         behavior: "smooth",
         block: "start",
       });
-      const t = setTimeout(() => setLastAddedId(null), 600);
-      return () => clearTimeout(t);
+      const timer = setTimeout(() => setLastAddedId(null), 600);
+      return () => clearTimeout(timer);
     }
   }, [items, lastAddedId]);
 
   const subtitle = useMemo(() => {
     if (state === "synced" && lastSyncedAt) {
       const d = new Date(lastSyncedAt);
-      return `Last synced ${d.toLocaleTimeString()}`;
+      return fmt(t.lastSynced, { time: d.toLocaleTimeString(lang) });
     }
-    if (state === "syncing") return "Syncing…";
-    if (state === "error" && lastError) return `Error: ${lastError}`;
-    return "Idle";
-  }, [state, lastSyncedAt, lastError]);
+    if (state === "syncing") return t.syncing;
+    if (state === "error" && lastError) return fmt(t.errorX, { error: lastError });
+    return t.idle;
+  }, [state, lastSyncedAt, lastError, t, lang]);
 
   const debugLine = useMemo(() => {
-    const t = lastSyncedAt ? new Date(lastSyncedAt).toLocaleString() : "—";
-    return `state=${state} | lastSyncedAt=${t}`;
+    const when = lastSyncedAt ? new Date(lastSyncedAt).toLocaleString() : "—";
+    return `state=${state} | lastSyncedAt=${when}`;
   }, [state, lastSyncedAt]);
 
   // ⬇️ Step 14-C-6: smarter tooltip for Review button (handles string | {field: string})
   const reviewTooltip = useMemo(() => {
-    if (!conflictPreviews?.length) return "Review conflicts";
+    if (!conflictPreviews?.length) return t.reviewConflicts;
 
     const seen = new Set<string>();
     const extractField = (d: unknown): string | null => {
@@ -505,9 +515,9 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
     }
     const keys = Array.from(seen);
     return keys.length
-      ? `Review conflicts — e.g., ${keys.join(", ")} changed`
-      : "Review conflicts";
-  }, [conflictPreviews]);
+      ? fmt(t.reviewConflictsEg, { fields: keys.join(", ") })
+      : t.reviewConflicts;
+  }, [conflictPreviews, t]);
 
   // ⬇️ Step 14-C-7: compact hint line based on conflictPreviews (first 3 unique fields)
   const previewHint = useMemo(() => {
@@ -531,8 +541,8 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
       if (seen.size >= 3) break;
     }
     const list = Array.from(seen);
-    return list.length ? `Detected changes: ${list.join(", ")}` : "";
-  }, [conflictPreviews]);
+    return list.length ? fmt(t.detectedChanges, { fields: list.join(", ") }) : "";
+  }, [conflictPreviews, t]);
 
   // Manual “Sync now” (now offline-aware)
   async function manualSync() {
@@ -540,9 +550,7 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
     if (!isCloudBackupOn()) {
       setState("idle");
       setLastError(null);
-      setPushInfo(
-        "Cloud backup is off — your history stays in this browser. You can turn it on in Settings → Cloud backup.",
-      );
+      setPushInfo(tRef.current.backupOff);
       return;
     }
     // Offline guard: keep changes local, schedule auto-retry
@@ -554,9 +562,7 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
       setIsOffline(true);
       setState("idle");
       setLastError(null);
-      setPushInfo(
-        "Offline — changes are stored locally and will sync when you’re back online.",
-      );
+      setPushInfo(tRef.current.offlineSync);
       autoRetryRef.current = true;
       return;
     }
@@ -738,9 +744,9 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
           }
 
           await manualSync();
-          setPushInfo("Back online — queued changes synced (where possible).");
+          setPushInfo(tRef.current.backOnline);
         } catch (err: any) {
-          setPushInfo(`Auto-resync failed: ${String(err?.message ?? err)}`);
+          setPushInfo(fmt(tRef.current.autoResyncFailed, { error: String(err?.message ?? err) }));
         }
       })();
     };
@@ -794,9 +800,7 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
       ) {
         setIsOffline(true);
         autoRetryRef.current = true;
-        setPushInfo(
-          "Offline — deleted locally. Server delete will be attempted when you’re back online.",
-        );
+        setPushInfo(tRef.current.offlineDeleted);
         return;
       }
 
@@ -815,7 +819,7 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
       const deletedCount = Array.isArray(json?.deletedIds)
         ? json.deletedIds.length
         : 0;
-      setPushInfo(`Deleted ${deletedCount} item(s).`);
+      setPushInfo(fmt(tRef.current.deletedN, { n: deletedCount }));
       await manualSync();
     } catch (err: any) {
       setItems(prev);
@@ -823,7 +827,7 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
         computeEmotionSummary(prev.filter((r) => !(r as any).deleted)),
       ); // rollback
       await saveHistory(prev);
-      setPushInfo(`Delete failed: ${String(err?.message ?? err)}`);
+      setPushInfo(fmt(tRef.current.deleteFailed, { error: String(err?.message ?? err) }));
     }
   }
 
@@ -869,7 +873,7 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
     setConflicts((n) => Math.max(0, n - 1));
 
     // offer undo
-    offerUndo(prevItems, "Replaced with server version");
+    offerUndo(prevItems, tRef.current.undoReplacedServer);
   }
 
   async function applyLocalVersion(
@@ -901,7 +905,7 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
     setConflictItems((list) => list.filter((c) => c.id !== id));
     setConflicts((n) => Math.max(0, n - 1));
 
-    offerUndo(prevItems, "Kept local version");
+    offerUndo(prevItems, tRef.current.undoKeptLocal);
   }
 
   async function applyServerVersionForAll() {
@@ -931,7 +935,7 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
     setConflicts(0);
 
     // offer undo
-    offerUndo(prevItems, "Replaced all with server versions");
+    offerUndo(prevItems, tRef.current.undoReplacedAll);
   }
 
   function keepLocalForAll() {
@@ -939,7 +943,7 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
     // we intentionally do not change items; we only mark all conflicts as resolved
     setConflictItems([]);
     setConflicts(0);
-    offerUndo(prevItems, "Kept local versions for all conflicts");
+    offerUndo(prevItems, tRef.current.undoKeptLocalAll);
   }
 
   // ⬇️ small helper to trigger downloads for export
@@ -1047,8 +1051,8 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
   // auto-clear message highlight after a few seconds
   useEffect(() => {
     if (!highlightedMessageId) return;
-    const t = window.setTimeout(() => setHighlightedMessageId(null), 4000);
-    return () => window.clearTimeout(t);
+    const timer = window.setTimeout(() => setHighlightedMessageId(null), 4000);
+    return () => window.clearTimeout(timer);
   }, [highlightedMessageId]);
 
   // ⬇️ NEW (Step 17.2): auto-scroll when arriving via /history?sessionId=...
@@ -1122,24 +1126,24 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
   return (
     <section
       className="w-full space-y-3 text-sm text-zinc-900 dark:text-zinc-100"
-      aria-label="Emotion history timeline and sync controls"
+      aria-label={t.timelineAria}
     >
       {state === "error" && lastError && (
         <div className="mb-3 rounded-xl border border-red-500/60 bg-red-500/10 px-4 py-2 text-sm text-red-100 shadow-sm backdrop-blur-sm">
-          Sync error: {lastError}
+          {fmt(t.syncErrorX, { error: lastError })}
         </div>
       )}
 
       {/* Undo bar */}
       {undoSnapshot && (
         <div className="mb-3 flex items-center justify-between rounded-xl border border-emerald-400/70 bg-emerald-500/15 px-3 py-2 text-sm text-emerald-50 shadow-sm backdrop-blur-sm">
-          <span>{undoLabel ?? "Change applied."}</span>
+          <span>{undoLabel ?? t.changeApplied}</span>
           <button
             onClick={performUndo}
             className="rounded-lg border border-emerald-300/70 bg-emerald-500/20 px-2 py-1 text-xs font-medium text-emerald-50 hover:bg-emerald-500/30"
-            title="Revert the last change"
+            title={t.undoTitle}
           >
-            Undo
+            {t.undo}
           </button>
         </div>
       )}
@@ -1168,13 +1172,11 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
                   ].join(" ")}
                   title={
                     lastConflictAt
-                      ? `Server has newer versions (since ${new Date(
-                          lastConflictAt,
-                        ).toLocaleTimeString()}). Click to pull & merge.`
-                      : "Server has newer versions for some items. Click to pull & merge."
+                      ? fmt(t.serverNewerSince, { time: new Date(lastConflictAt).toLocaleTimeString(lang) })
+                      : t.serverNewer
                   }
                 >
-                  {conflicts} update{conflicts > 1 ? "s" : ""} on server — Pull
+                  {fmt(conflicts > 1 ? t.updatesOnServerMany : t.updatesOnServerOne, { n: conflicts })}
                 </button>
 
                 {/* open the review modal (now with count pill + smart tooltip) */}
@@ -1183,7 +1185,7 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
                   className="relative rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-xs text-zinc-800 shadow-sm backdrop-blur-sm hover:bg-white/20 dark:text-zinc-100"
                   title={reviewTooltip}
                 >
-                  Review
+                  {t.review}
                   {/* tiny count pill */}
                   <span className="ml-2 inline-flex min-w-[1.25rem] items-center justify-center rounded-full border border-amber-300 bg-amber-400/90 px-1.5 text-[10px] font-medium text-amber-900 dark:bg-amber-500 dark:text-zinc-900">
                     {Math.max(conflictPreviews.length || 0, conflicts)}
@@ -1195,14 +1197,14 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
             {/* microcopy after successful conflict pull */}
             {pulledNow && (
               <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                Pulled just now
+                {t.pulledJustNow}
               </span>
             )}
 
             {/* NEW: Offline indicator */}
             {isOffline && (
               <span className="text-[11px] font-medium text-amber-600 dark:text-amber-300">
-                Offline — changes stay on this device and will sync later.
+                {t.offlineIndicator}
               </span>
             )}
           </span>
@@ -1213,7 +1215,7 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
               "hidden sm:inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] backdrop-blur-sm",
               consentClass,
             ].join(" ")}
-            title="Current emotion analysis mode for this browser"
+            title={t.consentModeTitle}
           >
             {consentLabel}
           </span>
@@ -1225,9 +1227,9 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
               <button
                 onClick={manualSync}
                 className="rounded-2xl border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-zinc-800 shadow-sm backdrop-blur-sm hover:bg-white/20 dark:text-zinc-100"
-                title="Force pull & merge now"
+                title={t.syncNowTitle}
               >
-                Sync now
+                {t.syncNow}
               </button>
 
               <button
@@ -1240,14 +1242,12 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
                   ) {
                     setIsOffline(true);
                     autoRetryRef.current = true;
-                    setPushInfo(
-                      "Offline — pending changes will stay queued locally and be pushed when you’re back online.",
-                    );
+                    setPushInfo(t.offlinePending);
                     return;
                   }
 
                   try {
-                    setPushInfo("Pushing pending…");
+                    setPushInfo(t.pushingPending);
                     const res: any = await pushPendingToApi();
                     const attempted = Number(res?.attempted ?? 0);
                     const accepted = Array.isArray(res?.acceptedIds)
@@ -1258,9 +1258,8 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
                       : Number(res?.rejected ?? res?.rejectedCount ?? 0);
 
                     setPushInfo(
-                      `Pending push: attempted ${attempted}; accepted ${accepted}${
-                        rejected ? `, rejected ${rejected}` : ""
-                      }`,
+                      fmt(tRef.current.pendingPushResult, { attempted, accepted }) +
+                        (rejected ? fmt(tRef.current.rejectedSuffix, { n: rejected }) : ""),
                     );
 
                     const latest = await getHistory();
@@ -1270,14 +1269,14 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
                     await manualSync();
                   } catch (err: any) {
                     setPushInfo(
-                      `Push pending failed: ${String(err?.message ?? err)}`,
+                      fmt(tRef.current.pushPendingFailed, { error: String(err?.message ?? err) }),
                     );
                   }
                 }}
                 className="rounded-2xl border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-zinc-800 shadow-sm backdrop-blur-sm hover:bg-white/20 dark:text-zinc-100"
-                title="Push only changed/new records"
+                title={t.pushPendingTitle}
               >
-                {`Push pending${pendingCount ? ` (${pendingCount})` : ""}`}
+                {pendingCount ? fmt(t.pushPendingN, { n: pendingCount }) : t.pushPending}
               </button>
 
               <button
@@ -1290,14 +1289,12 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
                   ) {
                     setIsOffline(true);
                     autoRetryRef.current = true;
-                    setPushInfo(
-                      "Offline — all local records will be pushed when you’re back online.",
-                    );
+                    setPushInfo(t.offlinePushAll);
                     return;
                   }
 
                   try {
-                    setPushInfo("Pushing all…");
+                    setPushInfo(t.pushingAll);
                     const res: any = await pushAllLocalToApi();
                     const attempted = Number(res?.attempted ?? 0);
                     const accepted = Array.isArray(res?.acceptedIds)
@@ -1308,9 +1305,8 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
                       : Number(res?.rejected ?? 0);
 
                     setPushInfo(
-                      `Pushed ${attempted}; accepted ${accepted}${
-                        rejectedLen ? `, rejected ${rejectedLen}` : ""
-                      }`,
+                      fmt(tRef.current.pushAllResult, { attempted, accepted }) +
+                        (rejectedLen ? fmt(tRef.current.rejectedSuffix, { n: rejectedLen }) : ""),
                     );
 
                     const latest = await getHistory();
@@ -1320,14 +1316,14 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
                     await manualSync();
                   } catch (err: any) {
                     setPushInfo(
-                      `Push all failed: ${String(err?.message ?? err)}`,
+                      fmt(tRef.current.pushAllFailed, { error: String(err?.message ?? err) }),
                     );
                   }
                 }}
                 className="rounded-2xl border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-zinc-800 shadow-sm backdrop-blur-sm hover:bg-white/20 dark:text-zinc-100"
-                title="Push all local records to server"
+                title={t.pushAllTitle}
               >
-                Push all
+                {t.pushAll}
               </button>
 
               <button
@@ -1336,21 +1332,20 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
                     const { applied, remaining } =
                       await retryQueuedConflicts("prefer-remote");
                     setPushInfo(
-                      `Conflict retry: applied ${applied}${
-                        remaining ? `; remaining ${remaining}` : ""
-                      }`,
+                      fmt(tRef.current.conflictRetry, { n: applied }) +
+                        (remaining ? fmt(tRef.current.remainingSuffix, { n: remaining }) : ""),
                     );
                     await manualSync();
                   } catch (err: any) {
                     setPushInfo(
-                      `Retry queued failed: ${String(err?.message ?? err)}`,
+                      fmt(tRef.current.retryFailed, { error: String(err?.message ?? err) }),
                     );
                   }
                 }}
                 className="rounded-2xl border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-zinc-800 shadow-sm backdrop-blur-sm hover:bg-white/20 dark:text-zinc-100"
-                title="Apply queued conflict resolutions (prefer remote)"
+                title={t.retryTitle}
               >
-                Retry queued
+                {t.retryQueued}
               </button>
 
               <button
@@ -1362,14 +1357,12 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
                     !navigator.onLine
                   ) {
                     setIsOffline(true);
-                    setApiInfo(
-                      "Offline — cannot reach /api/history right now.",
-                    );
+                    setApiInfo(t.offlineApi);
                     return;
                   }
 
                   try {
-                    setApiInfo("Checking…");
+                    setApiInfo(t.checking);
                     const res = await fetch("/api/history", { method: "GET" });
                     const json = await res.json().catch(() => ({}));
                     if (Array.isArray(json)) {
@@ -1403,18 +1396,18 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
                   }
                 }}
                 className="rounded-2xl border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-zinc-800 shadow-sm backdrop-blur-md hover:bg-white/20 dark:text-zinc-100"
-                title="Ping GET /api/history to verify API shape/availability"
+                title={t.checkApiTitle}
               >
-                Check API
+                {t.checkApi}
               </button>
             </>
           ) : (
             // Public release: show a small, non-clickable indicator instead of remote controls
             <span
               className="rounded-2xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-zinc-500 dark:text-zinc-400"
-              title="Remote sync controls are temporarily hidden for public release"
+              title={t.remoteHiddenTitle}
             >
-              Remote sync hidden
+              {t.remoteHidden}
             </span>
           )}
 
@@ -1431,9 +1424,9 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
               );
             }}
             className="rounded-2xl border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-zinc-800 shadow-sm backdrop-blur-sm hover:bg-white/20 dark:text-zinc-100"
-            title="Download the currently visible history as JSON"
+            title={t.exportJsonTitle}
           >
-            Export JSON
+            {t.exportJson}
           </button>
 
           <button
@@ -1493,26 +1486,26 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
               downloadFile(`imotara-history-${today}.csv`, "text/csv", csv);
             }}
             className="rounded-2xl border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-zinc-800 shadow-sm backdrop-blur-sm hover:bg-white/20 dark:text-zinc-100"
-            title="Download the currently visible history as CSV"
+            title={t.exportCsvTitle}
           >
-            Export CSV
+            {t.exportCsv}
           </button>
 
           <button
             onClick={addDemo}
             className="rounded-2xl border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-zinc-800 shadow-sm backdrop-blur-sm hover:bg-white/20 dark:text-zinc-100"
-            title="Insert one local record for testing"
+            title={t.addDemoTitle}
           >
-            Add demo
+            {t.addDemo}
           </button>
 
           <span className="text-zinc-300/70 dark:text-zinc-700">•</span>
           <a
             href="/dev/seed"
             className="text-xs text-zinc-600 underline-offset-2 hover:underline dark:text-zinc-400"
-            title="Open the developer seeding page"
+            title={t.seedTitle}
           >
-            Seed demo data
+            {t.seedDemo}
           </a>
         </div>
       </div>
@@ -1531,9 +1524,9 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-white/5 p-3 text-xs text-zinc-600 shadow-sm backdrop-blur-md dark:bg-white/5 dark:text-zinc-300">
         <label className="min-w-[200px] flex-1">
           <div className="mb-1 text-[11px] font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-            Filter by chat session ID{" "}
+            {t.filterSession}{" "}
             <span className="opacity-70 normal-case font-normal">
-              (optional)
+              {t.optional}
             </span>
           </div>
           <input
@@ -1543,7 +1536,7 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
               setSessionFilter(e.target.value);
               setSessionFilterTouched(true); // user manually changed
             }}
-            placeholder="Paste or type a session id from chat…"
+            placeholder={t.sessionPlaceholder}
             className={[
               "w-full rounded-lg px-2 py-1 text-xs",
               "bg-white/80 text-zinc-800 placeholder:text-zinc-400",
@@ -1560,8 +1553,9 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
             sessionFilter === urlSessionId &&
             !sessionFilterTouched && (
               <div className="mt-1 text-[11px] text-indigo-500 dark:text-indigo-300">
-                Showing records linked to session{" "}
-                <span className="break-all font-semibold">{urlSessionId}</span>
+                {fmtNodes(t.showingSession, {
+                  id: <span key="id" className="break-all font-semibold">{urlSessionId}</span>,
+                })}
               </div>
             )}
         </label>
@@ -1571,9 +1565,9 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
             <Link
               href={`/chat?sessionId=${encodeURIComponent(urlSessionId)}`}
               className="rounded-lg border border-white/15 bg-white/10 px-2 py-1 text-xs text-zinc-800 shadow-sm backdrop-blur-sm hover:bg-white/20 dark:text-zinc-100"
-              title="Open this session in chat"
+              title={t.openSessionTitle}
             >
-              ← Back to chat
+              {t.backToChatArrow}
             </Link>
           )}
 
@@ -1585,9 +1579,9 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
                 setSessionFilterTouched(true); // user action, so don't auto-scroll anymore
               }}
               className="rounded-lg border border-white/15 bg-white/10 px-2 py-1 text-xs text-zinc-800 shadow-sm backdrop-blur-sm hover:bg-white/20 dark:text-zinc-100"
-              title="Clear session filter"
+              title={t.clearSessionTitle}
             >
-              Clear
+              {t.clear}
             </button>
           )}
         </div>
@@ -1596,7 +1590,7 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
       {/* Step 17.9 — Deep link hint */}
       {showDeepLinkHint && (
         <div className="mb-3 rounded-xl border border-amber-400/70 bg-amber-500/15 px-3 py-2 text-sm text-amber-50 shadow-sm backdrop-blur-sm animate-pulse">
-          Jumped here from chat — highlighted message below.
+          {t.jumpedHint}
         </div>
       )}
 
@@ -1610,7 +1604,7 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
         <div className="mb-4 flex items-start gap-2 rounded-2xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-50 shadow-sm backdrop-blur-sm">
           <AlertTriangle className="mt-[2px] h-3.5 w-3.5 flex-shrink-0 text-amber-300" />
           <p className="leading-snug">
-            <span className="font-semibold">Gentle safety note:</span>{" "}
+            <span className="font-semibold">{t.safetyNoteLabel}</span>{" "}
             {firstSafetyNote}
           </p>
         </div>
@@ -1625,7 +1619,7 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
 
       {/* Date window toggle */}
       <div className="mb-3 flex items-center gap-2 text-xs">
-        <span className="text-zinc-500 dark:text-zinc-400">Show:</span>
+        <span className="text-zinc-500 dark:text-zinc-400">{t.show}</span>
         {(["all", "30d", "7d"] as const).map((w) => (
           <button
             key={w}
@@ -1638,7 +1632,7 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
                 : "border-white/15 bg-white/5 text-zinc-400 hover:bg-white/10 hover:text-zinc-200",
             ].join(" ")}
           >
-            {w === "all" ? "All time" : w === "30d" ? "Last 30 days" : "Last 7 days"}
+            {w === "all" ? t.allTime : w === "30d" ? t.last30 : t.last7}
           </button>
         ))}
       </div>
@@ -1648,7 +1642,7 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
         {filteredItems.slice(0, visibleCount).map((r, index) => {
           const ts =
             typeof r.updatedAt === "number" ? r.updatedAt : r.createdAt;
-          const when = ts ? new Date(ts).toLocaleString() : "—";
+          const when = ts ? new Date(ts).toLocaleString(lang) : "—";
 
           const intensityValue =
             typeof r.intensity === "number" ? r.intensity : null;
@@ -1656,7 +1650,7 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
             intensityValue != null ? intensityValue.toFixed(2) : "—";
 
           const emotionKey = (r.emotion ?? "neutral").toString().toLowerCase();
-          const emotionLabel = LABEL[emotionKey] ?? (r.emotion || "Neutral");
+          const emotionLabel = capFirst(emotionName(t, LABEL[emotionKey] ?? (r.emotion || "neutral")), lang);
           const emotionEmoji = EMOJI[emotionKey] ?? "😐";
 
           const isMessageTarget =
@@ -1690,11 +1684,11 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
           const rawSource = r.source ?? "local";
           const sourceLabel =
             rawSource === "local"
-              ? "Local"
+              ? t.srcLocal
               : rawSource === "remote"
-                ? "Remote"
+                ? t.srcRemote
                 : rawSource === "merged"
-                  ? "Merged"
+                  ? t.srcMerged
                   : String(rawSource);
 
           const hasChatLink = !!(r.sessionId && r.messageId);
@@ -1772,9 +1766,9 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
                   {isAssistant && (
                     <span
                       className="inline-flex items-center rounded-full border border-violet-300/70 bg-violet-500/15 px-2 py-0.5 text-[10px] font-semibold text-violet-50 shadow-sm backdrop-blur-sm"
-                      title="Imotara's reply, logged for context"
+                      title={t.assistantTitle}
                     >
-                      Assistant reply
+                      {t.assistantReply}
                     </span>
                   )}
 
@@ -1784,8 +1778,8 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
                       className="inline-flex items-center rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[10px] font-medium text-zinc-900 shadow-sm backdrop-blur-sm dark:text-zinc-100"
                       title={
                         isAssistant
-                          ? `Storage source for this assistant reply: ${sourceLabel}`
-                          : "Storage source for this entry"
+                          ? fmt(t.sourceTitleAssistant, { source: sourceLabel })
+                          : t.sourceTitle
                       }
                     >
                       {sourceLabel}
@@ -1795,9 +1789,9 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
                   {r.sessionId && (
                     <span
                       className="inline-flex items-center rounded-full border border-indigo-300/70 bg-indigo-500/15 px-2 py-0.5 text-[10px] font-medium text-indigo-50 shadow-sm backdrop-blur-sm"
-                      title={`Linked to chat session: ${r.sessionId}`}
+                      title={fmt(t.linkedSession, { id: r.sessionId })}
                     >
-                      Chat session
+                      {t.chatSession}
                     </span>
                   )}
 
@@ -1811,12 +1805,8 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
                     ].join(" ")}
                     title={
                       isAssistant
-                        ? `Emotion tag for this assistant reply (used for timeline only). Raw: ${
-                            r.emotion ?? "unknown"
-                          }`
-                        : `Emotion and intensity detected for this entry. Raw: ${
-                            r.emotion ?? "unknown"
-                          }`
+                        ? fmt(t.emotionTagAssistant, { raw: r.emotion ?? t.unknown })
+                        : fmt(t.emotionTagUser, { raw: r.emotion ?? t.unknown })
                     }
                   >
                     {isAssistant && "✦ "}
@@ -1831,10 +1821,10 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
                         r.sessionId as string,
                       )}&messageId=${encodeURIComponent(r.messageId as string)}`}
                       className="rounded-lg border border-white/20 bg-white/10 px-2 py-0.5 text-[11px] text-zinc-900 shadow-sm backdrop-blur-sm hover:bg-white/20 dark:text-zinc-100"
-                      title="Open this moment in chat"
+                      title={t.openMomentTitle}
                       onClick={(e) => e.stopPropagation()}
                     >
-                      View in chat
+                      {t.viewInChat}
                     </Link>
                   )}
                   {pendingDeleteId === r.id ? (
@@ -1843,22 +1833,22 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
                         onClick={(e) => { e.stopPropagation(); void handleDelete(r.id); }}
                         className="rounded-lg border border-red-500/50 bg-red-500/20 px-2 py-0.5 text-[11px] text-red-300 shadow-sm hover:bg-red-500/30"
                       >
-                        Confirm
+                        {t.confirm}
                       </button>
                       <button
                         onClick={(e) => { e.stopPropagation(); setPendingDeleteId(null); }}
                         className="rounded-lg border border-white/15 bg-white/10 px-2 py-0.5 text-[11px] text-zinc-400 shadow-sm hover:bg-white/20"
                       >
-                        Cancel
+                        {t.cancel}
                       </button>
                     </span>
                   ) : (
                     <button
                       onClick={(e) => { e.stopPropagation(); setPendingDeleteId(r.id); }}
                       className="rounded-lg border border-white/15 bg-white/10 px-2 py-0.5 text-[11px] text-zinc-900 shadow-sm backdrop-blur-sm hover:bg-white/20 dark:text-zinc-100"
-                      title="Soft-delete this entry"
+                      title={t.softDeleteTitle}
                     >
-                      Delete
+                      {t.delete}
                     </button>
                   )}
                 </div>
@@ -1872,7 +1862,7 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
                 ].join(" ")}
               >
                 {r.message || (
-                  <span className="text-sky-200/60 italic">(no message)</span>
+                  <span className="text-sky-200/60 italic">{t.noMessage}</span>
                 )}
               </div>
 
@@ -1880,7 +1870,7 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
               {teenInsight && (
                 <div className="mt-3 rounded-xl border border-violet-500/35 bg-violet-500/10 px-3 py-2 text-xs text-violet-50 shadow-sm">
                   <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-violet-200/90">
-                    Teen Insight
+                    {t.teenInsight}
                   </div>
                   <div className="whitespace-pre-line text-[12px] leading-relaxed text-violet-50/95">
                     {teenInsight}
@@ -1895,23 +1885,23 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
         {visibleItems.length === 0 && (
           <li className="rounded-2xl border border-dashed border-white/20 bg-white/5 p-8 text-center shadow-sm backdrop-blur-md dark:border-zinc-700 dark:bg-white/5">
             <div className="text-2xl">🌱</div>
-            <div className="mt-3 text-sm font-medium text-zinc-200">Your emotion journal is empty</div>
+            <div className="mt-3 text-sm font-medium text-zinc-200">{t.journalEmpty}</div>
             <p className="mt-1 max-w-xs mx-auto text-xs text-zinc-500">
-              Start a chat — each message you send gets gently analysed and recorded here so you can see patterns over time.
+              {t.journalEmptyBody}
             </p>
             <a
               href="/chat"
               className="im-cta-bg mt-4 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium text-black shadow transition hover:brightness-110"
             >
-              Open Chat →
+              {t.openChat}
             </a>
             <div className="mt-4 flex items-center justify-center gap-3">
               <button
                 onClick={addDemo}
                 className="text-[11px] text-zinc-600 underline underline-offset-2 hover:text-zinc-300 transition"
-                title="Insert one neutral sample entry"
+                title={t.sampleTitle}
               >
-                Add a sample entry
+                {t.addSample}
               </button>
             </div>
           </li>
@@ -1925,23 +1915,23 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
             <li className="rounded-2xl border border-dashed border-white/20 bg-white/5 p-8 text-center shadow-sm backdrop-blur-md">
               <p className="text-2xl mb-2">📭</p>
               <p className="text-sm font-medium text-zinc-200">
-                No entries in the last {dateWindow === "7d" ? "7" : "30"} days
+                {fmt(t.noEntriesLastN, { n: dateWindow === "7d" ? 7 : 30 })}
               </p>
               <p className="mt-1 text-xs text-zinc-500">
-                You haven&apos;t logged any emotions in this period yet.
+                {t.noEntriesPeriod}
               </p>
               <div className="mt-4 flex justify-center gap-3">
                 <button
                   onClick={() => setDateWindow("all")}
                   className="rounded-full border border-white/20 bg-white/5 px-4 py-1.5 text-xs text-sky-400 transition hover:bg-white/10"
                 >
-                  Show all time
+                  {t.showAllTime}
                 </button>
                 <a
                   href="/chat"
                   className="rounded-full border border-indigo-500/40 bg-indigo-500/10 px-4 py-1.5 text-xs text-indigo-300 transition hover:bg-indigo-500/20"
                 >
-                  Start a conversation →
+                  {t.startConversation}
                 </a>
               </div>
             </li>
@@ -1953,15 +1943,15 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
           filteredItems.length === 0 && (
             <li className="rounded-2xl border border-dashed border-white/20 bg-white/5 p-8 text-center shadow-sm backdrop-blur-md">
               <p className="text-2xl mb-2">🔍</p>
-              <p className="text-sm font-medium text-zinc-200">No entries match this filter</p>
+              <p className="text-sm font-medium text-zinc-200">{t.noMatch}</p>
               <p className="mt-1 text-xs text-zinc-500">
-                This chat session doesn&apos;t have any matching emotion entries yet.
+                {t.noMatchBody}
               </p>
               <button
                 onClick={() => setSessionFilter?.("")}
                 className="mt-4 rounded-full border border-white/20 bg-white/5 px-4 py-1.5 text-xs text-sky-400 transition hover:bg-white/10"
               >
-                Clear filter
+                {t.clearFilter}
               </button>
             </li>
           )}
@@ -1974,7 +1964,7 @@ export default function EmotionHistory({ searchFilter = "", onResultCount }: { s
             onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}
             className="rounded-full border border-white/15 bg-white/5 px-5 py-2 text-xs text-zinc-400 transition hover:bg-white/10 hover:text-zinc-200"
           >
-            Show more ({filteredItems.length - visibleCount} remaining)
+            {fmt(t.showMore, { n: filteredItems.length - visibleCount })}
           </button>
         </div>
       )}
@@ -2023,9 +2013,10 @@ function ConflictModal({
   keepLocalForAll: () => void;
   manualSync: () => Promise<void>;
 }) {
-  const fmt = (ts: number) => (ts ? new Date(ts).toLocaleString() : "—");
+  const { t, lang } = useHistoryText();
+  const fmtTs = (ts: number) => (ts ? new Date(ts).toLocaleString(lang) : "—");
   const previewMsg = (s?: string) =>
-    s ? (s.length > 60 ? `${s.slice(0, 60)}…` : s) : "(no message)";
+    s ? (s.length > 60 ? `${s.slice(0, 60)}…` : s) : t.noMessage;
 
   return (
     <Modal
@@ -2043,21 +2034,21 @@ function ConflictModal({
       {/* panel */}
       <div className="relative z-10 w-full max-w-lg rounded-2xl border border-white/10 bg-zinc-900/80 p-5 shadow-2xl backdrop-blur-md">
         <h3 id="conflict-dialog-title" className="text-base font-semibold text-zinc-50">
-          Server updates available
+          {t.conflictTitle}
         </h3>
         <p className="mt-2 text-sm text-zinc-300">
-          We detected <strong>{conflicts}</strong> newer update
-          {conflicts === 1 ? "" : "s"} on the server
-          {lastConflictAt
-            ? ` (since ${new Date(lastConflictAt).toLocaleString()})`
-            : ""}{" "}
-          .
+          {fmtNodes(conflicts === 1 ? t.detectedOne : t.detectedMany, {
+            n: <strong key="n">{conflicts}</strong>,
+            since: lastConflictAt
+              ? fmt(t.sinceTime, { time: new Date(lastConflictAt).toLocaleString(lang) })
+              : "",
+          })}
         </p>
 
         <div className="mt-4 max-h-72 overflow-auto rounded-xl border border-white/10 bg-zinc-900/40">
           {items.length === 0 ? (
             <div className="p-3 text-xs text-zinc-400">
-              No per-record details found.
+              {t.noDetails}
             </div>
           ) : (
             <ul className="divide-y divide-white/5">
@@ -2071,28 +2062,28 @@ function ConflictModal({
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <div className="font-medium text-zinc-50">
-                          {it.server?.emotion ??
-                            it.local?.emotion ??
-                            "unknown"}{" "}
+                          {(it.server?.emotion ?? it.local?.emotion) != null
+                            ? emotionName(t, it.server?.emotion ?? it.local?.emotion)
+                            : t.unknown}{" "}
                           <span className="text-xs font-normal text-zinc-400">
-                            • id: {it.id}
+                            {fmt(t.idX, { id: it.id })}
                           </span>
                         </div>
                         <div className="mt-1 grid grid-cols-2 gap-3 text-xs text-zinc-300">
                           <div>
                             <div className="uppercase tracking-wide text-[10px] text-zinc-500">
-                              Server
+                              {t.server}
                             </div>
-                            <div>{fmt(it.serverTs)}</div>
+                            <div>{fmtTs(it.serverTs)}</div>
                             <div className="mt-0.5 italic text-zinc-400">
                               {previewMsg(it.server?.message)}
                             </div>
                           </div>
                           <div>
                             <div className="uppercase tracking-wide text-[10px] text-zinc-500">
-                              Local
+                              {t.local}
                             </div>
-                            <div>{fmt(it.localTs)}</div>
+                            <div>{fmtTs(it.localTs)}</div>
                             <div className="mt-0.5 italic text-zinc-400">
                               {previewMsg(it.local?.message)}
                             </div>
@@ -2103,23 +2094,22 @@ function ConflictModal({
                           previewForItem.diffs &&
                           previewForItem.diffs.length > 0 && (
                             <div className="mt-2 text-[11px] text-zinc-400">
-                              Changed fields:{" "}
-                              {previewForItem.diffs.join(", ")}
+                              {fmt(t.changedFields, { fields: previewForItem.diffs.join(", ") })}
                             </div>
                           )}
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-2">
                         <span className="rounded-full border border-amber-500/70 bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium text-amber-200">
-                          server newer
+                          {t.serverNewerBadge}
                         </span>
                         <button
                           onClick={() => {
                             void applyLocalVersion(it.id, it.local ?? null);
                           }}
                           className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-zinc-100 hover:bg-white/10"
-                          title="Keep your local copy and dismiss this conflict"
+                          title={t.keepLocalTitle}
                         >
-                          Keep local
+                          {t.keepLocal}
                         </button>
                         <button
                           onClick={() => {
@@ -2127,9 +2117,9 @@ function ConflictModal({
                               void applyServerVersion(it.id, it.server);
                           }}
                           className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-zinc-100 hover:bg-white/10"
-                          title="Replace local copy with the server version"
+                          title={t.useServerTitle}
                         >
-                          Use server
+                          {t.useServer}
                         </button>
                       </div>
                     </div>
@@ -2143,15 +2133,15 @@ function ConflictModal({
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-300">
           <div>
             {items.length > 0
-              ? "You can apply one-by-one or resolve all at once."
-              : "Nothing to review."}
+              ? t.applyHint
+              : t.nothingToReview}
           </div>
           <div className="flex flex-wrap gap-2">
             <button
               onClick={onClose}
               className="rounded-xl border border-white/10 bg-white/8 px-3 py-1.5 text-sm text-zinc-100 hover:bg-white/10"
             >
-              Close
+              {t.close}
             </button>
             <button
               onClick={() => {
@@ -2159,9 +2149,9 @@ function ConflictModal({
                 onClose();
               }}
               className="rounded-xl border border-white/10 bg-white/8 px-3 py-1.5 text-sm text-zinc-100 hover:bg-white/10"
-              title="Keep all local copies and mark conflicts as resolved"
+              title={t.keepLocalAllTitle}
             >
-              Keep local for all
+              {t.keepLocalAll}
             </button>
             <button
               onClick={async () => {
@@ -2169,9 +2159,9 @@ function ConflictModal({
                 onClose();
               }}
               className="rounded-xl border border-white/10 bg-white/8 px-3 py-1.5 text-sm text-zinc-100 hover:bg-white/10"
-              title="Pull and merge from server"
+              title={t.pullAllTitle}
             >
-              Pull all
+              {t.pullAll}
             </button>
             <button
               onClick={async () => {
@@ -2179,9 +2169,9 @@ function ConflictModal({
                 onClose();
               }}
               className="rounded-xl border border-emerald-400/60 bg-emerald-500/20 px-3 py-1.5 text-sm font-medium text-emerald-50 hover:bg-emerald-500/30"
-              title="Replace local copies with server versions for all listed items"
+              title={t.useServerAllTitle}
             >
-              Use server for all
+              {t.useServerAll}
             </button>
           </div>
         </div>

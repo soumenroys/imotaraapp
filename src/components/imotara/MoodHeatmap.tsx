@@ -3,6 +3,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { fmt } from "@/lib/lang/pageText";
+import { useHistoryText, emotionName, capFirst, weekdayShort } from "@/components/imotara/historyText";
 
 const HISTORY_KEY = "imotara:history:v1";
 const WEEKS = 12;
@@ -23,9 +25,11 @@ function getEmotionColor(emotion: string, intensity: number): string {
   return `${base}${alpha}`;
 }
 
-type DayData = { date: string; emotion: string; intensity: number; count: number } | null;
+type DayData = { date: string; ts: number; emotion: string; intensity: number; count: number } | null;
 
 export default function MoodHeatmap() {
+  // #362: words + weekday names follow the one Imotara language
+  const { t, lang } = useHistoryText();
   const [grid, setGrid] = useState<DayData[][]>([]);
   const [tooltip, setTooltip] = useState<{ text: string; x: number; y: number } | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -67,7 +71,7 @@ export default function MoodHeatmap() {
           const intensity = data.intensities.length
             ? data.intensities.reduce((a, b) => a + b, 0) / data.intensities.length
             : 0.5;
-          flat.push({ date: key, emotion, intensity, count: data.emotions.length });
+          flat.push({ date: key, ts: d.getTime(), emotion, intensity, count: data.emotions.length });
         }
       }
 
@@ -83,12 +87,12 @@ export default function MoodHeatmap() {
     }
   }, []);
 
-  const dayLabels = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const dayLabels = [0, 1, 2, 3, 4, 5, 6].map((n) => weekdayShort(lang, n));
 
   return (
     <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-4 backdrop-blur-md">
       <p className="mb-3 text-[10px] font-semibold uppercase tracking-widest text-zinc-500">
-        12-week mood heatmap
+        {t.heatmapTitle}
       </p>
 
       {!loaded ? (
@@ -121,7 +125,11 @@ export default function MoodHeatmap() {
                       if (!day) return;
                       const rect = (e.target as HTMLElement).getBoundingClientRect();
                       setTooltip({
-                        text: `${day.date}: ${day.emotion} (${day.count} entries)`,
+                        text: fmt(day.count === 1 ? t.heatTooltipOne : t.heatTooltipMany, {
+                          date: new Date(day.ts).toLocaleDateString(lang, { weekday: "short", month: "short", day: "numeric", year: "numeric" }),
+                          emotion: emotionName(t, day.emotion),
+                          n: day.count,
+                        }),
                         x: rect.left,
                         y: rect.top,
                       });
@@ -148,20 +156,20 @@ export default function MoodHeatmap() {
       {/* Legend */}
       <div className="mt-3 flex flex-wrap gap-2">
         {[
-          { label: "Joy",    color: "#34d399" },
-          { label: "Sad",    color: "#818cf8" },
-          { label: "Anxious",color: "#fbbf24" },
-          { label: "Angry",  color: "#f87171" },
-          { label: "Stressed",color:"#fb923c" },
-        ].map(({ label, color }) => (
-          <span key={label} className="flex items-center gap-1 text-[10px] text-zinc-500">
+          { emotion: "joy",      color: "#34d399" },
+          { emotion: "sad",      color: "#818cf8" },
+          { emotion: "anxious",  color: "#fbbf24" },
+          { emotion: "angry",    color: "#f87171" },
+          { emotion: "stressed", color: "#fb923c" },
+        ].map(({ emotion, color }) => (
+          <span key={emotion} className="flex items-center gap-1 text-[10px] text-zinc-500">
             <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: color }} />
-            {label}
+            {capFirst(emotionName(t, emotion), lang)}
           </span>
         ))}
         <span className="flex items-center gap-1 text-[10px] text-zinc-500">
           <span className="h-2.5 w-2.5 rounded-sm bg-white/10" />
-          No data
+          {t.noData}
         </span>
       </div>
     </div>

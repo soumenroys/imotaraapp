@@ -2,6 +2,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { fmt } from "@/lib/lang/pageText";
+import { useHistoryText, emotionName } from "@/components/imotara/historyText";
 
 const EMOJI: Record<string, string> = {
   joy: "😊", happy: "😊", happiness: "😊",
@@ -59,25 +61,24 @@ function loadOnThisDay(): OTDEntry | null {
   }
 }
 
-function formatTimeAgo(daysAgo: number): string {
-  if (daysAgo >= 365) {
-    const years = Math.floor(daysAgo / 365);
-    return `${years} year${years !== 1 ? "s" : ""} ago`;
+// #362: "2 years ago" in the person's language (the browser knows all 22)
+function formatTimeAgo(daysAgo: number, lang: string): string {
+  const [n, unit]: [number, Intl.RelativeTimeFormatUnit] =
+    daysAgo >= 365 ? [Math.floor(daysAgo / 365), "year"]
+    : daysAgo >= 30 ? [Math.floor(daysAgo / 30), "month"]
+    : daysAgo >= 7 ? [Math.floor(daysAgo / 7), "week"]
+    : [daysAgo, "day"];
+  try {
+    return new Intl.RelativeTimeFormat(lang, { numeric: "always" }).format(-n, unit);
+  } catch {
+    return `${n} ${unit}${n !== 1 ? "s" : ""} ago`;
   }
-  if (daysAgo >= 30) {
-    const months = Math.floor(daysAgo / 30);
-    return `${months} month${months !== 1 ? "s" : ""} ago`;
-  }
-  if (daysAgo >= 7) {
-    const weeks = Math.floor(daysAgo / 7);
-    return `${weeks} week${weeks !== 1 ? "s" : ""} ago`;
-  }
-  return `${daysAgo} day${daysAgo !== 1 ? "s" : ""} ago`;
 }
 
 export default function OnThisDay() {
   const [entry, setEntry] = useState<OTDEntry | null>(null);
   const [dismissed, setDismissed] = useState(false);
+  const { t, lang } = useHistoryText();
 
   useEffect(() => {
     setEntry(loadOnThisDay());
@@ -86,14 +87,14 @@ export default function OnThisDay() {
   if (!entry || dismissed) return null;
 
   const emoji = EMOJI[(entry.emotion ?? "").toLowerCase()] ?? "💭";
-  const timeAgo = formatTimeAgo(entry.daysAgo);
+  const timeAgo = formatTimeAgo(entry.daysAgo, lang);
 
   return (
     <div className="animate-fade-in relative rounded-2xl border border-amber-400/20 bg-amber-500/8 px-4 py-3 shadow-sm backdrop-blur-md">
       {/* dismiss */}
       <button
         type="button"
-        aria-label="Dismiss memory"
+        aria-label={t.dismissMemory}
         onClick={() => setDismissed(true)}
         className="absolute right-3 top-3 text-zinc-500 hover:text-zinc-300 transition text-xs leading-none"
       >
@@ -101,14 +102,14 @@ export default function OnThisDay() {
       </button>
 
       <p className="mb-1 text-[10px] font-semibold uppercase tracking-widest text-amber-400/80">
-        On this day · {timeAgo}
+        {fmt(t.onThisDay, { ago: timeAgo })}
       </p>
 
       <div className="flex items-start gap-2">
         <span className="mt-0.5 text-xl leading-none" aria-hidden="true">{emoji}</span>
         <div className="min-w-0">
           <p className="text-xs font-medium capitalize text-zinc-200">
-            You were feeling {entry.emotion}
+            {fmt(t.feelingX, { emotion: emotionName(t, entry.emotion) })}
           </p>
           {entry.message && (
             <p className="mt-0.5 truncate text-[11px] text-zinc-400 italic">

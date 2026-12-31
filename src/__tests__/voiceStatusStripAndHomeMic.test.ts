@@ -114,7 +114,9 @@ describe("wiring", () => {
     it("Settings has the switch", () => {
         const s = src("src/app/settings/page.tsx");
         expect(s).toMatch(/writeGuidance\(/);
-        expect(s).toMatch(/Show guidance/);
+        // #362: the words live in settings/en.json; the page uses the key
+        expect(src("src/lib/lang/pageText/settings/en.json")).toMatch(/"showGuidance": "Show guidance"/);
+        expect(s).toMatch(/\{t\.showGuidance\}/);
     });
 });
 
@@ -156,7 +158,8 @@ describe("status capsule: ⋮ menu, no repeat under the mic", () => {
         expect(page).toMatch(/const voiceStripShown = voiceStatusOn && !voiceStatusHiddenNow && /);
     });
     it("Settings can bring the capsule back after 'Hide forever'", () => {
-        expect(src("src/app/settings/page.tsx")).toMatch(/Show voice status/);
+        expect(src("src/lib/lang/pageText/settings/en.json")).toMatch(/"showVoiceStatus": "Show voice status"/);
+        expect(src("src/app/settings/page.tsx")).toMatch(/\{t\.showVoiceStatus\}/);
     });
 });
 describe("Tone Reflection and Grow: not on day one, small in the left panel", () => {

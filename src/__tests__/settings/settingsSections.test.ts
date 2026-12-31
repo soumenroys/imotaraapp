@@ -14,6 +14,14 @@ import path from "path";
 import { SETTINGS_SECTIONS, searchSettingsSections } from "@/data/settingsSections";
 
 const SRC = fs.readFileSync(path.join(process.cwd(), "src/app/settings/page.tsx"), "utf8");
+// #362: headings are written title={t.key}; the English words live in settings/en.json.
+const EN = JSON.parse(
+    fs.readFileSync(path.join(process.cwd(), "src/lib/lang/pageText/settings/en.json"), "utf8"),
+) as Record<string, string>;
+const viaKey = (s: string): string | null => {
+    const m = /^\{?t\.(\w+)\}?$/.exec(s.trim());
+    return m ? (EN[m[1]] ?? null) : null;
+};
 
 /** Section ids the page actually registers, via useSectionOpen("id", …). */
 function idsOnPage(): string[] {
@@ -26,12 +34,14 @@ function titlesOnPage(): string[] {
     for (const m of SRC.matchAll(/<SectionToggleHeader\s+([\s\S]{0,900}?)\/>/g)) {
         const inline = /title="([^"]+)"/.exec(m[1]);
         if (inline) { out.push(inline[1]); continue; }
+        const keyed = /title=\{t\.(\w+)\}/.exec(m[1]);
+        if (keyed) { const v = viaKey(`t.${keyed[1]}`); if (v) out.push(v); continue; }
         // Multi-line titles wrap the text in JSX; take the first real text line.
         const jsx = /title=\{([\s\S]*?)\}\s*\n/.exec(m[1]);
         if (jsx) {
             const line = jsx[1].split("\n").map((l) => l.trim())
                 .find((l) => l && !l.startsWith("<") && !l.startsWith("}"));
-            if (line) out.push(line.replace(/&amp;/g, "&"));
+            if (line) out.push(viaKey(line) ?? line.replace(/&amp;/g, "&"));
         }
     }
     return out;

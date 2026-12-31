@@ -179,13 +179,19 @@ describe("🔴 the web Settings copy tells the truth about opting out", () => {
     expect(SETTINGS()).toMatch(/\{reportConsentApplicable\s*&&/);
   });
 
+  // #362: the words live in settings/en.json; the page must still render them (by key).
+  const EN = () =>
+    JSON.parse(fs.readFileSync(path.join(process.cwd(), "src/lib/lang/pageText/settings/en.json"), "utf8")) as Record<string, string>;
+
   it("says the admin will see nothing about them specifically", () => {
-    expect(SETTINGS()).toMatch(/no information about you\s*\n?\s*specifically/i);
+    expect(EN().consentOffStrong).toMatch(/no information about you\s*\n?\s*specifically/i);
+    expect(SETTINGS()).toMatch(/fmtNodes\(t\.consentOffBody, \{ strong: <strong[^>]*>\{t\.consentOffStrong\}<\/strong>/);
   });
 
   it("says they are STILL counted in the aggregate", () => {
     // The half people get wrong: opting out hides the person, not their data.
-    expect(SETTINGS()).toMatch(/still count towards/i);
+    expect(EN().consentOffBody).toMatch(/still count towards/i);
+    expect(SETTINGS()).toMatch(/t\.consentOffBody/);
   });
 
   it("reverts the toggle when the save fails", () => {

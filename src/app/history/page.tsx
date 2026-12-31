@@ -1,6 +1,7 @@
 // src/app/history/page.tsx
 "use client";
 
+import LanguageButton from "@/components/imotara/LanguageButton";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { MessageSquare, Download, Clock, Search, X as XIcon, MoreVertical } from "lucide-react";
@@ -9,6 +10,8 @@ import MoodHeatmap from "@/components/imotara/MoodHeatmap";
 import SkeletonLoader from "@/components/imotara/SkeletonLoader";
 import OnThisDay from "@/components/imotara/OnThisDay";
 import EmotionRadarChart from "@/components/imotara/EmotionRadarChart";
+import { fmt, fmtNodes } from "@/lib/lang/pageText";
+import { useHistoryText, emotionName, weekdayShort, type HistoryText } from "@/components/imotara/historyText";
 import { useAnalysisConsent } from "@/hooks/useAnalysisConsent";
 import { getHistory } from "@/lib/imotara/history";
 import Toast, { type ToastType } from "@/components/imotara/Toast";
@@ -37,7 +40,7 @@ type MindsetResult = {
   breakdown: [string, number][];
   total: number;
   avgIntensity: number;
-  intensityLabel: string;
+  intensityLabel: "intensityIntense" | "intensityModerate" | "intensityCalm";
 } | null;
 
 function computeMindsetAnalysis(rawItems: any[], fromMs: number, toMs: number): MindsetResult {
@@ -64,7 +67,7 @@ function computeMindsetAnalysis(rawItems: any[], fromMs: number, toMs: number): 
     breakdown: sorted.slice(0, 4),
     total: items.length,
     avgIntensity: avg,
-    intensityLabel: avg >= 0.65 ? "Intense" : avg >= 0.35 ? "Moderate" : "Calm",
+    intensityLabel: avg >= 0.65 ? "intensityIntense" : avg >= 0.35 ? "intensityModerate" : "intensityCalm",
   };
 }
 
@@ -130,7 +133,7 @@ const EMOTION_SENTIMENT: Record<string, number> = {
   sad: -0.8, sadness: -0.8, lonely: -0.8, anger: -0.7, angry: -0.7, disgust: -0.6,
 };
 
-function MoodLineChart30() {
+function MoodLineChart30({ t }: { t: HistoryText }) {
   const [points, setPoints] = useState<{ day: string; val: number | null }[]>([]);
   useEffect(() => {
     try {
@@ -182,8 +185,8 @@ function MoodLineChart30() {
 
   return (
     <div className="imotara-glass-soft rounded-2xl px-4 py-4 sm:px-5 sm:py-5">
-      <p className="mb-3 text-sm font-semibold text-zinc-200">30-day mood trend</p>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ height: 80 }} aria-label="30-day mood trend chart">
+      <p className="mb-3 text-sm font-semibold text-zinc-200">{t.trend30Title}</p>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ height: 80 }} aria-label={t.trend30Aria}>
         <defs>
           <linearGradient id="moodGrad" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#34d399" />
@@ -209,9 +212,9 @@ function MoodLineChart30() {
         )}
       </svg>
       <div className="mt-1 flex justify-between text-[10px] text-zinc-600">
-        <span>30 days ago</span>
-        <span className="text-zinc-500 text-center">↑ positive · ↓ low</span>
-        <span>today</span>
+        <span>{t.trend30Ago}</span>
+        <span className="text-zinc-500 text-center">{t.trendLegend}</span>
+        <span>{t.trendToday}</span>
       </div>
     </div>
   );
@@ -228,25 +231,25 @@ const EMOTION_EMOJI: Record<string, string> = {
 };
 
 // ── 7-day dot calendar ───────────────────────────────────────────────────────
-const DOT_STYLE: Record<string, { color: string; emoji: string; label: string }> = {
-  joy:       { color: "rgba(250,204,21,0.80)",  emoji: "😄", label: "Joy" },
-  gratitude: { color: "rgba(5,150,105,0.80)",   emoji: "💚", label: "Grateful" },
-  sadness:   { color: "rgba(37,99,235,0.75)",   emoji: "💙", label: "Sad" },
-  anger:     { color: "rgba(220,38,38,0.75)",   emoji: "❤️", label: "Angry" },
-  fear:      { color: "rgba(202,138,4,0.75)",   emoji: "💛", label: "Anxious" },
-  disgust:   { color: "rgba(124,58,237,0.75)",  emoji: "🟣", label: "Uneasy" },
-  surprise:  { color: "rgba(6,182,212,0.75)",   emoji: "🩵", label: "Surprised" },
-  neutral:   { color: "rgba(100,116,139,0.50)", emoji: "⚪️", label: "Neutral" },
+const DOT_STYLE: Record<string, { color: string; emoji: string; label: keyof HistoryText }> = {
+  joy:       { color: "rgba(250,204,21,0.80)",  emoji: "😄", label: "dotJoy" },
+  gratitude: { color: "rgba(5,150,105,0.80)",   emoji: "💚", label: "dotGratitude" },
+  sadness:   { color: "rgba(37,99,235,0.75)",   emoji: "💙", label: "dotSadness" },
+  anger:     { color: "rgba(220,38,38,0.75)",   emoji: "❤️", label: "dotAnger" },
+  fear:      { color: "rgba(202,138,4,0.75)",   emoji: "💛", label: "dotFear" },
+  disgust:   { color: "rgba(124,58,237,0.75)",  emoji: "🟣", label: "dotDisgust" },
+  surprise:  { color: "rgba(6,182,212,0.75)",   emoji: "🩵", label: "dotSurprise" },
+  neutral:   { color: "rgba(100,116,139,0.50)", emoji: "⚪️", label: "dotNeutral" },
 };
 
-function SevenDayDots() {
+function SevenDayDots({ t, lang }: { t: HistoryText; lang: string }) {
   // Was useMemo(..., []) — reading localStorage (external, mutable) inside a
   // memo with an empty dep array is a render-time side effect disguised as a
   // pure computation: React Compiler correctly refuses to optimize it, and
   // more importantly it meant this display could never refresh after mount
   // even when history changed elsewhere. useState+useEffect matches the
   // identical, already-correct pattern used by MoodLineChart30 above.
-  const [days, setDays] = useState<{ dateKey: string; dominant: string | null; count: number; label: string; isToday: boolean }[]>([]);
+  const [days, setDays] = useState<{ dateKey: string; dominant: string | null; count: number; weekday: number; isToday: boolean }[]>([]);
   useEffect(() => {
     try {
       const raw = localStorage.getItem("imotara:history:v1");
@@ -263,7 +266,7 @@ function SevenDayDots() {
         const freq: Record<string, number> = {};
         for (const r of recs as any[]) freq[r.emotion] = (freq[r.emotion] ?? 0) + 1;
         const dominant = Object.entries(freq).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-        return { dateKey, dominant, count: recs.length, label: d.toLocaleDateString("en", { weekday: "short" }), isToday: i === 6 };
+        return { dateKey, dominant, count: recs.length, weekday: d.getDay(), isToday: i === 6 };
       }));
     } catch { setDays([]); }
   }, []);
@@ -271,7 +274,7 @@ function SevenDayDots() {
   if (days.length === 0) return null;
   return (
     <div className="mb-4 rounded-2xl border border-white/8 bg-white/3 px-4 py-4">
-      <p className="mb-3 text-[11px] font-semibold uppercase tracking-widest text-zinc-500">7-day mood</p>
+      <p className="mb-3 text-[11px] font-semibold uppercase tracking-widest text-zinc-500">{t.sevenDayTitle}</p>
       <div className="flex justify-between gap-1">
         {days.map((day) => {
           const s = day.dominant ? DOT_STYLE[day.dominant] : null;
@@ -280,11 +283,11 @@ function SevenDayDots() {
               <div
                 className={`flex h-9 w-9 items-center justify-center rounded-full text-sm${day.isToday ? " ring-2 ring-sky-400/50" : ""}`}
                 style={{ backgroundColor: s ? s.color : "rgba(100,116,139,0.10)", border: s ? "none" : "1px solid rgba(100,116,139,0.20)" }}
-                title={s ? `${s.label} · ${day.count} entr${day.count === 1 ? "y" : "ies"}` : "No entries"}
+                title={s ? fmt(day.count === 1 ? t.dotEntriesOne : t.dotEntriesMany, { label: t[s.label], n: day.count }) : t.noEntries}
               >
                 {s ? <span>{s.emoji}</span> : <span className="text-zinc-600 text-base">·</span>}
               </div>
-              <span className="text-[9px] text-zinc-500">{day.label}</span>
+              <span className="text-[9px] text-zinc-500">{weekdayShort(lang, day.weekday)}</span>
               {day.count > 0 && <span className="text-[9px] text-zinc-600">{day.count}</span>}
             </div>
           );
@@ -299,23 +302,22 @@ type WeeklySummary = {
   topCount: number;
   total: number;
   trend: "up" | "down" | "steady" | null;
-  suggestion: string;
-  peakDay: string | null;
+  suggestion: keyof HistoryText;
+  peakDay: number | null;
   prevTotal: number;
 };
 
-const SUGGESTIONS: Record<string, string> = {
-  sadness: "Sadness takes energy. Even a short walk or talking to someone you trust can help lighten it.",
-  fear: "Anxiety often shrinks when you name what's worrying you. Try writing one sentence about it.",
-  anger: "Anger is a signal. Ask yourself what need is going unmet — that's where the real answer lives.",
-  joy: "You had a joyful week! Notice what made those moments happen so you can invite more of them.",
-  gratitude: "Gratitude rewires the brain. Keep this going — even noticing one small thing each day helps.",
-  neutral: "A calm week. Use this steadiness to reflect on something you'd like to shift or deepen.",
-  surprise: "Surprises stir us. Some are gifts in disguise. What unexpected thing taught you something?",
-  disgust: "Strong negative reactions often point to values that matter deeply to you.",
+// #362: keys into history/<lang>.json
+const SUGGESTIONS: Record<string, keyof HistoryText> = {
+  sadness: "suggestSadness",
+  fear: "suggestFear",
+  anger: "suggestAnger",
+  joy: "suggestJoy",
+  gratitude: "suggestGratitude",
+  neutral: "suggestNeutral",
+  surprise: "suggestSurprise",
+  disgust: "suggestDisgust",
 };
-
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 function computeWeeklySummary(): WeeklySummary | null {
   try {
@@ -342,7 +344,7 @@ function computeWeeklySummary(): WeeklySummary | null {
     const topEmotion = Object.entries(freq).sort((a, b) => b[1] - a[1])[0][0];
 
     const peakDayNum = Object.entries(dayCount).sort((a, b) => Number(b[1]) - Number(a[1]))[0]?.[0];
-    const peakDay = peakDayNum != null ? (DAYS[Number(peakDayNum)] ?? null) : null;
+    const peakDay = peakDayNum != null && Number(peakDayNum) >= 0 && Number(peakDayNum) <= 6 ? Number(peakDayNum) : null;
 
     const avgThis =
       intensities.length ? intensities.reduce((a, b) => a + b, 0) / intensities.length : 0.5;
@@ -367,8 +369,22 @@ function computeWeeklySummary(): WeeklySummary | null {
   }
 }
 
+// Year review stores the peak month as an English name ("March"); show it in the page language.
+const EN_MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+function monthNameIn(lang: string, stored: string, t: HistoryText): string {
+  const i = EN_MONTHS.indexOf(String(stored ?? "").trim().toLowerCase());
+  if (i < 0) return stored === "several months" ? t.severalMonths : stored;
+  try {
+    return new Date(2026, i, 1).toLocaleDateString(lang, { month: "long" });
+  } catch {
+    return stored;
+  }
+}
+
 export default function HistoryPage() {
   const { mode } = useAnalysisConsent();
+  // #362: every word follows the one Imotara language (history/<lang>.json)
+  const { t, lang } = useHistoryText();
   const exportGate = useFeatureGate("EXPORT_DATA");
   const historyDaysGate = useFeatureGate("HISTORY_DAYS_LIMIT");
   // HISTORY_DAYS_LIMIT always returns enabled:true with params.days
@@ -458,8 +474,8 @@ export default function HistoryPage() {
     // recheck after 2s to reflect any newly seeded data.
     setHasHistory(true);
     setLoading(false);
-    const t = setTimeout(checkStorage, 2000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(checkStorage, 2000);
+    return () => clearTimeout(timer);
   }, []);
 
   // Load mindset analysis prefs and compute analyses
@@ -532,19 +548,19 @@ export default function HistoryPage() {
   // Align wording with Chat + Settings
   const consentLabel =
     mode === "allow-remote"
-      ? "Remote analysis allowed"
+      ? t.consentRemote
       : mode === "auto"
-        ? "Auto (smart routing)"
-        : "On-device only (local analysis)";
+        ? t.consentAuto
+        : t.consentLocal;
 
   async function handleExport() {
     if (!exportGate.allowed) {
-      setToast({ message: exportGate.reason ?? "Export is available with Imotara Plus. Upgrade at /upgrade.", type: "error" });
+      setToast({ message: t.exportPlusOnly, type: "error" });
       return;
     }
     // In log mode, show a soft nudge toast but still allow the export
     if (exportGate.nudge) {
-      setToast({ message: "Export comes with Imotara Plus. Upgrade at /upgrade for unlimited exports." });
+      setToast({ message: t.exportNudge });
     }
     try {
       setExporting(true);
@@ -564,10 +580,10 @@ export default function HistoryPage() {
       a.remove();
 
       URL.revokeObjectURL(url);
-      setToast({ message: "History downloaded ✓" });
+      setToast({ message: t.downloaded });
     } catch (err) {
       console.error("Failed to export history:", err);
-      setToast({ message: "Export failed", type: "error" });
+      setToast({ message: t.exportFailed, type: "error" });
     } finally {
       setExporting(false);
     }
@@ -586,7 +602,7 @@ export default function HistoryPage() {
           {/* ---------------------------------------------------- */}
           <header
             className="relative z-20"
-            aria-label="Emotion history header"
+            aria-label={t.headerAria}
           >
             <div className="relative">
               {/* Soft aurora glow behind the header card */}
@@ -603,25 +619,31 @@ export default function HistoryPage() {
                   </div>
 
                   <div className="min-w-0">
-                    <h1 className="truncate text-sm font-semibold text-zinc-50">
-                      Emotion History
-                    </h1>
+                    <div className="flex min-w-0 items-center gap-2">
+                      <h1 className="truncate text-sm font-semibold text-zinc-50">
+                        {t.title}
+                      </h1>
+                      <LanguageButton />
+                    </div>
                     <p className="text-xs text-zinc-400">
-                      Timeline of how your conversations felt over time.
+                      {t.subtitle}
                     </p>
                     <p className="text-[11px] text-zinc-500">
-                      Grouped by day (Today / Yesterday) to make patterns easier to spot.
+                      {t.groupedHint}
                     </p>
                     {/* Data controls hint – mirrors Chat header tone */}
                     <p className="mt-1 text-[11px] text-zinc-500">
-                      You can sync and review conflicts here, and{" "}
-                      <Link
-                        href="/privacy"
-                        className="underline decoration-indigo-400/60 underline-offset-2 hover:text-indigo-300"
-                      >
-                        download or delete what’s stored on this device
-                      </Link>{" "}
-                      anytime.
+                      {fmtNodes(t.dataControls, {
+                        link: (
+                          <Link
+                            key="link"
+                            href="/privacy"
+                            className="underline decoration-indigo-400/60 underline-offset-2 hover:text-indigo-300"
+                          >
+                            {t.dataControlsLink}
+                          </Link>
+                        ),
+                      })}
                     </p>
                   </div>
                 </div>
@@ -631,7 +653,7 @@ export default function HistoryPage() {
                   {/* Consent badge */}
                   <span
                     className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/40 px-2.5 py-1 text-[11px] text-zinc-200 backdrop-blur-sm"
-                    aria-label={`Current analysis mode: ${consentLabel}`}
+                    aria-label={fmt(t.consentAria, { mode: consentLabel })}
                   >
                     <span
                       className={`h-1.5 w-1.5 rounded-full ${mode === "allow-remote"
@@ -646,15 +668,14 @@ export default function HistoryPage() {
                   </span>
 
                   <span className="hidden max-w-xs text-[11px] text-zinc-500 sm:inline">
-                    Emotion analysis mode is shared between Chat, History, and
-                    Settings.
+                    {t.consentShared}
                   </span>
 
                   {/* Search toggle */}
                   <button
                     type="button"
                     onClick={() => { setShowSearch((v) => !v); setSearchQuery(""); }}
-                    aria-label="Search emotion history"
+                    aria-label={t.searchAria}
                     className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] shadow-sm transition ${
                       showSearch
                         ? "border-indigo-400/50 bg-indigo-500/20 text-indigo-200"
@@ -662,7 +683,7 @@ export default function HistoryPage() {
                     }`}
                   >
                     <Search className="h-3 w-3" aria-hidden="true" />
-                    <span>Search</span>
+                    <span>{t.search}</span>
                   </button>
 
                   {/* Export — gated on Imotara Plus */}
@@ -672,35 +693,35 @@ export default function HistoryPage() {
                       onClick={handleExport}
                       disabled={exporting}
                       aria-busy={exporting}
-                      aria-label="Export full emotion history as JSON"
+                      aria-label={t.exportAria}
                       className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] text-zinc-200 shadow-sm transition hover:bg-white/10 hover:text-zinc-50 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       <Download className="h-3 w-3" aria-hidden="true" />
-                      <span>{exporting ? "Exporting…" : "Export JSON"}</span>
+                      <span>{exporting ? t.exporting : t.exportJson}</span>
                       {exportGate.nudge && !exportGate.loading && (
-                        <span className="ms-0.5 rounded-full bg-indigo-500/25 px-1.5 py-0.5 text-[9px] font-semibold text-indigo-300">Plus</span>
+                        <span className="ms-0.5 rounded-full bg-indigo-500/25 px-1.5 py-0.5 text-[9px] font-semibold text-indigo-300">{t.plus}</span>
                       )}
                     </button>
                   ) : (
                     <Link
                       href="/upgrade"
-                      aria-label="Upgrade to Imotara Plus to export history"
+                      aria-label={t.upgradeExportAria}
                       className="inline-flex items-center gap-1 rounded-full border border-indigo-400/25 bg-indigo-500/10 px-2.5 py-1 text-[11px] text-indigo-300 shadow-sm transition hover:bg-indigo-500/20"
                     >
                       <Download className="h-3 w-3" aria-hidden="true" />
-                      <span>Export JSON</span>
-                      <span className="ms-0.5 rounded-full bg-indigo-500/25 px-1.5 py-0.5 text-[9px] font-semibold text-indigo-300">Plus</span>
+                      <span>{t.exportJson}</span>
+                      <span className="ms-0.5 rounded-full bg-indigo-500/25 px-1.5 py-0.5 text-[9px] font-semibold text-indigo-300">{t.plus}</span>
                     </Link>
                   )}
 
                   {/* Back to Chat */}
                   <Link
                     href="/chat"
-                    aria-label="Back to chat"
+                    aria-label={t.backToChatAria}
                     className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] text-zinc-200 shadow-sm transition hover:bg-white/10 hover:text-zinc-50"
                   >
                     <MessageSquare className="h-3 w-3" aria-hidden="true" />
-                    <span>Back to Chat</span>
+                    <span>{t.backToChat}</span>
                   </Link>
                 </div>
               </div>
@@ -717,19 +738,18 @@ export default function HistoryPage() {
                 <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-400/20 bg-amber-500/8 px-3 py-2">
                   <p className="text-[11px] text-amber-200/80">
                     <Clock className="me-1 inline h-3 w-3" aria-hidden="true" />
-                    Your plan shows the last{" "}
-                    <strong>{historyDays} days</strong> of history.{" "}
+                    {fmtNodes(t.planLimit, { days: <strong key="days">{fmt(t.planDays, { n: historyDays })}</strong> })}{" "}
                     {/* After the Plus/Pro merge (L10) only Free has a finite
                         limit, so this notice reaches free users only and the
                         old "Plus for 90 days or Pro for unlimited" split no
                         longer describes anything that exists. */}
-                    Upgrade to Plus for unlimited history.
+                    {t.planUpgrade}
                   </p>
                   <Link
                     href="/upgrade"
                     className="shrink-0 rounded-full bg-amber-500/20 px-2.5 py-1 text-[10px] font-semibold text-amber-300 transition hover:bg-amber-500/30"
                   >
-                    Upgrade →
+                    {t.upgradeArrow}
                   </Link>
                 </div>
               )}
@@ -737,27 +757,27 @@ export default function HistoryPage() {
               {/* Tip text + mini legend + guidance hint */}
               <div className="space-y-1 px-1">
                 <p className="text-[11px] text-zinc-400">
-                  Tip: Use &quot;Export JSON&quot; to download a backup of your emotion
-                  history. You can keep this file or import it into your own
-                  tools later.
+                  {t.tipExport}
                 </p>
                 <p className="text-[11px] text-zinc-400">
-                  Legend:{" "}
-                  <span className="text-emerald-300">●</span> synced entries ·{" "}
-                  <span className="text-amber-300">●</span> entries with
-                  conflicts you can review in the Conflicts panel.
+                  {fmtNodes(t.legend, {
+                    synced: <span key="synced" className="text-emerald-300">●</span>,
+                    conflict: <span key="conflict" className="text-amber-300">●</span>,
+                  })}
                 </p>
                 {/* Guidance hint for teens – no functional change */}
                 <p className="text-[11px] text-zinc-400">
-                  Each entry below represents a moment from your conversations. You can open items to see more
-                  detail or jump back into{" "}
-                  <Link
-                    href="/chat"
-                    className="underline decoration-indigo-400/60 underline-offset-2 hover:text-indigo-300"
-                  >
-                    Chat
-                  </Link>{" "}
-                  from linked messages.
+                  {fmtNodes(t.entryHint, {
+                    chat: (
+                      <Link
+                        key="chat"
+                        href="/chat"
+                        className="underline decoration-indigo-400/60 underline-offset-2 hover:text-indigo-300"
+                      >
+                        {t.chatLink}
+                      </Link>
+                    ),
+                  })}
                 </p>
               </div>
 
@@ -767,12 +787,12 @@ export default function HistoryPage() {
                   {/* Header row */}
                   <div className="flex items-center justify-between gap-3">
                     <p className="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">
-                      This week
+                      {t.thisWeek}
                     </p>
                     <div className="flex items-center gap-2">
-                      {weeklySummary.peakDay && (
+                      {weeklySummary.peakDay != null && (
                         <span className="text-[10px] text-zinc-500">
-                          Most active: <span className="text-zinc-300">{weeklySummary.peakDay}</span>
+                          {fmtNodes(t.mostActive, { value: <span key="v" className="text-zinc-300">{weekdayShort(lang, weeklySummary.peakDay)}</span> })}
                         </span>
                       )}
                       {weeklySummary.trend && (
@@ -780,8 +800,8 @@ export default function HistoryPage() {
                           weeklySummary.trend === "down" ? "text-emerald-400" :
                           weeklySummary.trend === "up"   ? "text-amber-400"   : "text-zinc-400"
                         }`}>
-                          {weeklySummary.trend === "down" ? "Intensity easing ↓" :
-                           weeklySummary.trend === "up"   ? "Intensity rising ↑" : "Steady week"}
+                          {weeklySummary.trend === "down" ? t.trendEasing :
+                           weeklySummary.trend === "up"   ? t.trendRising : t.trendSteady}
                         </span>
                       )}
                     </div>
@@ -794,12 +814,12 @@ export default function HistoryPage() {
                     </span>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium capitalize text-zinc-100">
-                        Mostly {weeklySummary.topEmotion}
+                        {fmt(t.mostlyX, { emotion: emotionName(t, weeklySummary.topEmotion) })}
                       </p>
                       <p className="text-[11px] text-zinc-500">
-                        {weeklySummary.topCount} of {weeklySummary.total} logged moments
+                        {fmt(t.topOfTotal, { n: weeklySummary.topCount, total: weeklySummary.total })}
                         {weeklySummary.prevTotal > 0 && (
-                          <> · {weeklySummary.total > weeklySummary.prevTotal ? "more" : weeklySummary.total < weeklySummary.prevTotal ? "fewer" : "same"} than last week</>
+                          <> · {weeklySummary.total > weeklySummary.prevTotal ? t.vsLastWeekMore : weeklySummary.total < weeklySummary.prevTotal ? t.vsLastWeekFewer : t.vsLastWeekSame}</>
                         )}
                       </p>
                     </div>
@@ -807,13 +827,13 @@ export default function HistoryPage() {
                       href="/grow"
                       className="shrink-0 text-[11px] text-indigo-400/80 underline underline-offset-2 hover:text-indigo-300 transition"
                     >
-                      Reflect →
+                      {t.reflect}
                     </Link>
                   </div>
 
                   {/* Personalized suggestion */}
                   <p className="text-[11px] text-zinc-400 leading-relaxed border-t border-white/8 pt-3">
-                    💡 {weeklySummary.suggestion}
+                    💡 {t[weeklySummary.suggestion]}
                   </p>
                 </div>
               )}
@@ -827,21 +847,21 @@ export default function HistoryPage() {
                       <span className="text-lg" aria-hidden="true">✦</span>
                       <div>
                         <p className="text-[10px] font-semibold uppercase tracking-widest text-amber-400/80">
-                          Year in Review
+                          {t.yearInReview}
                         </p>
                         <p className="text-xs font-semibold text-zinc-100">
-                          Your {yearReview?.year ?? reviewYear()} emotional journey
+                          {fmt(t.yearJourney, { year: yearReview?.year ?? reviewYear() })}
                         </p>
                       </div>
                     </div>
                     {yearReview && (
                       <button
                         type="button"
-                        aria-label={yearReviewExpanded ? "Collapse year review" : "Read your year review"}
+                        aria-label={yearReviewExpanded ? t.yearCollapseAria : t.yearReadAria}
                         onClick={() => setYearReviewExpanded((v) => !v)}
                         className="shrink-0 rounded-full border border-amber-400/25 bg-amber-500/10 px-3 py-1 text-[11px] font-medium text-amber-300 transition hover:bg-amber-500/20"
                       >
-                        {yearReviewExpanded ? "Collapse" : "Read →"}
+                        {yearReviewExpanded ? t.collapse : t.read}
                       </button>
                     )}
                   </div>
@@ -849,15 +869,15 @@ export default function HistoryPage() {
                   {/* Stats row */}
                   {yearReview && (
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-zinc-400 border-t border-amber-400/15 pt-3">
-                      <span>{yearReview.totalMessages} conversations</span>
-                      <span className="capitalize">Dominant tone: <span className="text-zinc-200">{yearReview.dominantEmotion}</span></span>
-                      <span>Most active: <span className="text-zinc-200">{yearReview.peakMonth}</span></span>
+                      <span>{fmt(t.yearConversations, { n: yearReview.totalMessages })}</span>
+                      <span className="capitalize">{fmtNodes(t.dominantTone, { emotion: <span key="e" className="text-zinc-200">{emotionName(t, yearReview.dominantEmotion)}</span> })}</span>
+                      <span>{fmtNodes(t.mostActive, { value: <span key="v" className="text-zinc-200">{monthNameIn(lang, yearReview.peakMonth, t)}</span> })}</span>
                     </div>
                   )}
 
                   {/* Narrative */}
                   {yearReviewLoading && !yearReview && (
-                    <p className="text-[12px] text-zinc-500 animate-pulse">Composing your year in review…</p>
+                    <p className="text-[12px] text-zinc-500 animate-pulse">{t.composingYear}</p>
                   )}
                   {yearReview && yearReviewExpanded && (
                     <div className="space-y-3 border-t border-amber-400/15 pt-3">
@@ -868,15 +888,15 @@ export default function HistoryPage() {
                       ))}
                       <button
                         type="button"
-                        aria-label="Copy year review to clipboard"
+                        aria-label={t.copyAria}
                         onClick={() => {
                           navigator.clipboard?.writeText(yearReview.narrative).then(() => {
-                            setToast({ message: "Copied to clipboard ✓" });
+                            setToast({ message: t.copied });
                           });
                         }}
                         className="mt-2 inline-flex items-center gap-1 rounded-full border border-amber-400/25 bg-amber-500/10 px-3 py-1 text-[11px] text-amber-300 transition hover:bg-amber-500/20"
                       >
-                        Copy
+                        {t.copy}
                       </button>
                     </div>
                   )}
@@ -886,13 +906,13 @@ export default function HistoryPage() {
               {/* Mindset Analysis Capsules */}
               {(mindsetPrefs.today || mindsetPrefs.week7 || mindsetPrefs.days30 || mindsetPrefs.allTime) && (
                 <div className="space-y-2">
-                  <p className="px-1 text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Mindset Analysis</p>
+                  <p className="px-1 text-[10px] font-semibold uppercase tracking-widest text-zinc-500">{t.mindsetTitle}</p>
                   {([
-                    { key: "today",   label: "Today's Mindset",      icon: "🌅" },
-                    { key: "week7",   label: "Last 7 Days",          icon: "📅" },
-                    { key: "days30",  label: "Last 30 Days",         icon: "🗓️" },
-                    { key: "allTime", label: "All Time",             icon: "✦" },
-                  ] as { key: keyof MindsetPrefs; label: string; icon: string }[])
+                    { key: "today",   label: "capToday",   icon: "🌅" },
+                    { key: "week7",   label: "capWeek7",   icon: "📅" },
+                    { key: "days30",  label: "capDays30",  icon: "🗓️" },
+                    { key: "allTime", label: "capAllTime", icon: "✦" },
+                  ] as { key: keyof MindsetPrefs; label: keyof HistoryText; icon: string }[])
                     .filter(({ key }) => mindsetPrefs[key] && !mindsetDismissedSession.has(key))
                     .map(({ key, label, icon }) => {
                       const analysis = mindsetAnalyses[key];
@@ -909,27 +929,27 @@ export default function HistoryPage() {
                             <div className="flex min-w-0 items-center gap-2.5">
                               <span className="text-base" aria-hidden="true">{icon}</span>
                               <div className="min-w-0">
-                                <p className="text-xs font-semibold text-zinc-200">{label}</p>
+                                <p className="text-xs font-semibold text-zinc-200">{t[label]}</p>
                                 {analysis ? (
                                   <p className="truncate text-[11px] text-zinc-500">
-                                    {dominantEmoji} <span className="capitalize">{analysis.dominant}</span> · {analysis.total} moment{analysis.total !== 1 ? "s" : ""} · {analysis.intensityLabel}
+                                    {dominantEmoji} <span className="capitalize">{emotionName(t, analysis.dominant)}</span> · {fmt(analysis.total !== 1 ? t.momentsMany : t.momentsOne, { n: analysis.total })} · {t[analysis.intensityLabel]}
                                   </p>
                                 ) : (
-                                  <p className="text-[11px] text-zinc-600">No conversations in this period</p>
+                                  <p className="text-[11px] text-zinc-600">{t.noConversationsPeriod}</p>
                                 )}
                               </div>
                             </div>
                             <span className={`shrink-0 text-sm text-zinc-400 transition-transform duration-200 me-1 ${isExpanded ? "rotate-180" : ""}`}>▾</span>
                           </button>
                           <div className="relative pe-3">
-                            <button type="button" onClick={(e) => { e.stopPropagation(); setOpenCapsuleMenu(p => p === key ? null : key); }} className="text-zinc-400 hover:text-zinc-200 transition p-0.5" aria-label="More options">
+                            <button type="button" onClick={(e) => { e.stopPropagation(); setOpenCapsuleMenu(p => p === key ? null : key); }} className="text-zinc-400 hover:text-zinc-200 transition p-0.5" aria-label={t.moreOptions}>
                               <MoreVertical className="h-4 w-4" />
                             </button>
                             {openCapsuleMenu === key && (
                               <div className="absolute end-0 top-full z-50 mt-1 min-w-[150px] rounded-xl border border-white/10 bg-zinc-900 py-1 shadow-xl im-dropdown-menu" onClick={(e) => e.stopPropagation()}>
-                                <button type="button" onClick={() => { const next = { ...mindsetPrefs, [key]: false }; setMindsetPrefs(next); try { localStorage.setItem(MINDSET_PREFS_KEY, JSON.stringify(next)); window.dispatchEvent(new CustomEvent("imotara:mindsetPrefsChanged")); } catch {} setOpenCapsuleMenu(null); }} className="w-full px-3 py-2 text-start text-xs text-rose-400 hover:bg-white/5 transition">Dismiss forever</button>
-                                <button type="button" onClick={() => { setMindsetDismissedSession(prev => new Set([...prev, key])); setOpenCapsuleMenu(null); }} className="w-full px-3 py-2 text-start text-xs text-zinc-300 hover:bg-white/5 transition">Dismiss for now</button>
-                                <button type="button" onClick={() => setOpenCapsuleMenu(null)} className="w-full px-3 py-2 text-start text-xs text-zinc-400 hover:bg-white/5 transition">Cancel</button>
+                                <button type="button" onClick={() => { const next = { ...mindsetPrefs, [key]: false }; setMindsetPrefs(next); try { localStorage.setItem(MINDSET_PREFS_KEY, JSON.stringify(next)); window.dispatchEvent(new CustomEvent("imotara:mindsetPrefsChanged")); } catch {} setOpenCapsuleMenu(null); }} className="w-full px-3 py-2 text-start text-xs text-rose-400 hover:bg-white/5 transition">{t.dismissForever}</button>
+                                <button type="button" onClick={() => { setMindsetDismissedSession(prev => new Set([...prev, key])); setOpenCapsuleMenu(null); }} className="w-full px-3 py-2 text-start text-xs text-zinc-300 hover:bg-white/5 transition">{t.dismissForNow}</button>
+                                <button type="button" onClick={() => setOpenCapsuleMenu(null)} className="w-full px-3 py-2 text-start text-xs text-zinc-400 hover:bg-white/5 transition">{t.cancel}</button>
                               </div>
                             )}
                           </div>
@@ -941,8 +961,8 @@ export default function HistoryPage() {
                               <div className="flex items-center gap-3">
                                 <span className="text-2xl">{dominantEmoji}</span>
                                 <div>
-                                  <p className="text-sm font-medium capitalize text-zinc-100">Mostly {analysis.dominant}</p>
-                                  <p className="text-[11px] text-zinc-500">Dominant emotional state in this period</p>
+                                  <p className="text-sm font-medium capitalize text-zinc-100">{fmt(t.mostlyX, { emotion: emotionName(t, analysis.dominant) })}</p>
+                                  <p className="text-[11px] text-zinc-500">{t.dominantStateHint}</p>
                                 </div>
                               </div>
                               {/* Emotion breakdown bars */}
@@ -951,7 +971,7 @@ export default function HistoryPage() {
                                   const pct = Math.round((count / analysis.total) * 100);
                                   return (
                                     <div key={emotion} className="flex items-center gap-2 text-[11px]">
-                                      <span className="w-16 shrink-0 capitalize text-zinc-400 truncate">{EMOTION_ICON[emotion] ?? "💭"} {emotion}</span>
+                                      <span className="w-16 shrink-0 capitalize text-zinc-400 truncate">{EMOTION_ICON[emotion] ?? "💭"} {emotionName(t, emotion)}</span>
                                       <div className="flex-1 overflow-hidden rounded-full bg-white/8 h-1.5">
                                         <div className="h-full rounded-full bg-violet-500/60" style={{ width: `${pct}%` }} />
                                       </div>
@@ -962,9 +982,9 @@ export default function HistoryPage() {
                               </div>
                               {/* Footer stats */}
                               <div className="flex items-center gap-2 border-t border-white/8 pt-2 text-[10px] text-zinc-600">
-                                <span>{analysis.total} moment{analysis.total !== 1 ? "s" : ""} analysed</span>
+                                <span>{fmt(analysis.total !== 1 ? t.analysedMany : t.analysedOne, { n: analysis.total })}</span>
                                 <span>·</span>
-                                <span>Avg intensity: {analysis.intensityLabel}</span>
+                                <span>{fmt(t.avgIntensityX, { label: t[analysis.intensityLabel] })}</span>
                               </div>
                               {/* Psychological insight */}
                               {(() => {
@@ -972,21 +992,21 @@ export default function HistoryPage() {
                                 if (insight === "loading") return (
                                   <div className="flex items-center gap-2 rounded-xl bg-white/5 px-3 py-3 border-t border-white/8">
                                     <div className="h-3 w-3 animate-spin rounded-full border border-violet-400 border-t-transparent" />
-                                    <span className="text-[11px] text-zinc-500">Generating insight…</span>
+                                    <span className="text-[11px] text-zinc-500">{t.generatingInsight}</span>
                                   </div>
                                 );
                                 if (insight === "error") return (
-                                  <p className="text-[11px] text-zinc-600 border-t border-white/8 pt-2">Could not generate insight right now.</p>
+                                  <p className="text-[11px] text-zinc-600 border-t border-white/8 pt-2">{t.insightError}</p>
                                 );
                                 if (insight && (insight.analysis || insight.advice)) return (
                                   <div className="space-y-2 border-t border-white/8 pt-3">
-                                    <p className="text-[10px] font-semibold uppercase tracking-widest text-violet-400">Psychological Insight</p>
+                                    <p className="text-[10px] font-semibold uppercase tracking-widest text-violet-400">{t.psychInsight}</p>
                                     {insight.analysis && (
                                       <p className="text-[12px] leading-relaxed text-zinc-300">{insight.analysis}</p>
                                     )}
                                     {insight.advice && (
                                       <div className="rounded-xl bg-violet-500/10 px-3 py-2.5 border border-violet-500/20">
-                                        <p className="mb-0.5 text-[10px] font-semibold uppercase tracking-widest text-violet-400">Guidance</p>
+                                        <p className="mb-0.5 text-[10px] font-semibold uppercase tracking-widest text-violet-400">{t.guidance}</p>
                                         <p className="text-[12px] leading-relaxed text-zinc-300">{insight.advice}</p>
                                       </div>
                                     )}
@@ -1012,18 +1032,18 @@ export default function HistoryPage() {
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Escape") { setShowSearch(false); setSearchQuery(""); setDebouncedSearch(""); setSearchResultCount(-1); } }}
-                    placeholder="Search by emotion or message…"
+                    placeholder={t.searchPlaceholder}
                     className="flex-1 bg-transparent text-xs text-zinc-100 placeholder:text-zinc-600 outline-none"
                   />
                   {searchQuery && searchResultCount >= 0 && (
                     <span className="shrink-0 text-[10px] text-zinc-500">
-                      {searchResultCount === 0 ? "No results" : `${searchResultCount} result${searchResultCount !== 1 ? "s" : ""}`}
+                      {searchResultCount === 0 ? t.noResults : fmt(searchResultCount !== 1 ? t.resultsMany : t.resultsOne, { n: searchResultCount })}
                     </span>
                   )}
                   {searchQuery && (
                     <button
                       type="button"
-                      aria-label="Clear search"
+                      aria-label={t.clearSearch}
                       onClick={() => { setSearchQuery(""); setDebouncedSearch(""); setSearchResultCount(-1); }}
                       className="text-zinc-500 hover:text-zinc-300 transition"
                     >
@@ -1040,7 +1060,7 @@ export default function HistoryPage() {
                   <div className="absolute end-3 top-3 z-10">
                     <button
                       type="button"
-                      aria-label="On This Day options"
+                      aria-label={t.otdOptions}
                       onClick={() => setOpenCapsuleMenu(openCapsuleMenu === "otd" ? null : "otd")}
                       className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 bg-black/30 text-zinc-400 transition hover:bg-white/10 hover:text-zinc-200"
                     >
@@ -1048,9 +1068,9 @@ export default function HistoryPage() {
                     </button>
                     {openCapsuleMenu === "otd" && (
                       <div className="absolute end-0 top-8 z-50 min-w-[180px] overflow-hidden rounded-xl border border-white/10 bg-zinc-900 shadow-xl im-dropdown-menu">
-                        <button type="button" onClick={() => { setOpenCapsuleMenu(null); }} className="w-full px-3 py-2 text-start text-xs text-zinc-300 hover:bg-white/5 transition">Dismiss for now</button>
-                        <button type="button" onClick={() => { try { localStorage.setItem("imotara.history.otd.show.v1", "0"); } catch {} setOtdShow(false); setOpenCapsuleMenu(null); }} className="w-full px-3 py-2 text-start text-xs text-zinc-300 hover:bg-white/5 transition">Don&apos;t show again</button>
-                        <a href="/settings" className="block w-full px-3 py-2 text-start text-xs text-zinc-300 hover:bg-white/5 transition">Settings</a>
+                        <button type="button" onClick={() => { setOpenCapsuleMenu(null); }} className="w-full px-3 py-2 text-start text-xs text-zinc-300 hover:bg-white/5 transition">{t.dismissForNow}</button>
+                        <button type="button" onClick={() => { try { localStorage.setItem("imotara.history.otd.show.v1", "0"); } catch {} setOtdShow(false); setOpenCapsuleMenu(null); }} className="w-full px-3 py-2 text-start text-xs text-zinc-300 hover:bg-white/5 transition">{t.dontShowAgain}</button>
+                        <a href="/settings" className="block w-full px-3 py-2 text-start text-xs text-zinc-300 hover:bg-white/5 transition">{t.settings}</a>
                       </div>
                     )}
                   </div>
@@ -1058,7 +1078,7 @@ export default function HistoryPage() {
               )}
 
               {/* 7-day dot calendar */}
-              {!loading && <SevenDayDots />}
+              {!loading && <SevenDayDots t={t} lang={lang} />}
 
               {/* Mood Heatmap — 12-week calendar */}
               {loading ? (
@@ -1068,7 +1088,7 @@ export default function HistoryPage() {
               )}
 
               {/* 30-day mood line chart (gated by Settings toggle) */}
-              {!loading && moodChartEnabled && <MoodLineChart30 />}
+              {!loading && moodChartEnabled && <MoodLineChart30 t={t} />}
 
               {/* Emotion radar chart */}
               {!loading && <EmotionRadarChart />}
@@ -1082,9 +1102,9 @@ export default function HistoryPage() {
                     <Clock className="h-6 w-6 text-zinc-400" aria-hidden="true" />
                   </div>
                   <div>
-                    <p className="text-sm font-medium text-zinc-200">Your emotion timeline is empty</p>
+                    <p className="text-sm font-medium text-zinc-200">{t.emptyTitle}</p>
                     <p className="mt-1 text-xs text-zinc-500">
-                      Start chatting or reflecting and your emotional moments will appear here, grouped by day.
+                      {t.emptyBody}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center justify-center gap-2">
@@ -1092,13 +1112,13 @@ export default function HistoryPage() {
                       href="/chat"
                       className="rounded-full bg-gradient-to-r from-indigo-500 to-sky-400 px-4 py-1.5 text-xs font-medium text-black shadow transition hover:brightness-110"
                     >
-                      Start chatting →
+                      {t.startChatting}
                     </Link>
                     <Link
                       href="/grow"
                       className="rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-xs text-zinc-300 transition hover:bg-white/10"
                     >
-                      Reflect today →
+                      {t.reflectToday}
                     </Link>
                   </div>
                 </div>

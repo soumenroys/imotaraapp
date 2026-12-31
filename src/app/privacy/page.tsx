@@ -273,10 +273,10 @@ export default function PrivacyPage() {
                 do this only with their permission. Their details, questions and answers are kept, shown only to you and
                 deleted the same way, and you can delete any one person at any time.
               </p>
-              {/* Owner-approved line (27 Dec 2026) — only once the Satellite switch exists (its browser key is set). */}
+              {/* Owner-approved line (27 Dec 2026; "Google map or" added with owner OK 31 Dec 2026, #367) — only once the Google switches exist (their browser key is set). */}
               {process.env.NEXT_PUBLIC_GOOGLE_MAP_TILES_KEY && (
                 <p className="mt-3 text-sm leading-7 text-zinc-300" data-testid="privacy-satellite">
-                  If you switch the birthplace map to Satellite, the map pictures load directly from a map imagery provider, which then sees your device&apos;s internet address and the area you are looking at. The normal street map loads through our own server, as before.
+                  If you switch the birthplace map to Google map or Satellite, the map pictures load directly from a map imagery provider, which then sees your device&apos;s internet address and the area you are looking at. The normal street map loads through our own server, as before.
                 </p>
               )}
             </section>
@@ -501,7 +501,7 @@ export default function PrivacyPage() {
               </li>
               {process.env.IMOTARA_ASTROLOGY === "on" && process.env.NEXT_PUBLIC_GOOGLE_MAP_TILES_KEY && (
                 <li>
-                  <strong>Satellite map (Your stars)</strong>: If you switch the birthplace map to Satellite, the map pictures load directly from a map imagery provider, which then sees your device&apos;s internet address and the area you are looking at. The normal street map loads through our own server, as before.
+                  <strong>Satellite map (Your stars)</strong>: If you switch the birthplace map to Google map or Satellite, the map pictures load directly from a map imagery provider, which then sees your device&apos;s internet address and the area you are looking at. The normal street map loads through our own server, as before.
                 </li>
               )}
               <li>

@@ -13,22 +13,36 @@ export function satelliteKey(): string {
   return process.env.NEXT_PUBLIC_GOOGLE_MAP_TILES_KEY ?? "";
 }
 
-const STORE = "imotara.sat.session.v1";
+// #367 (owner 31 Dec 2026): a second Google layer, "Google map" — Google's ordinary road map (roads, buildings,
+// names), far cleaner than the satellite photo. Same Map Tiles API, same billing item ("2D Map Tiles") and the same
+// daily quota on the key ⇒ no extra cost. Each map type needs its own session.
+export type GoogleLayer = "roadmap" | "satellite";
+
+const STORE: Record<GoogleLayer, string> = { satellite: "imotara.sat.session.v1", roadmap: "imotara.road.session.v1" };
+const BODY: Record<GoogleLayer, (lang: string) => Record<string, unknown>> = {
+  // Satellite + road/place labels on top (Google's "hybrid"); region IN: India's official borders.
+  satellite: (lang) => ({ mapType: "satellite", language: lang || "en", region: "IN", layerTypes: ["layerRoadmap"], overlay: false }),
+  roadmap: (lang) => ({ mapType: "roadmap", language: lang || "en", region: "IN" }),
+};
 
 /** A session token (valid ~2 weeks; kept on this device, renewed a day early). Null on any failure. */
 export async function satelliteSession(lang: string): Promise<string | null> {
+  return googleSession("satellite", lang);
+}
+
+export async function googleSession(layer: GoogleLayer, lang: string): Promise<string | null> {
   const key = satelliteKey();
   if (!key) return null;
+  const STORE_KEY = STORE[layer];
   try {
-    const kept = JSON.parse(window.localStorage.getItem(STORE) ?? "null") as { s: string; exp: number; lang: string } | null;
+    const kept = JSON.parse(window.localStorage.getItem(STORE_KEY) ?? "null") as { s: string; exp: number; lang: string } | null;
     if (kept && kept.lang === lang && kept.exp - 86_400_000 > Date.now()) return kept.s;
   } catch { /* storage blocked or bad value */ }
   try {
     const res = await fetch(`${SAT_HOST}/v1/createSession?key=${encodeURIComponent(key)}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      // Satellite + road/place labels on top (Google's "hybrid"); region IN: India's official borders.
-      body: JSON.stringify({ mapType: "satellite", language: lang || "en", region: "IN", layerTypes: ["layerRoadmap"], overlay: false }),
+      body: JSON.stringify(BODY[layer](lang)),
       credentials: "omit",
       referrerPolicy: "origin",
     });
@@ -36,7 +50,7 @@ export async function satelliteSession(lang: string): Promise<string | null> {
     const j = (await res.json()) as { session?: string; expiry?: string };
     if (!j.session) return null;
     const exp = Number(j.expiry) * 1000 || Date.now() + 7 * 86_400_000;
-    try { window.localStorage.setItem(STORE, JSON.stringify({ s: j.session, exp, lang })); } catch { /* blocked */ }
+    try { window.localStorage.setItem(STORE_KEY, JSON.stringify({ s: j.session, exp, lang })); } catch { /* blocked */ }
     return j.session;
   } catch { return null; }
 }

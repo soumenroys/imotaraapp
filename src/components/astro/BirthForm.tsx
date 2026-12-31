@@ -13,7 +13,8 @@ import { peopleStrings } from "@/lib/astro/peopleStrings";
 import type { Round3Strings, WindowKey, EventKey, SignKey } from "@/lib/astro/strings3";
 import { signNameOf } from "@/lib/astro/signNames";
 import { mapStrings } from "@/lib/astro/mapStrings";
-import { satelliteKey, satelliteSession } from "@/lib/astro/satellite";
+import { satelliteKey, googleSession, type GoogleLayer } from "@/lib/astro/satellite";
+import { parseCoords } from "@/lib/astro/coords";
 
 // iPhone/iPad (Safari or the app's in-app page) — the only place the empty date/time box is blank.
 const noSubscribe = () => () => {};
@@ -264,13 +265,25 @@ function MapPicker({ t3, lang, place, headers, onUse, onClose }: {
   const [full, setFull] = useState(false);
   const ms = mapStrings(lang);
   // Owner 27 Dec 2026: Map | Satellite (Google's pictures, loaded by the browser only after this switch).
+  // #367 (owner 31 Dec 2026, mock-up A): Map | Google map (Google's clean road map) | Satellite.
   const satOn = Boolean(satelliteKey());
-  const [satSession, setSatSession] = useState<string | null>(null);
-  const [satBusy, setSatBusy] = useState(false);
-  const chooseSat = async (want: boolean) => {
-    if (!want) { setSatSession(null); return; }
-    setSatBusy(true);
-    try { setSatSession(await satelliteSession(lang)); } finally { setSatBusy(false); }
+  const [google, setGoogle] = useState<{ session: string; layer: GoogleLayer } | null>(null);
+  const [gBusy, setGBusy] = useState<GoogleLayer | null>(null);
+  const chooseLayer = async (want: GoogleLayer | null) => {
+    if (!want) { setGoogle(null); return; }
+    setGBusy(want);
+    try { const s = await googleSession(want, lang); setGoogle(s ? { session: s, layer: want } : null); } finally { setGBusy(null); }
+  };
+  // #367: paste coordinates copied from Google Maps ⇒ the pin goes exactly there and the map moves to it.
+  const [paste, setPaste] = useState("");
+  const [pasteBad, setPasteBad] = useState(false);
+  const [mapAt, setMapAt] = useState({ start, z: place ? 14 : 4, n: 0 });
+  const placePasted = (text: string) => {
+    const c = parseCoords(text);
+    setPasteBad(!c);
+    if (!c) return;
+    setMapAt((m) => ({ start: c, z: 17, n: m.n + 1 }));
+    void pick(c);
   };
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -291,13 +304,27 @@ function MapPicker({ t3, lang, place, headers, onUse, onClose }: {
           </div>
         </div>
         <p className="mb-2 text-xs text-zinc-500">{t3.mapHint}</p>
+        <form className="mb-2 flex gap-2" data-testid="map-paste" onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); placePasted(paste); }}>
+          {/* stopPropagation: React passes events from this on-top layer up to the birth form — never save it from here. */}
+          <input type="text" inputMode="text" value={paste} aria-label={ms.pastePlaceholder} placeholder={ms.pastePlaceholder} data-testid="map-paste-input"
+            onChange={(e) => { setPaste(e.target.value); if (pasteBad) setPasteBad(false); }}
+            onPaste={(e) => { const t = e.clipboardData.getData("text"); if (parseCoords(t)) { e.preventDefault(); setPaste(t.trim()); placePasted(t); } }}
+            className="min-w-0 flex-1 rounded-lg border border-zinc-400/60 bg-transparent px-2.5 py-1.5 text-sm" />
+          <button type="submit" disabled={!paste.trim()} data-testid="map-paste-go" className="shrink-0 rounded-lg bg-violet-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">{ms.pasteGo}</button>
+        </form>
+        {pasteBad && <p className="-mt-1 mb-2 text-xs text-rose-700 dark:text-rose-300" role="alert" data-testid="map-paste-bad">{ms.pasteBad}</p>}
         <div className="relative min-h-[260px] flex-1">
-          <PlaceMap start={start} zoomStart={place ? 14 : 4} pin={pin} onPick={(p) => void pick(p)} labels={{ zoomIn: t3.zoomIn, zoomOut: t3.zoomOut }} satSession={satSession} />
+          <PlaceMap key={mapAt.n} start={mapAt.start} zoomStart={mapAt.z} pin={pin} onPick={(p) => void pick(p)} labels={{ zoomIn: t3.zoomIn, zoomOut: t3.zoomOut }} google={google} />
           {satOn && (
             <div className="absolute bottom-7 start-2 z-10 flex overflow-hidden rounded-lg border border-zinc-400/60 bg-white text-xs font-semibold text-zinc-800 shadow" role="group" data-testid="map-layer">
-              <button type="button" aria-pressed={!satSession} onClick={() => void chooseSat(false)} className={`px-2.5 py-1.5 ${!satSession ? "bg-violet-600 text-white" : ""}`}>{ms.street}</button>
-              <button type="button" aria-pressed={Boolean(satSession)} disabled={satBusy} onClick={() => void chooseSat(true)} data-testid="map-satellite"
-                className={`px-2.5 py-1.5 disabled:opacity-60 ${satSession ? "bg-violet-600 text-white" : ""}`}>{satBusy ? "…" : ms.satellite}</button>
+              <button type="button" aria-pressed={!google} onClick={() => void chooseLayer(null)} className={`px-2.5 py-1.5 ${!google ? "bg-violet-600 text-white" : ""}`}>{ms.street}</button>
+              {(["roadmap", "satellite"] as const).map((l) => {
+                const on = google?.layer === l;
+                return (
+                  <button key={l} type="button" aria-pressed={on} disabled={gBusy !== null} onClick={() => void chooseLayer(l)} data-testid={l === "roadmap" ? "map-google" : "map-satellite"}
+                    className={`border-s border-zinc-300 px-2.5 py-1.5 disabled:opacity-60 ${on ? "bg-violet-600 text-white" : ""}`}>{gBusy === l ? "…" : l === "roadmap" ? ms.google : ms.satellite}</button>
+                );
+              })}
             </div>
           )}
         </div>

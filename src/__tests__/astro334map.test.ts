@@ -45,7 +45,7 @@ describe("bigger map", () => {
     expect(s).toMatch(/h-\[92vh\] w-full max-w-5xl/);
     expect(s).toMatch(/data-testid="map-full"/);
     expect(s).toMatch(/e\.key === "Escape"\) onClose\(\)/);
-    expect(s).toMatch(/zoomStart=\{place \? 14 : 4\}/);
+    expect(s).toMatch(/z: place \? 14 : 4/);
   });
 
   it("two-finger pinch zooms and never drops the pin; pointer capture can't break the handler", () => {
@@ -71,23 +71,23 @@ describe("Satellite (owner 27 Dec 2026: Google, loaded by the browser only after
   it("no key ⇒ no switch; nothing goes to Google before the person presses Satellite", () => {
     expect(form()).toMatch(/const satOn = Boolean\(satelliteKey\(\)\)/);
     expect(form()).toMatch(/\{satOn && \(/);
-    expect(form()).toMatch(/useState<string \| null>\(null\)/); // starts on the street map
-    expect(form()).not.toMatch(/useEffect\([^)]*satelliteSession/);
+    expect(form()).toMatch(/useState<\{ session: string; layer: GoogleLayer \} \| null>\(null\)/); // starts on the street map
+    expect(form()).not.toMatch(/useEffect\([^)]*googleSession/);
   });
   it("hybrid labels, India borders, page language; the street map still goes through our server", () => {
     expect(sat()).toMatch(/mapType: "satellite", language: lang \|\| "en", region: "IN", layerTypes: \["layerRoadmap"\]/);
-    expect(map()).toMatch(/satSession \? satelliteTileUrl\(satSession, z, wx, ty\) : tileUrl\(z, wx, ty\)/);
+    expect(map()).toMatch(/google \? satelliteTileUrl\(google\.session, lz, wx, ty\) : tileUrl\(lz, wx, ty\)/);
     expect(map()).toMatch(/const tileUrl = \(z: number, x: number, y: number\) => `\/api\/astro\/tile\//);
   });
   it("Google's mark + copyright on the map; our app sign-in never goes to Google; origin-only referrer", () => {
     expect(map()).toMatch(/data-testid="sat-mark" aria-label="Google Maps"/);
-    expect(map()).toMatch(/satelliteCopyright\(satSession/);
+    expect(map()).toMatch(/satelliteCopyright\(gSession/);
     expect(map()).toMatch(/appToken\(\) && !external \? null : src/);
     expect(map()).toMatch(/if \(!tok \|\| external\) return;/);
     expect(map()).toMatch(/referrerPolicy=\{external \? "origin" : undefined\}/);
   });
   it("back to the street map from zoom 19–20 asks our server for nothing it can't serve", () => {
-    expect(map()).toMatch(/if \(z <= maxZ\) for \(let ty/);
+    expect(map()).toMatch(/if \(lz > maxZ\) return out;/);
   });
   it("the browser may call Google (CSP) and /privacy carries the owner-approved line only when the key exists", () => {
     expect(read("next.config.ts")).toMatch(/connect-src 'self' https:\/\/tile\.googleapis\.com/);

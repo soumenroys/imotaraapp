@@ -12,6 +12,7 @@ import { createInvoice, getProductDescription } from "@/lib/imotara/invoiceUtils
 import { verifyAppleTransaction, APPLE_BUNDLE_ID, APPLE_TRANSACTION_ID } from "@/lib/apple/storeServer";
 import { claimPayment, releasePayment } from "@/lib/imotara/claimPayment";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
+import { appleAccountMatches, isInternalUser, TEST_PACK_REFUSED } from "@/lib/imotara/testPurchase";
 import {
     grantLicense,
     isValidProductId,
@@ -185,6 +186,15 @@ export async function POST(req: Request) {
         // per day — enough for App Review to see it work, useless for farming credits.
         const isSandbox = verification.environment === "sandbox";
         const product = PRODUCT_CATALOG[productId as LicenseProductId];
+        // #361 step 9: an Apple purchase made for ANOTHER account (appAccountToken) is refused.
+        if (!appleAccountMatches(verification.appAccountToken, userId)) {
+            return NextResponse.json({ ok: false, error: "This purchase belongs to another account." }, { status: 409 });
+        }
+        // #361 step 9 (31 Dec 2026): a free test-store credit pack adds credits ONLY on our own
+        // internal accounts — it used to add real credits to anyone (one a day).
+        if (isSandbox && product.type !== "subscription" && !(await isInternalUser(admin, userId))) {
+            return NextResponse.json({ ok: false, error: TEST_PACK_REFUSED }, { status: 403 });
+        }
         if (isSandbox && product.type !== "subscription") {
             const since = new Date(Date.now() - 24 * 3600_000).toISOString();
             const { count } = await admin

@@ -15,6 +15,7 @@ import { grantLicense, isValidProductId } from "@/lib/imotara/grantLicense";
 import type { LicenseProductId } from "@/lib/imotara/grantLicense";
 import { createInvoice, getProductDescription } from "@/lib/imotara/invoiceUtils";
 import { claimPayment, releasePayment } from "@/lib/imotara/claimPayment";
+import { isInternalUser, TEST_PACK_REFUSED } from "@/lib/imotara/testPurchase";
 import { renewPlaySubscription } from "@/lib/imotara/playRenewal";
 import { markGranted, reportedPlayPrice, settleRepeatedPack } from "@/lib/imotara/playPackSettle";
 
@@ -76,6 +77,13 @@ export async function POST(req: NextRequest) {
     // Google's own error text stays in our logs, not in the app.
     console.warn("[google-play/verify] not valid:", productId, verification.state ?? "", verification.error ?? "");
     return NextResponse.json({ ok: false, error: "Purchase not valid" }, { status: 400 });
+  }
+
+  // #361 step 9 (31 Dec 2026): a licence-tester (free) credit pack adds credits ONLY on our own
+  // internal accounts — it used to add real credits to any account, with no limit.
+  // Checked before the claim, so nothing is recorded and the purchase is never acknowledged.
+  if (verification.isTest && !isSubscription && !(await isInternalUser(admin, userId))) {
+    return NextResponse.json({ ok: false, error: TEST_PACK_REFUSED }, { status: 403 });
   }
 
   const paid = reportedPlayPrice(body.paidMicros, body.paidCurrency);

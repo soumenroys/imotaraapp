@@ -150,6 +150,8 @@ export async function verifyAppleTransaction(transactionId: string): Promise<{
      */
     paidMinor?: number | null;
     paidCurrency?: string | null;
+    /** #361: the account id the app attached to the purchase (Apple's appAccountToken), or null. */
+    appAccountToken?: string | null;
     error?: string;
 }> {
     if (!APPLE_TRANSACTION_ID.test(transactionId)) return { ok: false, error: "Invalid transaction id" };
@@ -225,6 +227,7 @@ export async function verifyAppleTransaction(transactionId: string): Promise<{
             expiresAt,
             transactionId: signedId,
             revoked: txPayload.revocationDate != null,
+            appAccountToken: typeof txPayload.appAccountToken === "string" ? txPayload.appAccountToken : null,
             ...applePaid(txPayload),
         };
     }

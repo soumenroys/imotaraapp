@@ -1,5 +1,6 @@
 "use client";
 
+import { nativeName } from "@/lib/lang/imotaraLang";
 import { isUnder18 } from "@/lib/checkinEmail/rules";
 import { getImotaraProfile } from "@/lib/imotara/profile";
 import CheckinEmailSetting from "@/components/imotara/CheckinEmailSetting";
@@ -951,33 +952,34 @@ function ToneAndContextTile() {
                                 ].join(" ")}
                             >
                                 <option value="auto">{t.autoDetect}</option>
+                                {/* #362 (owner 31 Dec): every language shown in its own script only, as in the 🌐 list */}
                                 <optgroup label="English">
-                                    <option value="en">English</option>
+                                    <option value="en">{nativeName("en")}</option>
                                 </optgroup>
                                 <optgroup label={t.langGroupIndian}>
-                                    <option value="bn">Bengali (বাংলা)</option>
-                                    <option value="gu">Gujarati (ગુજરાતી)</option>
-                                    <option value="hi">Hindi (हिंदी)</option>
-                                    <option value="kn">Kannada (ಕನ್ನಡ)</option>
-                                    <option value="ml">Malayalam (മലയാളം)</option>
-                                    <option value="mr">Marathi (मराठी)</option>
-                                    <option value="or">Odia (ଓଡ଼ିଆ)</option>
-                                    <option value="pa">Punjabi (ਪੰਜਾਬੀ)</option>
-                                    <option value="ta">Tamil (தமிழ்)</option>
-                                    <option value="te">Telugu (తెలుగు)</option>
-                                    <option value="ur">Urdu (اردو)</option>
+                                    <option value="bn">{nativeName("bn")}</option>
+                                    <option value="gu">{nativeName("gu")}</option>
+                                    <option value="hi">{nativeName("hi")}</option>
+                                    <option value="kn">{nativeName("kn")}</option>
+                                    <option value="ml">{nativeName("ml")}</option>
+                                    <option value="mr">{nativeName("mr")}</option>
+                                    <option value="or">{nativeName("or")}</option>
+                                    <option value="pa">{nativeName("pa")}</option>
+                                    <option value="ta">{nativeName("ta")}</option>
+                                    <option value="te">{nativeName("te")}</option>
+                                    <option value="ur">{nativeName("ur")}</option>
                                 </optgroup>
                                 <optgroup label={t.langGroupOther}>
-                                    <option value="ar">Arabic (العربية)</option>
-                                    <option value="zh">Chinese — Mandarin (普通话)</option>
-                                    <option value="fr">French (Français)</option>
-                                    <option value="de">German (Deutsch)</option>
-                                    <option value="he">Hebrew (עברית)</option>
-                                    <option value="id">Indonesian (Bahasa Indonesia)</option>
-                                    <option value="ja">Japanese (日本語)</option>
-                                    <option value="pt">Portuguese (Português)</option>
-                                    <option value="ru">Russian (Русский)</option>
-                                    <option value="es">Spanish (Español)</option>
+                                    <option value="ar">{nativeName("ar")}</option>
+                                    <option value="zh">{nativeName("zh")}</option>
+                                    <option value="fr">{nativeName("fr")}</option>
+                                    <option value="de">{nativeName("de")}</option>
+                                    <option value="he">{nativeName("he")}</option>
+                                    <option value="id">{nativeName("id")}</option>
+                                    <option value="ja">{nativeName("ja")}</option>
+                                    <option value="pt">{nativeName("pt")}</option>
+                                    <option value="ru">{nativeName("ru")}</option>
+                                    <option value="es">{nativeName("es")}</option>
                                 </optgroup>
                             </select>
                         </label>

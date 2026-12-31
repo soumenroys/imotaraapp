@@ -16,19 +16,19 @@ import { fullDate, dayMonthWeekday, monthYear, timeOfDay } from "@/lib/astro/ful
 
 const CLOSE_KEYS = new Set(["Escape", "Backspace", "GoBack", "BrowserBack"]);
 
-function useTrailItems(headers: () => Promise<Record<string, string>>): TrailItem[] | null {
+function useTrailItems(headers: () => Promise<Record<string, string>>, person: string | null): TrailItem[] | null {
   const [items, setItems] = useState<TrailItem[] | null>(null);
   useEffect(() => {
     let gone = false;
     (async () => {
       try {
-        const res = await fetch("/api/astro/history", { headers: await headers(), cache: "no-store" });
+        const res = await fetch(person ? `/api/astro/history?person=${encodeURIComponent(person)}` : "/api/astro/history", { headers: await headers(), cache: "no-store" });
         const j = await res.json().catch(() => ({}));
         if (!gone) setItems(res.ok && Array.isArray(j.items) ? j.items : []);
       } catch { if (!gone) setItems([]); }
     })();
     return () => { gone = true; };
-  }, [headers]);
+  }, [headers, person]);
   return items;
 }
 
@@ -56,12 +56,14 @@ function Bubbles({ item, t, t3, t4, big }: { item: TrailItem; t: StarsStrings; t
 
 /** Phones + computers (owner 31 Dec 2026, mock-up ①②): first ONLY the dates (newest first, by month, with
  *  search); tap a date → only that day's conversation, ‹ › to the previous / next date, ← back to the dates. */
-export function StarsTrail({ lang, t, t3, t4, headers, onClose }: {
+export function StarsTrail({ lang, t, t3, t4, headers, onClose, person = null, who = null }: {
   lang: string; t: StarsStrings; t3: Round3Strings; t4: Round4Strings;
   headers: () => Promise<Record<string, string>>; onClose: () => void;
+  /** saved people (31 Dec 2026): whose questions (null = "Me") and their name for the title */
+  person?: string | null; who?: string | null;
 }) {
   const s = trailStrings(lang);
-  const items = useTrailItems(headers);
+  const items = useTrailItems(headers, person);
   const [query, setQuery] = useState("");
   const [openKey, setOpenKey] = useState<string | null>(null);
   const allDays = useMemo(() => groupTrail(items ?? []), [items]);           // oldest → newest
@@ -115,7 +117,7 @@ export function StarsTrail({ lang, t, t3, t4, headers, onClose }: {
           <p data-testid="trail-day-title" className="min-w-0 font-semibold">{fullDate(dateOfKey(day.key), lang)}</p>
         ) : (
           <>
-            <p className="shrink-0 font-semibold">🗂️ {s.btn}</p>
+            <p className="shrink-0 font-semibold">🗂️ {s.btn}{who ? <span className="font-normal text-zinc-400" data-testid="trail-who"> · {who}</span> : null}</p>
             <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={s.search} aria-label={s.search}
               data-testid="stars-trail-search"
               className="ms-auto min-w-0 flex-1 rounded-xl border border-zinc-600 bg-black/30 px-3 py-1.5 text-sm text-zinc-100 placeholder:text-zinc-500 sm:max-w-xs" />
@@ -171,12 +173,14 @@ export function StarsTrail({ lang, t, t3, t4, headers, onClose }: {
 const RING = "rounded-2xl border-2 font-bold outline-none transition focus:border-amber-300 focus:ring-4 focus:ring-amber-300/50 focus:scale-[1.03]";
 
 /** TV: ▲▼ choose a day on the left (newest first), its chat shows on the right; Back / the ◀ button closes. */
-export function StarsTrailTv({ lang, t, t3, t4, headers, onClose }: {
+export function StarsTrailTv({ lang, t, t3, t4, headers, onClose, person = null, who = null }: {
   lang: string; t: StarsStrings; t3: Round3Strings; t4: Round4Strings;
   headers: () => Promise<Record<string, string>>; onClose: () => void;
+  /** saved people (31 Dec 2026): whose questions (null = "Me") and their name for the title */
+  person?: string | null; who?: string | null;
 }) {
   const s = trailStrings(lang);
-  const items = useTrailItems(headers);
+  const items = useTrailItems(headers, person);
   const days = useMemo(() => groupTrail(items ?? []).reverse(), [items]); // newest day first in the list
   const [pick, setPick] = useState(0);
   const firstRef = useRef<HTMLButtonElement | null>(null);
@@ -198,7 +202,7 @@ export function StarsTrailTv({ lang, t, t3, t4, headers, onClose }: {
       <section className="flex min-h-0 flex-col gap-3">
         <button ref={backRef} type="button" onClick={onClose} data-testid="stars-trail-tv-back"
           className={`${RING} border-white/25 bg-white/10 px-5 py-2.5 text-start text-lg`}>◀ {t.title}</button>
-        <p className="text-xl font-semibold">🗂️ {s.btn}</p>
+        <p className="text-xl font-semibold">🗂️ {s.btn}{who ? <span className="font-normal text-white/60"> · {who}</span> : null}</p>
         <div className="flex min-h-0 flex-col gap-2 overflow-y-auto p-1">
           {days.map((d, i) => (
             <button key={d.key} ref={i === 0 ? firstRef : undefined} type="button" data-testid="trail-tv-day"

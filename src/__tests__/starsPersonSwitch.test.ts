@@ -39,7 +39,7 @@ describe("person switch on Your stars", () => {
 
   it("the page rebuilds itself from scratch for each person (keyed), and the website watches sign-in", () => {
     const s = src("src/app/stars/StarsClient.tsx");
-    expect(s).toMatch(/<StarsForOnePerson key=\{person\} \/>/);
+    expect(s).toMatch(/<StarsForOnePerson key=\{`\$\{person\}:\$\{who \?\? "me"\}`\} who=\{who\} onPick=\{setWho\} \/>/);
     expect(s).toMatch(/addEventListener\(PERSON_CHANGED/);
     expect(s).toMatch(/followWebSignIn\(\)/);
   });

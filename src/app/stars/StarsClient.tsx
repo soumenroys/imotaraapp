@@ -19,6 +19,8 @@ import { round3Strings, type Round3Strings, type TopicKey } from "@/lib/astro/st
 import LanguageButton from "@/components/imotara/LanguageButton";
 import { useImotaraLang } from "@/lib/lang/imotaraLang";
 import BirthForm, { type Profile, type TimeInfo, type SavedPayload } from "@/components/astro/BirthForm";
+import PeopleSelect, { type PersonBrief, type MeBrief } from "@/components/astro/PeopleSelect";
+import { peopleStrings, fillPeople } from "@/lib/astro/peopleStrings";
 import { BUSINESS } from "@/lib/imotara/businessIdentity";
 import { appToken, askApp, followAppDraft, followAppVoice, inApp, tvMode } from "@/lib/astro/inApp";
 import { PERSON_CHANGED, followWebSignIn } from "@/lib/astro/personSwitch";
@@ -98,16 +100,21 @@ const fmtMonth = (iso: string, lang: string) => monthYear(iso, lang);
  */
 export default function StarsClient() {
   const [person, setPerson] = useState(0);
+  // Saved people (owner 31 Dec 2026, mock-up B): whose chart is shown — null = "Me", "new" = the add form.
+  // A different chart rebuilds the whole page too, so one person's readings and answers never mix with another's.
+  const [who, setWho] = useState<string | null>(null);
   useEffect(() => {
-    const bump = () => setPerson((n) => n + 1);
+    const bump = () => { setPerson((n) => n + 1); setWho(null); };
     window.addEventListener(PERSON_CHANGED, bump);
     const stopWeb = inApp() ? () => {} : followWebSignIn();
     return () => { window.removeEventListener(PERSON_CHANGED, bump); stopWeb(); };
   }, []);
-  return <StarsForOnePerson key={person} />;
+  return <StarsForOnePerson key={`${person}:${who ?? "me"}`} who={who} onPick={setWho} />;
 }
 
-function StarsForOnePerson() {
+function StarsForOnePerson({ who, onPick }: { who: string | null; onPick: (w: string | null) => void }) {
+  const pq = who && who !== "new" ? who : null; // the saved person shown (null = "Me")
+  const tp = peopleStrings(useImotaraLang());
   const router = useRouter();
   // #362 (owner 31 Dec 2026): ONE language for all of Imotara — Your stars follows it, and the 🌐 button here
   // changes it everywhere. (Replaces the 26 Dec "own language for Your stars"; a language saved with old birth
@@ -142,6 +149,9 @@ function StarsForOnePerson() {
   const [timeInfo, setTimeInfo] = useState<TimeInfo | null>(null);
   const [usage, setUsage] = useState<Usage | null>(null);
   const [showHistory, setShowHistory] = useState(false);
+  const [people, setPeople] = useState<PersonBrief[]>([]);
+  const [me, setMe] = useState<MeBrief>(null);
+  const [maxPeople, setMaxPeople] = useState(9);
   const applySaved = useCallback((j: SavedPayload & { usage?: Usage | null }) => {
     setProfile(j.profile); setChart(j.chart); setDashaNow(j.dashaNow); setTimeInfo(j.timeInfo ?? null);
     if (j.usage !== undefined) setUsage(j.usage ?? null);
@@ -166,15 +176,17 @@ function StarsForOnePerson() {
     let gone = false;
     (async () => {
       try {
-        const res = await fetch("/api/astro/profile", { headers: await peekHeaders(), cache: "no-store" });
+        const res = await fetch(pq ? `/api/astro/profile?person=${encodeURIComponent(pq)}` : "/api/astro/profile", { headers: await peekHeaders(), cache: "no-store" });
         const j = await res.json().catch(() => ({}));
         if (gone) return;
-        if (res.ok && j.profile) applySaved(j);
+        if (res.ok) { setPeople(Array.isArray(j.people) ? j.people : []); setMe(j.me ?? null); if (typeof j.maxPeople === "number") setMaxPeople(j.maxPeople); }
+        if (res.ok && j.personMissing) { onPick(null); return; } // deleted elsewhere ⇒ back to "Me"
+        if (res.ok && j.profile && who !== "new") applySaved(j);
         else if (res.ok) setUsage(j.usage ?? null);
       } finally { if (!gone) setLoaded(true); }
     })();
     return () => { gone = true; };
-  }, [applySaved]);
+  }, [applySaved, pq, who, onPick]);
 
   // The reading for the chosen system + period (cached on the server: one paid write per period).
   useEffect(() => {
@@ -183,7 +195,7 @@ function StarsForOnePerson() {
     const id = window.setTimeout(async () => {
       setReadingState("loading"); setReading(null);
       try {
-        const qs = new URLSearchParams({ period, system, lang });
+        const qs = new URLSearchParams({ period, system, lang, ...(pq ? { person: pq } : {}) });
         const res = await fetch(`/api/astro/reading?${qs}`, { headers: await peekHeaders(), cache: "no-store" });
         const j = await res.json().catch(() => ({}));
         if (gone) return;
@@ -193,7 +205,7 @@ function StarsForOnePerson() {
       } catch { if (!gone) setReadingState("failed"); }
     }, 0);
     return () => { gone = true; window.clearTimeout(id); };
-  }, [profile, editing, period, system, lang]);
+  }, [profile, editing, period, system, lang, pq]);
 
   // ── read aloud ──
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -284,7 +296,7 @@ function StarsForOnePerson() {
       const res = await fetch("/api/astro/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(await authHeaders()) },
-        body: JSON.stringify({ question: q, system, lang, turns, accepted, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+        body: JSON.stringify({ question: q, system, lang, turns, accepted, person: pq, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }),
       });
       const j = await res.json().catch(() => ({}));
       if (res.ok && j.usage !== undefined) setUsage(j.usage ?? null);
@@ -299,7 +311,7 @@ function StarsForOnePerson() {
     if (readAloud && item.kind === "answer" && gen === voiceGenRef.current) { // not after they pressed Stop
       void speak(`qa-${idx}`, `${item.answer} ${item.offer}`.trim(), () => { if (voiceModeRef.current || tvConvRef.current) listenRef.current(); });
     }
-  }, [asking, qa, system, lang, speak]);
+  }, [asking, qa, system, lang, speak, pq]);
 
   // ── speak the question ──
   // Owner 26 Dec 2026 (mock-up "the same mic as Imotara chat"): ONE continuous conversation, as in chat — the mic
@@ -455,11 +467,13 @@ function StarsForOnePerson() {
     else if (text) void speak("tv", text);
   }, [speakingId, stopSpeaking, speak]);
 
+  const whoName = pq ? (people.find((p) => p.id === pq)?.label ?? "") : "";
   const del = useCallback(async () => {
-    if (!window.confirm(t.deleteConfirm)) return;
-    const res = await fetch("/api/astro/profile", { method: "DELETE", headers: await peekHeaders() });
+    if (!window.confirm(pq ? fillPeople(tp.delConfirm, { name: whoName }) : t.deleteConfirm)) return;
+    const res = await fetch(pq ? `/api/astro/profile?person=${encodeURIComponent(pq)}` : "/api/astro/profile", { method: "DELETE", headers: await peekHeaders() });
+    if (res.ok && pq) { onPick(null); return; } // a saved person is gone ⇒ back to "Me"
     if (res.ok) { setProfile(null); setChart(null); setDashaNow(null); setReading(null); setQa([]); setEditing(false); setTimeInfo(null); setShowHistory(false); }
-  }, [t.deleteConfirm]);
+  }, [t.deleteConfirm, pq, tp.delConfirm, whoName, onPick]);
 
   const periodLabel = { today: t.today, week: t.week, month: t.month }[period];
   const sysLabel = system === "kp" ? t4.kp : system === "vedic" ? t.vedic : t.western;
@@ -469,7 +483,7 @@ function StarsForOnePerson() {
   const Disclaimer = <p className="my-3 rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-xs leading-5 text-amber-800 dark:text-amber-200">ⓘ {t.disclaimer}</p>;
   const Foot = (
     <p className="mt-4 text-center text-[11px] leading-5 text-zinc-500">
-      {profile && <>{t.privateFoot} · <button type="button" onClick={del} className="underline hover:text-zinc-300">{t.deleteDetails}</button><br /></>}
+      {profile && <>{t.privateFoot} · <button type="button" onClick={del} data-testid="stars-delete" className="underline hover:text-zinc-300">{pq ? tp.delThis : t.deleteDetails}</button><br /></>}
       {t.placeCredit}
     </p>
   );
@@ -482,12 +496,14 @@ function StarsForOnePerson() {
 
   return tv ? (
     !loaded ? <p className="px-6 py-16 text-center text-2xl text-zinc-400">…</p> : showHistory && profile ? (
-      <StarsTrailTv lang={lang} t={t} t3={t3} t4={t4} headers={peekHeaders} onClose={() => setShowHistory(false)} />
+      <StarsTrailTv lang={lang} t={t} t3={t3} t4={t4} headers={peekHeaders} onClose={() => setShowHistory(false)} person={pq} who={whoName || null} />
     ) : (
       <StarsTv lang={lang} t={t} t4={t4} hasProfile={Boolean(profile)} chart={chart} system={system} setSystem={(s) => setSystem(s)}
         reading={reading?.text ?? null} readingLoading={readingState === "loading"} answer={tvAnswer} asking={asking}
         listening={tvListening} speaking={Boolean(speakingId)} headers={authHeaders}
-        onMic={tvMic} onListen={() => tvListen(tvListenText)} onTalk={() => talk(t.title, tvListenText)} onHistory={() => setShowHistory(true)} historyLabel={trailStrings(lang).btn} />
+        onMic={tvMic} onListen={() => tvListen(tvListenText)} onTalk={() => talk(t.title, tvListenText)} onHistory={() => setShowHistory(true)} historyLabel={trailStrings(lang).btn}
+        onNextPerson={people.length ? () => { const order = [null, ...people.map((x) => x.id)]; onPick(order[(order.indexOf(pq) + 1) % order.length]); } : undefined}
+        personLabel={`${tp.whose}: ${pq ? whoName : tp.me}`} />
     )
   ) : (
     <main className="mx-auto w-full max-w-5xl px-4 pb-16 pt-6" dir={RTL_LANGUAGES.has(lang) ? "rtl" : undefined} lang={lang}>
@@ -503,7 +519,11 @@ function StarsForOnePerson() {
             <LanguageButton />
           </div>
         </div>
-        <p className="text-sm text-zinc-400">{placeLine}</p>
+        {loaded && (
+          <PeopleSelect lang={lang} unknownTime={t.unknownTime} who={who} people={people} me={me} max={maxPeople}
+            num={(n) => num(n, lang)} onPick={onPick} onEdit={() => setEditing(true)} />
+        )}
+        {who !== "new" && <p className="text-sm text-zinc-400" data-testid="stars-place-line">{placeLine}</p>}
       </header>
       {error && (
         <div role="status" className="mb-3 flex items-start justify-between gap-3 rounded-xl border border-rose-400/40 bg-rose-400/10 px-3 py-2 text-sm text-rose-800 dark:text-rose-200">
@@ -514,8 +534,13 @@ function StarsForOnePerson() {
       {!loaded ? null : !profile || editing ? (
         <div className="mx-auto max-w-md">
           {Disclaimer}
-          <BirthForm t={t} t3={t3} lang={lang} initial={profile} headers={authHeaders}
-            onSaved={(j) => { applySaved(j); setEditing(false); setQa([]); }} onCancel={profile ? () => setEditing(false) : undefined} />
+          <BirthForm t={t} t3={t3} lang={lang} initial={who === "new" ? null : profile} headers={authHeaders} who={who === "new" ? "new" : pq}
+            onSaved={(j) => {
+              if (who === "new") { if (j.person) onPick(j.person); return; } // the new person's own page
+              applySaved(j); setEditing(false); setQa([]);
+              if (pq && j.profile?.label) setPeople((ps) => ps.map((x) => (x.id === pq ? { ...x, label: j.profile.label ?? x.label, birth_date: j.profile.birth_date, birth_time: j.profile.birth_time, time_known: j.profile.time_known } : x)));
+            }}
+            onCancel={who === "new" ? () => onPick(null) : profile ? () => setEditing(false) : undefined} />
           {Foot}
         </div>
       ) : (
@@ -720,14 +745,14 @@ function StarsForOnePerson() {
           </section>
           {/* Round 4: life trends — calculated from the chart, for the system chosen above */}
           <section className="md:col-span-2">
-            <TrendsCard system={system} lang={lang} t={t4} headers={authHeaders}
+            <TrendsCard system={system} lang={lang} t={t4} headers={authHeaders} person={pq}
               onTalk={(q) => { askRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); void ask(q, false); }} />
           </section>
           <div className="md:col-span-2">{Foot}</div>
         </div>
       )}
       {showHistory && profile && (
-        <StarsTrail lang={lang} t={t} t3={t3} t4={t4} headers={peekHeaders} onClose={() => setShowHistory(false)} />
+        <StarsTrail lang={lang} t={t} t3={t3} t4={t4} headers={peekHeaders} onClose={() => setShowHistory(false)} person={pq} who={whoName || null} />
       )}
     </main>
   );

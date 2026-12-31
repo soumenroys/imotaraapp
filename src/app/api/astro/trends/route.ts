@@ -5,6 +5,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { astrologyOn, astroGate, chartFor, kpFor, type AstroProfileRow } from "@/lib/astro/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
+import { personIdOf, loadSubject } from "@/lib/astro/people";
+
 import { trendsFor, type TrendSystem } from "@/lib/astro/trends";
 
 export async function GET(req: NextRequest) {
@@ -15,7 +17,7 @@ export async function GET(req: NextRequest) {
   if (!uid) return NextResponse.json({ error: "sign in first" }, { status: 401 });
   const system = req.nextUrl.searchParams.get("system") as TrendSystem;
   if (!["western", "vedic", "kp"].includes(system)) return NextResponse.json({ error: "bad request" }, { status: 400 });
-  const { data: p } = await getSupabaseAdmin().from("astro_profiles").select("*").eq("user_id", uid).maybeSingle();
+  const p = await loadSubject(getSupabaseAdmin(), uid, personIdOf(req.nextUrl.searchParams.get("person")));
   if (!p) return NextResponse.json({ error: "no birth details yet" }, { status: 404 });
   const profile = p as AstroProfileRow;
   const chart = chartFor(profile);

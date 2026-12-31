@@ -38,6 +38,8 @@ export default function StarsTv(props: {
   onMic: () => void; onListen: () => void; onTalk: () => void;
   /** Owner 31 Dec 2026 (mock-up A): 🗂️ earlier conversations (TV: day list + chat). */
   onHistory?: () => void; historyLabel?: string;
+  /** Saved people (owner 31 Dec 2026): each OK on this button shows the next person's chart (Me → … → Me). */
+  onNextPerson?: () => void; personLabel?: string;
 }) {
   const { lang, t, t4, chart, system } = props;
   const tv = starsTvStrings(lang);
@@ -109,6 +111,9 @@ export default function StarsTv(props: {
         )}
         {props.onHistory && (
           <button type="button" data-testid="stars-tv-history-btn" onClick={props.onHistory} className={BTN}>🗂️ {props.historyLabel}</button>
+        )}
+        {props.onNextPerson && (
+          <button type="button" data-testid="stars-tv-person-btn" onClick={props.onNextPerson} className={BTN} dir="auto">👤 {props.personLabel} ›</button>
         )}
       </section>
 

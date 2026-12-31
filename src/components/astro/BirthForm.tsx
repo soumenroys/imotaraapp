@@ -9,6 +9,7 @@ import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import type { Chart } from "@/lib/astro/chart";
 import type { StarsStrings } from "@/lib/astro/strings";
+import { peopleStrings } from "@/lib/astro/peopleStrings";
 import type { Round3Strings, WindowKey, EventKey, SignKey } from "@/lib/astro/strings3";
 import { signNameOf } from "@/lib/astro/signNames";
 import { mapStrings } from "@/lib/astro/mapStrings";
@@ -28,10 +29,12 @@ export interface Place { name: string; country: string; near?: string; lat: numb
 export interface Profile {
   birth_date: string; birth_time: string | null; time_known: boolean; place_name: string; country: string | null;
   lat: number; lon: number; tz: string; lang?: string | null; time_mode?: TimeMode | null; time_window?: WindowKey | null;
+  /** a saved person's name (owner 31 Dec 2026); "Me" has none */
+  label?: string | null;
 }
 export interface RisingRange { sign: string; from: string; to: string }
 export interface TimeInfo { mode: TimeMode; window: WindowKey | null; ranges: { vedic: RisingRange[]; western: RisingRange[] } | null }
-export interface SavedPayload { profile: Profile; chart: Chart; dashaNow: { maha: string; antar: string; until: string } | null; timeInfo?: TimeInfo }
+export interface SavedPayload { person?: string | null; profile: Profile; chart: Chart; dashaNow: { maha: string; antar: string; until: string } | null; timeInfo?: TimeInfo }
 
 const WINDOWS: { key: WindowKey; icon: string; span: string }[] = [
   { key: "latenight", icon: "🌌", span: "0–4" }, { key: "early", icon: "🌄", span: "4–8" }, { key: "morning", icon: "☀️", span: "8–12" },
@@ -52,11 +55,16 @@ function monthNames(lang: string): string[] {
   return Array.from({ length: 12 }, (_, i) => { try { return new Date(Date.UTC(2020, i, 15)).toLocaleDateString(lang, { month: "short", timeZone: "UTC" }); } catch { return String(i + 1); } });
 }
 
-export default function BirthForm({ t, t3, lang, initial, headers, onSaved, onCancel }: {
+export default function BirthForm({ t, t3, lang, initial, headers, onSaved, onCancel, who = null }: {
   t: StarsStrings; t3: Round3Strings; lang: string; initial: Profile | null;
   headers: () => Promise<Record<string, string>>;
   onSaved: (j: SavedPayload) => void; onCancel?: () => void;
+  /** Saved people (owner 31 Dec 2026): null = "Me" (as before) · "new" = add a person · an id = edit that person. */
+  who?: string | null;
 }) {
+  const other = who !== null; // someone else's chart: needs a name, shows the permission note
+  const tp = peopleStrings(lang);
+  const [personName, setPersonName] = useState(initial?.label ?? "");
   const initialMode: TimeMode = initial?.time_mode ?? (initial ? (initial.time_known ? "exact" : "unknown") : "exact");
   const [date, setDate] = useState(initial?.birth_date ?? "");
   const [time, setTime] = useState(initial?.birth_time?.slice(0, 5) ?? "");
@@ -113,6 +121,7 @@ export default function BirthForm({ t, t3, lang, initial, headers, onSaved, onCa
           birthDate: date, birthTime: mode === "exact" || mode === "estimated" ? time : null, timeMode: mode, timeWindow: win,
           timeKnown: mode !== "unknown", lang: null, // #362: Stars follows the one Imotara language
           placeName: place.name, country: place.country, lat: place.lat, lon: place.lon, tz: place.tz,
+          ...(who === "new" ? { newPerson: true, label: personName } : who ? { person: who, label: personName } : {}),
         }),
       });
       const j = await res.json().catch(() => ({}));
@@ -130,11 +139,17 @@ export default function BirthForm({ t, t3, lang, initial, headers, onSaved, onCa
   // one even row of three (owner 28 Dec): same words, equal boxes; long words wrap inside their own box.
   const pill = (on: boolean) => `border-s border-zinc-500/30 px-1.5 py-2 text-center text-[13px] leading-tight first:border-s-0 ${on ? "bg-violet-500/25 font-semibold text-violet-900 dark:text-violet-100" : "text-zinc-300 hover:bg-white/5"}`;
   const pillMode = mode === "estimated" ? (win ? "rough" : "unknown") : mode;
-  const ready = Boolean(date && place && (mode === "unknown" || (mode === "rough" && win) || ((mode === "exact" || mode === "estimated") && time)));
+  const ready = Boolean((!other || personName.trim()) && date && place && (mode === "unknown" || (mode === "rough" && win) || ((mode === "exact" || mode === "estimated") && time)));
   const signsText = ranges?.map((r) => signNameOf(r.sign, lang)).join(" · ") ?? "";
 
   return (
-    <form className="imotara-glass-soft rounded-2xl p-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+    <form className="imotara-glass-soft rounded-2xl p-4" onSubmit={(e) => { e.preventDefault(); void save(); }} data-testid="birth-form">
+      {who === "new" && <h2 className="text-lg font-semibold text-zinc-100">＋ {tp.addTitle}</h2>}
+      {other && <>
+        <label className={label} htmlFor="who-name">{tp.nameLabel}</label>
+        <input id="who-name" data-testid="person-label" value={personName} maxLength={40} placeholder={tp.nameHint} autoComplete="off"
+          onChange={(e) => setPersonName(e.target.value)} className={input} />
+      </>}
       <label className={label} htmlFor="dob">{t.dob}</label>
       <div className="relative">
         <input id="dob" type="date" required value={date} max={new Date().toISOString().slice(0, 10)} min="1800-01-01" onChange={(e) => setDate(e.target.value)} className={dtInput} />
@@ -214,10 +229,10 @@ export default function BirthForm({ t, t3, lang, initial, headers, onSaved, onCa
       {err && <p className="mt-2 text-sm text-rose-700 dark:text-rose-300">{err}</p>}
       <button type="submit" disabled={busy || !ready}
         className="mt-4 w-full rounded-2xl bg-gradient-to-r from-indigo-500 to-emerald-400 py-3 font-semibold text-white disabled:opacity-50">
-        {t.make}
+        {other ? tp.makeOther : t.make}
       </button>
       {onCancel && <button type="button" onClick={onCancel} className="mt-2 w-full py-1 text-sm text-zinc-400 hover:text-zinc-200">{t3.cancel}</button>}
-      <p className="mt-3 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-3 py-2 text-xs leading-5 text-emerald-800 dark:text-emerald-200">🔒 {t.noNameLine}</p>
+      <p className="mt-3 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-3 py-2 text-xs leading-5 text-emerald-800 dark:text-emerald-200" data-testid="form-privacy">🔒 {other ? tp.permission : t.noNameLine}</p>
       <p className="mt-2 text-xs leading-5 text-zinc-400">{t.keptLine}</p>
     </form>
   );

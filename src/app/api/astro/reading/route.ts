@@ -3,6 +3,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { astrologyOn, astroGate, chartFor, kpFor, systemFacts, type AstroProfileRow } from "@/lib/astro/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
+import { personIdOf, loadSubject } from "@/lib/astro/people";
+
 import { periodKey, writeReading, baseSystem, type Period, type System } from "@/lib/astro/reading";
 import { rulingPlanets, kpNow } from "@/lib/astro/kp";
 import { breakdownFor } from "@/lib/astro/breakdown";
@@ -23,7 +25,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "bad request" }, { status: 400 });
   }
   const db = getSupabaseAdmin();
-  const { data: p } = await db.from("astro_profiles").select("*").eq("user_id", uid).maybeSingle();
+  const person = personIdOf(sp.get("person")); // saved people (31 Dec 2026): none = "Me"
+  const p = await loadSubject(db, uid, person);
   if (!p) return NextResponse.json({ error: "no birth details yet" }, { status: 404 });
   const profile = p as AstroProfileRow;
   const chart = chartFor(profile);
@@ -37,8 +40,10 @@ export async function GET(req: NextRequest) {
     // "facts-v2" (26 Dec, point 4): readings written with the richer facts replace older ones once.
     .update(["facts-v2", profile.birth_date, profile.birth_time, profile.time_known, profile.lat, profile.lon, profile.tz, ...(profile.time_window ? [profile.time_mode ?? "", profile.time_window] : [])].join("|"))
     .digest("hex").slice(0, 16);
-  const { data: cached } = await db.from("astro_readings").select("body, chart_hash")
-    .eq("user_id", uid).eq("period", period).eq("period_key", key).eq("lang", lang).eq("system", system).maybeSingle();
+  const cacheQ = person
+    ? db.from("astro_people_readings").select("body, chart_hash").eq("person_id", person)
+    : db.from("astro_readings").select("body, chart_hash").eq("user_id", uid);
+  const { data: cached } = await cacheQ.eq("period", period).eq("period_key", key).eq("lang", lang).eq("system", system).maybeSingle();
   // "Show the full calculation": calculated fresh each time (no model, no cost).
   const breakdown = breakdownFor(chart, baseSystem(system), now);
   // KP: the cusp/planet tables, significators and the ruling planets (for now, at the birthplace) — calculated.
@@ -49,11 +54,18 @@ export async function GET(req: NextRequest) {
   const facts = systemFacts(profile, chart, system, now, period, false);
   const r = await writeReading(facts, lang, period, system);
   if (!r) return NextResponse.json({ error: "Couldn't write a reading right now — please try again later." }, { status: 503 });
-  await db.from("astro_readings").upsert(
-    { user_id: uid, period, period_key: key, lang, system, chart_hash: hash, body: r.text },
-    { onConflict: "user_id,period,period_key,lang,system" },
-  );
+  if (person) {
+    await db.from("astro_people_readings").upsert(
+      { person_id: person, period, period_key: key, lang, system, chart_hash: hash, body: r.text },
+      { onConflict: "person_id,period,period_key,lang,system" },
+    );
+  } else {
+    await db.from("astro_readings").upsert(
+      { user_id: uid, period, period_key: key, lang, system, chart_hash: hash, body: r.text },
+      { onConflict: "user_id,period,period_key,lang,system" },
+    );
+  }
   // Counts only, never the words (owner rule: no reply text in logs).
-  console.log(`[astro] reading written system=${system} period=${period} lang=${lang} in=${r.inputTokens} out=${r.outputTokens} attempts=${r.attempts}`);
+  console.log(`[astro] reading written person=${person ? 1 : 0} system=${system} period=${period} lang=${lang} in=${r.inputTokens} out=${r.outputTokens} attempts=${r.attempts}`);
   return NextResponse.json({ reading: r.text, periodKey: key, cached: false, breakdown, kp: kpPanel });
 }

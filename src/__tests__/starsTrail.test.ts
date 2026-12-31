@@ -70,7 +70,7 @@ describe("wiring", () => {
     expect(client).not.toContain("function History(");
   });
   it("reads only the person's own history, without making a guest", () => {
-    expect(trail).toContain('fetch("/api/astro/history"');
+    expect(trail).toContain('fetch(person ? `/api/astro/history?person=${encodeURIComponent(person)}` : "/api/astro/history"');
     expect(client).toMatch(/StarsTrail[^>]*headers=\{peekHeaders\}/);
   });
   it("TV has its own button and closes with Back", () => {

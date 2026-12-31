@@ -58,8 +58,10 @@ export function turningText(x: TurningPoint, t: Round4Strings, lang: string): st
   return t.tHouse(term(x.planet, lang), t.houseN(num(x.house ?? 0, lang)));
 }
 
-export default function TrendsCard({ system, lang, t, headers, onTalk }: {
+export default function TrendsCard({ system, lang, t, headers, onTalk, person = null }: {
   system: "western" | "vedic" | "kp"; lang: string; t: Round4Strings; headers: HeadersFn; onTalk: (question: string) => void;
+  /** saved people (31 Dec 2026): null = "Me" */
+  person?: string | null;
 }) {
   const [data, setData] = useState<Trends | null>(null);
   const [rough, setRough] = useState(false);
@@ -73,7 +75,7 @@ export default function TrendsCard({ system, lang, t, headers, onTalk }: {
     (async () => {
       setState("loading"); setSel(null);
       try {
-        const res = await fetch(`/api/astro/trends?system=${system}`, { headers: await headers() });
+        const res = await fetch(`/api/astro/trends?system=${system}${person ? `&person=${encodeURIComponent(person)}` : ""}`, { headers: await headers() });
         const j = await res.json().catch(() => ({}));
         if (!live) return;
         if (res.status === 409) { setState("needsTime"); setData(null); return; }

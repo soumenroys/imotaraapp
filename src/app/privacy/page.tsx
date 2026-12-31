@@ -267,6 +267,12 @@ export default function PrivacyPage() {
                 so you can read them again and a later answer can be compared with an earlier one;
                 they are deleted together with your birth details.
               </p>
+              {/* Owner-approved line (31 Dec 2026): saved people in Your stars. */}
+              <p className="mt-3 text-sm leading-7 text-zinc-300" data-testid="privacy-astro-people">
+                You can also save the birth details of other people, up to nine, each under a name you choose — please
+                do this only with their permission. Their details, questions and answers are kept, shown only to you and
+                deleted the same way, and you can delete any one person at any time.
+              </p>
               {/* Owner-approved line (27 Dec 2026) — only once the Satellite switch exists (its browser key is set). */}
               {process.env.NEXT_PUBLIC_GOOGLE_MAP_TILES_KEY && (
                 <p className="mt-3 text-sm leading-7 text-zinc-300" data-testid="privacy-satellite">
@@ -570,7 +576,7 @@ export default function PrivacyPage() {
               here and, when appropriate, notify you in-app or via email.
             </p>
             <p className="mt-2 text-xs text-zinc-400">
-              Effective date: Nov 1, 2025 • Last updated: Dec 22, 2026
+              Effective date: Nov 1, 2025 • Last updated: Dec 31, 2026
             </p>
           </section>
 

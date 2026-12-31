@@ -8,6 +8,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { astrologyOn, astroGate, chartFor, kpFor, systemFacts, type AstroProfileRow } from "@/lib/astro/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
+import { personIdOf, loadSubject } from "@/lib/astro/people";
+
 import { type System } from "@/lib/astro/reading";
 import { answerQuestion, blockedTopic, cleanTurns, MAX_QUESTION_CHARS, similarPast, pastBlock, type PastAsk } from "@/lib/astro/ask";
 import { starsQuota, spendCredit, STARS_ANSWER_COST } from "@/lib/astro/quota";
@@ -29,7 +31,7 @@ export async function POST(req: NextRequest) {
   if (!caller) return NextResponse.json({ error: "sign in first" }, { status: 401 });
   const uid = caller.id;
 
-  let body: { question?: unknown; system?: unknown; lang?: unknown; turns?: unknown; tz?: unknown; accepted?: unknown };
+  let body: { person?: unknown; question?: unknown; system?: unknown; lang?: unknown; turns?: unknown; tz?: unknown; accepted?: unknown };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "bad request" }, { status: 400 }); }
   const question = String(body.question ?? "").replace(/\s+/g, " ").trim();
   const system = body.system as System;
@@ -52,9 +54,12 @@ export async function POST(req: NextRequest) {
   if (!quota.allowed) return NextResponse.json({ kind: "limit", limit: quota.limit, usage });
 
   const db = getSupabaseAdmin();
-  const [{ data: p }, { data: pastRows }] = await Promise.all([
-    db.from("astro_profiles").select("*").eq("user_id", uid).maybeSingle(),
-    db.from("astro_asks").select("id, created_at, system, topic, question, answer").eq("user_id", uid).order("created_at", { ascending: false }).limit(PAST_LOOKED_AT),
+  // Saved people (31 Dec 2026): the chart and the earlier answers are this person's only; none = "Me".
+  const person = personIdOf(body.person);
+  const mine = db.from("astro_asks").select("id, created_at, system, topic, question, answer").eq("user_id", uid);
+  const [p, { data: pastRows }] = await Promise.all([
+    loadSubject(db, uid, person),
+    (person ? mine.eq("person_id", person) : mine.is("person_id", null)).order("created_at", { ascending: false }).limit(PAST_LOOKED_AT),
   ]);
   if (!p) return NextResponse.json({ error: "no birth details yet" }, { status: 404 });
   const profile = p as AstroProfileRow;
@@ -79,10 +84,10 @@ export async function POST(req: NextRequest) {
   const refRow = r.ref ? close[r.ref.index - 1] : null;
   await Promise.all([
     Promise.resolve(db.from("usage_events").insert({ user_id: uid, event_type: "astro_ask" })).catch(() => {}),
-    Promise.resolve(db.from("astro_asks").insert({ user_id: uid, system, lang, topic: r.topic, question: asked, answer: `${r.answer} ${r.offer}`.trim() })).catch(() => {}),
+    Promise.resolve(db.from("astro_asks").insert({ user_id: uid, person_id: person, system, lang, topic: r.topic, question: asked, answer: `${r.answer} ${r.offer}`.trim() })).catch(() => {}),
     quota.spendsCredit ? spendCredit(uid, quota.credits).catch(() => {}) : Promise.resolve(),
   ]);
-  console.log(`[astro] ask answered system=${system} lang=${lang} in=${r.inputTokens} out=${r.outputTokens} offer=${r.offer ? 1 : 0} next=${r.next.length} attempts=${r.attempts} past=${past.length} close=${close.length} ref=${r.ref ? r.ref.status : "none"} credit=${quota.spendsCredit ? 1 : 0}`);
+  console.log(`[astro] ask answered person=${person ? 1 : 0} system=${system} lang=${lang} in=${r.inputTokens} out=${r.outputTokens} offer=${r.offer ? 1 : 0} next=${r.next.length} attempts=${r.attempts} past=${past.length} close=${close.length} ref=${r.ref ? r.ref.status : "none"} credit=${quota.spendsCredit ? 1 : 0}`);
   return NextResponse.json({
     kind: "answer", answer: r.answer, offer: r.offer, next: r.next, topic: r.topic,
     ref: refRow && r.ref ? { at: refRow.at, question: refRow.question, said: refRow.answer, status: r.ref.status } : null,

@@ -139,7 +139,7 @@ describe("① own language + every screen in 22 languages", () => {
     expect(read("src/app/api/astro/profile/route.ts")).toMatch(/lang = langIn && isSupportedLanguage\(langIn\)/);
     expect(read("src/app/stars/StarsClient.tsx")).toMatch(/const lang = useImotaraLang\(\)/);
     // a language change alone keeps the cached readings (they are kept per language)
-    expect(read("src/app/api/astro/profile/route.ts")).toMatch(/if \(!same\) await db\.from\("astro_readings"\)\.delete\(\)/);
+    expect(read("src/app/api/astro/profile/route.ts")).toMatch(/if \(!sameBirth\(before, row\)\) await db\.from\("astro_readings"\)\.delete\(\)/);
   });
   it("all 22 languages have every round-3 key, no AI / bot / vendor words", () => {
     const en = round3Strings("en");

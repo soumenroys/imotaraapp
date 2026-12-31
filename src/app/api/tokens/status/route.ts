@@ -10,7 +10,7 @@ import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { supabaseUserServer } from "@/lib/supabase/userServer";
 import { readTokenPrices, TOKEN_PACKS } from "@/lib/imotara/tokenPrices";
 import { istDayStart, nextIstMidnight } from "@/lib/imotara/tokenClock";
-import { tokenBalances } from "@/lib/imotara/tokenLedger";
+import { convertOldCredits, tokenBalances } from "@/lib/imotara/tokenLedger";
 import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
 import { freeLimitFor, tokensDay0 } from "@/lib/imotara/freeAllowance";
 import { giveWelcomeIfDue } from "@/lib/imotara/welcomeTokens";
@@ -52,6 +52,9 @@ export async function GET(req: Request) {
   // #361 step 15: a real account's welcome tokens, once per person (guests never) — BEFORE the balance
   // read, so the answer already shows them. A failure only means "next time".
   await giveWelcomeIfDue(admin, userId, user, now);
+  // #361 step 17: any old credits still on the account become tokens, 1 for 1 (the Day 0 bulk run does
+  // everyone; this catches credits bought later on an old app). A failure only means "next time".
+  await convertOldCredits(admin, userId);
   // The person's own daily number: 6 from Day 0, 20 for older accounts until Day 30.
   const dailyLimit = freeLimitFor({
     createdAt: user.created_at ? new Date(user.created_at) : null,

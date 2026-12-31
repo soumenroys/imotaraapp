@@ -86,3 +86,31 @@ export async function tokenBalances(db: SupabaseClient, userId: string): Promise
     return null;
   }
 }
+
+// ── #361 Phase 2 step 17: old credits → tokens, 1 for 1 (docs/sql/tokens_p2_convert_credits.sql) ──
+// Returns how many credits became tokens now (0 = none left), or null on any failure.
+// Only called with the tokens switch on; the bulk run on Day 0 is imotara_convert_all_old_credits().
+export async function convertOldCredits(db: SupabaseClient, userId: string): Promise<number | null> {
+  if (!userId) return null;
+  try {
+    const { data, error } = await db.rpc("imotara_convert_old_credits", { p_user: userId });
+    if (error) return null;
+    const n = Number(data);
+    return Number.isInteger(n) && n >= 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Rollback for one account: unspent converted tokens go back to old credits. null on failure. */
+export async function unconvertOldCredits(db: SupabaseClient, userId: string): Promise<number | null> {
+  if (!userId) return null;
+  try {
+    const { data, error } = await db.rpc("imotara_unconvert_old_credits", { p_user: userId });
+    if (error) return null;
+    const n = Number(data);
+    return Number.isInteger(n) && n >= 0 ? n : null;
+  } catch {
+    return null;
+  }
+}

@@ -44,9 +44,9 @@ function Bubbles({ item, t, t3, t4, big }: { item: TrailItem; t: StarsStrings; t
         <p data-testid="trail-q" dir="auto" className={`max-w-[82%] whitespace-pre-wrap rounded-2xl rounded-ee-md bg-indigo-600 px-3 py-2 text-white ${size}`}>{item.question}</p>
       </div>
       <div className="flex justify-start">
-        <div data-testid="trail-a" className={`max-w-[88%] rounded-2xl rounded-es-md bg-zinc-800/80 px-3 py-2 text-zinc-100 ${size}`}>
-          <span className={`me-1 inline-block rounded-full px-2 align-middle ${big ? "text-sm" : "text-[10px]"} ${item.system === "western" ? "bg-teal-400/15 text-teal-200" : "bg-amber-400/15 text-amber-200"}`}>{sysName(item.system, t, t4)}</span>
-          {item.topic && <span className={`me-1 inline-block rounded-full bg-white/10 px-2 align-middle text-zinc-300 ${big ? "text-sm" : "text-[10px]"}`}>{t3.topics[item.topic as TopicKey] ?? item.topic}</span>}
+        <div data-testid="trail-a" className={`max-w-[88%] rounded-2xl rounded-es-md bg-zinc-500/15 px-3 py-2 text-zinc-100 ${size}`}>
+          <span className={`me-1 inline-block rounded-full px-2 align-middle ${big ? "text-sm" : "text-[10px]"} ${item.system === "western" ? "bg-teal-400/20 text-teal-800 dark:text-teal-200" : "bg-amber-400/25 text-amber-800 dark:text-amber-200"}`}>{sysName(item.system, t, t4)}</span>
+          {item.topic && <span className={`me-1 inline-block rounded-full bg-zinc-500/15 px-2 align-middle text-zinc-300 ${big ? "text-sm" : "text-[10px]"}`}>{t3.topics[item.topic as TopicKey] ?? item.topic}</span>}
           <p dir="auto" className="mt-1 whitespace-pre-wrap">{item.answer}</p>
         </div>
       </div>
@@ -106,11 +106,11 @@ export function StarsTrail({ lang, t, t3, t4, headers, onClose }: {
   if (typeof document === "undefined") return null;
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label={s.btn} data-testid="stars-trail" dir={RTL_LANGUAGES.has(lang) ? "rtl" : undefined} lang={lang}
-      className="fixed inset-0 z-[80] flex flex-col bg-[#0e0e19] text-zinc-100">
-      <div className="mx-auto flex w-full max-w-3xl items-center gap-2 border-b border-zinc-700/60 px-3 py-3" style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}>
+      className="fixed inset-0 z-[80] flex flex-col bg-[#f8fafc] text-zinc-100 dark:bg-[#0e0e19]">
+      <div className="mx-auto flex w-full max-w-3xl items-center gap-2 border-b border-zinc-500/30 px-3 py-3" style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}>
         <button ref={closeRef} type="button" onClick={() => (day ? setOpenKey(null) : onClose())} data-testid="stars-trail-close"
           aria-label={day ? s.allDates : s.close}
-          className="shrink-0 rounded-full px-2 py-1 text-lg text-zinc-300 hover:bg-white/10"><span className="inline-block rtl:rotate-180">←</span></button>
+          className="shrink-0 rounded-full px-2 py-1 text-lg text-zinc-300 hover:bg-zinc-500/15"><span className="inline-block rtl:rotate-180">←</span></button>
         {day ? (
           <p data-testid="trail-day-title" className="min-w-0 font-semibold">{fullDate(dateOfKey(day.key), lang)}</p>
         ) : (
@@ -134,9 +134,9 @@ export function StarsTrail({ lang, t, t3, t4, headers, onClose }: {
                     <Bubbles item={it} t={t} t3={t3} t4={t4} />
                   </div>
                 ))}
-                <div className="mt-4 flex items-center justify-between gap-3 text-sm text-indigo-200">
-                  {older ? <button type="button" data-testid="trail-older" onClick={() => setOpenKey(older.key)} className="rounded-full px-2 py-1 hover:bg-white/10">‹ {dayMonthWeekday(dateOfKey(older.key), lang)}</button> : <span />}
-                  {newer ? <button type="button" data-testid="trail-newer" onClick={() => setOpenKey(newer.key)} className="rounded-full px-2 py-1 hover:bg-white/10">{dayMonthWeekday(dateOfKey(newer.key), lang)} ›</button> : <span />}
+                <div className="mt-4 flex items-center justify-between gap-3 text-sm text-indigo-700 dark:text-indigo-200">
+                  {older ? <button type="button" data-testid="trail-older" onClick={() => setOpenKey(older.key)} className="rounded-full px-2 py-1 hover:bg-zinc-500/15">‹ {dayMonthWeekday(dateOfKey(older.key), lang)}</button> : <span />}
+                  {newer ? <button type="button" data-testid="trail-newer" onClick={() => setOpenKey(newer.key)} className="rounded-full px-2 py-1 hover:bg-zinc-500/15">{dayMonthWeekday(dateOfKey(newer.key), lang)} ›</button> : <span />}
                 </div>
               </section>
             )
@@ -149,12 +149,12 @@ export function StarsTrail({ lang, t, t3, t4, headers, onClose }: {
                   const lastSys = d.items[d.items.length - 1].system;
                   return (
                     <button key={d.key} type="button" data-testid="trail-date" onClick={() => setOpenKey(d.key)}
-                      className="flex items-center justify-between gap-3 rounded-2xl border border-zinc-700 bg-white/[0.04] px-3 py-2.5 text-start hover:bg-white/[0.08]">
+                      className="flex items-center justify-between gap-3 rounded-2xl border border-zinc-500/30 bg-zinc-500/[0.06] px-3 py-2.5 text-start hover:bg-zinc-500/[0.12]">
                       <span className="min-w-0">
                         <b className="block text-[15px] text-zinc-50">{fullDate(dateOfKey(d.key), lang)}</b>
                         <span className="text-xs text-zinc-400">{r ? `${r} · ` : ""}{questionCount(d.items.length, lang, num)} · {sysName(lastSys, t, t4)}</span>
                       </span>
-                      <span className="shrink-0 text-lg text-indigo-300"><span className="inline-block rtl:rotate-180">›</span></span>
+                      <span className="shrink-0 text-lg text-indigo-600 dark:text-indigo-300"><span className="inline-block rtl:rotate-180">›</span></span>
                     </button>
                   );
                 })}

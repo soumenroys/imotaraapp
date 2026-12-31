@@ -5,6 +5,7 @@
 
 import { useEffect } from "react";
 import { resolveColorMode, initialThemePref, isThemePref } from "@/lib/theme/themePref";
+import { embedTheme, EMBED_THEME_KEY } from "@/lib/theme/embedTheme";
 
 const ACCENT_KEY   = "imotara.accent.v1";
 const FONTSIZE_KEY = "imotara.fontsize.v1";
@@ -12,6 +13,17 @@ const THEME_KEY    = "imotara.theme.v1";
 
 export default function AppearanceInit() {
   useEffect(() => {
+    // Pages inside the phone app follow the APP's theme (?theme=…), never the phone OS (owner 31 Dec 2026).
+    if (window.location.pathname.startsWith("/embed/")) {
+      try {
+        const q = new URLSearchParams(window.location.search).get("theme");
+        if (q === "light" || q === "dark") sessionStorage.setItem(EMBED_THEME_KEY, q);
+        document.documentElement.setAttribute("data-theme", embedTheme(window.location.search, sessionStorage.getItem(EMBED_THEME_KEY), window.location.pathname));
+      } catch {
+        document.documentElement.setAttribute("data-theme", "dark");
+      }
+      return;
+    }
     try {
       const accent    = localStorage.getItem(ACCENT_KEY)   || "indigo";
       const fontsize  = localStorage.getItem(FONTSIZE_KEY) || "md";

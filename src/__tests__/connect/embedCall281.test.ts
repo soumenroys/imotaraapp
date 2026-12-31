@@ -87,7 +87,9 @@ describe("#281 in-app call page is truly full screen and dark (22 Dec emulator t
   });
   it("the call page is always dark, without changing the person's saved theme", () => {
     const layout = readFileSync(join(root, "app/layout.tsx"), "utf8");
-    expect(layout).toMatch(/if\(location\.pathname\.indexOf\("\/embed\/"\)===0\)\{d\.setAttribute\("data-theme","dark"\);return\}/);
+    // 31 Dec 2026: Stars/Yoga/Stories follow the app's theme; every other /embed/ page (calls, family) stays dark.
+    expect(layout).toMatch(/if\(location\.pathname\.indexOf\("\/embed\/"\)===0\)\{/);
+    expect(layout).toContain('!/^[/]embed[/](stars|yoga|stories)([/]|$)/.test(location.pathname))th="dark"');
     expect(layout).toMatch(/<HideOnEmbed><AppearanceInit \/><\/HideOnEmbed>/);
   });
 });

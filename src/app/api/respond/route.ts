@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { sharedUnitsToday } from "@/lib/astro/sharedQuota";
+import { sharedUnitsToday, FREE_DAILY_MESSAGES } from "@/lib/astro/sharedQuota";
+import { claimReply, cleanMessageId } from "@/lib/imotara/claimReply";
 import { recordUsageGeo } from "@/lib/analytics/usageGeo";
 import { createHash } from "crypto";
 import { runImotara } from "@/lib/ai/orchestrator/runImotara";
@@ -1060,7 +1061,27 @@ export async function POST(req: Request) {
         // Owner 27 Dec 2026: a Your stars answer counts 3 of the shared free 20 (lib/astro/sharedQuota.ts).
         // Same filter as before (only chat replies + stars answers, never tts / voice / search events).
         const count = await sharedUnitsToday(quotaAdmin as any, quotaUserId, todayStart.toISOString());
-        if ((count ?? 0) >= 20) {
+        // #361 Phase 1 step 5: past the limit, ONE locked claim with the message's ID — a message
+        // /api/chat-reply already charged ('already') is never charged again here, and two at once
+        // can't spend one credit. A failed claim (null) ⇒ the old code below, unchanged.
+        const claimOutcome = (count ?? 0) >= FREE_DAILY_MESSAGES
+          ? await claimReply(quotaAdmin as never, {
+              userId: quotaUserId,
+              messageId: cleanMessageId((body as { messageId?: unknown } | null)?.messageId),
+              mode: "fallback",
+              freeLimit: FREE_DAILY_MESSAGES,
+              sinceIso: todayStart.toISOString(),
+            })
+          : null;
+        if (claimOutcome === "limit") {
+          const r = NextResponse.json(
+            { message: "", meta: { from: "quota_exceeded", reason: "daily_limit", limit: FREE_DAILY_MESSAGES } },
+            { status: 200 },
+          );
+          r.headers.set("Cache-Control", "no-store");
+          return r;
+        }
+        if (claimOutcome === null && (count ?? 0) >= 20) {
           const tokenBalance = licRow?.token_balance ?? 0;
           if (tokenBalance > 0) {
             await quotaAdmin

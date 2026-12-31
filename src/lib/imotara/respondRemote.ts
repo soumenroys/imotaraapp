@@ -1,4 +1,5 @@
 // src/lib/imotara/respondRemote.ts
+import { newMessageId } from "@/lib/imotara/messageId";
 import type { ImotaraResponse } from "@/lib/ai/response/responseBlueprint";
 import { statedPreference } from "./statedPreference";
 import { isBadPlaceholderText } from "@/lib/imotara/response/badPlaceholderText";
@@ -308,6 +309,8 @@ export async function respondRemote(input: {
     context?: unknown;
     onChunk?: (partial: string) => void;
 }): Promise<ImotaraResponse> {
+    // #361: one ID for this message, sent to chat-reply AND the /api/respond fallback (charged once).
+    const messageId = newMessageId();
     const qa =
         typeof window !== "undefined" &&
         window.localStorage.getItem("imotaraQa") === "1";
@@ -393,6 +396,7 @@ export async function respondRemote(input: {
     // The person's local clock — so a reply never calls 3:50 at night "a quiet afternoon" (owner, 29 Nov 2026).
     const nowLocal = new Date();
     const chatReplyBody = JSON.stringify({
+        messageId, // #361: the same ID goes to the /api/respond fallback below
         messages,
         lang,
         clientLocalHour: nowLocal.getHours(),
@@ -602,6 +606,7 @@ export async function respondRemote(input: {
         body: JSON.stringify({
             message: input.message,
             context: input.context,
+            messageId, // #361: never charged twice for one message
         }),
         signal: AbortSignal.timeout(apiTimeoutMs),
     });

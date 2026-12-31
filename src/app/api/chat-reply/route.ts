@@ -17,7 +17,8 @@ import { honestIdentityLine } from "@/lib/imotara/honestIdentity";
 import { eatingSafetyLine, noMethodsLine } from "@/lib/imotara/selfHarmSafety";
 import { minorLimitsLine } from "@/lib/imotara/minorLimits";
 import { isEatingDisorderRisk } from "@/lib/safety/eatingDisorder22";
-import { sharedUnitsToday } from "@/lib/astro/sharedQuota";
+import { sharedUnitsToday, FREE_DAILY_MESSAGES } from "@/lib/astro/sharedQuota";
+import { claimReply, cleanMessageId, mustAwaitClaim, type ClaimArgs, type ClaimOutcome } from "@/lib/imotara/claimReply";
 import { nameAllowedThisReply, nameInstruction, clientLocalTime, timeInstruction, asksAboutTime } from "@/lib/imotara/replyNameAndTime";
 import { NextResponse, after } from "next/server";
 import { callImotaraAI, streamImotaraAI } from "@/lib/imotara/aiClient";
@@ -787,6 +788,27 @@ export async function POST(req: Request) {
     // (!verified), redo them once, keyed on the real authedUserId, instead
     // of skipping outright. The bearer/mobile path (verified === true)
     // keeps its original zero-extra-round-trip behavior unchanged.
+    // #361 Phase 1 step 5: the one ID the page / app sends for this message (null from old apps).
+    const claimMessageId = cleanMessageId((body as { messageId?: unknown } | null)?.messageId);
+    // True once this reply's usage row is written (by the claim, or the old insert below).
+    let usageRecorded = false;
+    // Analytics only — NEVER the prompt (analyticsEmotionIsPromptBlind.test.ts).
+    const analyticsEmotionLabel = deriveAnalyticsEmotion(lastUserMsg);
+    // The usage row exactly as it was always written — used when no claim recorded it.
+    const insertLegacyUsageEvent = () => {
+      void Promise.resolve(
+        getSupabaseAdmin().from("usage_events").insert({
+          user_id:    authedUserId,
+          event_type: "chat_reply",
+          // Always a canonical label, never "" — the old expression wrote the
+          // empty string whenever the client sent nothing, because `?.` and
+          // `??` both pass "" straight through.
+          emotion:    analyticsEmotionLabel,
+          platform:   resolvePlatform(req),
+        })
+      ).catch(() => {});
+    };
+
     if (authedUserId) {
       const quotaAdmin = getSupabaseAdmin();
 
@@ -823,7 +845,48 @@ export async function POST(req: Request) {
           ? new Date(licRow.expires_at) > new Date()
           : false;
 
-        if (isFree && !trialActive && usageCount >= 20) {
+        // #361 Phase 1 step 5: ONE locked claim per message (lib/imotara/claimReply.ts). Near or past
+        // the limit it is awaited (two quick messages can't beat it); well below, it runs in the
+        // background like the old usage row. A failed claim (null) ⇒ the old code below, unchanged.
+        const freeLimit = isFree && !trialActive ? FREE_DAILY_MESSAGES : null;
+        const sinceDay = new Date();
+        sinceDay.setUTCHours(0, 0, 0, 0);
+        const claimArgs: ClaimArgs = {
+          userId: authedUserId,
+          messageId: claimMessageId,
+          mode: "reply",
+          freeLimit,
+          sinceIso: sinceDay.toISOString(),
+          platform: resolvePlatform(req),
+          emotion: analyticsEmotionLabel, // the same analytics label the usage row always stored
+        };
+        let claimOutcome: ClaimOutcome | null = null;
+        if (mustAwaitClaim(freeLimit, usageCount)) {
+          claimOutcome = await claimReply(quotaAdmin as never, claimArgs);
+        } else {
+          usageRecorded = true; // the background claim records it (or the old insert, if the claim fails)
+          void claimReply(quotaAdmin as never, claimArgs).then((o) => {
+            if (o === null) insertLegacyUsageEvent();
+          });
+        }
+        if (claimOutcome !== null) {
+          usageRecorded = true;
+          if (claimOutcome === "limit") {
+            if (process.env.NODE_ENV !== "test") {
+              console.warn(
+                `[/api/chat-reply] quota_exceeded — free daily limit reached ` +
+                `(used=${usageCount} limit=${FREE_DAILY_MESSAGES} tokenBalance=0, claimed); ` +
+                `returning 200 with empty text, client replies on device`,
+              );
+            }
+            const quotaRes = NextResponse.json(
+              { text: "", meta: { from: "quota_exceeded", reason: "daily_limit", used: usageCount, limit: FREE_DAILY_MESSAGES } },
+              { status: 200 },
+            );
+            quotaRes.headers.set("Cache-Control", "no-store");
+            return quotaRes;
+          }
+        } else if (!usageRecorded && isFree && !trialActive && usageCount >= 20) {
           const tokenBalance = licRow?.token_balance ?? 0;
           if (tokenBalance > 0) {
             await quotaAdmin
@@ -870,20 +933,8 @@ export async function POST(req: Request) {
     // made the "mindset trend" partly a measure of which app someone used —
     // measured 2026-10-05 at 27 labels across 422 chat replies (6.4%). One
     // classifier, on the server, gives an NGO numbers it can actually compare.
-    if (authedUserId) {
-      const analyticsEmotionLabel = deriveAnalyticsEmotion(lastUserMsg);
-      void Promise.resolve(
-        getSupabaseAdmin().from("usage_events").insert({
-          user_id:    authedUserId,
-          event_type: "chat_reply",
-          // Always a canonical label, never "" — the old expression wrote the
-          // empty string whenever the client sent nothing, because `?.` and
-          // `??` both pass "" straight through.
-          emotion:    analyticsEmotionLabel,
-          platform:   resolvePlatform(req),
-        })
-      ).catch(() => {});
-    }
+    // #361: unless the claim above already recorded it.
+    if (authedUserId && !usageRecorded) insertLegacyUsageEvent();
 
     // 🔴 REMOVED 2026-09-17 — owner decision, verbatim: "chat reply quality
     // should be exactly same for any licensing tier. whatever the license type

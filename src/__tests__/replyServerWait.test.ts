@@ -49,7 +49,13 @@ vi.mock("@/lib/supabaseServer", async () => {
       auth: { getUser: (t: string) => Promise<unknown> };
     };
     const orpc = a.rpc;
-    a.rpc = (n: string) => { state.rpcCalls++; return orpc(n); };
+    a.rpc = (n: string) => {
+      // #361: the per-message charge (imotara_claim_reply) is a WRITE that runs after the reads this
+      // file measures — answered at once and not counted, so it can't spill into the next test.
+      if (n === "imotara_claim_reply") return Promise.resolve({ data: "free", error: null });
+      state.rpcCalls++;
+      return orpc(n);
+    };
     a.auth.getUser = async (t: string) => {
       await new Promise((r) => setTimeout(r, state.delay));
       if (t === GUEST_TOKEN || t === FORGED_TOKEN)

@@ -52,11 +52,13 @@ describe("the derived analytics label is quarantined from the prompt", () => {
     expect(codeLinesWith("deriveAnalyticsEmotion").length).toBeGreaterThan(0);
   });
 
-  it("appears in exactly two places: its declaration and the usage_events insert", () => {
+  it("appears in exactly three places: its declaration, the usage_events insert and the #361 claim", () => {
     // If this count grows, something new is reading the analytics label —
     // which is the moment to check whether that something feeds the model.
+    // #361 (31 Dec 2026): the third is the per-message claim, which writes the SAME usage row.
     const uses = codeLinesWith("analyticsEmotionLabel");
-    expect(uses.length).toBe(2);
+    expect(uses.length).toBe(3);
+    expect(uses.filter((l) => /^\s*emotion: analyticsEmotionLabel, \/\/ the same analytics label/.test(l)).length).toBe(1);
   });
 
   it("is never mentioned on a line that also builds the prompt hint", () => {

@@ -96,16 +96,16 @@ describe("wiring", () => {
     expect(chat).toMatch(/mode: "reply"/);
     expect(chat).toMatch(/if \(mustAwaitClaim\(freeLimit, usageCount\)\) \{\s+claimOutcome = await claimReply\(/);
     expect(chat).toMatch(/if \(o === null\) insertLegacyUsageEvent\(\);/);
-    expect(chat).toMatch(/\} else if \(!usageRecorded && isFree && !trialActive && !isCrisisAdjacent && usageCount >= 20\) \{/);
+    expect(chat).toMatch(/\} else if \(!usageRecorded && isFree && !trialActive && !isCrisisAdjacent && usageCount >= dailyLimit\) \{/);
     expect(chat).toMatch(/if \(authedUserId && !usageRecorded\) insertLegacyUsageEvent\(\);/);
   });
   it("chat-reply's limit answer keeps the exact old shape (old app versions read it)", () => {
-    expect(chat).toMatch(/\{ text: "", meta: \{ from: "quota_exceeded", reason: "daily_limit", used: usageCount, limit: FREE_DAILY_MESSAGES \} \}/);
+    expect(chat).toMatch(/\{ text: "", meta: \{ from: "quota_exceeded", reason: "daily_limit", used: usageCount, limit: dailyLimit \} \}/);
   });
   it("respond claims in 'fallback' mode past the limit and keeps its old answer shape", () => {
     expect(respond).toMatch(/mode: "fallback"/);
-    expect(respond).toMatch(/\{ message: "", meta: \{ from: "quota_exceeded", reason: "daily_limit", limit: FREE_DAILY_MESSAGES \} \}/);
-    expect(respond).toMatch(/if \(claimOutcome === null && \(count \?\? 0\) >= 20\) \{/);
+    expect(respond).toMatch(/\{ message: "", meta: \{ from: "quota_exceeded", reason: "daily_limit", limit: dailyLimit \} \}/);
+    expect(respond).toMatch(/if \(claimOutcome === null && \(count \?\? 0\) >= dailyLimit\) \{/);
   });
   it("the website sends ONE id to both chat-reply and the respond fallback", () => {
     expect(web).toMatch(/const messageId = newMessageId\(\);/);

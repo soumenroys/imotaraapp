@@ -42,8 +42,8 @@ describe("one clock — midnight India time", () => {
 });
 
 // ── the status answer ──
-const state = { count: 2 as number | null, balances: [{ kind: "gift", balance: 54 }] as unknown, user: "u1" as string | null };
-vi.mock("@/lib/supabase/userServer", () => ({ supabaseUserServer: async () => ({ auth: { getUser: async () => ({ data: { user: state.user ? { id: state.user } : null } }) } }) }));
+const state = { count: 2 as number | null, balances: [{ kind: "gift", balance: 54 }] as unknown, user: "u1" as string | null, created: undefined as string | undefined };
+vi.mock("@/lib/supabase/userServer", () => ({ supabaseUserServer: async () => ({ auth: { getUser: async () => ({ data: { user: state.user ? { id: state.user, created_at: state.created } : null } }) } }) }));
 vi.mock("@/lib/supabaseServer", () => {
   const q: Record<string, unknown> = {};
   Object.assign(q, { select: () => q, eq: () => q, gte: async () => ({ count: state.count, error: state.count === null ? { m: 1 } : null }), maybeSingle: async () => ({ data: null }) });
@@ -52,7 +52,7 @@ vi.mock("@/lib/supabaseServer", () => {
 import { GET } from "@/app/api/tokens/status/route";
 
 describe("GET /api/tokens/status", () => {
-  beforeEach(() => { vi.unstubAllEnvs(); Object.assign(state, { count: 2, balances: [{ kind: "gift", balance: 54 }], user: "u1" }); });
+  beforeEach(() => { vi.unstubAllEnvs(); Object.assign(state, { count: 2, balances: [{ kind: "gift", balance: 54 }], user: "u1", created: undefined }); });
   it("switch OFF (today): prices + packs + reset time only, no per-person reads", async () => {
     const j = await (await GET(new Request("http://x/api/tokens/status"))).json();
     expect(j).toMatchObject({ ok: true, enabled: false });
@@ -63,8 +63,16 @@ describe("GET /api/tokens/status", () => {
   });
   it("switch ON: free replies left today + balances", async () => {
     vi.stubEnv("IMOTARA_TOKENS", "on");
+    // #361 step 15: an account made after Day 0 has 6 a day (2 used ⇒ 4 left).
+    vi.stubEnv("IMOTARA_TOKENS_DAY0", "2026-01-01T00:00:00+05:30");
+    state.created = "2026-06-01T00:00:00Z";
     const j = await (await GET(new Request("http://x/api/tokens/status"))).json();
-    expect(j).toMatchObject({ enabled: true, signedIn: true, freeRepliesLeft: 4, balances: { gift: 54, total: 54 } });
+    expect(j).toMatchObject({ enabled: true, signedIn: true, freeRepliesLeft: 4, dailyFreeReplies: 6, balances: { gift: 54, total: 54 } });
+  });
+  it("switch ON, Day 0 not set ⇒ everyone keeps 20", async () => {
+    vi.stubEnv("IMOTARA_TOKENS", "on");
+    const j = await (await GET(new Request("http://x/api/tokens/status"))).json();
+    expect(j).toMatchObject({ freeRepliesLeft: 18, dailyFreeReplies: 20 });
   });
   it("⛔ a failed read says null (unknown), never 0", async () => {
     vi.stubEnv("IMOTARA_TOKENS", "on");

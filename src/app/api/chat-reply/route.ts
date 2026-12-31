@@ -76,6 +76,9 @@ import {
 } from "@/lib/imotara/replySafetyRules";
 import { anyApprovedCompanion, connectIsOffered } from "@/lib/imotara/connectAvailability";
 import { resolveUserTier } from "@/lib/imotara/org";
+import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
+import { dailyFreeLimit, freeDayStart } from "@/lib/imotara/freeAllowance";
+import { giveWelcomeIfDue } from "@/lib/imotara/welcomeTokens";
 
 /** #228: run work after the response is sent; outside a request scope (tests) just start it. Never throws. */
 function scheduleAfterReply(work: () => Promise<unknown>): void {
@@ -596,8 +599,8 @@ export async function POST(req: Request) {
       // depend on it — instead of after it (one database trip less for every free user and guest:
       // measured live 18–19 Dec, the two trips one after the other took up to 1.45 s). For a paid or
       // trial user the count is simply not used. Same filters, same fail-open as before.
-      const todayStart = new Date();
-      todayStart.setUTCHours(0, 0, 0, 0);
+      // #361 step 15: freeDayStart = UTC midnight with the tokens switch off (as always), midnight India time with it on.
+      const todayStart = freeDayStart();
       // countP resolves null only when the query THREW (the old await would have thrown too).
       // Owner 27 Dec 2026: a Your stars answer counts 3 (lib/astro/sharedQuota.ts); chat replies 1.
       const countP = sharedUnitsToday(quotaAdmin as any, userId, todayStart.toISOString())
@@ -868,9 +871,17 @@ export async function POST(req: Request) {
         // background like the old usage row. A failed claim (null) ⇒ the old code below, unchanged.
         // #361 Phase 1 step 6: a CRISIS turn (the same check as the crisis card) is never stopped at the
         // limit and never costs a credit — it is recorded as an uncapped reply.
-        const freeLimit = isFree && !trialActive && !isCrisisAdjacent ? FREE_DAILY_MESSAGES : null;
-        const sinceDay = new Date();
-        sinceDay.setUTCHours(0, 0, 0, 0);
+        // #361 Phase 2 step 15: the daily number — 20 with the tokens switch off (no read at all); with it on,
+        // 6 for accounts made from Day 0, 20 for older ones until Day 30 (lib/imotara/freeAllowance.ts).
+        const capped = isFree && !trialActive && !isCrisisAdjacent;
+        const dailyLimit = capped && tokensEnabled()
+          ? await dailyFreeLimit(quotaAdmin as never, authedUserId, usageCount)
+          : FREE_DAILY_MESSAGES;
+        const freeLimit = capped ? dailyLimit : null;
+        const sinceDay = freeDayStart();
+        // #361 step 15: a real account's 60 welcome tokens (once per person; guests never). Background, never
+        // slows the reply; switch off ⇒ not called at all.
+        if (tokensEnabled() && authedUserId) void giveWelcomeIfDue(quotaAdmin as never, authedUserId);
         const claimArgs: ClaimArgs = {
           userId: authedUserId,
           messageId: claimMessageId,
@@ -895,18 +906,18 @@ export async function POST(req: Request) {
             if (process.env.NODE_ENV !== "test") {
               console.warn(
                 `[/api/chat-reply] quota_exceeded — free daily limit reached ` +
-                `(used=${usageCount} limit=${FREE_DAILY_MESSAGES} tokenBalance=0, claimed); ` +
+                `(used=${usageCount} limit=${dailyLimit} tokenBalance=0, claimed); ` +
                 `returning 200 with empty text, client replies on device`,
               );
             }
             const quotaRes = NextResponse.json(
-              { text: "", meta: { from: "quota_exceeded", reason: "daily_limit", used: usageCount, limit: FREE_DAILY_MESSAGES } },
+              { text: "", meta: { from: "quota_exceeded", reason: "daily_limit", used: usageCount, limit: dailyLimit } },
               { status: 200 },
             );
             quotaRes.headers.set("Cache-Control", "no-store");
             return quotaRes;
           }
-        } else if (!usageRecorded && isFree && !trialActive && !isCrisisAdjacent && usageCount >= 20) {
+        } else if (!usageRecorded && isFree && !trialActive && !isCrisisAdjacent && usageCount >= dailyLimit) {
           const tokenBalance = licRow?.token_balance ?? 0;
           if (tokenBalance > 0) {
             await quotaAdmin
@@ -921,12 +932,12 @@ export async function POST(req: Request) {
             if (process.env.NODE_ENV !== "test") {
               console.warn(
                 `[/api/chat-reply] quota_exceeded — free daily limit reached ` +
-                `(used=${usageCount} limit=20 tokenBalance=0); ` +
+                `(used=${usageCount} limit=${dailyLimit} tokenBalance=0); ` +
                 `returning 200 with empty text, client replies on device`,
               );
             }
             const quotaRes = NextResponse.json(
-              { text: "", meta: { from: "quota_exceeded", reason: "daily_limit", used: usageCount, limit: 20 } },
+              { text: "", meta: { from: "quota_exceeded", reason: "daily_limit", used: usageCount, limit: dailyLimit } },
               { status: 200 },
             );
             quotaRes.headers.set("Cache-Control", "no-store");

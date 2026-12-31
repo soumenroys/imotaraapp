@@ -93,7 +93,10 @@ describe("the chat allowance cannot be spent by other features", () => {
     // The fix makes the counter narrower, not absent. If the 20 ever
     // disappears, that is a different decision and should not ride in on
     // this change.
-    expect(read("src/app/api/respond/route.ts")).toMatch(/>=\s*20/);
+    // #361 step 15: the number now comes from the one daily-number helper (20 with the tokens switch off).
+    const s = read("src/app/api/respond/route.ts");
+    expect(s).toMatch(/>=\s*dailyLimit/);
+    expect(s).toMatch(/:\s*FREE_DAILY_MESSAGES;/);
   });
 });
 

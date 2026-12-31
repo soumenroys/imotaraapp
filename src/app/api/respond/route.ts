@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { sharedUnitsToday, FREE_DAILY_MESSAGES } from "@/lib/astro/sharedQuota";
 import { claimReply, cleanMessageId, NO_IDENTITY_DAILY_PER_ADDRESS, DAY_SECONDS } from "@/lib/imotara/claimReply";
+import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
+import { dailyFreeLimit, freeDayStart } from "@/lib/imotara/freeAllowance";
 import { recordUsageGeo } from "@/lib/analytics/usageGeo";
 import { createHash } from "crypto";
 import { runImotara } from "@/lib/ai/orchestrator/runImotara";
@@ -1073,32 +1075,36 @@ export async function POST(req: Request) {
       const isFree = !licRow || licRow.tier === "free" || isExpired;
 
       if (isFree) {
-        const todayStart = new Date();
-        todayStart.setUTCHours(0, 0, 0, 0);
+        // #361 step 15: UTC midnight with the tokens switch off (as always), midnight India time with it on.
+        const todayStart = freeDayStart();
         // Owner 27 Dec 2026: a Your stars answer counts 3 of the shared free 20 (lib/astro/sharedQuota.ts).
         // Same filter as before (only chat replies + stars answers, never tts / voice / search events).
         const count = await sharedUnitsToday(quotaAdmin as any, quotaUserId, todayStart.toISOString());
+        // #361 step 15: the same daily number as /api/chat-reply (20 with the switch off, no read).
+        const dailyLimit = tokensEnabled()
+          ? await dailyFreeLimit(quotaAdmin as never, quotaUserId, count ?? 0)
+          : FREE_DAILY_MESSAGES;
         // #361 Phase 1 step 5: past the limit, ONE locked claim with the message's ID — a message
         // /api/chat-reply already charged ('already') is never charged again here, and two at once
         // can't spend one credit. A failed claim (null) ⇒ the old code below, unchanged.
-        const claimOutcome = (count ?? 0) >= FREE_DAILY_MESSAGES
+        const claimOutcome = (count ?? 0) >= dailyLimit
           ? await claimReply(quotaAdmin as never, {
               userId: quotaUserId,
               messageId: cleanMessageId((body as { messageId?: unknown } | null)?.messageId),
               mode: "fallback",
-              freeLimit: FREE_DAILY_MESSAGES,
+              freeLimit: dailyLimit,
               sinceIso: todayStart.toISOString(),
             })
           : null;
         if (claimOutcome === "limit") {
           const r = NextResponse.json(
-            { message: "", meta: { from: "quota_exceeded", reason: "daily_limit", limit: FREE_DAILY_MESSAGES } },
+            { message: "", meta: { from: "quota_exceeded", reason: "daily_limit", limit: dailyLimit } },
             { status: 200 },
           );
           r.headers.set("Cache-Control", "no-store");
           return r;
         }
-        if (claimOutcome === null && (count ?? 0) >= 20) {
+        if (claimOutcome === null && (count ?? 0) >= dailyLimit) {
           const tokenBalance = licRow?.token_balance ?? 0;
           if (tokenBalance > 0) {
             await quotaAdmin
@@ -1108,7 +1114,7 @@ export async function POST(req: Request) {
               .gt("token_balance", 0);
           } else {
             const r = NextResponse.json(
-              { message: "", meta: { from: "quota_exceeded", reason: "daily_limit", limit: 20 } },
+              { message: "", meta: { from: "quota_exceeded", reason: "daily_limit", limit: dailyLimit } },
               { status: 200 },
             );
             r.headers.set("Cache-Control", "no-store");

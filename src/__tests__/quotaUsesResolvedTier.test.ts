@@ -55,8 +55,9 @@ describe("the quota resolves the tier", () => {
         // uncapped. Removing this would start capping those users on day one.
         expect(code).toMatch(/trialActive/);
         // #361 step 6: a crisis turn is also never capped.
-        expect(code).toMatch(/isFree && !trialActive && !isCrisisAdjacent && usageCount >= 20/);
-        expect(code).toMatch(/const freeLimit = isFree && !trialActive && !isCrisisAdjacent \? FREE_DAILY_MESSAGES : null;/);
+        expect(code).toMatch(/isFree && !trialActive && !isCrisisAdjacent && usageCount >= dailyLimit/);
+        expect(code).toMatch(/const capped = isFree && !trialActive && !isCrisisAdjacent;/);
+        expect(code).toMatch(/const freeLimit = capped \? dailyLimit : null;/);
     });
 
     it("🔴 reply quality is still never branched on tier", () => {

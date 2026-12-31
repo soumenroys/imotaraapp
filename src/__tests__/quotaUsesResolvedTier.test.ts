@@ -54,7 +54,9 @@ describe("the quota resolves the tier", () => {
         // A FREE tier with a future expiry is a launch-offer grant and stays
         // uncapped. Removing this would start capping those users on day one.
         expect(code).toMatch(/trialActive/);
-        expect(code).toMatch(/isFree && !trialActive && usageCount >= 20/);
+        // #361 step 6: a crisis turn is also never capped.
+        expect(code).toMatch(/isFree && !trialActive && !isCrisisAdjacent && usageCount >= 20/);
+        expect(code).toMatch(/const freeLimit = isFree && !trialActive && !isCrisisAdjacent \? FREE_DAILY_MESSAGES : null;/);
     });
 
     it("🔴 reply quality is still never branched on tier", () => {

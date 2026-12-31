@@ -848,7 +848,9 @@ export async function POST(req: Request) {
         // #361 Phase 1 step 5: ONE locked claim per message (lib/imotara/claimReply.ts). Near or past
         // the limit it is awaited (two quick messages can't beat it); well below, it runs in the
         // background like the old usage row. A failed claim (null) ⇒ the old code below, unchanged.
-        const freeLimit = isFree && !trialActive ? FREE_DAILY_MESSAGES : null;
+        // #361 Phase 1 step 6: a CRISIS turn (the same check as the crisis card) is never stopped at the
+        // limit and never costs a credit — it is recorded as an uncapped reply.
+        const freeLimit = isFree && !trialActive && !isCrisisAdjacent ? FREE_DAILY_MESSAGES : null;
         const sinceDay = new Date();
         sinceDay.setUTCHours(0, 0, 0, 0);
         const claimArgs: ClaimArgs = {
@@ -886,7 +888,7 @@ export async function POST(req: Request) {
             quotaRes.headers.set("Cache-Control", "no-store");
             return quotaRes;
           }
-        } else if (!usageRecorded && isFree && !trialActive && usageCount >= 20) {
+        } else if (!usageRecorded && isFree && !trialActive && !isCrisisAdjacent && usageCount >= 20) {
           const tokenBalance = licRow?.token_balance ?? 0;
           if (tokenBalance > 0) {
             await quotaAdmin

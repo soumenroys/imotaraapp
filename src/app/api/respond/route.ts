@@ -18,6 +18,7 @@ import type { ResponseTone } from "@/lib/ai/response/responseBlueprint";
 import { buildBridgeDirectiveForTone } from "@/lib/imotara/promptProfile";
 
 import {
+  isCrisisTier2,
   straightApostrophes,
   EN_LANG_HINT_REGEX,
   ROMAN_BN_LANG_HINT_REGEX,
@@ -1039,7 +1040,9 @@ export async function POST(req: Request) {
   // ── Quota gate (mirrors /api/chat-reply LIC-2) ────────────────────────────
   // /api/respond is the fallback AI path — protect it identically.
   // Fail-open: DB errors never block a reply.
-  if (quotaUserId) {
+  // #361 Phase 1 step 6: a crisis message (the same check as the crisis card) is never stopped at the
+  // limit and never costs a credit.
+  if (quotaUserId && !isCrisisTier2(message)) {
     try {
       const { getSupabaseAdmin } = await import("@/lib/supabaseServer");
       const quotaAdmin = getSupabaseAdmin();

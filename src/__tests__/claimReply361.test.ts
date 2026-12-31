@@ -96,7 +96,7 @@ describe("wiring", () => {
     expect(chat).toMatch(/mode: "reply"/);
     expect(chat).toMatch(/if \(mustAwaitClaim\(freeLimit, usageCount\)\) \{\s+claimOutcome = await claimReply\(/);
     expect(chat).toMatch(/if \(o === null\) insertLegacyUsageEvent\(\);/);
-    expect(chat).toMatch(/\} else if \(!usageRecorded && isFree && !trialActive && usageCount >= 20\) \{/);
+    expect(chat).toMatch(/\} else if \(!usageRecorded && isFree && !trialActive && !isCrisisAdjacent && usageCount >= 20\) \{/);
     expect(chat).toMatch(/if \(authedUserId && !usageRecorded\) insertLegacyUsageEvent\(\);/);
   });
   it("chat-reply's limit answer keeps the exact old shape (old app versions read it)", () => {

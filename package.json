@@ -1,7 +1,7 @@
 {
   "name": "imotaraapp",
-  "version": "1.8.2",
-  "buildNumber": "182",
+  "version": "1.8.3",
+  "buildNumber": "183",
   "private": true,
   "scripts": {
     "dev": "next dev",

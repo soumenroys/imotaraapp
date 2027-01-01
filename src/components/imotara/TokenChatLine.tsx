@@ -4,9 +4,11 @@
 // Switch off ⇒ renders nothing (the chat looks exactly as before).
 import { openSignIn } from "@/lib/auth/signInOptions";
 import { tokenChatLine, type TokenStatus } from "@/hooks/useTokenStatus";
+import { useTokenText } from "@/lib/imotara/tokenText";
 
 export default function TokenChatLine({ status }: { status: TokenStatus | null }) {
-  const line = tokenChatLine(status);
+  const { t } = useTokenText();
+  const line = tokenChatLine(status, t);
   if (!line) return null;
   return (
     <p

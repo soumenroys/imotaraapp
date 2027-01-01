@@ -1,6 +1,8 @@
 // src/app/history/page.tsx
 "use client";
 
+import { useTokenText } from "@/lib/imotara/tokenText";
+import { fmt as fmtTok } from "@/lib/lang/pageText";
 import LanguageButton from "@/components/imotara/LanguageButton";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -382,6 +384,7 @@ function monthNameIn(lang: string, stored: string, t: HistoryText): string {
 }
 
 export default function HistoryPage() {
+  const { t: tokT } = useTokenText();
   const { mode } = useAnalysisConsent();
   // #362: every word follows the one Imotara language (history/<lang>.json)
   const { t, lang } = useHistoryText();
@@ -1022,12 +1025,12 @@ export default function HistoryPage() {
                                     {insight.enough ? (
                                       <button type="button" onClick={() => payForInsight(key as keyof MindsetPrefs)} data-testid="see-insight"
                                         className="rounded-xl border border-violet-500/50 bg-violet-500/10 px-3 py-1.5 text-[12px] font-medium text-violet-200 hover:bg-violet-500/20">
-                                        See insight · {insight.need} tokens
+                                        {fmtTok(tokT.seeInsight, { n: insight.need })}
                                       </button>
                                     ) : (
                                       <p className="text-[11px] text-zinc-400">
-                                        Not enough tokens — an insight uses {insight.need}.{" "}
-                                        <a href="/tokens" className="font-semibold text-violet-300 underline">Buy</a>
+                                        {fmtTok(tokT.insightShort, { n: insight.need })}{" "}
+                                        <a href="/tokens" className="font-semibold text-violet-300 underline">{tokT.buy}</a>
                                       </p>
                                     )}
                                   </div>

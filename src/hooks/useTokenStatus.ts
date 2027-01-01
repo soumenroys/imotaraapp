@@ -3,6 +3,10 @@
 // every token line / card stays hidden — the chat looks exactly as before. Re-read (debounced) whenever
 // refreshKey changes, e.g. after a reply, so the count under the box stays right.
 import { useEffect, useState } from "react";
+import TOKENS_EN from "@/lib/lang/pageText/tokens/en.json";
+
+type TokensText = typeof TOKENS_EN;
+const fmt = (x: string, v: Record<string, string | number>) => x.replace(/\{(\w+)\}/g, (all, k: string) => (k in v ? String(v[k]) : all));
 
 export type TokenStatus = {
   enabled: boolean;
@@ -37,26 +41,26 @@ export function useTokenStatus(refreshKey: unknown, delayMs = 1200): TokenStatus
 /** What the quiet line under the chat box says (mock-up screens 2 and 3). null ⇒ show nothing. */
 export type TokenLine = { text: string; amber: boolean; action: "buy" | "sign_in" | null; actionLabel: string };
 
-export function tokenChatLine(s: TokenStatus | null): TokenLine | null {
+export function tokenChatLine(s: TokenStatus | null, t: TokensText = TOKENS_EN): TokenLine | null {
   if (!s?.enabled) return null;
   const reply = s.prices?.chatReply ?? 6;
   if (!s.signedIn || s.guest) {
     const welcome = s.prices?.welcomeTokens ?? 60;
-    const free = s.freeRepliesLeft != null && s.dailyFreeReplies != null ? `Free today: ${s.freeRepliesLeft} of ${s.dailyFreeReplies} left` : "";
-    return { text: free, amber: false, action: "sign_in", actionLabel: `Sign in for ${welcome} welcome tokens` };
+    const free = s.freeRepliesLeft != null && s.dailyFreeReplies != null ? fmt(t.lineGuest, { left: s.freeRepliesLeft, total: s.dailyFreeReplies }) : "";
+    return { text: free, amber: false, action: "sign_in", actionLabel: fmt(t.signInWelcomeShort, { w: welcome }) };
   }
   if (s.unlimitedToday) return null;
   const total = s.balances?.total;
   if (total == null || s.freeRepliesLeft == null || s.dailyFreeReplies == null) return null;
   if (s.freeRepliesLeft === 0 && total < 30) {
     const n = Math.floor(total / reply);
-    return { text: `Free replies used today · ${total} tokens — about ${n} ${n === 1 ? "reply" : "replies"} left`, amber: true, action: "buy", actionLabel: "Buy" };
+    return { text: fmt(n === 1 ? t.lineAmberOne : t.lineAmber, { n: total, r: n }), amber: true, action: "buy", actionLabel: t.buy };
   }
   return {
-    text: `Free today: ${s.freeRepliesLeft} of ${s.dailyFreeReplies} left · ${total.toLocaleString("en-IN")} tokens · after that a reply uses ${reply}`,
+    text: fmt(t.lineFree, { left: s.freeRepliesLeft, total: s.dailyFreeReplies, n: total.toLocaleString("en-IN"), p: reply }),
     amber: false,
     action: "buy",
-    actionLabel: "Buy",
+    actionLabel: t.buy,
   };
 }
 

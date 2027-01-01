@@ -34,9 +34,10 @@ describe("#361 step 24 chat line (mock-up screens 2–3)", () => {
     const src = readFileSync("src/app/chat/page.tsx", "utf8");
     const start = src.indexOf('data-testid="tokens-out-card"');
     expect(start).toBeGreaterThan(0);
-    const card = src.slice(start, src.indexOf("see crisis lines", start) + 40);
+    const card = src.slice(start, src.indexOf("tokT.seeCrisisLines", start) + 40);
     expect(card).toMatch(/findahelpline\.com/);
-    expect(card).toMatch(/replies made on this device stay free/);
+    expect(card).toMatch(/tokT\.outBody/);
+    expect(readFileSync("src/lib/lang/pageText/tokens/en.json", "utf8")).toMatch(/replies made on this device stay free/);
     expect(card).not.toMatch(/Get Plus/);
   });
 });

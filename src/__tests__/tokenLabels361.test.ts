@@ -30,9 +30,9 @@ describe("#361 step 24 token page words", () => {
   });
   it("the page never shows chat text, no 'AI' word, and the under-18 tick blocks buying", () => {
     const src = readFileSync("src/app/tokens/page.tsx", "utf8");
-    expect(src).toMatch(/never what was said/);
+    expect(src).toMatch(/\{t\.historyNote\}/);
     expect(src).not.toMatch(/\bAI\b|chatbot/);
     expect(src).toMatch(/disabled=\{!pack \|\| busy \|\| \(minor && !guardianOk\)\}/);
-    expect(src).toMatch(/Always a free way to talk/);
+    expect(src).toMatch(/\{t\.alwaysFree\}/);
   });
 });

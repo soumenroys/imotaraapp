@@ -6,7 +6,7 @@
 //   · rupee price (+ a rough US$ guide outside India) · the same payment window as /upgrade
 //   · "+N tokens added" · history (what was used — never what was said).
 // Switch off (production today) ⇒ a short "not yet" note, nothing read per person.
-// English here; the 22-language texts come in step 25.
+// Words in the one Imotara language (22 languages, step 25) via pageText/tokens.
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -16,6 +16,8 @@ import { isMinorAge } from "@/lib/imotara/minorLimits";
 import { payForProduct } from "@/lib/imotara/webCheckout";
 import { packPrice, packPriceGuide, tokenLineWhen, tokenReasonLabel } from "@/lib/imotara/tokenLabels";
 import { PRODUCT_CATALOG } from "@/lib/imotara/pricing";
+import { fmt } from "@/lib/lang/pageText";
+import { useTokenText } from "@/lib/imotara/tokenText";
 
 const paiseOf = (p: { id: string; inr: number }) =>
   (PRODUCT_CATALOG as Record<string, { paise?: number }>)[p.id]?.paise ?? p.inr * 100;
@@ -57,6 +59,8 @@ function browserRegion(): string | null {
 }
 
 export default function TokensPage() {
+  const { t, lang } = useTokenText();
+  const num = (n: number) => n.toLocaleString("en-IN");
   const [status, setStatus] = useState<Status | null>(null);
   const [lines, setLines] = useState<Line[] | null>(null);
   const [historyFailed, setHistoryFailed] = useState(false);
@@ -111,43 +115,43 @@ export default function TokensPage() {
     }
     setBusy(true);
     const before = total ?? 0;
-    const out = await payForProduct({ productId: pack.id, description: `${pack.tokens.toLocaleString("en-IN")} tokens`, accessToken: token });
+    const out = await payForProduct({ productId: pack.id, description: `${num(pack.tokens)} tokens`, accessToken: token });
     setBusy(false);
     if (out.kind === "sign_in") {
       try { sessionStorage.setItem(PENDING_KEY, pack.id); } catch { /* private mode */ }
       openSignIn("/tokens");
       return;
     }
-    if (out.kind === "closed") { setNote("Payment window closed. No money was taken."); return; }
-    if (out.kind === "failed") { setNote(out.message); return; }
+    if (out.kind === "closed") { setNote(t.windowClosed); return; }
+    if (out.kind === "failed") { setNote(lang === "en" ? out.message : t.payFailed); return; }
     const s = await load();
     const now = s?.balances?.total ?? null;
     setAdded({ tokens: pack.tokens, balance: now ?? (out.confirmed ? before + pack.tokens : null) });
-    if (!out.confirmed) setNote("Payment received. If the tokens don't show yet, they will within a minute.");
+    if (!out.confirmed) setNote(t.paidPending);
   }
 
   // ── switch off / loading ──
   if (status && !status.enabled) {
     return (
       <main className="mx-auto w-full max-w-xl px-4 py-14 text-zinc-50">
-        <Link href="/chat" className="text-xs text-zinc-500 hover:text-zinc-300">← Back to chat</Link>
-        <h1 className="mt-6 text-2xl font-bold">Tokens</h1>
-        <p className="mt-3 text-sm text-zinc-400">Tokens are not in use yet. Nothing changes for you today.</p>
+        <Link href="/chat" className="text-xs text-zinc-500 hover:text-zinc-300">{t.backToChat}</Link>
+        <h1 className="mt-6 text-2xl font-bold">{t.title}</h1>
+        <p className="mt-3 text-sm text-zinc-400">{t.notYet}</p>
       </main>
     );
   }
 
   return (
     <main className="mx-auto w-full max-w-xl px-4 py-10 text-zinc-50 sm:px-6">
-      <Link href="/chat" className="text-xs text-zinc-500 hover:text-zinc-300">← Back to chat</Link>
+      <Link href="/chat" className="text-xs text-zinc-500 hover:text-zinc-300">{t.backToChat}</Link>
 
       {added ? (
         <section className="mt-6 rounded-2xl border border-white/10 bg-zinc-900/60 p-8 text-center" aria-live="polite">
           <div className="text-3xl" aria-hidden>✨</div>
-          <h1 className="mt-2 text-3xl font-extrabold">+{added.tokens.toLocaleString("en-IN")} tokens added</h1>
-          {added.balance != null && <p className="mt-2 text-sm text-zinc-400">Balance now {added.balance.toLocaleString("en-IN")} tokens</p>}
+          <h1 className="mt-2 text-3xl font-extrabold">{fmt(t.added, { n: num(added.tokens) })}</h1>
+          {added.balance != null && <p className="mt-2 text-sm text-zinc-400">{fmt(t.balanceNow, { n: num(added.balance) })}</p>}
           <Link href="/chat" className="mt-4 inline-block rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-500">
-            Back to talking
+            {t.backToTalking}
           </Link>
           {note && <p className="mt-3 text-xs text-zinc-400">{note}</p>}
         </section>
@@ -155,29 +159,29 @@ export default function TokensPage() {
         <>
           {/* Balance */}
           <section className="mt-6 rounded-2xl border border-white/10 bg-zinc-900/60 p-5">
-            <p className="text-sm text-zinc-400">Your balance</p>
+            <p className="text-sm text-zinc-400">{t.yourBalance}</p>
             <p className="mt-1 text-4xl font-extrabold" data-testid="token-total">
-              {status === null ? "…" : status.signedIn && !status.guest ? `${(total ?? 0).toLocaleString("en-IN")} tokens` : "—"}
+              {status === null ? "…" : status.signedIn && !status.guest ? fmt(t.nTokens, { n: num(total ?? 0) }) : "—"}
             </p>
             <p className="mt-1 text-sm text-zinc-400">
               {status === null
                 ? ""
                 : !status.signedIn || status.guest
-                  ? `Sign in to get ${status.prices?.welcomeTokens ?? 60} welcome tokens — you keep your ${status.prices?.freeRepliesPerDay ?? 6} free replies a day either way.`
+                  ? fmt(t.signInForWelcome, { w: status.prices?.welcomeTokens ?? 60, f: status.prices?.freeRepliesPerDay ?? 6 })
                   : status.unlimitedToday
-                    ? "Your replies have no daily limit today."
+                    ? t.noLimitToday
                     : status.freeRepliesLeft != null && status.dailyFreeReplies != null
-                      ? `Free today: ${status.freeRepliesLeft} of ${status.dailyFreeReplies} left · a reply after that uses ${chatReply}`
-                      : `A reply after your free ones uses ${chatReply}`}
+                      ? fmt(t.freeTodayLeft, { left: status.freeRepliesLeft, total: status.dailyFreeReplies, p: chatReply })
+                      : fmt(t.afterFree, { p: chatReply })}
             </p>
           </section>
 
           {/* Packs */}
-          <section className="mt-4" aria-label="Token packs">
+          <section className="mt-4" aria-label={t.packsLabel}>
             <div className="grid grid-cols-2 gap-3" role="radiogroup">
               {packs.map((p) => {
                 const paise = paiseOf(p);
-                const guide = packPriceGuide(paise, region);
+                const guide = packPriceGuide(paise, region, t);
                 const on = pack?.id === p.id;
                 return (
                   <button
@@ -188,7 +192,7 @@ export default function TokensPage() {
                     onClick={() => setChosen(p.id)}
                     className={`rounded-xl border px-3 py-3 text-center transition ${on ? "border-violet-500 bg-violet-500/10" : "border-white/10 bg-zinc-900/60 hover:border-white/25"}`}
                   >
-                    <span className="block text-xl font-bold">{p.tokens.toLocaleString("en-IN")}</span>
+                    <span className="block text-xl font-bold">{num(p.tokens)}</span>
                     <span className="block text-sm text-zinc-300">{packPrice(paise)}</span>
                     {guide && <span className="block text-[11px] text-zinc-500">{guide}</span>}
                   </button>
@@ -199,7 +203,7 @@ export default function TokensPage() {
             {minor && (
               <label className="mt-3 flex items-start gap-2 text-sm text-zinc-300">
                 <input type="checkbox" className="mt-1" checked={guardianOk} onChange={(e) => setGuardianOk(e.target.checked)} />
-                <span>I am under 18 and a parent or guardian agrees</span>
+                <span>{t.under18}</span>
               </label>
             )}
 
@@ -209,29 +213,29 @@ export default function TokensPage() {
               disabled={!pack || busy || (minor && !guardianOk)}
               className="mt-4 w-full rounded-xl bg-violet-600 px-4 py-3 text-sm font-semibold text-white hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {busy ? "Opening…" : status?.guest || status?.signedIn === false ? "Sign in to buy" : pack ? `Buy ${pack.tokens.toLocaleString("en-IN")} tokens · ${packPrice(paiseOf(pack))}` : "Buy"}
+              {busy ? t.opening : status?.guest || status?.signedIn === false ? t.signInToBuy : pack ? fmt(t.buyPack, { n: num(pack.tokens), price: packPrice(paiseOf(pack)) }) : t.buy}
             </button>
             {note && <p className="mt-2 text-sm text-amber-300" role="status">{note}</p>}
             <p className="mt-3 text-xs text-zinc-500">
-              Charged in Indian rupees{region && region !== "IN" ? " (cards from any country work; the US$ figure is a rough guide)" : ""}.{" "}
-              <a href="#what-tokens-pay-for" className="underline hover:text-zinc-300">What tokens pay for</a>
+              {region && region !== "IN" ? t.chargedAbroad : t.charged}{" "}
+              <a href="#what-tokens-pay-for" className="underline hover:text-zinc-300">{t.whatFor}</a>
             </p>
           </section>
 
           {/* History */}
           {status?.signedIn && !status.guest && (
-            <section className="mt-8" aria-label="History">
-              <h2 className="text-sm font-semibold text-zinc-300">History</h2>
-              <p className="text-xs text-zinc-500">What was used — never what was said.</p>
+            <section className="mt-8" aria-label={t.history}>
+              <h2 className="text-sm font-semibold text-zinc-300">{t.history}</h2>
+              <p className="text-xs text-zinc-500">{t.historyNote}</p>
               <ul className="mt-2 divide-y divide-white/5 rounded-xl border border-white/10 bg-zinc-900/60">
-                {historyFailed && <li className="px-4 py-3 text-sm text-zinc-400">History could not load. Please try again later.</li>}
+                {historyFailed && <li className="px-4 py-3 text-sm text-zinc-400">{t.historyFailed}</li>}
                 {!historyFailed && lines === null && <li className="px-4 py-3 text-sm text-zinc-500">…</li>}
-                {!historyFailed && lines?.length === 0 && <li className="px-4 py-3 text-sm text-zinc-400">Nothing yet.</li>}
+                {!historyFailed && lines?.length === 0 && <li className="px-4 py-3 text-sm text-zinc-400">{t.nothingYet}</li>}
                 {lines?.map((l, i) => (
                   <li key={`${l.at}-${i}`} className="flex items-center justify-between px-4 py-2.5 text-sm">
-                    <span className="text-zinc-300">{tokenLineWhen(l.at)} · {tokenReasonLabel(l.reason, l.pack)}</span>
+                    <span className="text-zinc-300">{tokenLineWhen(l.at, undefined, t, lang)} · {tokenReasonLabel(l.reason, l.pack, t)}</span>
                     <span className={l.delta < 0 ? "font-semibold text-rose-300" : "font-semibold text-emerald-300"}>
-                      {l.delta > 0 ? `+${l.delta.toLocaleString("en-IN")}` : `−${Math.abs(l.delta).toLocaleString("en-IN")}`}
+                      {l.delta > 0 ? `+${num(l.delta)}` : `−${num(Math.abs(l.delta))}`}
                     </span>
                   </li>
                 ))}
@@ -241,16 +245,16 @@ export default function TokensPage() {
 
           {/* What tokens pay for */}
           <section id="what-tokens-pay-for" className="mt-8 rounded-2xl border border-white/10 bg-zinc-900/40 p-5 text-sm text-zinc-300">
-            <h2 className="font-semibold text-zinc-100">What tokens pay for</h2>
+            <h2 className="font-semibold text-zinc-100">{t.whatFor}</h2>
             <ul className="mt-2 space-y-1">
-              <li>Chat reply after your free ones · {chatReply}</li>
-              <li>Stars question · {status?.prices?.starsQuestion ?? 18} · reading for someone else · {status?.prices?.starsOtherReading ?? 6}</li>
-              <li>Mindset insight · {status?.prices?.mindsetInsight ?? 18}</li>
-              <li>Story voice · {status?.prices?.storyVoice ?? 8} · guided yoga voice · {status?.prices?.yogaVoice ?? 5}</li>
-              <li>Family calls · {status?.prices?.familyChatPerMinute ?? 1} / {status?.prices?.familyAudioPerMinute ?? 2} / {status?.prices?.familyVideoPerMinute ?? 3} a minute (chat / audio / video)</li>
+              <li>{fmt(t.payChat, { n: chatReply })}</li>
+              <li>{fmt(t.payStars, { q: status?.prices?.starsQuestion ?? 18, r: status?.prices?.starsOtherReading ?? 6 })}</li>
+              <li>{fmt(t.payMindset, { n: status?.prices?.mindsetInsight ?? 18 })}</li>
+              <li>{fmt(t.payVoice, { s: status?.prices?.storyVoice ?? 8, y: status?.prices?.yogaVoice ?? 5 })}</li>
+              <li>{fmt(t.payFamily, { c: status?.prices?.familyChatPerMinute ?? 1, a: status?.prices?.familyAudioPerMinute ?? 2, v: status?.prices?.familyVideoPerMinute ?? 3 })}</li>
             </ul>
             <p className="mt-3 text-zinc-400">
-              Always a free way to talk: replies made on your phone and crisis help are always free. Reading stories and yoga steps, and your own chart&apos;s readings, stay free.
+              {t.alwaysFree}
             </p>
           </section>
         </>

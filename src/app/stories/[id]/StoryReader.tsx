@@ -21,6 +21,8 @@ import { appToken, askApp, inApp } from "@/lib/astro/inApp";
 import LanguageButton from "@/components/imotara/LanguageButton";
 import { newListenId } from "@/lib/imotara/listenId";
 import { useTokenStatus } from "@/hooks/useTokenStatus";
+import { useTokenText } from "@/lib/imotara/tokenText";
+import { fmt as fmtTok } from "@/lib/lang/pageText";
 
 const SIZES = ["text-[16px]", "text-[18px]", "text-[21px]"] as const;
 
@@ -126,6 +128,7 @@ export default function StoryReader({ story: s, same, chunk, base = "/stories", 
   // #361 step 24 (mock-up screen 6): reading is free; the natural voice shows its price. Switch off ⇒ as before.
   const tokenStatus = useTokenStatus(0);
   const tokensOn = tokenStatus?.enabled === true;
+  const { t: tokT } = useTokenText();
   const storyVoicePrice = tokenStatus?.prices?.storyVoice ?? 8;
   const L = useMemo(() => storiesLang(lang), [lang]);
   const u = L.ui;
@@ -216,7 +219,7 @@ export default function StoryReader({ story: s, same, chunk, base = "/stories", 
         <div className="mt-4 flex gap-2">
           {voice.at < 0 ? (
             <button type="button" onClick={() => void voice.play(0)} className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-orange-600 py-3 font-semibold text-white hover:bg-orange-700">
-              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l12-7z" fill="#ffffff" /></svg>{u.listen}{tokensOn && !voice.short ? ` · ${storyVoicePrice} tokens` : ""}
+              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l12-7z" fill="#ffffff" /></svg>{u.listen}{tokensOn && !voice.short ? ` · ${fmtTok(tokT.nTokens, { n: storyVoicePrice })}` : ""}
             </button>
           ) : (
             <button type="button" onClick={voice.stop} className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-rose-500 py-3 font-semibold text-white">■ {u.stopListening}</button>
@@ -230,8 +233,8 @@ export default function StoryReader({ story: s, same, chunk, base = "/stories", 
         </div>
         {tokensOn && voice.short && (
           <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-400" data-testid="story-voice-short">
-            Not enough tokens for the natural voice — your device&apos;s voice is reading instead.{" "}
-            <a href="/tokens" className="font-semibold underline">Buy</a>
+            {tokT.storyVoiceShort}{" "}
+            <a href="/tokens" className="font-semibold underline">{tokT.buy}</a>
           </p>
         )}
 

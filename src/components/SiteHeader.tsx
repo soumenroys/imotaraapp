@@ -18,6 +18,7 @@ import { tallyFunnel } from "@/lib/analytics/visitTallyClient";
 import LanguageButton from "@/components/imotara/LanguageButton";
 import { useImotaraLang } from "@/lib/lang/imotaraLang";
 import { menuStrings, type MenuUi } from "@/lib/imotara/menuStrings";
+import { tokensMenuLabel } from "@/lib/imotara/tokenMenuLabel";
 import {
   BookOpen, Briefcase, Building2, CircleHelp, FileText, LifeBuoy, HandHeart, History as HistoryIcon, House, Info, Lock,
   ArrowLeftRight, LogIn, LogOut, Menu, Search, MessageCircle, Newspaper, Settings as SettingsIcon, Share2, Shield, Smile, Sparkles, Sprout, Users, X, Flower2, BookHeart, Wind, Coins,
@@ -51,7 +52,7 @@ const PRIMARY_LINKS: { href: string; key: keyof MenuUi; icon: LucideIcon }[] = [
 type MoreLink = { href: string; label: string; icon: LucideIcon; faint?: boolean } | { share: true; label: string; icon: LucideIcon };
 type MoreSection = { heading?: string; items: MoreLink[] };
 
-export function buildMoreSections(opts: { orgHref: string | null; shareLabel: string; m?: MenuUi; tokens?: boolean }): MoreSection[] {
+export function buildMoreSections(opts: { orgHref: string | null; shareLabel: string; m?: MenuUi; tokens?: boolean; lang?: string }): MoreSection[] {
   const m = opts.m ?? menuStrings("en");
   return [
     {
@@ -61,8 +62,8 @@ export function buildMoreSections(opts: { orgHref: string | null; shareLabel: st
         { href: "/feel", label: m.feel, icon: Smile },
         { href: "/grow", label: m.reflection, icon: Sprout },
         { href: "/history", label: m.history, icon: HistoryIcon },
-        // #361 step 24: the token page — only while tokens are switched on (/api/tokens/on). Words in 22 languages: step 25.
-        ...(opts.tokens ? [{ href: "/tokens", label: "Tokens", icon: Coins }] : []),
+        // #361 step 24: the token page — only while tokens are switched on (/api/tokens/on). 22 languages (step 25).
+        ...(opts.tokens ? [{ href: "/tokens", label: tokensMenuLabel(opts.lang ?? "en"), icon: Coins }] : []),
         ...(opts.orgHref ? [{ href: opts.orgHref, label: m.organisation, icon: Building2 }] : []),
         { href: "/settings", label: m.settings, icon: SettingsIcon },
       ],
@@ -409,6 +410,7 @@ export default function SiteHeader() {
     shareLabel: shareCopy(uiLang).menu,
     m,
     tokens: showTokens,
+    lang: uiLang,
   });
 
   const close = () => setMenuOpen(false);

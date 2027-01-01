@@ -110,6 +110,8 @@ import { alreadySubscribed, pushPossible } from "@/lib/imotara/enableDailyCheckI
 import { existingGuestChatToken, signedInCookiePresent } from "@/lib/imotara/guestChatIdentity";
 import useLicense from "@/hooks/useLicense";
 import { useTokenStatus, welcomeCardKind } from "@/hooks/useTokenStatus";
+import { useTokenText } from "@/lib/imotara/tokenText";
+import { fmt as fmtText, fmtNodes } from "@/lib/lang/pageText";
 import TokenChatLine from "@/components/imotara/TokenChatLine";
 import { openSignIn } from "@/lib/auth/signInOptions";
 import { adaptReflectionTone } from "@/lib/imotara/reflectionTone";
@@ -2100,6 +2102,7 @@ export default function ChatPage() {
   // enabled:false ⇒ nothing changes. Re-read after each new message (debounced inside the hook).
   const tokenStatus = useTokenStatus(activeThread?.messages?.length ?? 0);
   const tokensOn = tokenStatus?.enabled === true;
+  const { t: tokT } = useTokenText();
   // #361 step 24 — mock-up screen 1: the welcome card, once per browser (welcome / guest kept apart).
   const [welcomeSeen, setWelcomeSeen] = useState<{ welcome: boolean; guest: boolean } | null>(null);
   useEffect(() => {
@@ -5577,18 +5580,18 @@ export default function ChatPage() {
                   <div className="mx-auto mb-2 w-full max-w-3xl rounded-2xl border border-violet-500/30 bg-violet-50/90 px-4 py-3 text-sm text-zinc-700 dark:bg-violet-500/10 dark:text-zinc-200" data-testid={`tokens-${welcomeKind}-card`}>
                     {welcomeKind === "welcome" ? (
                       <>
-                        <p className="font-semibold">🎁 Welcome to Imotara</p>
-                        <p className="mt-1 text-2xl font-extrabold">{tokenStatus?.prices?.welcomeTokens ?? 60} tokens</p>
-                        <p className="mt-1">To start with, on us. You also get <b>{tokenStatus?.dailyFreeReplies ?? tokenStatus?.prices?.freeRepliesPerDay ?? 6} free replies every day</b>.</p>
-                        <p className="mt-1 text-[12px] text-zinc-500 dark:text-zinc-400">Always a free way to talk: replies made on this device and crisis help are always free.</p>
-                        <button type="button" onClick={() => { dismissWelcome("welcome"); composerRef.current?.focus(); }} className="mt-2 rounded-lg bg-violet-600 px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-violet-500">Start talking</button>
+                        <p className="font-semibold">{tokT.welcomeTitle}</p>
+                        <p className="mt-1 text-2xl font-extrabold">{fmtText(tokT.nTokens, { n: tokenStatus?.prices?.welcomeTokens ?? 60 })}</p>
+                        <p className="mt-1">{fmtNodes(tokT.welcomeOnUs, { f: <b key="f">{tokenStatus?.dailyFreeReplies ?? tokenStatus?.prices?.freeRepliesPerDay ?? 6}</b> })}</p>
+                        <p className="mt-1 text-[12px] text-zinc-500 dark:text-zinc-400">{tokT.welcomeFree}</p>
+                        <button type="button" onClick={() => { dismissWelcome("welcome"); composerRef.current?.focus(); }} className="mt-2 rounded-lg bg-violet-600 px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-violet-500">{tokT.startTalking}</button>
                       </>
                     ) : (
                       <>
-                        <p><b>Sign in to get {tokenStatus?.prices?.welcomeTokens ?? 60} welcome tokens</b> — you keep your {tokenStatus?.prices?.freeRepliesPerDay ?? 6} free replies a day either way.</p>
+                        <p>{fmtText(tokT.signInForWelcome, { w: tokenStatus?.prices?.welcomeTokens ?? 60, f: tokenStatus?.prices?.freeRepliesPerDay ?? 6 })}</p>
                         <div className="mt-2 flex gap-2">
-                          <button type="button" onClick={() => { dismissWelcome("guest"); openSignIn("/chat"); }} className="rounded-lg border border-violet-500/50 px-3 py-1.5 text-[13px] font-semibold">Sign in</button>
-                          <button type="button" onClick={() => dismissWelcome("guest")} className="rounded-lg px-3 py-1.5 text-[13px] text-zinc-500">Not now</button>
+                          <button type="button" onClick={() => { dismissWelcome("guest"); openSignIn("/chat"); }} className="rounded-lg border border-violet-500/50 px-3 py-1.5 text-[13px] font-semibold">{tokT.signIn}</button>
+                          <button type="button" onClick={() => dismissWelcome("guest")} className="rounded-lg px-3 py-1.5 text-[13px] text-zinc-500">{tokT.notNow}</button>
                         </div>
                       </>
                     )}
@@ -5601,7 +5604,7 @@ export default function ChatPage() {
                     <span>Simpler replies until your free replies reset</span>
                     {tokensOn ? (
                       /* #361 step 24: tokens, not Plus */
-                      <a href="/tokens" className="font-semibold text-violet-600 hover:underline dark:text-violet-300">Add tokens</a>
+                      <a href="/tokens" className="font-semibold text-violet-600 hover:underline dark:text-violet-300">{tokT.addTokens}</a>
                     ) : (
                       <>
                         <a href="/upgrade#credits" className="font-semibold text-violet-600 hover:underline dark:text-violet-300">Top up</a>
@@ -5734,20 +5737,20 @@ export default function ChatPage() {
                     /* #361 step 24 — mock-up screen 4: out of free replies AND tokens. */
                     <div className="im-quota-card w-full max-w-[82%] rounded-2xl border border-violet-500/25 bg-zinc-100 dark:bg-[#1e1028] p-4 shadow-lg" data-testid="tokens-out-card">
                       <p className="mb-1 text-[13px] font-semibold text-zinc-800 dark:text-zinc-100">
-                        Today&apos;s {tokenStatus?.dailyFreeReplies ?? tokenStatus?.prices?.freeRepliesPerDay ?? 6} free replies are used
+                        {fmtText(tokT.outTitle, { n: tokenStatus?.dailyFreeReplies ?? tokenStatus?.prices?.freeRepliesPerDay ?? 6 })}
                       </p>
                       <p className="mb-3 text-[12px] leading-relaxed text-zinc-500 dark:text-zinc-400">
-                        You can keep talking: replies made on this device stay free. Cloud replies are free again after midnight.
+                        {tokT.outBody}
                       </p>
                       {!quotaDismissed.has(m.id) && (
                         <div className="flex flex-wrap gap-2">
                           {tokenStatus?.signedIn && !tokenStatus?.guest ? (
                             <a href="/tokens" className="inline-flex items-center rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-2 text-[12px] font-semibold text-white transition hover:opacity-90">
-                              Add tokens
+                              {tokT.addTokens}
                             </a>
                           ) : (
                             <button type="button" onClick={() => openSignIn("/chat")} className="inline-flex items-center rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-2 text-[12px] font-semibold text-white transition hover:opacity-90">
-                              Sign in to get {tokenStatus?.prices?.welcomeTokens ?? 60} welcome tokens
+                              {fmtText(tokT.signInGetWelcome, { w: tokenStatus?.prices?.welcomeTokens ?? 60 })}
                             </button>
                           )}
                           <button
@@ -5755,13 +5758,12 @@ export default function ChatPage() {
                             onClick={() => setQuotaDismissed((prev) => new Set(prev).add(m.id))}
                             className="inline-flex items-center rounded-xl border border-violet-500/50 px-4 py-2 text-[12px] font-semibold text-zinc-800 transition hover:bg-violet-500/10 dark:text-zinc-100"
                           >
-                            Tomorrow is fine
+                            {tokT.tomorrowFine}
                           </button>
                         </div>
                       )}
                       <p className="mt-3 border-t border-dashed border-violet-500/25 pt-2 text-[11px] text-rose-600 dark:text-rose-300">
-                        💗 If you are in danger or thinking of ending your life, help is free, any time —{" "}
-                        <a href="https://findahelpline.com" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">see crisis lines</a>.
+                        {fmtNodes(tokT.crisisHelp, { link: <a key="l" href="https://findahelpline.com" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">{tokT.seeCrisisLines}</a> })}
                       </p>
                     </div>
                     ) : (

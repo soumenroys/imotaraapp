@@ -91,3 +91,25 @@ describe("tap-to-translate", () => {
     expect(p.match(/getSenderLang\([^)]*\), sessionId \}\)/g)?.length).toBe(2);
   });
 });
+
+describe("10 % minimum platform fee on companion minutes (owner 30 Dec), from Day 0", () => {
+  it("chat, audio and video fee rates are floored at 10 % only with the tokens switch on", async () => {
+    const { normalizeFeeRate, feePercentToRate } = await import("@/lib/connect/money");
+    const { normalizeCallFeeRate } = await import("@/lib/connect/callPricing");
+    const before = process.env.IMOTARA_TOKENS;
+    try {
+      process.env.IMOTARA_TOKENS = "off";
+      expect(normalizeFeeRate(0)).toBe(0);
+      expect(normalizeCallFeeRate(0.05)).toBe(0.05);
+      expect(feePercentToRate(5)).toBe(0.05);
+      process.env.IMOTARA_TOKENS = "on";
+      expect(normalizeFeeRate(0)).toBe(0.1);
+      expect(normalizeFeeRate(0.2)).toBe(0.2);
+      expect(normalizeCallFeeRate(0.05)).toBe(0.1);
+      expect(feePercentToRate(5)).toBeNull();
+      expect(feePercentToRate(10)).toBe(0.1);
+    } finally {
+      if (before === undefined) delete process.env.IMOTARA_TOKENS; else process.env.IMOTARA_TOKENS = before;
+    }
+  });
+});

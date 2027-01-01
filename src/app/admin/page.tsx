@@ -3965,7 +3965,7 @@ function ConnectSection({ token }: { token: string }) {
                     )}
                     <span className="w-full text-[10px] leading-snug text-zinc-500">
                       {c.status === "pending"
-                        ? "0–30 %, default 20 %. Saved when you approve. Only admins see this."
+                        ? "0–30 % (10–30 % once tokens start), default 20 %. Saved when you approve. Only admins see this."
                         : "0–30 %. A change applies to new sessions only. Only admins see this."}
                     </span>
                     {/* #281: audio/video fee — only while calls are switched on */}

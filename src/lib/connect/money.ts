@@ -19,6 +19,7 @@
 // platformFee + consultantCredited === amountCharged by construction.
 
 import type { getSupabaseAdmin } from "@/lib/supabaseServer";
+import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
 import {
   DEFAULT_CALL_FEE_RATE,
   creditPerMinute,
@@ -33,6 +34,12 @@ type SupabaseAdmin = ReturnType<typeof getSupabaseAdmin>;
 
 export const DEFAULT_PLATFORM_FEE_RATE = 0.20;
 export const MAX_PLATFORM_FEE_RATE = 0.30;
+/** #361 (owner 30 Dec, plan B5): the platform fee on companion minutes is never below 10 % — from Day 0
+ *  (tokens switch on). Switch off ⇒ 0 % allowed, as before. Applies to chat, audio and video. */
+export const MIN_PLATFORM_FEE_RATE = 0.10;
+export function platformFeeFloor(): number {
+  return tokensEnabled() ? MIN_PLATFORM_FEE_RATE : 0;
+}
 export const TRANSLATION_MINUTE_FACTOR = 1.1;
 
 export interface MoneySplit {
@@ -53,7 +60,7 @@ const r2 = (n: number) => +n.toFixed(2);
 export function normalizeFeeRate(rate: unknown): number {
   const n = Number(rate);
   if (rate === null || rate === undefined || !Number.isFinite(n)) return DEFAULT_PLATFORM_FEE_RATE;
-  return Math.min(MAX_PLATFORM_FEE_RATE, Math.max(0, n));
+  return Math.min(MAX_PLATFORM_FEE_RATE, Math.max(platformFeeFloor(), n));
 }
 
 /** Bought minutes one billed minute consumes. */
@@ -198,7 +205,7 @@ export async function getFeeRatesFor(supabase: SupabaseAdmin, consultantIds: str
 export function feePercentToRate(percent: unknown): number | null {
   if (percent === null || percent === undefined || percent === "") return null;
   const n = Number(percent);
-  if (!Number.isFinite(n) || n < 0 || n > MAX_PLATFORM_FEE_RATE * 100) return null;
+  if (!Number.isFinite(n) || n < platformFeeFloor() * 100 || n > MAX_PLATFORM_FEE_RATE * 100) return null;
   return +(n / 100).toFixed(4);
 }
 

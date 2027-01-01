@@ -18,6 +18,7 @@
 // (wallet, balance RPC, orphan cron, phone app) stays correct. One minute of
 // mode m consumes (companion part + call part) ÷ chat price paid credit
 // minutes — the same mechanism as translation (1 minute = 1.1 credit minutes).
+import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
 
 export type CallMode = "audio" | "video";
 export type SessionMode = "chat" | CallMode;
@@ -61,7 +62,8 @@ export function normalizeSessionMode(m: unknown): SessionMode {
 export function normalizeCallFeeRate(rate: unknown): number {
   const n = Number(rate);
   if (rate === null || rate === undefined || rate === "" || !Number.isFinite(n)) return DEFAULT_CALL_FEE_RATE;
-  return Math.min(MAX_CALL_FEE_RATE, Math.max(0, n));
+  // #361 (owner 30 Dec): never below 10 % from Day 0 (tokens switch on); 0 % allowed before, as always.
+  return Math.min(MAX_CALL_FEE_RATE, Math.max(tokensEnabled() ? 0.10 : 0, n));
 }
 
 /** Whole-percent admin input (0–35) → rate, or null when out of range. */

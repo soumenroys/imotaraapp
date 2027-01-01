@@ -1,7 +1,8 @@
 // POST /api/license/verify-apple-purchase
 // Called after a successful Apple IAP purchase on iOS.
 // Auth: Bearer token.
-// Body: { productId: string, transactionId: string }
+// Body: { productId: string, transactionId: string, familyLinkId?: string }
+//   familyLinkId (#361 step 28): a token pack bought for a family balance — lib/connect/familyStorePack.ts
 // → { ok, tier, tokenBalance, expiresAt }
 //
 // Idempotent: re-running with the same transactionId returns current license state.
@@ -19,6 +20,8 @@ import {
     PRODUCT_CATALOG,
     type LicenseProductId,
 } from "@/lib/imotara/grantLicense";
+import { familyStoreTarget, familyStorePackPaise } from "@/lib/connect/familyStorePack";
+import { familyPackInvoiceLabel, familyTokenBalance, settleFamilyPack } from "@/lib/connect/familyTokens";
 
 /** #172: marks a free test-store (sandbox) purchase in payment_licenses.currency. */
 const SANDBOX_CURRENCY = "SANDBOX";
@@ -230,6 +233,35 @@ export async function POST(req: Request) {
         if (claim === "taken") {
             const { data: lic } = await admin.from("licenses").select("tier, token_balance, expires_at").eq("user_id", userId).maybeSingle();
             const res = NextResponse.json({ ok: true, tier: lic?.tier ?? "free", tokenBalance: lic?.token_balance ?? 0, expiresAt: lic?.expires_at ?? null });
+            res.headers.set("Cache-Control", "no-store");
+            return res;
+        }
+
+        // #361 step 28: a token pack for a FAMILY balance (tokens on, live link, one of its two people).
+        // Anything else ⇒ null ⇒ the buyer's own balance below, exactly as before.
+        const familyLink = product.type === "subscription" ? null : await familyStoreTarget(admin, userId, body?.familyLinkId, productId);
+        if (familyLink) {
+            const fp = await settleFamilyPack(admin, {
+                linkId: familyLink, userId, productId, paise: familyStorePackPaise(productId), paymentId: transactionId, source: "apple",
+            });
+            if (!fp.ok) {
+                console.error("[verify-apple-purchase] family pack not added:", fp.reason);
+                await releasePayment(admin, transactionId);
+                return NextResponse.json({ ok: false, error: "Could not add the tokens — please retry" }, { status: 500 });
+            }
+            if (!isSandbox && fp.granted) createInvoice(admin, {
+                userId, productId, tier: "free",
+                description:    familyPackInvoiceLabel(productId),
+                paymentGateway: "apple",
+                gatewayRef:     transactionId,
+                amountPaise:    verification.paidMinor ?? 0,
+                currency:       verification.paidCurrency ?? "XXX",
+                periodStart:    new Date().toISOString(),
+            }).catch((err: unknown) => console.error("[apple-iap] invoice creation failed:", err));
+            const res = NextResponse.json({
+                ok: true, family: !fp.personal, personal: fp.personal, tokensAdded: fp.tokens,
+                tokens: fp.personal ? null : await familyTokenBalance(admin, familyLink),
+            });
             res.headers.set("Cache-Control", "no-store");
             return res;
         }

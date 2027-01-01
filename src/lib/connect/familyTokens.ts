@@ -130,6 +130,9 @@ export async function grantFamilyTokens(
 // ── #361 step 24: a token pack bought INTO a family balance (website; apps in step 28) ──────────────────
 export const FAMILY_TOKENS_PURPOSE = "connect_family_tokens";
 
+/** Where the pack was paid: the website (Razorpay) or an app store (#361 step 28). */
+export type FamilyPackSource = "razorpay" | "google_play" | "apple";
+
 export type FamilyPackSettle = { ok: true; granted: boolean; tokens: number; personal: boolean } | { ok: false; reason: "bad_product" | "amount_mismatch" | "failed" };
 
 /**
@@ -139,8 +142,9 @@ export type FamilyPackSettle = { ok: true; granted: boolean; tokens: number; per
  */
 export async function settleFamilyPack(
   db: SupabaseClient,
-  a: { linkId: string; userId: string; productId: string; paise: number; paymentId: string },
+  a: { linkId: string; userId: string; productId: string; paise: number; paymentId: string; source?: FamilyPackSource },
 ): Promise<FamilyPackSettle> {
+  const source: FamilyPackSource = a.source ?? "razorpay";
   const product = (PRODUCT_CATALOG as Record<string, { type: string; tokens?: number; paise: number }>)[a.productId];
   if (!product || product.type !== "token_pack" || !product.tokens) return { ok: false, reason: "bad_product" };
   if (a.paise !== product.paise) return { ok: false, reason: "amount_mismatch" };
@@ -148,13 +152,13 @@ export async function settleFamilyPack(
   if (!ref) return { ok: false, reason: "failed" };
   const r = await grantFamilyTokens(db, {
     linkId: a.linkId, buyerId: a.userId, amount: product.tokens, reason: "bought", ref,
-    meta: { productId: a.productId, source: "razorpay" },
+    meta: { productId: a.productId, source },
   });
   if (r === null) return { ok: false, reason: "failed" };
   if (r === "no_link") {
     // Paid, but the link was removed (or is no longer accepted) in the meantime ⇒ the tokens go to the
     // buyer's OWN balance, with the same payment ref, so nothing is lost and a refund still finds them.
-    const own = await grantTokens(db, { userId: a.userId, amount: product.tokens, kind: "bought", reason: "pack", ref, meta: { productId: a.productId, source: "razorpay", familyLink: a.linkId } });
+    const own = await grantTokens(db, { userId: a.userId, amount: product.tokens, kind: "bought", reason: "pack", ref, meta: { productId: a.productId, source, familyLink: a.linkId } });
     if (own === null) return { ok: false, reason: "failed" };
     return { ok: true, granted: own === "granted", tokens: product.tokens, personal: true };
   }

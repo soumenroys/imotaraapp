@@ -32,6 +32,9 @@ describe("public email: social@, payments: info@", () => {
     const hits: string[] = [];
     for (const f of [...walk(path.join(ROOT, "src")), ...walk(path.join(ROOT, "public"))]) {
       const rel = path.relative(ROOT, f);
+      // #361 step 32: the "What's changing" notice in 22 languages — its info@ lines are the payments/refunds
+      // contact ("Payments and refunds: info@…", credits refund), in each language, so the English words above can't match.
+      if (rel.startsWith("src/lib/lang/pageText/notice/")) continue;
       if (INTERNAL.includes(rel) || PAYMENT_FILES.includes(rel) || rel.endsWith("helpKb.json")) continue;
       fs.readFileSync(f, "utf8").split("\n").forEach((l, i) => {
         if (l.includes("info@imotara.com") && !RECIPIENT.test(l) && !PAYMENT_LINE.test(l)) hits.push(`${rel}:${i + 1}`);

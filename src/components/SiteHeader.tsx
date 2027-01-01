@@ -19,9 +19,10 @@ import LanguageButton from "@/components/imotara/LanguageButton";
 import { useImotaraLang } from "@/lib/lang/imotaraLang";
 import { menuStrings, type MenuUi } from "@/lib/imotara/menuStrings";
 import { tokensMenuLabel } from "@/lib/imotara/tokenMenuLabel";
+import { noticeMenuLabel } from "@/lib/imotara/noticeMenuLabel";
 import {
   BookOpen, Briefcase, Building2, CircleHelp, FileText, LifeBuoy, HandHeart, History as HistoryIcon, House, Info, Lock,
-  ArrowLeftRight, LogIn, LogOut, Menu, Search, MessageCircle, Newspaper, Settings as SettingsIcon, Share2, Shield, Smile, Sparkles, Sprout, Users, X, Flower2, BookHeart, Wind, Coins,
+  ArrowLeftRight, LogIn, LogOut, Menu, Search, MessageCircle, Newspaper, Settings as SettingsIcon, Share2, Shield, Smile, Sparkles, Sprout, Users, X, Flower2, BookHeart, Wind, Coins, Megaphone,
   type LucideIcon,
 } from "lucide-react";
 
@@ -52,7 +53,7 @@ const PRIMARY_LINKS: { href: string; key: keyof MenuUi; icon: LucideIcon }[] = [
 type MoreLink = { href: string; label: string; icon: LucideIcon; faint?: boolean } | { share: true; label: string; icon: LucideIcon };
 type MoreSection = { heading?: string; items: MoreLink[] };
 
-export function buildMoreSections(opts: { orgHref: string | null; shareLabel: string; m?: MenuUi; tokens?: boolean; lang?: string }): MoreSection[] {
+export function buildMoreSections(opts: { orgHref: string | null; shareLabel: string; m?: MenuUi; tokens?: boolean; notice?: boolean; lang?: string }): MoreSection[] {
   const m = opts.m ?? menuStrings("en");
   return [
     {
@@ -71,6 +72,8 @@ export function buildMoreSections(opts: { orgHref: string | null; shareLabel: st
     {
       heading: m.helpSafety,
       items: [
+        // #361 step 32: "What's changing" — only during the 30-day notice window (until Day 30).
+        ...(opts.notice ? [{ href: "/whats-changing", label: noticeMenuLabel(opts.lang ?? "en"), icon: Megaphone }] : []),
         { href: "/help", label: m.help, icon: CircleHelp },
         { href: "/tutorial", label: m.tutorial, icon: BookOpen },
         // #344 ③ (WA ESHB 2225): the crisis protocol must be reachable inside the app and on the website.
@@ -236,6 +239,7 @@ export default function SiteHeader() {
   const [showYoga, setShowYoga] = useState(false);
   const [showStories, setShowStories] = useState(false);
   const [showTokens, setShowTokens] = useState(false);
+  const [showNotice, setShowNotice] = useState(false);
   const primaryLinks = PRIMARY_LINKS.filter((l) => (l.href !== "/connect" || showConnect) && (l.href !== "/yoga" || showYoga) && (l.href !== "/stories" || showStories) && (l.href !== "/stars" || showStars));
   // #362/#363: the menu speaks the person's one Imotara language and switches the moment it changes.
   const uiLang = useImotaraLang();
@@ -305,8 +309,8 @@ export default function SiteHeader() {
     // #361 step 30: signed in ⇒ ?me=1, so our internal accounts see the row early (IMOTARA_TOKENS=internal).
     fetch(user?.id ? "/api/tokens/on?me=1" : "/api/tokens/on", { credentials: "same-origin" })
       .then((r) => (r.ok ? r.json() : { on: false }))
-      .then((j) => { if (!cancelled) setShowTokens(j?.on === true); })
-      .catch(() => { if (!cancelled) setShowTokens(false); });
+      .then((j) => { if (!cancelled) { setShowTokens(j?.on === true); setShowNotice(j?.notice === true); } })
+      .catch(() => { if (!cancelled) { setShowTokens(false); setShowNotice(false); } });
     return () => { cancelled = true; };
   }, [user?.id]);
 
@@ -411,6 +415,7 @@ export default function SiteHeader() {
     shareLabel: shareCopy(uiLang).menu,
     m,
     tokens: showTokens,
+    notice: showNotice,
     lang: uiLang,
   });
 

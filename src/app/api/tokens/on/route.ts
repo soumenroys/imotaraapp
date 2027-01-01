@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { tokensEnabled, tokensMode } from "@/lib/imotara/tokensSwitch";
 import { requestUser } from "@/lib/imotara/requestUser";
 import { tokensScreensFor } from "@/lib/imotara/tokensPreview";
+import { noticeLive } from "@/lib/imotara/changesNotice";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,8 @@ export async function GET(req: Request) {
   // The plain URL stays the shared, cached answer for everyone.
   if (new URL(req.url).searchParams.get("me") === "1" && tokensMode() === "internal") {
     const user = await requestUser(req);
-    return NextResponse.json({ on: tokensScreensFor(user) }, { headers: { "Cache-Control": "private, no-store" } });
+    return NextResponse.json({ on: tokensScreensFor(user), notice: noticeLive() }, { headers: { "Cache-Control": "private, no-store" } });
   }
-  return NextResponse.json({ on: tokensEnabled() }, { headers: { "Cache-Control": "public, max-age=60, s-maxage=300" } });
+  // #361 step 32: notice = the "What's changing" window is on (same for everyone ⇒ cacheable).
+  return NextResponse.json({ on: tokensEnabled(), notice: noticeLive() }, { headers: { "Cache-Control": "public, max-age=60, s-maxage=300" } });
 }

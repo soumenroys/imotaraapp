@@ -52,6 +52,7 @@ const EXCLUDED: Record<string, string> = {
     "/embed/yoga": "app-only embedded page (noindex)",
     "/embed/stories": "app-only embedded page (noindex) — #364",
     "/tokens": "personal balance + purchase page (noindex) — #361 step 24",
+    "/whats-changing": "personal 30-day notice, shown only in the notice window (noindex) — #361 step 32",
     "/admin": "staff only", "/admin/analytics": "staff only",
     "/admin/crisis-events": "staff only", "/admin/guide": "staff only",
     "/admin/voice": "staff only",

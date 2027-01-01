@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { IMOTARA_LANGS } from "@/lib/lang/imotaraLang";
 import { PAGE_TEXT_LOADERS } from "@/lib/lang/pageText/loaders";
+import { NOTICE_LOADERS } from "@/lib/imotara/changesNoticeText";
 import { fmt, fmtNodes } from "@/lib/lang/pageText";
 
 const ROOT = path.join(__dirname, "..", "lib", "lang", "pageText");
@@ -47,7 +48,8 @@ describe("#362 page words in all 22 languages", () => {
       });
 
       it("every non-English language has its own lazy chunk", () => {
-        const loaders = PAGE_TEXT_LOADERS[page as keyof typeof PAGE_TEXT_LOADERS];
+        // #361 step 32: the "What's changing" words are built on the server, with their own lazy list.
+        const loaders = page === "notice" ? NOTICE_LOADERS : PAGE_TEXT_LOADERS[page as keyof typeof PAGE_TEXT_LOADERS];
         expect(Object.keys(loaders).sort()).toEqual(LANGS.filter((l) => l !== "en").sort());
       });
 

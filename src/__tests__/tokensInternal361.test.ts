@@ -61,23 +61,23 @@ describe("IMOTARA_TOKENS=internal", () => {
     process.env.IMOTARA_TOKENS = "internal";
     state.user = INTERNAL;
     const plain = await onGET(req("/api/tokens/on"));
-    expect(await plain.json()).toEqual({ on: false });
+    expect(await plain.json()).toEqual({ on: false, notice: false });
     expect(plain.headers.get("cache-control")).toContain("public");
     expect(state.reads).toBe(0);
 
     const me = await onGET(req("/api/tokens/on?me=1"));
-    expect(await me.json()).toEqual({ on: true });
+    expect(await me.json()).toEqual({ on: true, notice: false });
     expect(me.headers.get("cache-control")).toBe("private, no-store");
 
     state.user = PERSON;
-    expect(await (await onGET(req("/api/tokens/on?me=1"))).json()).toEqual({ on: false });
+    expect(await (await onGET(req("/api/tokens/on?me=1"))).json()).toEqual({ on: false, notice: false });
   });
 
   it("/api/tokens/on?me=1 with the switch off reads no account at all", async () => {
     delete process.env.IMOTARA_TOKENS;
     state.user = INTERNAL;
     const r = await onGET(req("/api/tokens/on?me=1"));
-    expect(await r.json()).toEqual({ on: false });
+    expect(await r.json()).toEqual({ on: false, notice: false });
     expect(state.reads).toBe(0);
   });
 

@@ -110,6 +110,7 @@ import { alreadySubscribed, pushPossible } from "@/lib/imotara/enableDailyCheckI
 import { existingGuestChatToken, signedInCookiePresent } from "@/lib/imotara/guestChatIdentity";
 import useLicense from "@/hooks/useLicense";
 import { useTokenStatus, welcomeCardKind } from "@/hooks/useTokenStatus";
+import { useChangesNotice, noticeDismissKey } from "@/hooks/useChangesNotice";
 import { useTokenText } from "@/lib/imotara/tokenText";
 import { fmt as fmtText, fmtNodes } from "@/lib/lang/pageText";
 import TokenChatLine from "@/components/imotara/TokenChatLine";
@@ -2114,6 +2115,25 @@ export default function ChatPage() {
   const dismissWelcome = (kind: "welcome" | "guest") => {
     try { localStorage.setItem(kind === "welcome" ? "imotara.tokens.welcomeCard.v1" : "imotara.tokens.guestCard.v1", "1"); } catch { /* private mode */ }
     setWelcomeSeen((v) => ({ ...(v ?? { welcome: false, guest: false }), [kind]: true }));
+  };
+  // #361 step 32 (owner pick A): the "What's changing" card at the top of the chat, once per browser
+  // until "Got it" / "See what changes". Decided when the chat opens: it shows only while the person has
+  // not written yet in this visit (never mid-conversation, so never beside the crisis card). Outside the
+  // notice window the server says show:false and nothing renders.
+  const changesNotice = useChangesNotice();
+  const [noticeSeen, setNoticeSeen] = useState(true);
+  const [noticeStartLen, setNoticeStartLen] = useState<number | null>(null);
+  const threadLen = activeThread?.messages?.length ?? 0;
+  useEffect(() => {
+    if (!changesNotice) return;
+    setNoticeStartLen((v) => v ?? threadLen);
+    try { setNoticeSeen(localStorage.getItem(noticeDismissKey(changesNotice.version)) === "1"); } catch { setNoticeSeen(true); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [changesNotice]);
+  const showChangesCard = !!changesNotice && !noticeSeen && noticeStartLen !== null && threadLen <= noticeStartLen;
+  const dismissChanges = () => {
+    if (changesNotice) { try { localStorage.setItem(noticeDismissKey(changesNotice.version), "1"); } catch { /* private mode */ } }
+    setNoticeSeen(true);
   };
   // #344: the software line's language (the person's chosen one, else their writing's script) and rhythm.
   const softwareNoticeLang = useMemo(() => {
@@ -5572,6 +5592,20 @@ export default function ChatPage() {
                     >
                       <XIcon className="h-3.5 w-3.5" />
                     </button>
+                  </div>
+                )}
+
+                {/* #361 step 32 — card A: "What's changing" (30-day notice). Once; gone after "Got it". */}
+                {showChangesCard && changesNotice && (
+                  <div dir={["ar", "he", "ur"].includes(changesNotice.lang) ? "rtl" : "ltr"} className="mx-auto mb-2 w-full max-w-3xl rounded-2xl border border-violet-500/30 bg-violet-50/90 px-4 py-3 text-sm text-zinc-700 dark:bg-violet-500/10 dark:text-zinc-200" data-testid="changes-notice-card">
+                    <p className="font-semibold text-zinc-900 dark:text-white">{changesNotice.card.title}</p>
+                    <p className="mt-1">{changesNotice.card.lead}</p>
+                    <p className="mt-1">{changesNotice.card.free}</p>
+                    {changesNotice.card.mine ? <p className="mt-2 rounded-xl bg-violet-100/80 px-3 py-2 dark:bg-violet-500/15">{changesNotice.card.mine}</p> : null}
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <a href="/whats-changing" onClick={dismissChanges} className="rounded-lg bg-violet-600 px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-violet-500">{changesNotice.card.see}</a>
+                      <button type="button" onClick={dismissChanges} className="rounded-lg border border-violet-500/50 px-3 py-1.5 text-[13px] font-semibold">{changesNotice.card.got}</button>
+                    </div>
                   </div>
                 )}
 

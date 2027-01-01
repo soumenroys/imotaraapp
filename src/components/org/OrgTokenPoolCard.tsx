@@ -28,7 +28,7 @@ export default function OrgTokenPoolCard() {
       <p className="text-xs text-zinc-500">
         Members get {n(p.memberFreeReplies)} free replies a day first; after that their replies use the pool, then their own tokens.
       </p>
-      <a href="mailto:info@imotara.com?subject=More%20organisation%20tokens"
+      <a href="mailto:info@imotara.com?subject=More%20organisation%20tokens%20(payment)"
         className="mt-3 inline-block rounded-xl border border-white/15 px-4 py-2 text-sm text-zinc-200 transition hover:bg-white/10">
         Ask for more tokens (invoice)
       </a>

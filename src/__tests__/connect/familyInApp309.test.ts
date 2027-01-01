@@ -37,7 +37,9 @@ describe("money in the app: Android only (owner 24 Dec)", () => {
     expect(page).toMatch(/get\("pay"\) !== "0"/);
     expect(page).toMatch(/canAddMoney=\{canAddMoney\}/);
     expect(tab).toMatch(/l\.state === "live" && canAddMoney && topUpFor !== l\.id/);
-    expect(tab).toMatch(/\{canAddMoney && topUpFor === l\.id && \(/);
+    // #361 step 24: two panels now (rupees / tokens) — both behind canAddMoney.
+    expect(tab.match(/\{canAddMoney && topUpFor === l\.id && /g)?.length).toBe(2);
+    expect(tab).not.toMatch(/\{topUpFor === l\.id && /);
     expect(tab).toMatch(/d\?\.needMoney && canAddMoney/);
   });
   it("the app pays with its own sheet; the server still verifies every payment", () => {

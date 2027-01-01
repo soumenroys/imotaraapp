@@ -1,8 +1,9 @@
 // #361 step 24: /tokens is a personal page (balance, purchase, history) — not for search results.
 import type { Metadata } from "next";
+import { brandTitle } from "@/lib/seo/brandTitle";
 
 export const metadata: Metadata = {
-  title: "Tokens · Imotara",
+  title: brandTitle("Tokens — Imotara"),
   robots: { index: false, follow: false },
 };
 

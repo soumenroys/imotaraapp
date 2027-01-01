@@ -57,7 +57,9 @@ describe("the quota resolves the tier", () => {
         // #361 step 6: a crisis turn is also never capped.
         expect(code).toMatch(/isFree && !trialActive && !isCrisisAdjacent && usageCount >= dailyLimit/);
         expect(code).toMatch(/const capped = isFree && !trialActive && !isCrisisAdjacent;/);
-        expect(code).toMatch(/const freeLimit = capped \? dailyLimit : null;/);
+        // Owner 1 Jan 2027: paid / trial get their own daily number (tokens on, from Day 30) — never a crisis turn.
+        expect(code).toMatch(/const paidCap = !capped && !isCrisisAdjacent && tokensEnabled\(\)/);
+        expect(code).toMatch(/const freeLimit = capped \? dailyLimit : paidCap;/);
     });
 
     it("🔴 reply quality is still never branched on tier", () => {

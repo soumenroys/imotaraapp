@@ -6,6 +6,7 @@
 import "server-only";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { resolveUserTier } from "@/lib/imotara/org";
+import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
 
 import { FREE_DAILY_MESSAGES, STARS_ANSWER_COST, sharedUnitsToday } from "@/lib/astro/sharedQuota";
 export { FREE_DAILY_MESSAGES, STARS_ANSWER_COST };
@@ -35,6 +36,19 @@ function todayStartIso(): string {
 export async function starsQuota(userId: string): Promise<StarsQuota> {
   const db = getSupabaseAdmin();
   const since = todayStartIso();
+  // #361 step 19: with the tokens switch on, a stars question costs its own tokens (18) for EVERYONE
+  // (owner 1 Jan) — charged by the ask route; the free messages and old credits are no longer used here.
+  // Only the quiet cost-safety ceiling stays, now for everyone.
+  if (tokensEnabled()) {
+    try {
+      const { count } = await db.from("usage_events").select("id", { count: "exact", head: true })
+        .eq("user_id", userId).eq("event_type", "astro_ask").gte("created_at", since);
+      const used = count ?? 0;
+      return { capped: false, used, limit: PAID_STARS_CEILING, credits: 0, allowed: used < PAID_STARS_CEILING, spendsCredit: false };
+    } catch {
+      return { capped: false, used: 0, limit: PAID_STARS_CEILING, credits: 0, allowed: true, spendsCredit: false };
+    }
+  }
   const sharedP = sharedUnitsToday(db as any, userId, since).catch(() => null);
   try {
     const tier = await resolveUserTier(userId);

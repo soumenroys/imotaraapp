@@ -75,7 +75,8 @@ describe("chat-reply wiring", () => {
   });
   it("crisis turns stay uncapped (no daily limit ⇒ never charged)", () => {
     expect(s).toContain("const capped = isFree && !trialActive && !isCrisisAdjacent;");
-    expect(s).toContain("const freeLimit = capped ? dailyLimit : null;");
+    expect(s).toContain("const paidCap = !capped && !isCrisisAdjacent && tokensEnabled()");
+    expect(s).toContain("const freeLimit = capped ? dailyLimit : paidCap;");
   });
   it("not enough tokens ⇒ the old limit answer, unchanged shape", () => {
     const i = s.indexOf('if (tokenOutcome === "limit") {');

@@ -9,6 +9,9 @@ import { callImotaraAI } from "@/lib/imotara/aiClient";
 import { supabaseUserServer } from "@/lib/supabase/userServer";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { withinPersonDailyCap } from "@/lib/imotara/dailyCaps";
+import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
+import { extraPrice, canPay, chargeExtra } from "@/lib/imotara/tokenCharge";
+import { randomUUID } from "node:crypto";
 
 export const maxDuration = 60;
 
@@ -59,6 +62,18 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
+    // #361 step 19: tokens on ⇒ an insight costs 18 tokens for everyone, only when asked for with the
+    // "See insight · 18" button (pay: true) — never spent just because a card opened. Checked BEFORE it is
+    // written, taken once AFTER a real insight came back (requestId makes a retry free).
+    const admin = getSupabaseAdmin();
+    const price = tokensEnabled() ? await extraPrice(admin as never, "mindsetInsight") : 0;
+    if (price > 0) {
+      const enough = await canPay(admin as never, user.id, price);
+      if (body?.pay !== true || enough === false) {
+        return NextResponse.json({ error: "needs_tokens", need: price, enough: enough !== false, analysis: "", advice: "" }, { status: 402 });
+      }
+    }
+    const requestId = typeof body?.requestId === "string" && /^[A-Za-z0-9_-]{8,80}$/.test(body.requestId) ? body.requestId : randomUUID();
     const messages: string[] = Array.isArray(body.messages) ? body.messages : [];
     const period: string = typeof body.period === "string" ? body.period : "this period";
 
@@ -135,6 +150,11 @@ export async function POST(req: Request) {
         analysis: aMatch?.[1]?.replace(/\\n/g, "\n") ?? "",
         advice: vMatch?.[1]?.replace(/\\n/g, "\n") ?? "",
       };
+    }
+
+    if (price > 0 && (parsed.analysis || parsed.advice)) {
+      const o = await chargeExtra(admin as never, { userId: user.id, extra: "mindsetInsight", ref: `mindset:${requestId}`, price });
+      if (o !== "spent" && o !== "already") console.warn(`[mindset-analysis] insight not charged (${o ?? "ledger unavailable"}) — insight kept`);
     }
 
     return NextResponse.json({

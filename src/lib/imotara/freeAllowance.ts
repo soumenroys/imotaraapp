@@ -71,9 +71,30 @@ export async function newDailyFreeReplies(db: SupabaseClient, nowMs: number = Da
   return value;
 }
 
+let paidMemo: { at: number; value: number } | null = null;
+
+/**
+ * Owner 1 Jan 2027: nothing is unlimited. Plus, paid organisations and trials get this many free chat
+ * replies a day, then pay tokens like everyone — from Day 30 (after the 30-day notice), the same day
+ * existing free users move. Switch off, Day 0 unset, or before Day 30 ⇒ null (no daily limit, as today).
+ * A failed price read ⇒ the default 20.
+ */
+export async function paidDailyFreeLimit(db: SupabaseClient, now: Date = new Date()): Promise<number | null> {
+  if (!tokensEnabled()) return null;
+  const day0 = tokensDay0();
+  if (!day0 || now < oldUsersMoveAt(day0)!) return null;
+  const nowMs = now.getTime();
+  if (paidMemo && nowMs - paidMemo.at < PRICE_MEMO_MS) return paidMemo.value;
+  let value: number = DEFAULT_TOKEN_PRICES.paidFreeRepliesPerDay;
+  try { value = (await readTokenPrices(db)).paidFreeRepliesPerDay ?? value; } catch { /* default */ }
+  paidMemo = { at: nowMs, value };
+  return value;
+}
+
 /** Tests only. */
 export function _resetFreeAllowanceMemo() {
   priceMemo = null;
+  paidMemo = null;
 }
 
 /**

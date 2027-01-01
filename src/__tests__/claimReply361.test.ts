@@ -95,7 +95,7 @@ describe("wiring", () => {
   it("chat-reply claims in 'reply' mode, waits near the limit, and keeps the old path if the claim fails", () => {
     expect(chat).toMatch(/mode: "reply"/);
     // #361 step 18: with the tokens switch on the token claim goes first; null ⇒ this same Phase 1 claim.
-    expect(chat).toMatch(/if \(mustAwaitClaim\(claimArgs\.freeLimit, usageCount\)\) \{\s+if \(useTokenClaim\) tokenOutcome = await claimReplyTokens\([^\n]*\n\s+if \(tokenOutcome === null\) claimOutcome = await claimReply\(/);
+    expect(chat).toMatch(/if \(mustAwaitClaim\(claimArgs\.freeLimit, usageCount\)\) \{\s+if \(useTokenClaim\) tokenOutcome = await claimReplyTokens\([^\n]*\n(\s+\/\/[^\n]*\n)?\s+if \(tokenOutcome === null\) claimOutcome = await claimReply\(/);
     expect(chat).toMatch(/const useTokenClaim = tokensOn && chatPrice > 0;/);
     expect(chat).toMatch(/const chatPrice = tokensOn \? await chatReplyPrice\(/);
     expect(chat).toMatch(/if \(o === null\) insertLegacyUsageEvent\(\);/);

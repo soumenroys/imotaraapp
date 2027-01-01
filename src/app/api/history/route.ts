@@ -14,6 +14,7 @@ import {
   clearRecordsByScope,
 } from "./store";
 import { supabaseServer } from "@/lib/supabaseServer";
+import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
 import { supabaseUserServer } from "@/lib/supabase/userServer";
 
 /* ----------------------------------------------------------------------------
@@ -274,7 +275,8 @@ export async function GET(request: Request) {
 
   // ── History retention gate (Phase 3) ─────────────────────────────────────
   // Only enforces when LICENSE_MODE=enforce. Off/log mode: no cutoff applied.
-  if (getLicenseMode() === "enforce") {
+  // #361 step 19: with tokens, history older than 7 days is free for everyone — no cutoff.
+  if (getLicenseMode() === "enforce" && !tokensEnabled()) {
     try {
       /**
        * 🔴 `scope` IS NOT ALWAYS A USER ID. The old comment here said it was,

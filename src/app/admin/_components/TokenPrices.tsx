@@ -8,7 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Card, Chip } from "@/app/admin/_components/ui";
 
 type Key =
-  | "freeRepliesPerDay" | "welcomeTokens" | "chatReply" | "starsQuestion" | "mindsetInsight" | "starsOtherReading"
+  | "freeRepliesPerDay" | "paidFreeRepliesPerDay" | "welcomeTokens" | "chatReply" | "starsQuestion" | "mindsetInsight" | "starsOtherReading"
   | "storyVoice" | "yogaVoice" | "connectNotesPer30Min" | "translationPerMinute" | "connectFreeCompanionPer2Min"
   | "familyChatPerMinute" | "familyAudioPerMinute" | "familyVideoPerMinute";
 type Prices = Record<Key, number>;
@@ -17,6 +17,7 @@ type Pack = { id: string; tokens: number; inr: number };
 export const GROUPS: { title: string; rows: { label: string; keys: Key[] }[] }[] = [
   { title: "💬 Chat", rows: [
     { label: "Free cloud replies a day", keys: ["freeRepliesPerDay"] },
+    { label: "Free replies a day (Plus, organisations, trials)", keys: ["paidFreeRepliesPerDay"] },
     { label: "Welcome tokens", keys: ["welcomeTokens"] },
     { label: "Reply after the free ones", keys: ["chatReply"] },
   ] },

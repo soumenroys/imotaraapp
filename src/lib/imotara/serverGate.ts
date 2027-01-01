@@ -8,6 +8,13 @@ import { getLicenseMode } from "@/lib/imotara/license";
 import { gate, type FeatureKey } from "@/lib/imotara/featureGates";
 import { resolveUserTier } from "@/lib/imotara/org";
 import { getSupabaseAdmin, getSupabaseUserServerClient } from "@/lib/supabaseServer";
+import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
+
+/** #361 step 19: free for everyone once the tokens switch is on (history, export, trends, search, voice
+ *  settings, reply rhythm, letter and arc settings). */
+export const TOKEN_FREE_EXTRAS: ReadonlySet<string> = new Set([
+  "HISTORY_UNLIMITED", "HISTORY_DAYS_LIMIT", "TRENDS_INSIGHTS", "EXPORT_DATA", "TTS_ADVANCED", "SEARCH_MODE", "REPLY_CADENCE", "COMPANION_LETTER", "GROWTH_ARC",
+]);
 import { TIER_RANK, isLicenseTier, normaliseTier, type LicenseTier } from "@/types/license";
 
 export type ServerGateResult =
@@ -85,6 +92,9 @@ export async function requireFeature(
     // Off / log mode — pass through, never block
     return { ok: true, tier, userId };
   }
+
+  // #361 step 19 (plan B2, owner 31 Dec): with tokens, the former Plus-only extras are free for everyone.
+  if (tokensEnabled() && TOKEN_FREE_EXTRAS.has(feature)) return { ok: true, tier, userId };
 
   // 🔴 NEVER ENFORCE ON A TIER WE FAILED TO LOOK UP.
   //

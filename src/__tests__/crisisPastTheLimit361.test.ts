@@ -95,6 +95,6 @@ describe("past the free limit with no credits", () => {
 describe("/api/respond (the fallback) skips the limit for a crisis message too", () => {
   const src = readFileSync(join(process.cwd(), "src/app/api/respond/route.ts"), "utf8");
   it("its quota gate is closed to crisis messages (the same check as the crisis card)", () => {
-    expect(src).toMatch(/if \(quotaUserId && !isCrisisTier2\(message\)\) \{/);
+    expect(src).toMatch(/if \(quotaUserId && !isCrisisTier2\(message\) && !generated\) \{/);
   });
 });

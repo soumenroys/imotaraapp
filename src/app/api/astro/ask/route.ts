@@ -18,6 +18,9 @@ import { isValidTimeZone } from "@/lib/astro/time";
 import { isCrisisTier2 } from "@/lib/emotion/keywordMaps";
 import { isSoftDistress22 } from "@/lib/safety/softDistress22";
 import { crisisHelplineLine } from "@/lib/ai/orchestrator/runImotara";
+import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
+import { extraPrice, canPay, chargeExtra } from "@/lib/imotara/tokenCharge";
+import { randomUUID } from "node:crypto";
 
 /** How many earlier questions are looked at, and how many go to the writer with their answers. */
 const PAST_LOOKED_AT = 60;
@@ -54,6 +57,12 @@ export async function POST(req: NextRequest) {
   if (!quota.allowed) return NextResponse.json({ kind: "limit", limit: quota.limit, usage });
 
   const db = getSupabaseAdmin();
+  // #361 step 19: tokens on ⇒ an answer costs 18 tokens for everyone — checked BEFORE the answer is written,
+  // taken once AFTER it arrived (a failed answer is never charged). Short ⇒ the same "limit" card as today.
+  const price = tokensEnabled() ? await extraPrice(db as never, "starsQuestion") : 0;
+  if (price > 0 && (await canPay(db as never, uid, price)) === false) {
+    return NextResponse.json({ kind: "limit", limit: null, usage: null, code: "needs_tokens", need: price });
+  }
   // Saved people (31 Dec 2026): the chart and the earlier answers are this person's only; none = "Me".
   const person = personIdOf(body.person);
   const mine = db.from("astro_asks").select("id, created_at, system, topic, question, answer").eq("user_id", uid);
@@ -86,6 +95,11 @@ export async function POST(req: NextRequest) {
     Promise.resolve(db.from("usage_events").insert({ user_id: uid, event_type: "astro_ask" })).catch(() => {}),
     Promise.resolve(db.from("astro_asks").insert({ user_id: uid, person_id: person, system, lang, topic: r.topic, question: asked, answer: `${r.answer} ${r.offer}`.trim() })).catch(() => {}),
     quota.spendsCredit ? spendCredit(uid, quota.credits).catch(() => {}) : Promise.resolve(),
+    price > 0
+      ? chargeExtra(db as never, { userId: uid, extra: "starsQuestion", ref: `ask:${randomUUID()}`, price }).then((o) => {
+          if (o !== "spent") console.warn(`[astro] stars answer not charged (${o ?? "ledger unavailable"}) — answer kept`);
+        })
+      : Promise.resolve(),
   ]);
   console.log(`[astro] ask answered person=${person ? 1 : 0} system=${system} lang=${lang} in=${r.inputTokens} out=${r.outputTokens} offer=${r.offer ? 1 : 0} next=${r.next.length} attempts=${r.attempts} past=${past.length} close=${close.length} ref=${r.ref ? r.ref.status : "none"} credit=${quota.spendsCredit ? 1 : 0}`);
   return NextResponse.json({

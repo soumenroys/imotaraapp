@@ -15,6 +15,9 @@ export const TOKEN_PRICES_KEY = "token_prices";
 export const DEFAULT_TOKEN_PRICES = {
   /** Free cloud chat replies a day (every free account and guest). */
   freeRepliesPerDay: 6,
+  /** Owner 1 Jan 2027: nothing is unlimited — Plus, paid organisations and trials get this many free chat
+   *  replies a day, then pay chatReply tokens like everyone. */
+  paidFreeRepliesPerDay: 20,
   /** Given once to every real account (email, Google, Apple) — never to guests. */
   welcomeTokens: 60,
   chatReply: 6,

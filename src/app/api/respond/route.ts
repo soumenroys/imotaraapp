@@ -2,7 +2,8 @@ import { NextResponse, after } from "next/server";
 import { sharedUnitsToday, FREE_DAILY_MESSAGES } from "@/lib/astro/sharedQuota";
 import { claimReply, cleanMessageId, NO_IDENTITY_DAILY_PER_ADDRESS, DAY_SECONDS } from "@/lib/imotara/claimReply";
 import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
-import { dailyFreeLimit, freeDayStart } from "@/lib/imotara/freeAllowance";
+import { dailyFreeLimit, freeDayStart, paidDailyFreeLimit } from "@/lib/imotara/freeAllowance";
+import { generatedExtraOf, generatedBucket, GENERATED_WINDOW_SECONDS } from "@/lib/imotara/generatedExtras";
 import { chargeReply, chatReplyPrice, claimReplyTokens } from "@/lib/imotara/chatCharge";
 import { recordUsageGeo } from "@/lib/analytics/usageGeo";
 import { createHash } from "crypto";
@@ -1061,7 +1062,19 @@ export async function POST(req: Request) {
   // limit and never costs a credit.
   // #361 step 18: set when this fallback reply is paid in tokens — charged after the reply is made.
   let pendingCharge: { price: number; messageId: string | null } | null = null;
-  if (quotaUserId && !isCrisisTier2(message)) {
+  // #361 step 19: the automatic letter / growth arc / year review — free, once a week / month / year per
+  // person (lib/imotara/generatedExtras.ts); over that ⇒ the same empty "limit" answer (nothing is made).
+  // Switch off ⇒ not read at all: they stay ordinary replies as before.
+  const generated = tokensEnabled() && quotaUserId ? generatedExtraOf(body) : null;
+  if (generated) {
+    const within = await checkPersistentIpRateLimit(generatedBucket(generated), `u:${quotaUserId}`, 1, GENERATED_WINDOW_SECONDS[generated]);
+    if (!within) {
+      const r = NextResponse.json({ message: "", meta: { from: "quota_exceeded", reason: "generated_limit", kind: generated } }, { status: 200 });
+      r.headers.set("Cache-Control", "no-store");
+      return r;
+    }
+  }
+  if (quotaUserId && !isCrisisTier2(message) && !generated) {
     try {
       const { getSupabaseAdmin } = await import("@/lib/supabaseServer");
       const quotaAdmin = getSupabaseAdmin();
@@ -1148,6 +1161,31 @@ export async function POST(req: Request) {
             );
             r.headers.set("Cache-Control", "no-store");
             return r;
+          }
+        }
+      } else if (tokensEnabled()) {
+        // #361 (owner 1 Jan 2027): nothing is unlimited — Plus, paid organisations and trials: 20 free replies
+        // a day from Day 30, then tokens like /api/chat-reply (same message id ⇒ never charged twice).
+        // A failed read or claim ⇒ the reply goes through (fail open, as for every paid account before).
+        const paidCap = await paidDailyFreeLimit(quotaAdmin as never);
+        if (paidCap !== null) {
+          const todayStart = freeDayStart();
+          const count = await sharedUnitsToday(quotaAdmin as any, quotaUserId, todayStart.toISOString());
+          const chatPrice = await chatReplyPrice(quotaAdmin as never);
+          if (chatPrice > 0 && (count ?? 0) >= paidCap) {
+            const msgId = cleanMessageId((body as { messageId?: unknown } | null)?.messageId);
+            const paidOutcome = await claimReplyTokens(quotaAdmin as never, {
+              userId: quotaUserId, messageId: msgId, mode: "fallback", freeLimit: paidCap, sinceIso: todayStart.toISOString(), price: chatPrice,
+            });
+            if (paidOutcome === "limit") {
+              const r = NextResponse.json(
+                { message: "", meta: { from: "quota_exceeded", reason: "daily_limit", limit: paidCap } },
+                { status: 200 },
+              );
+              r.headers.set("Cache-Control", "no-store");
+              return r;
+            }
+            if (paidOutcome === "needs_tokens") pendingCharge = { price: chatPrice, messageId: msgId };
           }
         }
       }

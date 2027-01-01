@@ -77,7 +77,8 @@ import {
 import { anyApprovedCompanion, connectIsOffered } from "@/lib/imotara/connectAvailability";
 import { resolveUserTier } from "@/lib/imotara/org";
 import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
-import { dailyFreeLimit, freeDayStart } from "@/lib/imotara/freeAllowance";
+import { dailyFreeLimit, freeDayStart, paidDailyFreeLimit } from "@/lib/imotara/freeAllowance";
+import { generatedExtraOf, generatedBucket, GENERATED_WINDOW_SECONDS } from "@/lib/imotara/generatedExtras";
 import { giveWelcomeIfDue } from "@/lib/imotara/welcomeTokens";
 import { chargeReply, chatReplyPrice, claimReplyTokens, type TokenClaimOutcome } from "@/lib/imotara/chatCharge";
 
@@ -628,7 +629,13 @@ export async function POST(req: Request) {
       const trialActive = licRow.expires_at
         ? new Date(licRow.expires_at) > new Date()
         : false;
-      if (!isFree || trialActive) return { licRow, usageCount: 0 };
+      // #361 (owner 1 Jan 2027): nothing is unlimited — with the tokens switch on, a paid / trial account has
+      // its own daily free number (paidDailyFreeLimit), so its count is needed too. Switch off ⇒ as before.
+      if (!isFree || trialActive) {
+        if (!tokensEnabled()) return { licRow, usageCount: 0 };
+        const paidCounted = await countP;
+        return { licRow, usageCount: (paidCounted as { count: number | null } | null)?.count ?? 0 };
+      }
 
       const counted = await countP;
       // (Old shape kept for the record: .from("usage_events").select(id, count exact, head).eq(user_id)
@@ -858,7 +865,21 @@ export async function POST(req: Request) {
         ? (quotaResult.status === "fulfilled" ? quotaResult.value : null)
         : refetchedQuota;
 
-      if (quotaInfo) {
+      // #361 step 19: the automatic letter / growth arc / year review (phones send generatedMode) — free, once a
+      // week / month / year per person; never a free reply or tokens; over that ⇒ the usual empty limit answer.
+      // Switch off ⇒ not read: an ordinary reply as before.
+      const generated = tokensEnabled() && authedUserId ? generatedExtraOf(body) : null;
+      if (generated) {
+        const within = await checkPersistentIpRateLimit(generatedBucket(generated), `u:${authedUserId}`, 1, GENERATED_WINDOW_SECONDS[generated]);
+        if (!within) {
+          const genRes = NextResponse.json({ text: "", meta: { from: "quota_exceeded", reason: "generated_limit", kind: generated } }, { status: 200 });
+          genRes.headers.set("Cache-Control", "no-store");
+          return genRes;
+        }
+        usageRecorded = true; // nothing counted toward the free replies
+      }
+
+      if (quotaInfo && !generated) {
         const { licRow, usageCount } = quotaInfo;
         // 🔑 `licRow.tier` here is the RESOLVED effective tier from
         // fetchQuotaInfo, never the raw `licenses.tier` column. An expired paid
@@ -877,10 +898,15 @@ export async function POST(req: Request) {
         // #361 Phase 2 step 15: the daily number — 20 with the tokens switch off (no read at all); with it on,
         // 6 for accounts made from Day 0, 20 for older ones until Day 30 (lib/imotara/freeAllowance.ts).
         const capped = isFree && !trialActive && !isCrisisAdjacent;
+        // #361 (owner 1 Jan 2027): Plus, paid organisations and trials — 20 free replies a day from Day 30,
+        // then tokens like everyone (null = no daily limit: switch off, before Day 30, or a crisis turn).
+        const paidCap = !capped && !isCrisisAdjacent && tokensEnabled()
+          ? await paidDailyFreeLimit(quotaAdmin as never)
+          : null;
         const dailyLimit = capped && tokensEnabled()
           ? await dailyFreeLimit(quotaAdmin as never, authedUserId, usageCount)
-          : FREE_DAILY_MESSAGES;
-        const freeLimit = capped ? dailyLimit : null;
+          : (paidCap ?? FREE_DAILY_MESSAGES);
+        const freeLimit = capped ? dailyLimit : paidCap;
         const sinceDay = freeDayStart();
         // #361 step 15: a real account's 60 welcome tokens (once per person; guests never). Background, never
         // slows the reply; switch off ⇒ not called at all.
@@ -906,7 +932,8 @@ export async function POST(req: Request) {
         let tokenOutcome: TokenClaimOutcome | null = null;
         if (mustAwaitClaim(claimArgs.freeLimit, usageCount)) {
           if (useTokenClaim) tokenOutcome = await claimReplyTokens(quotaAdmin as never, { ...claimArgs, price: chatPrice });
-          if (tokenOutcome === null) claimOutcome = await claimReply(quotaAdmin as never, claimArgs);
+          // A failed token claim falls back to Phase 1 — which never caps a paid account (fail open).
+          if (tokenOutcome === null) claimOutcome = await claimReply(quotaAdmin as never, capped ? claimArgs : { ...claimArgs, freeLimit: null });
         } else {
           usageRecorded = true; // the background claim records it (or the old insert, if the claim fails)
           const background: Promise<unknown> = useTokenClaim

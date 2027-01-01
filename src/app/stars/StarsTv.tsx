@@ -18,6 +18,7 @@ import { RTL_LANGUAGES } from "@/lib/social/languages";
 import { starsTvStrings } from "@/lib/astro/starsTvStrings";
 import { chartLegend } from "@/lib/astro/chartLegend";
 import { MARK_SYMBOL, MARKS } from "@/lib/astro/dignity";
+import StatusLine from "@/components/imotara/StatusLine";
 
 type System = "western" | "vedic" | "kp";
 export interface TvAnswer { q: string; text: string; kind: "answer" | "care" | "other" }
@@ -34,6 +35,8 @@ export default function StarsTv(props: {
   hasProfile: boolean; chart: Chart | null; system: System; setSystem: (s: System) => void;
   reading: string | null; readingLoading: boolean; answer: TvAnswer | null; asking: boolean;
   listening: boolean; speaking: boolean;
+  /** #371: the live line (working out the chart / writing / getting the voice ready), or null. */
+  status?: string | null;
   headers: () => Promise<Record<string, string>>;
   onMic: () => void; onListen: () => void; onTalk: () => void;
   /** Owner 31 Dec 2026 (mock-up A): 🗂️ earlier conversations (TV: day list + chat). */
@@ -135,7 +138,8 @@ export default function StarsTv(props: {
           ) : (
             <>
               <p className="mb-2 text-base text-indigo-200">{sysLabel} · {t.fromYourChart}</p>
-              <p data-testid="stars-tv-reading" className="text-2xl leading-relaxed">{props.reading ?? (props.readingLoading ? "…" : "")}</p>
+              <p data-testid="stars-tv-reading" className="text-2xl leading-relaxed">{props.reading ?? (props.readingLoading && !props.status ? "…" : "")}</p>
+              {props.status && <StatusLine text={props.status} className="mt-3 text-lg" testId="stars-tv-status" />}
             </>
           )}
         </div>

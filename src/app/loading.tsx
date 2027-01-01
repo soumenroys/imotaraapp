@@ -1,7 +1,10 @@
 // src/app/loading.tsx
 "use client";
+import { useStatusText } from "@/components/imotara/StatusLine";
 
 export default function Loading() {
+    // #371: same words as the live status line (22 languages once the page's language is known)
+    const st = useStatusText();
     return (
         <main
             className="mx-auto flex h-[85vh] w-full max-w-5xl items-center justify-center px-4 text-zinc-300"
@@ -17,7 +20,7 @@ export default function Loading() {
                 </div>
 
                 <p className="text-sm font-medium text-zinc-100">
-                    Loading Imotara…
+                    {st.openingImotara}
                 </p>
 
                 <p className="text-xs text-zinc-400">

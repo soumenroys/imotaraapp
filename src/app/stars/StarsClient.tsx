@@ -5,6 +5,8 @@
 // 26 Dec (2nd mock-up, approved): a big "Talk about your stars" button + voice mode with a big mic, and
 // "Show the full calculation" (house by house, planet by planet — calculated, never written by a model).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import StatusLine, { useStatusText, useSteps } from "@/components/imotara/StatusLine";
+import { speechPieces } from "@/lib/voice/speechPieces";
 import { useRouter } from "next/navigation";
 import type { Chart } from "@/lib/astro/chart";
 import { starsStrings, type StarsStrings } from "@/lib/astro/strings";
@@ -227,39 +229,57 @@ function StarsForOnePerson({ who, onPick }: { who: string | null; onPick: (w: st
   // Owner 27 Dec 2026 ("after I stopped, it started talking again"): every stop also cancels a voice that is
   // still being fetched — a voice that arrives after Stop is thrown away, never played.
   const speakGenRef = useRef(0);
+  // #371 (owner 01 Jan 2027): true while the voice is being prepared (before the first sound) — the line
+  // says "Getting the voice ready…" instead of a silent wait.
+  const [voicePreparing, setVoicePreparing] = useState(false);
   const stopSpeaking = useCallback(() => {
     speakGenRef.current += 1;
     speakingRef.current = false;
     const a = audioRef.current; audioRef.current = null;
-    if (a) { a.pause(); try { URL.revokeObjectURL(a.src); } catch { /* gone */ } }
+    if (a) { a.pause(); try { URL.revokeObjectURL(a.src); } catch { /* gone */ } a.dispatchEvent(new Event("ended")); }
     setSpeakingId(null);
+    setVoicePreparing(false);
   }, []);
-  /** `onDone` runs when the voice finished playing (voice mode then opens the mic again). */
+  /** `onDone` runs when the voice finished playing (voice mode then opens the mic again).
+   *  #371: spoken in pieces — the first (short) piece plays as soon as it is ready and the next is fetched
+   *  while it plays, instead of waiting for the voice of the whole text. Only piece 0 carries chunkIndex 0,
+   *  so the daily voice allowance counts one listen, as before. */
   const speak = useCallback(async (id: string, text: string, onDone?: () => void) => {
     stopSpeaking();
     const my = speakGenRef.current;
     speakingRef.current = true;
     setSpeakingId(id);
+    setVoicePreparing(true);
+    const pieces = speechPieces(text);
     try {
-      const res = await fetch("/api/tts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...(await authHeaders()) },
-        body: JSON.stringify({ text, lang, chunkIndex: 0 }),
-      });
-      if (my !== speakGenRef.current) return; // stopped while the voice was on its way
-      if (!res.ok) throw new Error(String(res.status));
-      const blob = await res.blob();
-      if (my !== speakGenRef.current) return;
-      const url = URL.createObjectURL(blob);
-      const audio = new Audio(url);
-      audioRef.current = audio;
-      audio.onended = () => { if (audioRef.current === audio) { stopSpeaking(); onDone?.(); } };
-      audio.onerror = () => { if (audioRef.current === audio) stopSpeaking(); };
-      await audio.play();
+      const fetchPiece = async (i: number): Promise<Blob> => {
+        const res = await fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json", ...(await authHeaders()) }, body: JSON.stringify({ text: pieces[i], lang, chunkIndex: i }) });
+        if (!res.ok) throw new Error(String(res.status));
+        return res.blob();
+      };
+      let next: Promise<Blob> | null = fetchPiece(0);
+      for (let i = 0; i < pieces.length; i++) {
+        if (my !== speakGenRef.current) return; // stopped between pieces
+        const blob: Blob = await next!;
+        if (my !== speakGenRef.current) return; // stopped while the voice was on its way
+        next = i + 1 < pieces.length ? fetchPiece(i + 1) : null;
+        next?.catch(() => { /* seen when awaited */ });
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        audioRef.current = audio;
+        await new Promise<void>((resolve, reject) => {
+          audio.onended = () => resolve();
+          audio.onerror = () => reject(new Error("audio"));
+          audio.play().then(() => { if (my === speakGenRef.current) setVoicePreparing(false); }, reject);
+        });
+        try { URL.revokeObjectURL(url); } catch { /* gone */ }
+      }
+      if (my === speakGenRef.current) { stopSpeaking(); onDone?.(); }
     } catch {
       if (my !== speakGenRef.current) return;
       speakingRef.current = false;
       setSpeakingId(null);
+      setVoicePreparing(false);
       setError(t.voiceFailed);
     }
   }, [lang, stopSpeaking, t.voiceFailed]);
@@ -279,6 +299,10 @@ function StarsForOnePerson({ who, onPick }: { who: string | null; onPick: (w: st
   const [connectShown, setConnectShown] = useState(false);
   useEffect(() => { setConnectShown(readShowConnect()); }, []);
   const asking = qa.some((x) => x.kind === "pending");
+  // #371: the live line's words at each step (look A, owner 01 Jan 2027).
+  const st = useStatusText();
+  const readingStep = useSteps(readingState === "loading", [st.workingChart, st.writingReading]);
+  const askStep = useSteps(asking, [st.workingChart, st.writingAnswer]);
   // Voice conversation (owner 26 Dec 2026, like AstroSage): a spoken question is answered aloud,
   // then the mic opens by itself so they can just say "yes" to the offered next step.
   const voiceModeRef = useRef(false);
@@ -441,7 +465,7 @@ function StarsForOnePerson({ who, onPick }: { who: string | null; onPick: (w: st
   const [stripOn, setStripOn] = useState(false);
   const [guideOn, setGuideOn] = useState(false);
   useEffect(() => { const id = window.setTimeout(() => { setStripOn(readVoiceStatusOn()); setGuideOn(readGuidance()); }, 0); return () => window.clearTimeout(id); }, []);
-  const phase: VoicePhase = speakingId ? "speaking" : transcribing ? "heard" : asking ? "writing" : listening ? "listening" : "yourTurn";
+  const phase: VoicePhase = speakingId ? (voicePreparing ? "aboutToSpeak" : "speaking") : transcribing ? "heard" : asking ? "writing" : listening ? "listening" : "yourTurn";
   const askRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   /** The big "Talk about your stars" button: straight into voice mode. */
@@ -514,11 +538,11 @@ function StarsForOnePerson({ who, onPick }: { who: string | null; onPick: (w: st
   const tvListenText = tvAnswer?.text ?? reading?.text ?? "";
 
   return tv ? (
-    !loaded ? <p className="px-6 py-16 text-center text-2xl text-zinc-400">…</p> : showHistory && profile ? (
+    !loaded ? <div className="px-6 py-16 text-center text-2xl"><StatusLine text={st.openingStars} className="text-lg" /></div> : showHistory && profile ? (
       <StarsTrailTv lang={lang} t={t} t3={t3} t4={t4} headers={peekHeaders} onClose={() => setShowHistory(false)} person={pq} who={whoName || null} />
     ) : (
       <StarsTv lang={lang} t={t} t4={t4} hasProfile={Boolean(profile)} chart={chart} system={system} setSystem={(s) => setSystem(s)}
-        reading={reading?.text ?? null} readingLoading={readingState === "loading"} answer={tvAnswer} asking={asking}
+        reading={reading?.text ?? null} readingLoading={readingState === "loading"} answer={tvAnswer} asking={asking} status={readingStep ?? askStep ?? (transcribing ? st.understanding : voicePreparing ? st.voiceReady : null)}
         listening={tvListening} speaking={Boolean(speakingId)} headers={authHeaders}
         onMic={tvMic} onListen={() => tvListen(tvListenText)} onTalk={() => talk(t.title, tvListenText)} onHistory={() => setShowHistory(true)} historyLabel={trailStrings(lang).btn}
         onNextPerson={people.length ? () => { const order = [null, ...people.map((x) => x.id)]; onPick(order[(order.indexOf(pq) + 1) % order.length]); } : undefined}
@@ -550,7 +574,7 @@ function StarsForOnePerson({ who, onPick }: { who: string | null; onPick: (w: st
         </div>
       )}
 
-      {!loaded ? null : !profile || editing ? (
+      {!loaded ? <div className="py-10 text-center"><StatusLine text={st.openingStars} /></div> : !profile || editing ? (
         <div className="mx-auto max-w-md">
           {Disclaimer}
           <BirthForm t={t} t3={t3} lang={lang} initial={who === "new" ? null : profile} headers={authHeaders} who={who === "new" ? "new" : pq}
@@ -593,7 +617,7 @@ function StarsForOnePerson({ who, onPick }: { who: string | null; onPick: (w: st
             </div>
             <div className="imotara-glass-soft rounded-2xl p-4">
               <p className="mb-1 text-xs text-indigo-600 dark:text-indigo-300">{sysLabel} · {periodLabel}{tokensOn && !pq && <span className="ms-2 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300" data-testid="stars-free-tag">{tokT.free}</span>}</p>
-              {readingState === "loading" && <p className="text-sm text-zinc-400">{t.loading}</p>}
+              {readingState === "loading" && <StatusLine text={readingStep} testId="stars-reading-status" />}
               {readingState === "failed" && <p className="text-sm text-zinc-300">{t.readingFailed}</p>}
               {readingState === "needsTime" && <p className="text-sm text-zinc-300">{t4.kpNeedsTime}</p>}
               {readingState === "needsTokens" && readingNeed && (
@@ -613,6 +637,7 @@ function StarsForOnePerson({ who, onPick }: { who: string | null; onPick: (w: st
               {reading && (
                 <div className="flex flex-wrap items-center gap-2">
                   <ListenButton t={t} on={speakingId === "reading"} onClick={() => speakingId === "reading" ? stopSpeaking() : void speak("reading", reading.text)} />
+                  {speakingId === "reading" && voicePreparing && <StatusLine text={st.voiceReady} testId="stars-voice-status" />}
                   {breakdown && (
                     <button type="button" onClick={() => setShowCalc((v) => !v)} aria-expanded={showCalc}
                       className="mt-2 rounded-full border border-violet-500/60 bg-violet-500/10 px-3 py-1 text-xs font-medium text-violet-800 hover:bg-violet-500/20 dark:text-violet-200">
@@ -662,7 +687,7 @@ function StarsForOnePerson({ who, onPick }: { who: string | null; onPick: (w: st
               {qa.map((x, i) => (
                 <div key={i} className="mb-3">
                   <p className="ms-auto mb-2 w-fit max-w-[85%] rounded-2xl bg-indigo-500/35 px-3 py-2 text-sm text-zinc-50">{x.q}</p>
-                  {x.kind === "pending" && <p className="text-sm text-zinc-400">…</p>}
+                  {x.kind === "pending" && <StatusLine text={askStep} testId="stars-ask-status" />}
                   {x.kind === "answer" && x.ref && <RefCard t3={t3} lang={lang} r={x.ref} />}
                   {x.kind === "answer" && (
                     <div className="rounded-2xl border border-zinc-500/30 bg-black/20 px-3 py-2">
@@ -670,6 +695,7 @@ function StarsForOnePerson({ who, onPick }: { who: string | null; onPick: (w: st
                       <p className="text-[15px] leading-7 text-zinc-100">{x.answer}</p>
                       {x.offer && <p className="mt-2 text-[15px] leading-7 text-amber-700 dark:text-amber-200">{x.offer}</p>}
                       <ListenButton t={t} on={speakingId === `qa-${i}`} onClick={() => speakingId === `qa-${i}` ? stopSpeaking() : void speak(`qa-${i}`, `${x.answer} ${x.offer}`.trim())} />
+                      {!voiceOn && speakingId === `qa-${i}` && voicePreparing && <StatusLine text={st.voiceReady} className="ms-2" testId="stars-voice-status" />}
                       <ProContact t4={t4} className="mt-2" />
                       {/* #335: from the newest answer, back to Imotara — and Connect when it is shown for this person */}
                       {i === qa.length - 1 && (
@@ -744,7 +770,10 @@ function StarsForOnePerson({ who, onPick }: { who: string | null; onPick: (w: st
                       onHideForNow={() => setStripOn(false)}
                       onHideForever={() => { writeVoiceStatus(false); setStripOn(false); }} />
                   )}
-                  {phase === "heard" || phase === "writing" ? (
+                  {!stripOn && (
+                    <StatusLine testId="stars-voice-line" text={phase === "listening" ? st.listening : phase === "heard" ? st.understanding : phase === "writing" ? askStep : phase === "aboutToSpeak" ? st.voiceReady : phase === "speaking" ? st.speaking : null} />
+                  )}
+                  {phase === "heard" || phase === "writing" || phase === "aboutToSpeak" ? (
                     <button type="button" onClick={endVoice} aria-label={vs.stop} data-testid="stars-voice-stop-big"
                       className="flex h-24 w-24 items-center justify-center rounded-full bg-[radial-gradient(circle,#fb7185,#e11d48)] text-3xl text-white shadow-[0_0_0_14px_rgba(244,63,94,0.2),0_0_0_28px_rgba(244,63,94,0.1)]">■</button>
                   ) : phase === "listening" ? (

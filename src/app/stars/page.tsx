@@ -4,6 +4,7 @@
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { StatusFallback } from "@/components/imotara/StatusLine";
 import { astrologyOn, astroPageAllowed } from "@/lib/astro/server";
 import { brandTitle } from "@/lib/seo/brandTitle";
 import StarsClient from "./StarsClient";
@@ -18,7 +19,7 @@ export default async function StarsPage() {
   if (!astrologyOn()) notFound();
   if (!(await astroPageAllowed())) notFound();
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<StatusFallback k="openingStars" />}>
       <StarsClient />
     </Suspense>
   );

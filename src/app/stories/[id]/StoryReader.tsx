@@ -5,6 +5,7 @@
 // A story counts as read (green mark on the list) once its lesson box has been on screen, or after listening
 // to the end; "Mark as not read" undoes it. Kept on this device only.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import StatusLine, { useStatusText } from "@/components/imotara/StatusLine";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { REGION_TINT, nextStory, subKey, type Story, type StoryCard } from "@/lib/stories/catalog";
@@ -40,6 +41,8 @@ function useReadAloud(parts: string[], onEnd: () => void, vlang: string) {
   // #361 step 24: tokens on and not enough for the natural voice (402) ⇒ the device voice reads it (free) and
   // the page says so once.
   const [short, setShort] = useState(false);
+  // #371: true from "Listen" until the first sound — the page says "Getting the voice ready…".
+  const [preparing, setPreparing] = useState(false);
   const gen = useRef(0);
   const audio = useRef<HTMLAudioElement | null>(null);
   const urls = useRef(new Map<number, Promise<string | null>>());
@@ -77,10 +80,13 @@ function useReadAloud(parts: string[], onEnd: () => void, vlang: string) {
     audio.current?.pause(); audio.current = null;
     try { window.speechSynthesis?.cancel(); } catch { /* none */ }
     setAt(-1);
+    setPreparing(false);
   }, []);
 
   const play = useCallback(async (from = 0) => {
     const g = ++gen.current;
+    setPreparing(true);
+    const started = () => { if (g === gen.current) setPreparing(false); };
     for (let i = from; i < parts.length; i++) {
       if (g !== gen.current) return;
       setAt(i);
@@ -91,15 +97,16 @@ function useReadAloud(parts: string[], onEnd: () => void, vlang: string) {
         if (url) {
           const a = new Audio(url); audio.current = a;
           a.onended = () => done(); a.onerror = () => done();
-          a.play().catch(() => done());
+          a.play().then(started, () => { started(); done(); });
         } else if (window.speechSynthesis) {
           const u = new SpeechSynthesisUtterance(parts[i]); u.lang = YOGA_SPEECH_TAG[vlang] ?? "en-IN"; u.rate = 0.95;
           u.onend = () => done(); u.onerror = () => done();
+          u.onstart = started;
           window.speechSynthesis.speak(u);
-        } else done();
+        } else { started(); done(); }
       });
     }
-    if (g === gen.current) { setAt(-1); onEnd(); }
+    if (g === gen.current) { setAt(-1); setPreparing(false); onEnd(); }
   }, [parts, fetchPart, onEnd, vlang]);
 
   useEffect(() => () => {
@@ -109,7 +116,7 @@ function useReadAloud(parts: string[], onEnd: () => void, vlang: string) {
     const all = urls.current; urls.current = new Map();
     all.forEach((p) => { void p.then((u) => u && URL.revokeObjectURL(u)); });
   }, []);
-  return { at, play, stop, short };
+  return { at, play, stop, short, preparing };
 }
 
 /** The source line with its web addresses as short links (the site's name), opening in a new tab. */
@@ -166,6 +173,7 @@ export default function StoryReader({ story: s, same, chunk, base = "/stories", 
   const parts = useMemo(() => [`${T.title}.\n\n${T.paras[0] ?? ""}`, ...T.paras.slice(1), `${u.teaches}. ${T.teaches}`], [T, u.teaches]);
   const onEnd = useCallback(() => setRead(s.id, true), [s.id, setRead]);
   const voice = useReadAloud(parts, onEnd, tl);
+  const statusT = useStatusText();
   // which paragraph is lit while listening (part 0 = title + first paragraph)
   const lit = voice.at < 0 ? -1 : voice.at;
 
@@ -231,6 +239,7 @@ export default function StoryReader({ story: s, same, chunk, base = "/stories", 
               className="rounded-2xl border-2 border-orange-200 px-3 text-sm font-bold text-[#9a3412] dark:border-orange-400/30 dark:text-orange-200">{showEn ? lang.toUpperCase() : "EN"}</button>
           )}
         </div>
+        {voice.preparing && <StatusLine text={statusT.voiceReady} className="mt-2" testId="story-voice-status" />}
         {tokensOn && voice.short && (
           <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-400" data-testid="story-voice-short">
             {tokT.storyVoiceShort}{" "}

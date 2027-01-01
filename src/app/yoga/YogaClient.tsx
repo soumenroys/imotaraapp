@@ -4,6 +4,7 @@
 //   home (problem chips + own words + browse) → one-time safety check → 3 cards → practice → guided player.
 // Safety answers stay in this browser / phone (localStorage) and are never sent anywhere.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import StatusLine, { useStatusText } from "@/components/imotara/StatusLine";
 import Link from "next/link";
 import { PRACTICE_BY_ID, SAFETY_FLAGS, type SafetyFlag, type YogaKind, type YogaPractice } from "@/lib/yoga/practices";
 import { PROBLEMS, PROBLEM_BY_ID, browse, freshAnswers, matchProblem, moreFor, suggest, type SafetyAnswers } from "@/lib/yoga/suggest";
@@ -405,6 +406,8 @@ function Player({ ids, onDone }: { ids: string[]; onDone: () => void }) {
   const [voiceShort, setVoiceShort] = useState(false);
   useEffect(() => { if (tokensOn && !voiceTouched.current) setVoiceOn(false); }, [tokensOn]);
   const [paused, setPaused] = useState(false);
+  const [voiceWait, setVoiceWait] = useState(false);
+  const statusT = useStatusText();
   const [finished, setFinished] = useState(false);
   const genRef = useRef(0);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -440,7 +443,11 @@ function Player({ ids, onDone }: { ids: string[]; onDone: () => void }) {
   /** Say a line; resolves when it has been said (or right away when the voice is off). */
   const say = useCallback(async (text: string, gen: number) => {
     if (!voiceOn || !text) return;
+    // #371: while a new clip is fetched the page says "Getting the voice ready…" (cached breathing clips: no line)
+    const fresh = !cache.current.has(text) && naturalOk.current;
+    if (fresh) setVoiceWait(true);
     const url = await clip(text);
+    if (fresh) setVoiceWait(false);
     if (gen !== genRef.current) return;
     await new Promise<void>((done) => {
       if (url) {
@@ -501,6 +508,7 @@ function Player({ ids, onDone }: { ids: string[]; onDone: () => void }) {
         <button type="button" onClick={() => setPaused((v) => !v)} className="rounded-full border border-zinc-200 px-3 py-1.5 text-sm dark:border-white/10 dark:text-zinc-200">{paused ? `▶ ${u.resume}` : `⏸ ${u.pause}`}</button>
         <button type="button" onClick={() => setI((x) => x + 1)} className="rounded-full border border-zinc-200 px-3 py-1.5 text-sm dark:border-white/10 dark:text-zinc-200">⏭ {u.next}</button>
       </div>
+      {voiceWait && voiceOn && !paused && <StatusLine text={statusT.voiceReady} className="mt-2" testId="yoga-voice-status" />}
       {tokensOn && voiceShort && voiceOn && (
         <p className="mt-2 text-center text-xs text-zinc-500" data-testid="yoga-voice-short">
           {tokT.yogaVoiceShort} <a href="/tokens" onClick={(e) => { if (inApp()) { e.preventDefault(); askApp({ type: "upgrade", to: "credits" }); } }} className="font-semibold underline">{tokT.buy}</a>

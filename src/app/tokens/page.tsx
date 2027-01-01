@@ -8,6 +8,7 @@
 // Switch off (production today) ⇒ a short "not yet" note, nothing read per person.
 // Words in the one Imotara language (22 languages, step 25) via pageText/tokens.
 
+import StatusLine, { useStatusText } from "@/components/imotara/StatusLine";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { openSignIn } from "@/lib/auth/signInOptions";
@@ -62,6 +63,7 @@ export default function TokensPage() {
   const { t, lang } = useTokenText();
   const num = (n: number) => n.toLocaleString("en-IN");
   const [status, setStatus] = useState<Status | null>(null);
+  const statusT = useStatusText(); // #371 live line while the balance loads
   const [lines, setLines] = useState<Line[] | null>(null);
   const [historyFailed, setHistoryFailed] = useState(false);
   const [chosen, setChosen] = useState<string>("tokens_v2_250");
@@ -163,6 +165,7 @@ export default function TokensPage() {
             <p className="mt-1 text-4xl font-extrabold" data-testid="token-total">
               {status === null ? "…" : status.signedIn && !status.guest ? fmt(t.nTokens, { n: num(total ?? 0) }) : "—"}
             </p>
+            {status === null && <StatusLine text={statusT.loadingTokens} className="mt-2" testId="tokens-status" />}
             <p className="mt-1 text-sm text-zinc-400">
               {status === null
                 ? ""

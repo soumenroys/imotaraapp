@@ -1,6 +1,7 @@
 // src/app/history/page.tsx
 "use client";
 
+import StatusLine, { useStatusText } from "@/components/imotara/StatusLine";
 import { useTokenText } from "@/lib/imotara/tokenText";
 import { fmt as fmtTok } from "@/lib/lang/pageText";
 import LanguageButton from "@/components/imotara/LanguageButton";
@@ -398,6 +399,7 @@ export default function HistoryPage() {
   const [weeklySummary, setWeeklySummary] = useState<WeeklySummary | null>(null);
   const [hasHistory, setHasHistory] = useState(true);
   const [loading, setLoading] = useState(true);
+  const historyStatusT = useStatusText();
   const [toast, setToast] = useState<{ message: string; type?: ToastType } | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -1117,6 +1119,8 @@ export default function HistoryPage() {
               {/* 7-day dot calendar */}
               {!loading && <SevenDayDots t={t} lang={lang} />}
 
+              {/* #371: one live line while the history loads */}
+              {loading && <StatusLine text={historyStatusT.loadingHistory} testId="history-status" />}
               {/* Mood Heatmap — 12-week calendar */}
               {loading ? (
                 <SkeletonLoader rows={2} variant="card" />

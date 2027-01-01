@@ -2,6 +2,7 @@
 "use client";
 
 import { detectLatinLang, looksEnglish } from "@/lib/lang/latinLang";
+import StatusLine, { useStatusText, useSteps } from "@/components/imotara/StatusLine";
 import { occupationFrom, occupationFact, placeFact } from "@/lib/memory/memoryFacts";
 import Link from "next/link";
 import Image from "next/image";
@@ -4005,6 +4006,9 @@ export default function ChatPage() {
     autoSpeechSoundListener = () => { if (speakingRef.current) setVoiceSpeaking(true); };
     return () => { autoSpeechSoundListener = null; };
   }, []);
+  // #371: what the reply is doing, in words (look A): understanding → writing, until the first words stream in.
+  const statusT = useStatusText();
+  const replyStep = useSteps(analyzing && !streamingReply, [statusT.understanding, statusT.writingReply], 1500);
   const voiceStatus = !isListening ? voiceUi.tap
     : voiceSpeaking ? voiceUi.speaking
     : (analyzing || voiceMicShut || voiceTranscribing) ? voiceUi.thinking
@@ -5423,7 +5427,7 @@ export default function ChatPage() {
                   className="mt-8 rounded-2xl border border-dashed border-white/20 bg-black/30 p-8 text-center text-zinc-400"
                   suppressHydrationWarning
                 >
-                  Loading…
+                  <StatusLine text={statusT.openingImotara} testId="chat-open-status" />
                 </div>
               </div>
             ) : !activeThread || activeThread.messages.length === 0 ? (
@@ -5992,6 +5996,8 @@ export default function ChatPage() {
                             <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-indigo-400/70" style={{ animationDuration: tDur, animationDelay: tDelays[0] }} />
                             <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-sky-400/70" style={{ animationDuration: tDur, animationDelay: tDelays[1] }} />
                             <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-emerald-400/70" style={{ animationDuration: tDur, animationDelay: tDelays[2] }} />
+                            {/* #371 (owner 01 Jan 2027, look A): the step in words, next to the dots (their speed setting kept) */}
+                            {replyStep && <span role="status" aria-live="polite" data-testid="chat-reply-status" className="ms-2 text-[12.5px] text-indigo-200">{replyStep}</span>}
                           </span>
                         );
                       })()}

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import StarsClient from "@/app/stars/StarsClient";
+import { StatusFallback } from "@/components/imotara/StatusLine";
 import { tellApp, useAppToken } from "@/lib/connect/useAppToken";
 import { followAppToken } from "@/lib/astro/inApp";
 
@@ -18,5 +19,6 @@ export default function EmbedStars() {
   }, [hasToken, apiFetch]);
   if (state === "ok") return <StarsClient />;
   if (state === "no") return <p className="px-6 py-16 text-center text-sm text-zinc-400">—</p>;
-  return <p className="px-6 py-16 text-center text-sm text-zinc-400">…</p>;
+  // #371: a live neutral line while the access check runs (no astrology words before it passes — owner 26 Dec)
+  return <StatusFallback k="loading" />;
 }

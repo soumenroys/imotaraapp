@@ -20,6 +20,7 @@ import { Art, FEEL_TINT, Heart, ReadMark, titleFont } from "../ui";
 import { appToken, askApp, inApp } from "@/lib/astro/inApp";
 import LanguageButton from "@/components/imotara/LanguageButton";
 import { newListenId } from "@/lib/imotara/listenId";
+import { useTokenStatus } from "@/hooks/useTokenStatus";
 
 const SIZES = ["text-[16px]", "text-[18px]", "text-[21px]"] as const;
 
@@ -34,6 +35,9 @@ async function voiceHeaders(): Promise<Record<string, string>> {
  *  allowance: only the first clip carries chunkIndex 0); the browser's voice if that can't be had. */
 function useReadAloud(parts: string[], onEnd: () => void, vlang: string) {
   const [at, setAt] = useState(-1); // part being read, -1 = stopped
+  // #361 step 24: tokens on and not enough for the natural voice (402) ⇒ the device voice reads it (free) and
+  // the page says so once.
+  const [short, setShort] = useState(false);
   const gen = useRef(0);
   const audio = useRef<HTMLAudioElement | null>(null);
   const urls = useRef(new Map<number, Promise<string | null>>());
@@ -58,7 +62,7 @@ function useReadAloud(parts: string[], onEnd: () => void, vlang: string) {
           headers: { "Content-Type": "application/json", ...(await voiceHeaders()) },
           body: JSON.stringify({ text: parts[i], lang: vlang, purpose: "story", session: l.id, chunkIndex: first ? 0 : 1 }),
         });
-        if (!res.ok) { naturalOk.current = false; return null; }
+        if (!res.ok) { naturalOk.current = false; if (res.status === 402) setShort(true); return null; }
         return URL.createObjectURL(await res.blob());
       } catch { naturalOk.current = false; return null; }
     })();
@@ -103,7 +107,7 @@ function useReadAloud(parts: string[], onEnd: () => void, vlang: string) {
     const all = urls.current; urls.current = new Map();
     all.forEach((p) => { void p.then((u) => u && URL.revokeObjectURL(u)); });
   }, []);
-  return { at, play, stop };
+  return { at, play, stop, short };
 }
 
 /** The source line with its web addresses as short links (the site's name), opening in a new tab. */
@@ -119,6 +123,10 @@ function SourceText({ text }: { text: string }) {
 export default function StoryReader({ story: s, same, chunk, base = "/stories", q = "" }: { story: Story; same: StoryCard[]; chunk: number; base?: string; q?: string }) {
   const router = useRouter();
   const { lang, minor } = usePerson();
+  // #361 step 24 (mock-up screen 6): reading is free; the natural voice shows its price. Switch off ⇒ as before.
+  const tokenStatus = useTokenStatus(0);
+  const tokensOn = tokenStatus?.enabled === true;
+  const storyVoicePrice = tokenStatus?.prices?.storyVoice ?? 8;
   const L = useMemo(() => storiesLang(lang), [lang]);
   const u = L.ui;
   const [read, setRead, readReady] = useIdSet(READ_KEY);
@@ -208,7 +216,7 @@ export default function StoryReader({ story: s, same, chunk, base = "/stories", 
         <div className="mt-4 flex gap-2">
           {voice.at < 0 ? (
             <button type="button" onClick={() => void voice.play(0)} className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-orange-600 py-3 font-semibold text-white hover:bg-orange-700">
-              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l12-7z" fill="#ffffff" /></svg>{u.listen}
+              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l12-7z" fill="#ffffff" /></svg>{u.listen}{tokensOn && !voice.short ? ` · ${storyVoicePrice} tokens` : ""}
             </button>
           ) : (
             <button type="button" onClick={voice.stop} className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-rose-500 py-3 font-semibold text-white">■ {u.stopListening}</button>
@@ -220,6 +228,12 @@ export default function StoryReader({ story: s, same, chunk, base = "/stories", 
               className="rounded-2xl border-2 border-orange-200 px-3 text-sm font-bold text-[#9a3412] dark:border-orange-400/30 dark:text-orange-200">{showEn ? lang.toUpperCase() : "EN"}</button>
           )}
         </div>
+        {tokensOn && voice.short && (
+          <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-400" data-testid="story-voice-short">
+            Not enough tokens for the natural voice — your device&apos;s voice is reading instead.{" "}
+            <a href="/tokens" className="font-semibold underline">Buy</a>
+          </p>
+        )}
 
         <article lang={tl} dir={tdir} className={`mt-5 space-y-4 leading-relaxed text-zinc-800 dark:text-zinc-200 ${SIZES[size]}`}>
           {T.paras.map((p, i) => (

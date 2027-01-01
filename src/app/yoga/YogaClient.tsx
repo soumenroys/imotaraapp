@@ -21,6 +21,7 @@ import { sessionLines } from "@/lib/yoga/session";
 import { EN_YOGA, YOGA_SPEECH_TAG, fill, num, yogaLang, type YogaLang } from "@/lib/yoga/i18n";
 import { RTL_LANGUAGES } from "@/lib/social/languages";
 import { newListenId } from "@/lib/imotara/listenId";
+import { useTokenStatus } from "@/hooks/useTokenStatus";
 
 const SAFETY_KEY = "imotara.yoga.safety.v1";
 const KIND_ICON: Record<YogaKind, string> = { posture: "🧘", breath: "🌬️", mudra: "✋" };
@@ -392,6 +393,14 @@ function Player({ ids, onDone }: { ids: string[]; onDone: () => void }) {
   const lines = useMemo(() => sessionLines(ids, L), [ids, L]);
   const [i, setI] = useState(0);
   const [voiceOn, setVoiceOn] = useState(true);
+  // #361 step 24 (mock-up screen 6): tokens on ⇒ the guided voice costs 5 and is never spent without a tap —
+  // it starts OFF and its button shows the price; the steps on screen stay free. Switch off ⇒ voice on as before.
+  const tokenStatus = useTokenStatus(0);
+  const tokensOn = tokenStatus?.enabled === true;
+  const yogaVoicePrice = tokenStatus?.prices?.yogaVoice ?? 5;
+  const voiceTouched = useRef(false);
+  const [voiceShort, setVoiceShort] = useState(false);
+  useEffect(() => { if (tokensOn && !voiceTouched.current) setVoiceOn(false); }, [tokensOn]);
   const [paused, setPaused] = useState(false);
   const [finished, setFinished] = useState(false);
   const genRef = useRef(0);
@@ -418,7 +427,7 @@ function Player({ ids, onDone }: { ids: string[]; onDone: () => void }) {
         body: JSON.stringify({ text, lang, purpose: "yoga", session: listenId.current, chunkIndex: firstClip.current ? 0 : 1 }),
       });
       firstClip.current = false;
-      if (!res.ok) { naturalOk.current = false; return null; }
+      if (!res.ok) { naturalOk.current = false; if (res.status === 402) setVoiceShort(true); return null; }
       const url = URL.createObjectURL(await res.blob());
       cache.current.set(text, url);
       return url;
@@ -485,10 +494,15 @@ function Player({ ids, onDone }: { ids: string[]; onDone: () => void }) {
     <>
       <p className="mt-1 text-xs text-zinc-400">{num(Math.min(i + 1, lines.length), L)} / {num(lines.length, L)}</p>
       <div className={`${tv ? "mt-3" : "mt-5"} flex justify-center gap-2`}>
-        <button type="button" onClick={() => setVoiceOn((v) => !v)} className="rounded-full border border-zinc-200 px-3 py-1.5 text-sm dark:border-white/10 dark:text-zinc-200">{voiceOn ? `🔊 ${u.voiceOn}` : `🔇 ${u.voiceOff}`}</button>
+        <button type="button" onClick={() => { voiceTouched.current = true; setVoiceOn((v) => !v); }} className="rounded-full border border-zinc-200 px-3 py-1.5 text-sm dark:border-white/10 dark:text-zinc-200">{voiceOn ? `🔊 ${u.voiceOn}` : tokensOn ? `🎧 Guided voice · ${yogaVoicePrice} tokens` : `🔇 ${u.voiceOff}`}</button>
         <button type="button" onClick={() => setPaused((v) => !v)} className="rounded-full border border-zinc-200 px-3 py-1.5 text-sm dark:border-white/10 dark:text-zinc-200">{paused ? `▶ ${u.resume}` : `⏸ ${u.pause}`}</button>
         <button type="button" onClick={() => setI((x) => x + 1)} className="rounded-full border border-zinc-200 px-3 py-1.5 text-sm dark:border-white/10 dark:text-zinc-200">⏭ {u.next}</button>
       </div>
+      {tokensOn && voiceShort && voiceOn && (
+        <p className="mt-2 text-center text-xs text-zinc-500" data-testid="yoga-voice-short">
+          Not enough tokens for the guided voice — your device&apos;s voice is guiding instead. <a href="/tokens" className="font-semibold underline">Buy</a>
+        </p>
+      )}
       <button type="button" onClick={() => { genRef.current++; stopAudio(); onDone(); }} className={`${tv ? "mt-3 py-2.5" : "mt-6 py-3"} w-full rounded-2xl bg-rose-500 font-semibold text-white`}>■ {u.stop}</button>
     </>
   );

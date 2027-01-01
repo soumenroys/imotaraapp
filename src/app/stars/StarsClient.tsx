@@ -42,6 +42,7 @@ import VoiceStatusStrip, { type VoicePhase } from "@/components/imotara/VoiceSta
 import { getVoiceStatusStrings } from "@/lib/imotara/voiceStatusStrings";
 import { readGuidance, writeGuidance, readVoiceStatusOn, writeVoiceStatus } from "@/lib/imotara/guidance";
 import type { KpCusp, KpPlanet, KpNow } from "@/lib/astro/kp";
+import { useTokenStatus } from "@/hooks/useTokenStatus";
 
 const RASHIS = ["Mesha", "Vrishabha", "Mithuna", "Karka", "Simha", "Kanya", "Tula", "Vrischika", "Dhanu", "Makara", "Kumbha", "Meena"];
 
@@ -55,7 +56,9 @@ interface Usage { used: number; limit: number; credits?: number }
 type QA =
   | { q: string; kind: "answer"; answer: string; offer: string; next: string[]; system: System; ref: Ref | null }
   | { q: string; kind: "care"; helpline: string }
-  | { q: string; kind: "not_here" | "limit" | "error" | "pending" | "needsTime" | "bye" };
+  | { q: string; kind: "not_here" | "limit" | "error" | "pending" | "needsTime" | "bye" }
+  // #361 step 24: tokens on and not enough for a question (18).
+  | { q: string; kind: "needsTokens"; need: number };
 
 async function authHeaders(): Promise<Record<string, string>> {
   const app = appToken(); // inside the Android app (/embed/stars): the app's own sign-in
@@ -83,6 +86,7 @@ function tvAnswerOf(qa: QA[], t: StarsStrings, t3: Round3Strings, t4: Round4Stri
   if (x.kind === "answer") return { q: x.q, text: `${x.answer} ${x.offer}`.trim(), kind: "answer" };
   if (x.kind === "care") return { q: x.q, text: `${t.care} ${x.helpline}`, kind: "care" };
   if (x.kind === "bye") return { q: x.q, text: bye, kind: "other" };
+  if (x.kind === "needsTokens") return { q: x.q, text: `Not enough tokens — a question uses ${x.need}.`, kind: "other" };
   const text = x.kind === "limit" ? `🌙 ${limitText}` : x.kind === "not_here" ? t.notHere : x.kind === "needsTime" ? t4.kpNeedsTime : t.askFailed;
   return { q: x.q, text, kind: "other" };
 }
@@ -141,7 +145,11 @@ function StarsForOnePerson({ who, onPick }: { who: string | null; onPick: (w: st
   };
   const [period, setPeriod] = useState<Period>("today");
   const [reading, setReading] = useState<{ text: string; key: string } | null>(null);
-  const [readingState, setReadingState] = useState<"idle" | "loading" | "failed" | "needsTime">("idle");
+  const [readingState, setReadingState] = useState<"idle" | "loading" | "failed" | "needsTime" | "needsTokens">("idle");
+  // #361 step 24: a NEW reading for another saved person is priced (6) — never spent until the person taps
+  // "See reading · 6 tokens" (the page then asks again with pay=1). enough:false ⇒ "Not enough · Buy".
+  const [readingNeed, setReadingNeed] = useState<{ need: number; enough: boolean } | null>(null);
+  const [payReading, setPayReading] = useState(0);
   const [kpPanel, setKpPanel] = useState<KpPanelData | null>(null);
   const [breakdown, setBreakdown] = useState<Breakdown | null>(null);
   const [showCalc, setShowCalc] = useState(false);
@@ -195,17 +203,20 @@ function StarsForOnePerson({ who, onPick }: { who: string | null; onPick: (w: st
     const id = window.setTimeout(async () => {
       setReadingState("loading"); setReading(null);
       try {
-        const qs = new URLSearchParams({ period, system, lang, ...(pq ? { person: pq } : {}) });
+        const qs = new URLSearchParams({ period, system, lang, ...(pq ? { person: pq } : {}), ...(payReading > 0 && pq ? { pay: "1" } : {}) });
         const res = await fetch(`/api/astro/reading?${qs}`, { headers: await peekHeaders(), cache: "no-store" });
         const j = await res.json().catch(() => ({}));
         if (gone) return;
-        if (res.ok && j.reading) { setReading({ text: j.reading, key: j.periodKey }); setBreakdown(j.breakdown ?? null); setKpPanel(j.kp ?? null); setReadingState("idle"); }
+        if (res.ok && j.reading) { setReading({ text: j.reading, key: j.periodKey }); setBreakdown(j.breakdown ?? null); setKpPanel(j.kp ?? null); setReadingNeed(null); setReadingState("idle"); }
+        else if (res.status === 402 && j.kind === "needsTokens") { setBreakdown(j.breakdown ?? null); setKpPanel(j.kp ?? null); setReadingNeed({ need: Number(j.need) || 6, enough: j.enough !== false }); setReadingState("needsTokens"); }
         else if (res.status === 409) { setKpPanel(null); setReadingState("needsTime"); }
         else setReadingState("failed");
       } catch { if (!gone) setReadingState("failed"); }
     }, 0);
     return () => { gone = true; window.clearTimeout(id); };
-  }, [profile, editing, period, system, lang, pq]);
+  }, [profile, editing, period, system, lang, pq, payReading]);
+  // A different person / period / system is a new price question: the tap is never carried over.
+  useEffect(() => { setPayReading(0); }, [pq, period, system, lang]);
 
   // ── read aloud ──
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -254,6 +265,10 @@ function StarsForOnePerson({ who, onPick }: { who: string | null; onPick: (w: st
 
   // ── questions ──
   const [qa, setQa] = useState<QA[]>([]);
+  // #361 step 24 (mock-up screen 5): tokens on ⇒ the price is on the button ("➤ 18 tokens"). Switch off ⇒ as before.
+  const tokenStatus = useTokenStatus(qa.length);
+  const tokensOn = tokenStatus?.enabled === true;
+  const askPrice = tokenStatus?.prices?.starsQuestion ?? 18;
   const [draft, setDraft] = useState("");
   // #335: a topic carried over from chat lands in the box (the person still presses Send).
   useEffect(() => { const d = takeStarsDraft(); if (d) setDraft(d); }, []);
@@ -302,6 +317,7 @@ function StarsForOnePerson({ who, onPick }: { who: string | null; onPick: (w: st
       if (res.ok && j.usage !== undefined) setUsage(j.usage ?? null);
       if (res.ok && j.kind === "answer") item = { q, kind: "answer", answer: j.answer, offer: j.offer ?? "", next: j.next ?? [], system, ref: j.ref ?? null };
       else if (res.ok && j.kind === "care") item = { q, kind: "care", helpline: j.helpline };
+      else if (res.ok && j.kind === "limit" && j.code === "needs_tokens") item = { q, kind: "needsTokens", need: Number(j.need) || 18 };
       else if (res.ok && (j.kind === "not_here" || j.kind === "limit")) item = { q, kind: j.kind };
       else if (res.status === 409) item = { q, kind: "needsTime" };
       else item = { q, kind: "error" };
@@ -573,10 +589,23 @@ function StarsForOnePerson({ who, onPick }: { who: string | null; onPick: (w: st
               ))}
             </div>
             <div className="imotara-glass-soft rounded-2xl p-4">
-              <p className="mb-1 text-xs text-indigo-600 dark:text-indigo-300">{sysLabel} · {periodLabel}</p>
+              <p className="mb-1 text-xs text-indigo-600 dark:text-indigo-300">{sysLabel} · {periodLabel}{tokensOn && !pq && <span className="ms-2 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300" data-testid="stars-free-tag">Free</span>}</p>
               {readingState === "loading" && <p className="text-sm text-zinc-400">{t.loading}</p>}
               {readingState === "failed" && <p className="text-sm text-zinc-300">{t.readingFailed}</p>}
               {readingState === "needsTime" && <p className="text-sm text-zinc-300">{t4.kpNeedsTime}</p>}
+              {readingState === "needsTokens" && readingNeed && (
+                readingNeed.enough ? (
+                  <button type="button" data-testid="stars-see-reading" onClick={() => setPayReading((n) => n + 1)}
+                    className="rounded-xl border border-violet-500/60 bg-violet-500/10 px-3 py-1.5 text-sm font-medium text-violet-800 hover:bg-violet-500/20 dark:text-violet-100">
+                    See reading · {readingNeed.need} tokens
+                  </button>
+                ) : (
+                  <p className="text-sm text-zinc-300" data-testid="stars-reading-short">
+                    Not enough tokens — this reading uses {readingNeed.need}.{" "}
+                    <a href="/tokens" onClick={(e) => { if (inApp()) { e.preventDefault(); askApp({ type: "upgrade", to: "credits" }); } }} className="font-semibold text-violet-600 underline dark:text-violet-300">Buy</a>
+                  </p>
+                )
+              )}
               {reading && <p className="whitespace-pre-line text-[15px] leading-7 text-zinc-100">{reading.text}</p>}
               {reading && (
                 <div className="flex flex-wrap items-center gap-2">
@@ -669,6 +698,12 @@ function StarsForOnePerson({ who, onPick }: { who: string | null; onPick: (w: st
                       </div>
                     </div>
                   )}
+                  {x.kind === "needsTokens" && (
+                    <p className="rounded-2xl border border-amber-400/50 bg-amber-400/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-100" data-testid="stars-needs-tokens">
+                      Not enough tokens — a question uses {x.need}.{" "}
+                      <a href="/tokens" onClick={(e) => { if (inApp()) { e.preventDefault(); askApp({ type: "upgrade", to: "credits" }); } }} className="font-semibold underline">Buy</a>
+                    </p>
+                  )}
                   {x.kind === "error" && <p className="text-sm text-zinc-300">{t.askFailed}</p>}
                   {x.kind === "needsTime" && <p className="text-sm text-zinc-300">{t4.kpNeedsTime}</p>}
                   {x.kind === "answer" && i === qa.length - 1 && (x.offer || x.next.length > 0) && (
@@ -736,7 +771,7 @@ function StarsForOnePerson({ who, onPick }: { who: string | null; onPick: (w: st
                   <button type="button" onClick={toggleMic} aria-pressed={listening} aria-label="mic"
                     className={`rounded-full px-2 py-1 text-lg ${listening ? "animate-pulse bg-teal-400/40" : "bg-teal-400/15"}`}>🎤</button>
                 )}
-                <button type="submit" disabled={asking || !draft.trim()} aria-label={t.send} className="px-1 text-lg text-zinc-300 disabled:opacity-40">➤{usage && <span className="ms-0.5 align-middle text-[10px] text-amber-700 dark:text-amber-200" data-testid="stars-send-cost">{num(STARS_ANSWER_COST, lang)}💬</span>}</button>
+                <button type="submit" disabled={asking || !draft.trim()} aria-label={t.send} className="px-1 text-lg text-zinc-300 disabled:opacity-40">➤{tokensOn ? <span className="ms-0.5 align-middle text-[10px] text-amber-700 dark:text-amber-200" data-testid="stars-send-cost">{askPrice} tokens</span> : usage && <span className="ms-0.5 align-middle text-[10px] text-amber-700 dark:text-amber-200" data-testid="stars-send-cost">{num(STARS_ANSWER_COST, lang)}💬</span>}</button>
               </form>
               {canMic && !voiceOn && <p className="mt-1.5 text-xs text-teal-700 dark:text-teal-300">{listening ? t.listening : t.askHint}</p>}
             </div>

@@ -407,7 +407,8 @@ export default function HistoryPage() {
   const [mindsetPrefs, setMindsetPrefs] = useState<MindsetPrefs>({ today: false, week7: false, days30: false, allTime: false });
   const [mindsetAnalyses, setMindsetAnalyses] = useState<Record<string, MindsetResult>>({});
   const [expandedCapsules, setExpandedCapsules] = useState<Record<string, boolean>>({});
-  const [capsuleInsights, setCapsuleInsights] = useState<Record<string, { analysis: string; advice: string } | "loading" | "error">>({});
+  // #361 step 24 (mock-up screen 5): tokens on ⇒ an insight is written only after "See insight · 18 tokens".
+  const [capsuleInsights, setCapsuleInsights] = useState<Record<string, { analysis: string; advice: string } | "loading" | "error" | { need: number; enough: boolean }>>({});
   const [openCapsuleMenu, setOpenCapsuleMenu] = useState<string | null>(null);
   const [mindsetDismissedSession, setMindsetDismissedSession] = useState<Set<keyof MindsetPrefs>>(new Set());
   const [otdShow, setOtdShow] = useState(() => {
@@ -435,13 +436,24 @@ export default function HistoryPage() {
       setCapsuleInsights((v) => ({ ...v, [key]: { analysis: "", advice: "" } }));
       return;
     }
+    fetchInsight(key, msgs, periodLabel, false);
+  };
+
+  // One request id per card, so a retry after "See insight" is never charged twice (the server keys on it).
+  const insightRequestIds = useRef<Record<string, string>>({});
+  const fetchInsight = (key: string, msgs: unknown[], periodLabel: string, pay: boolean) => {
+    if (pay && !insightRequestIds.current[key]) insightRequestIds.current[key] = `ins-${key}-${Date.now().toString(36)}`;
     setCapsuleInsights((v) => ({ ...v, [key]: "loading" }));
     fetch("/api/mindset-analysis", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: msgs, period: periodLabel }),
+      body: JSON.stringify({ messages: msgs, period: periodLabel, ...(pay ? { pay: true, requestId: insightRequestIds.current[key] } : {}) }),
     })
       .then(async (r) => {
+        if (r.status === 402) {
+          const j = await r.json().catch(() => null);
+          if (j?.error === "needs_tokens") return { __needs: { need: Number(j.need) || 18, enough: j.enough !== false } };
+        }
         // ⛔ r.json() ran unconditionally, so a 502/500 body was read for
         // `analysis` it does not have, and `?? ""` below turned the failure
         // into an empty SUCCESS. An outage and "nothing to say about you"
@@ -449,8 +461,15 @@ export default function HistoryPage() {
         if (!r.ok) throw new Error(`mindset-analysis HTTP ${r.status}`);
         return r.json();
       })
-      .then((data) => setCapsuleInsights((v) => ({ ...v, [key]: { analysis: data.analysis ?? "", advice: data.advice ?? "" } })))
+      .then((data) => setCapsuleInsights((v) => ({ ...v, [key]: data.__needs ? data.__needs : { analysis: data.analysis ?? "", advice: data.advice ?? "" } })))
       .catch(() => setCapsuleInsights((v) => ({ ...v, [key]: "error" })));
+  };
+  const payForInsight = (key: keyof MindsetPrefs) => {
+    const now = Date.now();
+    const todayStart = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); })();
+    const fromMs = key === "today" ? todayStart : key === "week7" ? now - 7 * 86_400_000 : key === "days30" ? now - 30 * 86_400_000 : 0;
+    const periodLabel = key === "today" ? "today" : key === "week7" ? "the last 7 days" : key === "days30" ? "the last 30 days" : "all time";
+    fetchInsight(key, getChatMessagesForPeriod(fromMs, now), periodLabel, true);
   };
 
   useEffect(() => {
@@ -997,6 +1016,21 @@ export default function HistoryPage() {
                                 );
                                 if (insight === "error") return (
                                   <p className="text-[11px] text-zinc-600 border-t border-white/8 pt-2">{t.insightError}</p>
+                                );
+                                if (insight && "need" in insight) return (
+                                  <div className="border-t border-white/8 pt-2">
+                                    {insight.enough ? (
+                                      <button type="button" onClick={() => payForInsight(key as keyof MindsetPrefs)} data-testid="see-insight"
+                                        className="rounded-xl border border-violet-500/50 bg-violet-500/10 px-3 py-1.5 text-[12px] font-medium text-violet-200 hover:bg-violet-500/20">
+                                        See insight · {insight.need} tokens
+                                      </button>
+                                    ) : (
+                                      <p className="text-[11px] text-zinc-400">
+                                        Not enough tokens — an insight uses {insight.need}.{" "}
+                                        <a href="/tokens" className="font-semibold text-violet-300 underline">Buy</a>
+                                      </p>
+                                    )}
+                                  </div>
                                 );
                                 if (insight && (insight.analysis || insight.advice)) return (
                                   <div className="space-y-2 border-t border-white/8 pt-3">

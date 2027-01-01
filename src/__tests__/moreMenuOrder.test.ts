@@ -44,4 +44,10 @@ describe("☰ menu order (#363 design A)", () => {
     expect(s[0].heading).toBe("তোমার জায়গা");
     expect(s[1].items.map((i) => i.label)).toContain("সংকট ও নিরাপত্তা নিয়ম");
   });
+  it("#361 step 24: Tokens row only while tokens are on, after History", () => {
+    const off = buildMoreSections({ orgHref: null, shareLabel: "x" }).flatMap((x) => x.items).map((i) => ("href" in i ? i.href : ""));
+    expect(off).not.toContain("/tokens");
+    const on = buildMoreSections({ orgHref: null, shareLabel: "x", tokens: true })[0].items.map((i) => ("href" in i ? i.href : ""));
+    expect(on.indexOf("/tokens")).toBe(on.indexOf("/history") + 1);
+  });
 });

@@ -40,3 +40,23 @@ describe("#361 step 24 chat line (mock-up screens 2–3)", () => {
     expect(card).not.toMatch(/Get Plus/);
   });
 });
+
+import { welcomeCardKind } from "@/hooks/useTokenStatus";
+describe("#361 step 24 welcome card (mock-up screen 1)", () => {
+  const none = { welcome: false, guest: false };
+  it("switch off ⇒ none", () => {
+    expect(welcomeCardKind(null, none)).toBeNull();
+    expect(welcomeCardKind({ enabled: false }, none)).toBeNull();
+  });
+  it("a real account with its welcome ⇒ welcome card once", () => {
+    expect(welcomeCardKind({ enabled: true, signedIn: true, guest: false, welcome: "granted" }, none)).toBe("welcome");
+    expect(welcomeCardKind({ enabled: true, signedIn: true, guest: false, welcome: "already" }, none)).toBe("welcome");
+    expect(welcomeCardKind({ enabled: true, signedIn: true, guest: false, welcome: "granted" }, { welcome: true, guest: false })).toBeNull();
+    expect(welcomeCardKind({ enabled: true, signedIn: true, guest: false, welcome: null }, none)).toBeNull(); // older account / not due
+  });
+  it("guest or signed out ⇒ the sign-in card once, never the welcome one", () => {
+    expect(welcomeCardKind({ enabled: true, signedIn: true, guest: true, welcome: null }, none)).toBe("guest");
+    expect(welcomeCardKind({ enabled: true, signedIn: false }, none)).toBe("guest");
+    expect(welcomeCardKind({ enabled: true, signedIn: false }, { welcome: false, guest: true })).toBeNull();
+  });
+});

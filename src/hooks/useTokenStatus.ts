@@ -8,6 +8,8 @@ export type TokenStatus = {
   enabled: boolean;
   signedIn?: boolean;
   guest?: boolean;
+  /** The welcome tokens: given now / given before / not (guest, not due, or unknown). */
+  welcome?: "granted" | "already" | null;
   paid?: boolean;
   unlimitedToday?: boolean;
   freeRepliesLeft?: number | null;
@@ -56,4 +58,12 @@ export function tokenChatLine(s: TokenStatus | null): TokenLine | null {
     action: "buy",
     actionLabel: "Buy",
   };
+}
+
+/** Mock-up screen 1: which welcome card to show once (null ⇒ none). Seen-flags are kept by the page. */
+export function welcomeCardKind(s: TokenStatus | null, seen: { welcome: boolean; guest: boolean }): "welcome" | "guest" | null {
+  if (!s?.enabled) return null;
+  if (s.signedIn && !s.guest && (s.welcome === "granted" || s.welcome === "already") && !seen.welcome) return "welcome";
+  if ((!s.signedIn || s.guest) && !seen.guest) return "guest";
+  return null;
 }

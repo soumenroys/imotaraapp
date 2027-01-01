@@ -109,7 +109,7 @@ import { getVoiceFirstStrings, initialInputMode, INPUT_MODE_KEY, VOICE_READ_ALOU
 import { alreadySubscribed, pushPossible } from "@/lib/imotara/enableDailyCheckIn";
 import { existingGuestChatToken, signedInCookiePresent } from "@/lib/imotara/guestChatIdentity";
 import useLicense from "@/hooks/useLicense";
-import { useTokenStatus } from "@/hooks/useTokenStatus";
+import { useTokenStatus, welcomeCardKind } from "@/hooks/useTokenStatus";
 import TokenChatLine from "@/components/imotara/TokenChatLine";
 import { openSignIn } from "@/lib/auth/signInOptions";
 import { adaptReflectionTone } from "@/lib/imotara/reflectionTone";
@@ -2100,6 +2100,18 @@ export default function ChatPage() {
   // enabled:false ⇒ nothing changes. Re-read after each new message (debounced inside the hook).
   const tokenStatus = useTokenStatus(activeThread?.messages?.length ?? 0);
   const tokensOn = tokenStatus?.enabled === true;
+  // #361 step 24 — mock-up screen 1: the welcome card, once per browser (welcome / guest kept apart).
+  const [welcomeSeen, setWelcomeSeen] = useState<{ welcome: boolean; guest: boolean } | null>(null);
+  useEffect(() => {
+    try {
+      setWelcomeSeen({ welcome: localStorage.getItem("imotara.tokens.welcomeCard.v1") === "1", guest: localStorage.getItem("imotara.tokens.guestCard.v1") === "1" });
+    } catch { setWelcomeSeen({ welcome: true, guest: true }); }
+  }, []);
+  const welcomeKind = welcomeSeen ? welcomeCardKind(tokenStatus, welcomeSeen) : null;
+  const dismissWelcome = (kind: "welcome" | "guest") => {
+    try { localStorage.setItem(kind === "welcome" ? "imotara.tokens.welcomeCard.v1" : "imotara.tokens.guestCard.v1", "1"); } catch { /* private mode */ }
+    setWelcomeSeen((v) => ({ ...(v ?? { welcome: false, guest: false }), [kind]: true }));
+  };
   // #344: the software line's language (the person's chosen one, else their writing's script) and rhythm.
   const softwareNoticeLang = useMemo(() => {
     if (statedLang && statedLang !== "auto") return statedLang;
@@ -5557,6 +5569,29 @@ export default function ChatPage() {
                     >
                       <XIcon className="h-3.5 w-3.5" />
                     </button>
+                  </div>
+                )}
+
+                {/* #361 step 24 — mock-up screen 1: welcome tokens (signed in) / sign in for them (guest). Once. */}
+                {welcomeKind && !quotaLimited && (
+                  <div className="mx-auto mb-2 w-full max-w-3xl rounded-2xl border border-violet-500/30 bg-violet-50/90 px-4 py-3 text-sm text-zinc-700 dark:bg-violet-500/10 dark:text-zinc-200" data-testid={`tokens-${welcomeKind}-card`}>
+                    {welcomeKind === "welcome" ? (
+                      <>
+                        <p className="font-semibold">🎁 Welcome to Imotara</p>
+                        <p className="mt-1 text-2xl font-extrabold">{tokenStatus?.prices?.welcomeTokens ?? 60} tokens</p>
+                        <p className="mt-1">To start with, on us. You also get <b>{tokenStatus?.dailyFreeReplies ?? tokenStatus?.prices?.freeRepliesPerDay ?? 6} free replies every day</b>.</p>
+                        <p className="mt-1 text-[12px] text-zinc-500 dark:text-zinc-400">Always a free way to talk: replies made on this device and crisis help are always free.</p>
+                        <button type="button" onClick={() => { dismissWelcome("welcome"); composerRef.current?.focus(); }} className="mt-2 rounded-lg bg-violet-600 px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-violet-500">Start talking</button>
+                      </>
+                    ) : (
+                      <>
+                        <p><b>Sign in to get {tokenStatus?.prices?.welcomeTokens ?? 60} welcome tokens</b> — you keep your {tokenStatus?.prices?.freeRepliesPerDay ?? 6} free replies a day either way.</p>
+                        <div className="mt-2 flex gap-2">
+                          <button type="button" onClick={() => { dismissWelcome("guest"); openSignIn("/chat"); }} className="rounded-lg border border-violet-500/50 px-3 py-1.5 text-[13px] font-semibold">Sign in</button>
+                          <button type="button" onClick={() => dismissWelcome("guest")} className="rounded-lg px-3 py-1.5 text-[13px] text-zinc-500">Not now</button>
+                        </div>
+                      </>
+                    )}
                   </div>
                 )}
 

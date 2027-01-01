@@ -20,7 +20,7 @@ import { useImotaraLang } from "@/lib/lang/imotaraLang";
 import { menuStrings, type MenuUi } from "@/lib/imotara/menuStrings";
 import {
   BookOpen, Briefcase, Building2, CircleHelp, FileText, LifeBuoy, HandHeart, History as HistoryIcon, House, Info, Lock,
-  ArrowLeftRight, LogIn, LogOut, Menu, Search, MessageCircle, Newspaper, Settings as SettingsIcon, Share2, Shield, Smile, Sparkles, Sprout, Users, X, Flower2, BookHeart, Wind,
+  ArrowLeftRight, LogIn, LogOut, Menu, Search, MessageCircle, Newspaper, Settings as SettingsIcon, Share2, Shield, Smile, Sparkles, Sprout, Users, X, Flower2, BookHeart, Wind, Coins,
   type LucideIcon,
 } from "lucide-react";
 
@@ -51,7 +51,7 @@ const PRIMARY_LINKS: { href: string; key: keyof MenuUi; icon: LucideIcon }[] = [
 type MoreLink = { href: string; label: string; icon: LucideIcon; faint?: boolean } | { share: true; label: string; icon: LucideIcon };
 type MoreSection = { heading?: string; items: MoreLink[] };
 
-export function buildMoreSections(opts: { orgHref: string | null; shareLabel: string; m?: MenuUi }): MoreSection[] {
+export function buildMoreSections(opts: { orgHref: string | null; shareLabel: string; m?: MenuUi; tokens?: boolean }): MoreSection[] {
   const m = opts.m ?? menuStrings("en");
   return [
     {
@@ -61,6 +61,8 @@ export function buildMoreSections(opts: { orgHref: string | null; shareLabel: st
         { href: "/feel", label: m.feel, icon: Smile },
         { href: "/grow", label: m.reflection, icon: Sprout },
         { href: "/history", label: m.history, icon: HistoryIcon },
+        // #361 step 24: the token page — only while tokens are switched on (/api/tokens/on). Words in 22 languages: step 25.
+        ...(opts.tokens ? [{ href: "/tokens", label: "Tokens", icon: Coins }] : []),
         ...(opts.orgHref ? [{ href: opts.orgHref, label: m.organisation, icon: Building2 }] : []),
         { href: "/settings", label: m.settings, icon: SettingsIcon },
       ],
@@ -232,6 +234,7 @@ export default function SiteHeader() {
   const switchLinks = SWITCH_LINKS.filter((l) => l.href !== "/stars" || showStars);
   const [showYoga, setShowYoga] = useState(false);
   const [showStories, setShowStories] = useState(false);
+  const [showTokens, setShowTokens] = useState(false);
   const primaryLinks = PRIMARY_LINKS.filter((l) => (l.href !== "/connect" || showConnect) && (l.href !== "/yoga" || showYoga) && (l.href !== "/stories" || showStories) && (l.href !== "/stars" || showStars));
   // #362/#363: the menu speaks the person's one Imotara language and switches the moment it changes.
   const uiLang = useImotaraLang();
@@ -292,6 +295,16 @@ export default function SiteHeader() {
       .then((r) => (r.ok ? r.json() : { on: false }))
       .then((j) => { if (!cancelled) setShowStories(j?.on === true); })
       .catch(() => { if (!cancelled) setShowStories(false); });
+    return () => { cancelled = true; };
+  }, []);
+
+  // #361 step 24: the Tokens row follows the tokens switch the same way.
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/tokens/on")
+      .then((r) => (r.ok ? r.json() : { on: false }))
+      .then((j) => { if (!cancelled) setShowTokens(j?.on === true); })
+      .catch(() => { if (!cancelled) setShowTokens(false); });
     return () => { cancelled = true; };
   }, []);
 
@@ -395,6 +408,7 @@ export default function SiteHeader() {
     orgHref,
     shareLabel: shareCopy(uiLang).menu,
     m,
+    tokens: showTokens,
   });
 
   const close = () => setMenuOpen(false);

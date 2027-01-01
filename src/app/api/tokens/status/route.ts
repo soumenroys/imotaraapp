@@ -1,6 +1,6 @@
 // GET /api/tokens/status
 // #361 Phase 2 step 14 (31 Dec 2026): the ONE status answer every device asks (web, phone, tablet, TV):
-//   { ok, enabled, prices, packs, resetsAt, signedIn, guest, paid, unlimitedToday?, freeRepliesLeft, dailyFreeReplies, balances }
+//   { ok, enabled, prices, packs, resetsAt, signedIn, guest, welcome ("granted"|"already"|null), paid, unlimitedToday?, freeRepliesLeft, dailyFreeReplies, balances }
 // - enabled:false (switch off, today) ⇒ prices/packs/resetsAt only; no per-person reads at all.
 // - A read that fails ⇒ that field is null ("we don't know"), never a made-up 0.
 // Auth: Bearer (apps) or the web session cookie, as /api/license/status.
@@ -38,7 +38,7 @@ export async function GET(req: Request) {
   const guest = !!(user as { is_anonymous?: boolean }).is_anonymous;
   // #361 step 15: a real account's welcome tokens, once per person (guests never) — BEFORE the balance
   // read, so the answer already shows them. A failure only means "next time".
-  await giveWelcomeIfDue(admin, userId, user, now);
+  const welcome = guest ? null : await giveWelcomeIfDue(admin, userId, user, now);
   // #361 step 17: any old credits still on the account become tokens, 1 for 1 (the Day 0 bulk run does
   // everyone; this catches credits bought later on an old app). A failure only means "next time".
   await convertOldCredits(admin, userId);
@@ -54,7 +54,7 @@ export async function GET(req: Request) {
   const paidLimit = paid ? await paidDailyFreeLimit(admin as never, now) : null;
   if (paid && paidLimit === null) {
     const balances = await tokenBalances(admin, userId);
-    return send({ ...base, signedIn: true, guest, paid: true, unlimitedToday: true, freeRepliesLeft: null, dailyFreeReplies: null, balances });
+    return send({ ...base, signedIn: true, guest, welcome, paid: true, unlimitedToday: true, freeRepliesLeft: null, dailyFreeReplies: null, balances });
   }
   // The person's own daily number: 6 from Day 0, 20 for older accounts until Day 30; paid ⇒ 12.
   const dailyLimit = paidLimit ?? freeLimitFor({
@@ -77,5 +77,5 @@ export async function GET(req: Request) {
     freeRepliesLeft = null;
   }
   const balances = await tokenBalances(admin, userId);
-  return send({ ...base, signedIn: true, guest, paid, freeRepliesLeft, dailyFreeReplies: dailyLimit, balances });
+  return send({ ...base, signedIn: true, guest, welcome, paid, freeRepliesLeft, dailyFreeReplies: dailyLimit, balances });
 }

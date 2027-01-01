@@ -22,6 +22,8 @@ import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getClientIp, checkPersistentIpRateLimit } from "@/lib/imotara/ipRateLimit";
 import { resolvePlatform } from "@/lib/imotara/clientPlatform";
 import { fastUserFromToken, fastUserFromCookieClient } from "@/lib/auth/verifiedUser";
+import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
+import { voicePurpose, voiceSessionRef, voicePrice, canPayForVoice, chargeVoice } from "@/lib/imotara/voiceCharge";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -265,7 +267,7 @@ export async function POST(req: NextRequest) {
 
     console.log(`[tts] quota check done at +${Date.now() - tStart}ms anon=${!!user.is_anonymous}`);
 
-    let body: { text?: string; lang?: string; gender?: string; emotion?: string; chunkIndex?: number; speed?: number };
+    let body: { text?: string; lang?: string; gender?: string; emotion?: string; chunkIndex?: number; speed?: number; purpose?: string; session?: string };
     try {
         body = await req.json();
     } catch {
@@ -343,6 +345,25 @@ export async function POST(req: NextRequest) {
                 ...(typeof body.speed === "number" && isFinite(body.speed) ? { "X-Imotara-Speed": "applied" } : {}),
             },
         });
+    }
+
+    // 🪙 #361 step 18: listening to a story (8) or a yoga session (5) costs tokens — EVERYONE pays (owner
+    // 1 Jan). Only the first clip of a listen is charged; checked BEFORE the voice is made, taken AFTER
+    // the voice service answered (lib/imotara/voiceCharge.ts). Switch off ⇒ nothing here runs.
+    let voiceCharge: { purpose: "story" | "yoga"; ref: string; price: number } | null = null;
+    const paidPurpose = tokensEnabled() ? voicePurpose(body.purpose) : null;
+    if (paidPurpose && body.chunkIndex === 0) {
+        const ref = voiceSessionRef(paidPurpose, body.session);
+        if (!ref) return NextResponse.json({ error: "session required" }, { status: 400 });
+        const admin = getSupabaseAdmin();
+        const price = await voicePrice(admin as never, paidPurpose);
+        if (price > 0) {
+            const can = await canPayForVoice(admin as never, user.id, price);
+            if (can === false) {
+                return NextResponse.json({ error: "Not enough tokens for the voice.", code: "needs_tokens", need: price }, { status: 402 });
+            }
+            voiceCharge = { purpose: paidPurpose, ref, price };
+        }
     }
 
     const voice   = resolveVoice(lang, gender);
@@ -481,6 +502,16 @@ export async function POST(req: NextRequest) {
         const errText = await azureRes.text().catch(() => "");
         console.error(`[tts] Azure error ${azureRes.status}:`, errText);
         return NextResponse.json({ error: "TTS synthesis failed" }, { status: 502 });
+    }
+
+    if (voiceCharge) {
+        const o = await chargeVoice(getSupabaseAdmin() as never, { userId: user.id, ...voiceCharge });
+        if (o === "insufficient") {
+            // The tokens went in the moments between (another listen or a reply) — nothing is served.
+            void azureRes.body?.cancel().catch(() => {});
+            return NextResponse.json({ error: "Not enough tokens for the voice.", code: "needs_tokens", need: voiceCharge.price }, { status: 402 });
+        }
+        if (o === null) console.warn(`[tts] ${voiceCharge.purpose} voice not charged (ledger unavailable) — served anyway`);
     }
 
     // Fire-and-forget usage tracking — only for anonymous identities, since

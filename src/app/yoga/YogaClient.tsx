@@ -20,6 +20,7 @@ import { tellApp } from "@/lib/connect/useAppToken";
 import { sessionLines } from "@/lib/yoga/session";
 import { EN_YOGA, YOGA_SPEECH_TAG, fill, num, yogaLang, type YogaLang } from "@/lib/yoga/i18n";
 import { RTL_LANGUAGES } from "@/lib/social/languages";
+import { newListenId } from "@/lib/imotara/listenId";
 
 const SAFETY_KEY = "imotara.yoga.safety.v1";
 const KIND_ICON: Record<YogaKind, string> = { posture: "🧘", breath: "🌬️", mudra: "✋" };
@@ -397,6 +398,7 @@ function Player({ ids, onDone }: { ids: string[]; onDone: () => void }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const cache = useRef(new Map<string, string>()); // text → object URL
   const firstClip = useRef(true);
+  const listenId = useRef(newListenId()); // #361 step 18: one id for this whole guided session
   const naturalOk = useRef(true);
 
   const stopAudio = useCallback(() => {
@@ -413,7 +415,7 @@ function Player({ ids, onDone }: { ids: string[]; onDone: () => void }) {
       const res = await fetch("/api/tts", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(await voiceHeaders()) },
-        body: JSON.stringify({ text, lang, chunkIndex: firstClip.current ? 0 : 1 }),
+        body: JSON.stringify({ text, lang, purpose: "yoga", session: listenId.current, chunkIndex: firstClip.current ? 0 : 1 }),
       });
       firstClip.current = false;
       if (!res.ok) { naturalOk.current = false; return null; }

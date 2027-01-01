@@ -19,6 +19,7 @@ import { YOGA_SPEECH_TAG } from "@/lib/yoga/i18n";
 import { Art, FEEL_TINT, Heart, ReadMark, titleFont } from "../ui";
 import { appToken, askApp, inApp } from "@/lib/astro/inApp";
 import LanguageButton from "@/components/imotara/LanguageButton";
+import { newListenId } from "@/lib/imotara/listenId";
 
 const SIZES = ["text-[16px]", "text-[18px]", "text-[21px]"] as const;
 
@@ -37,17 +38,25 @@ function useReadAloud(parts: string[], onEnd: () => void, vlang: string) {
   const audio = useRef<HTMLAudioElement | null>(null);
   const urls = useRef(new Map<number, Promise<string | null>>());
   const naturalOk = useRef(true);
+  // #361 step 18: one id per listen (this story in this language) — the first clip asked for carries
+  // chunkIndex 0 (whichever paragraph it is), so the listen is counted / charged once.
+  const listen = useRef<{ key: string; id: string; first: boolean } | null>(null);
 
   const fetchPart = useCallback((i: number): Promise<string | null> => {
     const hit = urls.current.get(i);
     if (hit) return hit;
     const p = (async () => {
       if (!naturalOk.current || !parts[i]) return null;
+      const key = `${vlang}|${parts[0] ?? ""}`;
+      if (listen.current?.key !== key) listen.current = { key, id: newListenId(), first: true };
+      const l = listen.current;
+      const first = l.first;
+      l.first = false;
       try {
         const res = await fetch("/api/tts", {
           method: "POST",
           headers: { "Content-Type": "application/json", ...(await voiceHeaders()) },
-          body: JSON.stringify({ text: parts[i], lang: vlang, chunkIndex: i === 0 ? 0 : 1 }),
+          body: JSON.stringify({ text: parts[i], lang: vlang, purpose: "story", session: l.id, chunkIndex: first ? 0 : 1 }),
         });
         if (!res.ok) { naturalOk.current = false; return null; }
         return URL.createObjectURL(await res.blob());

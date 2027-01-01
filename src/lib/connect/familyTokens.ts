@@ -13,6 +13,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { readTokenPrices, DEFAULT_TOKEN_PRICES, type TokenPrices } from "@/lib/imotara/tokenPrices";
 import type { FamilyMode } from "@/lib/connect/family";
+import { PRODUCT_CATALOG } from "@/lib/imotara/pricing";
+import { grantTokens, ledgerPaymentRef } from "@/lib/imotara/tokenLedger";
 
 /** The call warns when the balance covers this many minutes or fewer (plan D2: "2 minutes before the end"). */
 export const FAMILY_WARN_MINUTES = 2;
@@ -123,4 +125,44 @@ export async function grantFamilyTokens(
   } catch {
     return null;
   }
+}
+
+// ── #361 step 24: a token pack bought INTO a family balance (website; apps in step 28) ──────────────────
+export const FAMILY_TOKENS_PURPOSE = "connect_family_tokens";
+
+export type FamilyPackSettle = { ok: true; granted: boolean; tokens: number; personal: boolean } | { ok: false; reason: "bad_product" | "amount_mismatch" | "failed" };
+
+/**
+ * Adds a paid pack to the link's token balance, keyed by the payment id (a second call — verify and the
+ * webhook both run — adds nothing). The product and amount come from the ORDER our server made, read back
+ * from the payment provider, never from the browser. Only a Day-0 or old token pack, paid in full.
+ */
+export async function settleFamilyPack(
+  db: SupabaseClient,
+  a: { linkId: string; userId: string; productId: string; paise: number; paymentId: string },
+): Promise<FamilyPackSettle> {
+  const product = (PRODUCT_CATALOG as Record<string, { type: string; tokens?: number; paise: number }>)[a.productId];
+  if (!product || product.type !== "token_pack" || !product.tokens) return { ok: false, reason: "bad_product" };
+  if (a.paise !== product.paise) return { ok: false, reason: "amount_mismatch" };
+  const ref = ledgerPaymentRef(a.paymentId);
+  if (!ref) return { ok: false, reason: "failed" };
+  const r = await grantFamilyTokens(db, {
+    linkId: a.linkId, buyerId: a.userId, amount: product.tokens, reason: "bought", ref,
+    meta: { productId: a.productId, source: "razorpay" },
+  });
+  if (r === null) return { ok: false, reason: "failed" };
+  if (r === "no_link") {
+    // Paid, but the link was removed (or is no longer accepted) in the meantime ⇒ the tokens go to the
+    // buyer's OWN balance, with the same payment ref, so nothing is lost and a refund still finds them.
+    const own = await grantTokens(db, { userId: a.userId, amount: product.tokens, kind: "bought", reason: "pack", ref, meta: { productId: a.productId, source: "razorpay", familyLink: a.linkId } });
+    if (own === null) return { ok: false, reason: "failed" };
+    return { ok: true, granted: own === "granted", tokens: product.tokens, personal: true };
+  }
+  return { ok: true, granted: r === "granted", tokens: product.tokens, personal: false };
+}
+
+/** Invoice line for a pack bought into a family balance: "Imotara Connect · Family tokens · 250 tokens". */
+export function familyPackInvoiceLabel(productId: string): string {
+  const t = (PRODUCT_CATALOG as Record<string, { tokens?: number }>)[productId]?.tokens;
+  return `Imotara Connect · Family tokens${t ? ` · ${t.toLocaleString("en-IN")} tokens` : ""}`;
 }

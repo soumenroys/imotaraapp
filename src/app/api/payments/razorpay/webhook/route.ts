@@ -13,6 +13,7 @@ import { recordRefund } from "@/lib/imotara/paymentRefund";
 import { claimPayment, releasePayment } from "@/lib/imotara/claimPayment";
 import { fetchRzpOrder, orderNotes, paymentMatchesOrder, type RzpOrder } from "@/lib/imotara/razorpayOrder";
 import { creditFamilyTopUp, FAMILY_TOPUP_PURPOSE } from "@/lib/connect/family";
+import { FAMILY_TOKENS_PURPOSE, familyPackInvoiceLabel, settleFamilyPack } from "@/lib/connect/familyTokens";
 import { isLicenseTier } from "@/types/license";
 import { releasePriorOrgMembership, orgTermExpiresAt, resolveOrgTier, grantOrgTierWithFloor } from "@/lib/imotara/org";
 
@@ -244,6 +245,24 @@ export async function POST(req: Request) {
                         // Invoice + receipt mail (#332 P10).
                         const db = getSupabaseAdmin(), paise = order.amount;
                         after(() => finishFamilyTopUpReceipt(db, { userId, paise, paymentId, logTag: "[razorpay/webhook]" }));
+                    }
+                }
+            } else if (purpose === FAMILY_TOKENS_PURPOSE) {
+                // ---- #361 step 24: a token pack bought into a family balance — safety net for a closed page.
+                const paymentId = paymentEntity?.id;
+                const linkId = String(notes?.link_id ?? "");
+                const productId = String(notes?.productId ?? "");
+                if (!paidInFull || !paymentId || !linkId || !userId || !order) {
+                    console.warn("[razorpay/webhook] family pack does not match its order — not added", paymentId);
+                } else {
+                    const p = await settleFamilyPack(getSupabaseAdmin(), { linkId, userId, productId, paise: order.amount, paymentId });
+                    if (!p.ok) {
+                        if (p.reason === "failed") return NextResponse.json({ ok: false, error: "family pack failed" }, { status: 503 });
+                        console.warn("[razorpay/webhook] family pack refused:", p.reason, paymentId);
+                    } else if (p.granted) {
+                        console.log("[razorpay/webhook] family pack added via webhook");
+                        const db = getSupabaseAdmin(), paise = order.amount;
+                        after(() => finishFamilyTopUpReceipt(db, { userId, paise, paymentId, logTag: "[razorpay/webhook]", productId, description: familyPackInvoiceLabel(productId) }));
                     }
                 }
             } else {

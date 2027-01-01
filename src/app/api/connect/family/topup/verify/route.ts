@@ -12,6 +12,7 @@ import { getConnectUser } from "@/lib/connect/auth";
 import { fetchRzpOrder, orderNotes } from "@/lib/imotara/razorpayOrder";
 import { finishFamilyTopUpReceipt } from "@/lib/connect/topUpReceipts";
 import { creditFamilyTopUp, FAMILY_TOPUP_PURPOSE } from "@/lib/connect/family";
+import { FAMILY_TOKENS_PURPOSE, familyPackInvoiceLabel, familyTokenBalance, settleFamilyPack } from "@/lib/connect/familyTokens";
 
 function signatureOk(orderId: string, paymentId: string, signature: string): boolean {
   const secret = process.env.RAZORPAY_KEY_SECRET ?? "";
@@ -38,7 +39,7 @@ export async function POST(req: NextRequest) {
   const order = await fetchRzpOrder(orderId);
   if (!order) return NextResponse.json({ ok: false, error: "Could not confirm the payment yet. It will be added shortly." }, { status: 503 });
   const notes = orderNotes(order);
-  if (notes.purpose !== FAMILY_TOPUP_PURPOSE || notes.userId !== user.id || !notes.link_id) {
+  if ((notes.purpose !== FAMILY_TOPUP_PURPOSE && notes.purpose !== FAMILY_TOKENS_PURPOSE) || notes.userId !== user.id || !notes.link_id) {
     return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
   }
   if (String(order.currency).toUpperCase() !== "INR" || order.status !== "paid") {
@@ -46,6 +47,19 @@ export async function POST(req: NextRequest) {
   }
 
   const db = getSupabaseAdmin();
+  // #361 step 24: a token pack into the family balance (same receipt path, the pack named on the invoice).
+  if (notes.purpose === FAMILY_TOKENS_PURPOSE) {
+    const productId = String(notes.productId ?? "");
+    const p = await settleFamilyPack(db, { linkId: notes.link_id, userId: user.id, productId, paise: order.amount, paymentId });
+    if (!p.ok) {
+      console.error("[family/topup/verify] pack not added:", p.reason);
+      return NextResponse.json({ ok: false, error: "Payment received but not added yet. Please write to info@imotara.com." }, { status: 500 });
+    }
+    if (p.granted) {
+      after(() => finishFamilyTopUpReceipt(db, { userId: user.id, paise: order.amount, paymentId, userEmail: user.email, logTag: "[family/topup/verify]", productId, description: familyPackInvoiceLabel(productId) }));
+    }
+    return NextResponse.json({ ok: true, tokensAdded: p.tokens, personal: p.personal, tokens: p.personal ? null : await familyTokenBalance(db, notes.link_id) });
+  }
   const r = await creditFamilyTopUp(db, { linkId: notes.link_id, userId: user.id, paise: order.amount, paymentId });
   if (!r.ok) {
     return NextResponse.json({ ok: false, error: "Payment received but not added yet. Please write to social@imotara.com." }, { status: 500 });

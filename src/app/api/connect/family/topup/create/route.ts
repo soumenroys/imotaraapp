@@ -1,4 +1,6 @@
-// POST /api/connect/family/topup/create — { linkId, rupees }
+// POST /api/connect/family/topup/create — { linkId, rupees }  or (#361 step 24, tokens on) { linkId, productId }
+// A productId is a token pack bought INTO the shared family balance (tokens_v2_*); the price comes from
+// the catalogue, never from the browser.
 // #309: either person on a LIVE family link adds any amount (min ₹50) to the shared balance.
 // The order notes (set here, by the server) say what the payment is for; verify and the
 // webhook read them back from the payment provider, never from the browser.
@@ -10,6 +12,9 @@ import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
 import { currentConsultant } from "@/lib/connect/currentConsultant";
 import { linkState, topUpPaise, FAMILY_TOPUP_PURPOSE } from "@/lib/connect/family";
+import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
+import { FAMILY_TOKENS_PURPOSE } from "@/lib/connect/familyTokens";
+import { PRODUCT_CATALOG } from "@/lib/imotara/pricing";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -19,7 +24,12 @@ export async function POST(req: NextRequest) {
 
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   const linkId = String(body?.linkId ?? "");
-  const paise = topUpPaise(body?.rupees);
+  const packId = typeof body?.productId === "string" ? body.productId : null;
+  const pack = packId && tokensEnabled() && /^tokens_v2_\d+$/.test(packId)
+    ? (PRODUCT_CATALOG as Record<string, { type: string; paise: number; tokens?: number }>)[packId]
+    : undefined;
+  if (packId && (!pack || pack.type !== "token_pack")) return NextResponse.json({ ok: false, error: "This pack is not on sale." }, { status: 400 });
+  const paise = pack ? pack.paise : topUpPaise(body?.rupees);
   if (!UUID_RE.test(linkId)) return NextResponse.json({ ok: false, error: "Family member not found." }, { status: 400 });
   if (paise === null) {
     return NextResponse.json({ ok: false, error: "Please enter a whole amount from ₹50 to ₹1,00,000." }, { status: 400 });
@@ -54,7 +64,9 @@ export async function POST(req: NextRequest) {
       amount: paise,
       currency: "INR",
       receipt: `family_${user.id.slice(0, 8)}_${Date.now()}`,
-      notes: { purpose: FAMILY_TOPUP_PURPOSE, link_id: linkId, userId: user.id },
+      notes: pack
+        ? { purpose: FAMILY_TOKENS_PURPOSE, link_id: linkId, userId: user.id, productId: packId }
+        : { purpose: FAMILY_TOPUP_PURPOSE, link_id: linkId, userId: user.id },
     }),
   });
   if (!res.ok) {

@@ -80,13 +80,14 @@ export async function finishRechargeReceipt(
 /** Family shared-balance top-up: invoice + receipt mail. Never throws. */
 export async function finishFamilyTopUpReceipt(
   db: SupabaseAdmin,
-  args: { userId: string; paise: number; paymentId: string; userEmail?: string | null; logTag: string },
+  // #361 step 24: a token pack bought into the family balance names the pack on the invoice.
+  args: { userId: string; paise: number; paymentId: string; userEmail?: string | null; logTag: string; productId?: string; description?: string },
 ): Promise<void> {
   try {
     const invoice = await createInvoice(db, {
       userId: args.userId,
-      productId: "connect_family_balance",
-      description: "Imotara Connect · Family balance",
+      productId: args.productId ?? "connect_family_balance",
+      description: args.description ?? "Imotara Connect · Family balance",
       paymentGateway: "razorpay",
       gatewayRef: args.paymentId,
       amountPaise: args.paise,

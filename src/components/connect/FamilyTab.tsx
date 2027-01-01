@@ -8,6 +8,8 @@ import { openSignIn } from "@/lib/auth/signInOptions";
 import { FAMILY_RELATIONS, RELATION_LABEL, formatFamilyCode } from "@/lib/connect/familyRelations";
 import { setFamilyTabOpen } from "@/lib/connect/familyRingState";
 import { BUSINESS } from "@/lib/imotara/businessIdentity";
+import { familyApproxMinutes, familyBalanceLine } from "@/lib/connect/familyTokenView";
+import { TOKEN_PACKS } from "@/lib/imotara/tokenPrices";
 
 type Win = { days: string[]; start: string; end: string; timezone?: string; months?: string[] };
 /** Owner 24 Dec: a TV cannot ring loudly while Imotara is closed. */
@@ -35,6 +37,8 @@ interface FamilyLink {
   state: LinkState;
   familySchedule: Win[] | null;
   balancePaise: number;
+  /** #361 step 24: the link's token balance — present only while tokens are on. */
+  tokens?: number;
   prices: { chat: number; audio: number; video: number; custom: boolean };
 }
 interface OpenCall { id: string; linkId: string; mode: "chat" | "audio" | "video"; status: "ringing" | "active"; incoming: boolean }
@@ -44,6 +48,8 @@ interface FamilyData {
   canAddFamily: boolean;
   myElderStatus: string | null;
   links: FamilyLink[];
+  /** #361 step 21/24: tokens a minute per kind of call — present only while tokens are on. */
+  tokenRates?: { chat: number; audio: number; video: number };
 }
 
 const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;
@@ -161,6 +167,8 @@ export default function FamilyTab({ callsOn = false, apiFetch, onOpenCall, payIn
   // add money (owner Q3: any amount, min ₹50)
   const [topUpFor, setTopUpFor] = useState<string | null>(null);
   const [topUpAmount, setTopUpAmount] = useState("200");
+  // #361 step 24: tokens on ⇒ a pack goes into the shared balance instead of a rupee amount.
+  const [packFor, setPackFor] = useState<string>("tokens_v2_250");
   // add family
   const [relation, setRelation] = useState<string>("son");
   const [codeOrEmail, setCodeOrEmail] = useState("");
@@ -255,13 +263,15 @@ export default function FamilyTab({ callsOn = false, apiFetch, onOpenCall, payIn
   }
 
   async function addMoney(l: FamilyLink) {
+    const tokenMode = l.tokens !== undefined && !!data?.tokenRates;
+    const pack = tokenMode ? TOKEN_PACKS.find((p) => p.id === packFor) ?? TOKEN_PACKS[1] : null;
     const rupees = Number(topUpAmount);
-    if (!Number.isInteger(rupees) || rupees < 50 || rupees > 100000) { setError("Please enter a whole amount from ₹50 to ₹1,00,000."); return; }
+    if (!pack && (!Number.isInteger(rupees) || rupees < 50 || rupees > 100000)) { setError("Please enter a whole amount from ₹50 to ₹1,00,000."); return; }
     setBusy(`pay-${l.id}`); setError(""); setInfo("");
     try {
       const res = await doFetch("/api/connect/family/topup/create", {
         method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ linkId: l.id, rupees }),
+        body: JSON.stringify(pack ? { linkId: l.id, productId: pack.id } : { linkId: l.id, rupees }),
       });
       const d = await res.json().catch(() => null);
       if (!d?.ok) throw new Error(d?.error ?? "Payment could not start. Please try again.");
@@ -285,7 +295,7 @@ export default function FamilyTab({ callsOn = false, apiFetch, onOpenCall, payIn
           amount: d.amount_paise,
           currency: "INR",
           name: "Imotara Connect",
-          description: `Family balance with ${l.otherName}`,
+          description: pack ? `${pack.tokens} tokens · family balance with ${l.otherName}` : `Family balance with ${l.otherName}`,
           handler: async (r: { razorpay_payment_id: string; razorpay_order_id: string; razorpay_signature: string }) => {
             try { await verify(r); resolve(); } catch (e) { reject(e); }
           },
@@ -295,7 +305,9 @@ export default function FamilyTab({ callsOn = false, apiFetch, onOpenCall, payIn
       });
       }
       setTopUpFor(null);
-      setInfo(`₹${rupees} added to your shared balance with ${l.otherName}.`);
+      setInfo(pack
+        ? `${pack.tokens.toLocaleString("en-IN")} tokens added to your family balance with ${l.otherName}.`
+        : `₹${rupees} added to your shared balance with ${l.otherName}.`);
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Payment failed.");
@@ -398,7 +410,20 @@ export default function FamilyTab({ callsOn = false, apiFetch, onOpenCall, payIn
                 </p>
                 <span className={`rounded-full px-2 py-0.5 text-[11px] ${st.cls}`}>{st.text}</span>
               </div>
-              {l.state !== "waiting_for_elder" && (
+              {l.state !== "waiting_for_elder" && l.tokens !== undefined && data.tokenRates ? (
+                /* #361 step 24 — mock-up screen 7: tokens, with "≈ N min" per kind of call. */
+                <div className="space-y-1.5 text-xs text-zinc-400" data-testid="family-token-balance">
+                  <p className="text-zinc-300">{familyBalanceLine(l.tokens, l.balancePaise)}</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(["chat", "audio", "video"] as const).filter((m) => m === "chat" || callsOn).map((m) => (
+                      <span key={m} className="rounded-lg border border-white/10 px-2 py-1 text-zinc-300">
+                        {{ chat: "💬 Chat", audio: "🎙️ Audio", video: "🎥 Video" }[m]} · {data.tokenRates![m]}/min · ≈ {familyApproxMinutes({ tokens: l.tokens!, ratePerMin: data.tokenRates![m], balancePaise: l.balancePaise, pricePaisePerMin: l.prices[m] })} min
+                      </span>
+                    ))}
+                  </div>
+                  <p className="text-zinc-500">Either of you can add tokens to this balance. If you unlink, what is left goes back to whoever added it.</p>
+                </div>
+              ) : l.state !== "waiting_for_elder" && (
                 <p className="text-xs text-zinc-400">
                   Shared balance: <span className="text-zinc-200">{rupees(l.balancePaise)}</span>
                   <span className="text-zinc-500"> · chat {rupees(l.prices.chat)} · audio {rupees(l.prices.audio)} · video {rupees(l.prices.video)} per minute</span>
@@ -432,7 +457,27 @@ export default function FamilyTab({ callsOn = false, apiFetch, onOpenCall, payIn
                   </div>
                 </div>
               )}
-              {canAddMoney && topUpFor === l.id && (
+              {canAddMoney && topUpFor === l.id && l.tokens !== undefined && data.tokenRates && (
+                <div className="space-y-2 rounded-lg border border-white/10 bg-black/20 p-3" data-testid="family-add-tokens">
+                  <p className="text-xs text-zinc-300">Add tokens to the balance you share with {l.otherName}. Either of you can use them.</p>
+                  <div className="flex flex-wrap gap-2">
+                    {TOKEN_PACKS.map((p) => (
+                      <button key={p.id} type="button" onClick={() => setPackFor(p.id)} aria-pressed={packFor === p.id}
+                        className={`rounded-md border px-3 py-1 text-xs ${packFor === p.id ? "border-violet-500 bg-violet-500/20 text-violet-200" : "border-white/10 text-zinc-300"}`}>
+                        {p.tokens.toLocaleString("en-IN")} · ₹{p.inr.toLocaleString("en-IN")}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex gap-2">
+                    <button disabled={busy !== null} onClick={() => addMoney(l)}
+                      className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50">
+                      {busy === `pay-${l.id}` ? "Opening…" : "Buy"}
+                    </button>
+                    <button onClick={() => setTopUpFor(null)} className="rounded-lg px-3 py-1.5 text-xs text-zinc-400 hover:text-zinc-200">Cancel</button>
+                  </div>
+                </div>
+              )}
+              {canAddMoney && topUpFor === l.id && !(l.tokens !== undefined && data.tokenRates) && (
                 <div className="space-y-2 rounded-lg border border-white/10 bg-black/20 p-3">
                   <p className="text-xs text-zinc-300">Add money to the balance you share with {l.otherName}. Either of you can use it.</p>
                   <div className="flex flex-wrap items-center gap-2">
@@ -519,7 +564,7 @@ export default function FamilyTab({ callsOn = false, apiFetch, onOpenCall, payIn
 
               <div className="flex flex-wrap gap-3 pt-1 text-xs">
                 {l.state === "live" && canAddMoney && topUpFor !== l.id && (
-                  <button onClick={() => { setTopUpFor(l.id); setTopUpAmount("200"); }} className="font-medium text-emerald-300 hover:text-emerald-200">Add money</button>
+                  <button onClick={() => { setTopUpFor(l.id); setTopUpAmount("200"); }} className="font-medium text-emerald-300 hover:text-emerald-200">{l.tokens !== undefined && data.tokenRates ? "Add tokens" : "Add money"}</button>
                 )}
                 {l.myRole === "relative" && editing !== l.id && (
                   <button onClick={() => startEdit(l)} className="text-violet-300 hover:text-violet-200">Change my time for them</button>

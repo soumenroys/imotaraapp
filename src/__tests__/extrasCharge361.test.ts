@@ -1,6 +1,6 @@
 // #361 Phase 3 step 19: Stars question 18, a reading for another saved person 6, Mindset 18 — everyone pays
 // (owner 1 Jan); letter / arc / year review free but once a week / month / year; former Plus-only extras free;
-// nothing unlimited: Plus, organisations and trials get 20 free replies a day from Day 30 (owner 1 Jan).
+// nothing unlimited: Plus, organisations and trials get 12 free replies a day from Day 30 (owner 1 Jan, option B).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -69,10 +69,10 @@ describe("letter / arc / year review", () => {
 describe("nothing unlimited — paid daily free number", () => {
   const env = { ...process.env };
   afterEach(() => { process.env = { ...env }; _resetFreeAllowanceMemo(); });
-  it("default 20 in the price list", () => {
-    expect(DEFAULT_TOKEN_PRICES.paidFreeRepliesPerDay).toBe(20);
+  it("default 12 in the price list (owner 1 Jan: option B)", () => {
+    expect(DEFAULT_TOKEN_PRICES.paidFreeRepliesPerDay).toBe(12);
   });
-  it("switch off / Day 0 unset / before Day 30 ⇒ no limit (null); from Day 30 ⇒ 20", async () => {
+  it("switch off / Day 0 unset / before Day 30 ⇒ no limit (null); from Day 30 ⇒ 12", async () => {
     process.env.IMOTARA_TOKENS = "off";
     expect(await paidDailyFreeLimit(priceDb(null) as never, new Date("2027-03-01T00:00:00Z"))).toBeNull();
     process.env.IMOTARA_TOKENS = "on";
@@ -80,7 +80,7 @@ describe("nothing unlimited — paid daily free number", () => {
     expect(await paidDailyFreeLimit(priceDb(null) as never, new Date("2027-03-01T00:00:00Z"))).toBeNull();
     process.env.IMOTARA_TOKENS_DAY0 = "2027-02-06";
     expect(await paidDailyFreeLimit(priceDb(null) as never, new Date("2027-02-20T00:00:00Z"))).toBeNull();
-    expect(await paidDailyFreeLimit(priceDb(null) as never, new Date("2027-03-10T00:00:00Z"))).toBe(20);
+    expect(await paidDailyFreeLimit(priceDb(null) as never, new Date("2027-03-10T00:00:00Z"))).toBe(12);
     _resetFreeAllowanceMemo();
     expect(await paidDailyFreeLimit(priceDb({ value: { prices: { paidFreeRepliesPerDay: 25 } } }) as never, new Date("2027-03-10T00:00:00Z"))).toBe(25);
   });

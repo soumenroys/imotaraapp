@@ -17,7 +17,7 @@ export const DEFAULT_TOKEN_PRICES = {
   freeRepliesPerDay: 6,
   /** Owner 1 Jan 2027: nothing is unlimited — Plus, paid organisations and trials get this many free chat
    *  replies a day, then pay chatReply tokens like everyone. */
-  paidFreeRepliesPerDay: 20,
+  paidFreeRepliesPerDay: 12,
   /** Given once to every real account (email, Google, Apple) — never to guests. */
   welcomeTokens: 60,
   chatReply: 6,

@@ -898,7 +898,7 @@ export async function POST(req: Request) {
         // #361 Phase 2 step 15: the daily number — 20 with the tokens switch off (no read at all); with it on,
         // 6 for accounts made from Day 0, 20 for older ones until Day 30 (lib/imotara/freeAllowance.ts).
         const capped = isFree && !trialActive && !isCrisisAdjacent;
-        // #361 (owner 1 Jan 2027): Plus, paid organisations and trials — 20 free replies a day from Day 30,
+        // #361 (owner 1 Jan 2027): Plus, paid organisations and trials — 12 free replies a day from Day 30,
         // then tokens like everyone (null = no daily limit: switch off, before Day 30, or a crisis turn).
         const paidCap = !capped && !isCrisisAdjacent && tokensEnabled()
           ? await paidDailyFreeLimit(quotaAdmin as never)

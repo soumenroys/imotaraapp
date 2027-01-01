@@ -1164,7 +1164,7 @@ export async function POST(req: Request) {
           }
         }
       } else if (tokensEnabled()) {
-        // #361 (owner 1 Jan 2027): nothing is unlimited — Plus, paid organisations and trials: 20 free replies
+        // #361 (owner 1 Jan 2027): nothing is unlimited — Plus, paid organisations and trials: 12 free replies
         // a day from Day 30, then tokens like /api/chat-reply (same message id ⇒ never charged twice).
         // A failed read or claim ⇒ the reply goes through (fail open, as for every paid account before).
         const paidCap = await paidDailyFreeLimit(quotaAdmin as never);

@@ -77,7 +77,7 @@ let paidMemo: { at: number; value: number } | null = null;
  * Owner 1 Jan 2027: nothing is unlimited. Plus, paid organisations and trials get this many free chat
  * replies a day, then pay tokens like everyone — from Day 30 (after the 30-day notice), the same day
  * existing free users move. Switch off, Day 0 unset, or before Day 30 ⇒ null (no daily limit, as today).
- * A failed price read ⇒ the default 20.
+ * A failed price read ⇒ the default 12 (owner 1 Jan, option B).
  */
 export async function paidDailyFreeLimit(db: SupabaseClient, now: Date = new Date()): Promise<number | null> {
   if (!tokensEnabled()) return null;

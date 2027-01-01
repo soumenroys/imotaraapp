@@ -26,3 +26,8 @@ export function nextIstMidnight(now: Date = new Date()): Date {
 export function istDate(now: Date = new Date()): string {
   return new Date(now.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
 }
+
+/** #361 step 24: 00:00 India time on the 1st of this month (the organisation pool's "this month"). */
+export function istMonthStart(now: Date = new Date()): Date {
+  return new Date(`${istDate(now).slice(0, 7)}-01T00:00:00+05:30`);
+}

@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import OrgTokenPoolCard from "@/components/org/OrgTokenPoolCard";
 
 interface OrgOverview {
   org: {
@@ -102,6 +103,9 @@ export default function OverviewPage() {
           {org.seats_used >= org.seats_purchased && " — contact Imotara to add more seats"}
         </p>
       </div>
+
+      {/* #361 step 24: team token pool (admins only; hidden with the tokens switch off) */}
+      <OrgTokenPoolCard />
 
       {/* Role breakdown */}
       <div className="rounded-2xl border border-white/8 bg-white/4 px-5 py-4">

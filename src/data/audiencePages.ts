@@ -118,6 +118,27 @@ export const CONSUMER_PLANS: PlanRow[] = [FREE_ROW, PLUS_ROW];
  */
 export const SENIOR_PLANS: PlanRow[] = [FREE_ROW, PLUS_ROW, CONNECT_ROW];
 
+// #361 step 33 (owner OK 01 Jan): once IMOTARA_TOKENS=on the consumer tables show tokens, not Plus.
+// The page swaps rows by identity (server component; Day 0 is a redeploy). Institution tables unchanged.
+const TOKEN_FREE_ROW: PlanRow = {
+    name: "Free",
+    who: "Free full replies every day and 60 welcome tokens with a new account, unlimited on-device replies, all 22 languages, history, insights, breathing and mood tools. No card needed.",
+    cost: "Free, forever",
+};
+const TOKEN_PACKS_ROW: PlanRow = {
+    name: "Token packs",
+    who: "More full replies, story and yoga voices, Stars questions and family calls. Bought only when you choose; no subscription.",
+    cost: "From ₹99 · tokens never expire",
+};
+export const TOKEN_PLANS_NOTE =
+    "Free is not a trial. Most people never need more than Free. Token packs are bought only when you choose them; nothing renews, and tokens never expire.";
+/** The consumer table for the tokens switch; rows other than Free / Plus (e.g. Connect, seats) stay. */
+export function plansForTokens(rows: PlanRow[]): { rows: PlanRow[]; consumer: boolean } {
+    const consumer = rows.includes(PLUS_ROW);
+    if (!consumer) return { rows, consumer };
+    return { rows: rows.map((r) => (r === FREE_ROW ? TOKEN_FREE_ROW : r === PLUS_ROW ? TOKEN_PACKS_ROW : r)), consumer };
+}
+
 const institutionPlans = (seatLine: string, seatCost: string): PlanRow[] => [
     {
         name: "Free companion",

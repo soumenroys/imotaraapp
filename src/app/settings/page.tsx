@@ -35,6 +35,9 @@ import { reminderAuthHeaders } from "@/lib/imotara/enableDailyCheckIn";
 // #362: every word on this page follows the one Imotara language (settings/<lang>.json).
 import { usePageText, fmt, fmtNodes } from "@/lib/lang/pageText";
 import SETTINGS_EN from "@/lib/lang/pageText/settings/en.json";
+import { useTokenStatus } from "@/hooks/useTokenStatus";
+import { useTokenText } from "@/lib/imotara/tokenText";
+import { localDigits } from "@/lib/lang/localDigits";
 
 type SettingsTextKey = keyof typeof SETTINGS_EN;
 
@@ -1773,6 +1776,11 @@ export default function SettingsPage() {
     );
     const lic = licSnap.data as LicenseStatusResponse | null;
     const licLoading = licSnap.refreshing;
+    // #361 step 33 (owner OK 01 Jan, mock-up item 1): with tokens on, the free plan card shows the
+    // person's own free-today count and token balance instead of "20 replies / day · 7-day history".
+    const planTokenStatus = useTokenStatus(lic?.license?.tokenBalance ?? null);
+    const planTokensOn = planTokenStatus?.enabled === true;
+    const { t: tokT } = useTokenText();
 
     // Recent donations (web)
     const [donLoading, setDonLoading] = useState(false);
@@ -3335,7 +3343,7 @@ export default function SettingsPage() {
                         </div>
 
                         {/* License source context — shows org/pool/personal origin */}
-                        {lic?.license?.source && lic.license.source !== "default" && lic.license.source !== "personal" && (
+                        {lic?.license?.source && lic.license.source !== "default" && lic.license.source !== "personal" && lic.org && ( /* every line below needs lic.org — without it the box showed empty */
                             <div className="mt-2 rounded-xl border border-white/8 bg-white/4 px-3 py-2 text-[11px] text-zinc-400">
                                 {lic.license.source === "org" && lic.org && (
                                     <>{fmtNodes(t.licManagedBy, { org: <span key="o" className="font-medium text-zinc-200">{lic.org.orgName}</span>, role: lic.org.orgRole })}</>
@@ -3365,6 +3373,14 @@ export default function SettingsPage() {
                                 t.featBackup,
                                 t.featMultiProfile,
                                 t.featChildSafe,
+                            ] : planTokensOn ? [
+                                // #361 step 33: the token version (numbers live from /api/tokens/status)
+                                ...(planTokenStatus?.freeRepliesLeft != null && planTokenStatus?.dailyFreeReplies != null
+                                    ? [localDigits(fmt(tokT.lineGuest, { left: planTokenStatus.freeRepliesLeft, total: planTokenStatus.dailyFreeReplies }), lang)] : []),
+                                ...(planTokenStatus?.balances?.total != null
+                                    ? [localDigits(`${tokT.yourBalance}: ${fmt(tokT.nTokens, { n: planTokenStatus.balances.total.toLocaleString("en-IN") })}`, lang)] : []),
+                                tokT.extrasFree,
+                                t.featOnDevice,
                             ] : [
                                 t.featRepliesPerDay,
                                 t.featOnDevice,
@@ -3379,7 +3395,18 @@ export default function SettingsPage() {
                     </div>
 
                     {/* CTA */}
-                    {tier === "free" && (
+                    {tier === "free" && planTokensOn && (
+                        <div className="mt-4">
+                            <Link
+                                href="/tokens"
+                                data-testid="settings-plan-tokens"
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-400/30 bg-indigo-500/15 px-4 py-2 text-sm font-semibold text-indigo-200 transition hover:bg-indigo-500/25"
+                            >
+                                {tokT.title}
+                            </Link>
+                        </div>
+                    )}
+                    {tier === "free" && !planTokensOn && (
                         <div className="mt-4">
                             <p className="mb-2 text-xs text-zinc-400">
                                 {t.upgradeCta}

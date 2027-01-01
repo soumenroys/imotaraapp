@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin, getSupabaseUserServerClient } from "@/lib/supabaseServer";
 import { getStripe, getStripePriceId } from "@/lib/stripeClient";
 import { isValidProductId, PRODUCT_CATALOG } from "@/lib/imotara/grantLicense";
+import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
 
 const SUBSCRIPTION_PRODUCTS = new Set(["plus_monthly","plus_annual","pro_monthly","pro_annual"]);
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://imotara.com").replace(/\/$/, "");
@@ -143,6 +144,10 @@ export async function POST(req: NextRequest) {
   }
 
   const isSubscription = SUBSCRIPTION_PRODUCTS.has(productId);
+  // #361: Plus / Pro are no longer sold once tokens are on (switch off ⇒ as before).
+  if (isSubscription && tokensEnabled()) {
+    return NextResponse.json({ error: "Plus is no longer sold — Imotara uses tokens now.", code: "plus_not_sold" }, { status: 409 });
+  }
 
   try {
     const session = await stripe.checkout.sessions.create({

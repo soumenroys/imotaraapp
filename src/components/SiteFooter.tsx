@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import packageJson from "../../package.json";
 import { BUSINESS } from "@/lib/imotara/businessIdentity";
+import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
 import ShowWhenConnectOn from "@/components/imotara/ShowWhenConnectOn";
 
 // ─── SVG icons ────────────────────────────────────────────────────────────────
@@ -94,6 +95,8 @@ const NAV_LINKS = [
   { href: "/connect",  label: "Connect",  emoji: "🤝" },
   { href: "/careers",  label: "Careers",  emoji: "🌱" },
   { href: "/updates",  label: "Updates",  emoji: "✉️" },
+  // #361 step 33 (owner OK 01 Jan): with tokens on this row is "Tokens" (server component: read at
+  // render/build, and Day 0 is a redeploy). Swapped in SiteFooter() below.
   { href: "/upgrade",           label: "Plans",      emoji: "💎" },
   { href: "/pricing/corporate", label: "For Teams",  emoji: "🏢" },
   { href: "/contact",  label: "Contact",  emoji: "✉️" },
@@ -224,7 +227,7 @@ export default function SiteFooter() {
               Explore
             </p>
             <nav className="grid grid-cols-2 gap-x-3 gap-y-1.5" aria-label="Footer navigation">
-              {NAV_LINKS.map(({ href, label, emoji }) => {
+              {(tokensEnabled() ? NAV_LINKS.map((l) => (l.href === "/upgrade" ? { href: "/tokens", label: "Tokens", emoji: "🪙" } : l)) : NAV_LINKS).map(({ href, label, emoji }) => {
                 const link = (
                   <Link
                     key={href}

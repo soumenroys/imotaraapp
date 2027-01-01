@@ -37,6 +37,8 @@ export type LicenseResponse = {
     ok?: boolean;
     /** Enforcement mode — this one IS top-level. */
     mode?: string;
+    /** #361 step 33: true when the former Plus extras are free (tokens on, or internal preview). */
+    tokensExtras?: boolean;
     error?: string;
     /** 🔑 THE TIER LIVES HERE, never at the root. */
     license?: {

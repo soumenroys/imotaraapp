@@ -137,6 +137,12 @@ export function historyDaysForTier(tier: LicenseTier): number {
     return TIER_FEATURES[tier].has("HISTORY_UNLIMITED") ? Infinity : (HISTORY_DAYS[tier] ?? 7);
 }
 
+/** #361 step 19: free for everyone once the tokens switch is on (history, export, trends, search, voice
+ *  settings, reply rhythm, letter and arc settings). */
+export const TOKEN_FREE_EXTRAS: ReadonlySet<string> = new Set([
+  "HISTORY_UNLIMITED", "HISTORY_DAYS_LIMIT", "TRENDS_INSIGHTS", "EXPORT_DATA", "TTS_ADVANCED", "SEARCH_MODE", "REPLY_CADENCE", "COMPANION_LETTER", "GROWTH_ARC",
+]);
+
 export function gate(
     feature: FeatureKey,
     tier: LicenseTier | string | undefined | null,

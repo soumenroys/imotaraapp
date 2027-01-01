@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
 import Link from "next/link";
 import MoodStartRow from "@/components/imotara/MoodStartRow";
 import { brandTitle } from "@/lib/seo/brandTitle";
@@ -50,7 +51,10 @@ const faqs = [
   },
   {
     q: "Is Imotara free?",
-    a: "Yes. Chat, mood history, timeline, companion reflections and mindfulness tools are all available free, and no subscription is required. A free account includes 20 cloud replies a day and your last 7 days of history; Imotara Plus adds unlimited replies, full history and deeper insights.",
+    a: tokensEnabled()
+      // #361 step 33 (owner OK 01 Jan): token answer once IMOTARA_TOKENS=on (Day 0 is a redeploy)
+      ? "Yes. Chat, mood history, timeline, companion reflections and mindfulness tools are all available free, and there is no subscription. You get free full replies every day and 60 welcome tokens with a new account; after that, simpler replies made on your phone stay free. History, export and insights are free for everyone. Token packs for more full replies start at ₹99 and never expire."
+      : "Yes. Chat, mood history, timeline, companion reflections and mindfulness tools are all available free, and no subscription is required. A free account includes 20 cloud replies a day and your last 7 days of history; Imotara Plus adds unlimited replies, full history and deeper insights.",
   },
   {
     q: "Is Imotara safe and private?",

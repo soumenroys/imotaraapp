@@ -17,6 +17,12 @@
 // site-wide FAQPage bought nothing and risked exactly that mismatch. It is
 // kept at all only because structured Q&A is what LLM retrieval quotes.
 
+// #361 step 33 (owner OK 01 Jan): "Is Imotara free?" has two answers — today's (Plus) and the token one,
+// shown only once IMOTARA_TOKENS=on (the homepage passes tokensOn from the server; Day 0 is a redeploy).
+// The visible FAQ in HomeClient uses the SAME strings, so markup and page never disagree.
+export const FREE_ANSWER_PLUS = "Yes. Imotara is free to use and no subscription is required. Free includes 20 full replies a day (simpler replies made on your phone after that) and your last 7 days of history; Imotara Plus adds unlimited replies, full history and deeper insights.";
+export const FREE_ANSWER_TOKENS = "Yes. Imotara is free to use and there is no subscription. You get free full replies every day and 60 welcome tokens with a new account; after that, simpler replies made on your phone stay free. History, export and insights are free for everyone. Token packs for more full replies start at ₹99 and never expire.";
+
 export const HOME_FAQ_SCHEMA = {
   "@context": "https://schema.org",
   "@type": "FAQPage",
@@ -34,7 +40,7 @@ export const HOME_FAQ_SCHEMA = {
       name: "Is Imotara free to use?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Yes. Imotara is free to use and no subscription is required. Free includes 20 full replies a day (simpler replies made on your phone after that) and your last 7 days of history; Imotara Plus adds unlimited replies, full history and deeper insights.",
+        text: FREE_ANSWER_PLUS,
       },
     },
     {
@@ -87,3 +93,13 @@ export const HOME_FAQ_SCHEMA = {
     },
   ],
 };
+
+/** The homepage schema with the right "Is Imotara free?" answer for the tokens switch. */
+export function homeFaqSchema(tokensOn: boolean): typeof HOME_FAQ_SCHEMA {
+  if (!tokensOn) return HOME_FAQ_SCHEMA;
+  const copy = JSON.parse(JSON.stringify(HOME_FAQ_SCHEMA)) as typeof HOME_FAQ_SCHEMA;
+  for (const q of copy.mainEntity as Array<{ acceptedAnswer: { text: string } }>) {
+    if (q.acceptedAnswer.text === FREE_ANSWER_PLUS) q.acceptedAnswer.text = FREE_ANSWER_TOKENS;
+  }
+  return copy;
+}

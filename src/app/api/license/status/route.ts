@@ -1,5 +1,7 @@
 // src/app/api/license/status/route.ts
 import { NextResponse } from "next/server";
+import { tokensEnabled, tokensMode } from "@/lib/imotara/tokensSwitch";
+import { tokensScreensForUserId } from "@/lib/imotara/tokensPreview";
 import { cookies } from "next/headers";
 import { getCurrentLicenseStatus } from "@/lib/imotara/license";
 import { supabaseUserServer } from "@/lib/supabase/userServer";
@@ -54,7 +56,7 @@ export async function GET(req: Request) {
         // If no user, return fallback (still ok:true)
         if (!userId) {
             const res = NextResponse.json(
-                { ok: true, mode: fallback.mode, license: { ...fallback, source: "internal", expiresAt: null }, user: null, ...(debugPayload ? { debug: debugPayload } : {}) },
+                { ok: true, mode: fallback.mode, tokensExtras: tokensEnabled(), license: { ...fallback, source: "internal", expiresAt: null }, user: null, ...(debugPayload ? { debug: debugPayload } : {}) },
                 { status: 200 }
             );
             res.headers.set("Cache-Control", "no-store");
@@ -142,10 +144,18 @@ export async function GET(req: Request) {
             if (!bErr) billingIssue = billingIssueFromRow(b);
         }
 
+        // #361 step 33: the web pages open the former Plus extras exactly when the server does
+        // (serverGate: tokens on ⇒ everyone; tokens=internal ⇒ our internal accounts). Fail-soft.
+        let tokensExtras = tokensEnabled();
+        if (!tokensExtras && tokensMode() === "internal") {
+            try { tokensExtras = await tokensScreensForUserId(getSupabaseAdmin() as never, userId); } catch { tokensExtras = false; }
+        }
+
         const res = NextResponse.json(
             {
                 ok: true,
                 mode: fallback.mode,
+                tokensExtras,
                 // Additive: older apps ignore it; 1.6.3+ and the website show the banner.
                 billingIssue,
                 license: {
@@ -180,7 +190,7 @@ export async function GET(req: Request) {
             ? undefined
             : { received_imotara_test: testCookie, cookie_names: cookieNames, has_supabase_cookie: hasSupabaseCookie };
         const res = NextResponse.json(
-            { ok: true, mode: fallback.mode, license: { ...fallback, source: "internal", expiresAt: null }, user: null, ...(debugPayload ? { debug: debugPayload } : {}) },
+            { ok: true, mode: fallback.mode, tokensExtras: tokensEnabled(), license: { ...fallback, source: "internal", expiresAt: null }, user: null, ...(debugPayload ? { debug: debugPayload } : {}) },
             { status: 200 }
         );
         res.headers.set("Cache-Control", "no-store");

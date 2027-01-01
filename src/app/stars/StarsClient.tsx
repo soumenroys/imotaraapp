@@ -696,8 +696,13 @@ function StarsForOnePerson({ who, onPick }: { who: string | null; onPick: (w: st
                     <div className="rounded-2xl border border-rose-400/50 bg-rose-400/10 px-3 py-2 text-sm text-rose-900 dark:text-rose-100" data-testid="stars-limit">
                       <p>🌙 {limitText}</p>
                       <div className="mt-2 flex gap-2">
+                        {tokensOn ? (
+                        /* #361 step 33 (owner OK 01 Jan): tokens, not "Top up · Get Plus" */
+                        <a href="/tokens" onClick={(e) => { if (inApp()) { e.preventDefault(); askApp({ type: "upgrade", to: "credits" }); } }} className="rounded-lg bg-violet-600 px-3 py-1 font-semibold text-white" data-testid="stars-limit-tokens">{tokT.addTokens}</a>
+                        ) : (<>
                         <a href="/upgrade#credits" onClick={(e) => { if (inApp()) { e.preventDefault(); askApp({ type: "upgrade", to: "credits" }); } }} className="rounded-lg bg-violet-600 px-3 py-1 font-semibold text-white">⚡ {t3.recharge}</a>
                         <a href="/upgrade" onClick={(e) => { if (inApp()) { e.preventDefault(); askApp({ type: "upgrade", to: "plus" }); } }} className="rounded-lg border border-zinc-400/60 px-3 py-1">{t3.seePlus}</a>
+                        </>)}
                       </div>
                     </div>
                   )}

@@ -8,6 +8,7 @@
 // compiled to helpKb.json by scripts/build-help-kb.mjs.
 
 import helpKb from "@/content/help/helpKb.json";
+import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
 
 export type HelpSection = {
   docId: string;
@@ -35,9 +36,9 @@ function tokenize(text: string): string[] {
 
 // Split every doc into sections at ## headings; the pre-heading intro of each
 // doc becomes its own section so doc-level descriptions stay searchable.
-function buildSections(): HelpSection[] {
+function buildSections(docs: Array<{ id: string; title: string; content: string }>): HelpSection[] {
   const sections: HelpSection[] = [];
-  for (const doc of helpKb.docs) {
+  for (const doc of docs) {
     const parts = doc.content.split(/\n(?=##\s)/);
     for (const part of parts) {
       const trimmed = part.trim();
@@ -54,11 +55,15 @@ function buildSections(): HelpSection[] {
   return sections;
 }
 
-const SECTIONS: HelpSection[] = buildSections();
+// #361 step 33: two doc sets — today's, and the token one (helpKb.docsTokens) used once
+// IMOTARA_TOKENS=on, so the help chat never quotes Plus prices after Day 0.
+const SECTIONS_PLANS: HelpSection[] = buildSections(helpKb.docs);
+const SECTIONS_TOKENS: HelpSection[] = buildSections(helpKb.docsTokens ?? helpKb.docs);
+const sectionsNow = (): HelpSection[] => (tokensEnabled() ? SECTIONS_TOKENS : SECTIONS_PLANS);
 
-// Precompute token frequencies per section.
+// Precompute token frequencies per section (both sets).
 const SECTION_TOKENS: Map<HelpSection, Map<string, number>> = new Map(
-  SECTIONS.map((s) => {
+  [...SECTIONS_PLANS, ...SECTIONS_TOKENS].map((s) => {
     const freq = new Map<string, number>();
     for (const tok of tokenize(s.content)) {
       freq.set(tok, (freq.get(tok) ?? 0) + 1);
@@ -77,6 +82,7 @@ export function retrieveHelpContext(
   maxChars = 9000
 ): { sections: HelpSection[]; contextText: string } {
   const qTokens = tokenize(question);
+  const SECTIONS = sectionsNow();
   const scored = SECTIONS.map((section) => {
     const freq = SECTION_TOKENS.get(section)!;
     let score = 0;

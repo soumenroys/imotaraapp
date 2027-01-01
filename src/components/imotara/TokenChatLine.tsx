@@ -5,11 +5,14 @@
 import { openSignIn } from "@/lib/auth/signInOptions";
 import { tokenChatLine, type TokenStatus } from "@/hooks/useTokenStatus";
 import { useTokenText } from "@/lib/imotara/tokenText";
+import { localDigits } from "@/lib/lang/localDigits";
 
 export default function TokenChatLine({ status }: { status: TokenStatus | null }) {
-  const { t } = useTokenText();
-  const line = tokenChatLine(status, t);
-  if (!line) return null;
+  const { t, lang } = useTokenText();
+  const raw = tokenChatLine(status, t);
+  if (!raw) return null;
+  // #361 step 33: the person's own digits (Bengali ৬ …), same as the app.
+  const line = { ...raw, text: localDigits(raw.text, lang), actionLabel: localDigits(raw.actionLabel, lang) };
   return (
     <p
       className={`mx-auto mt-1.5 max-w-3xl px-1 text-center text-[11px] ${line.amber ? "text-amber-600 dark:text-amber-300" : "text-zinc-500"}`}

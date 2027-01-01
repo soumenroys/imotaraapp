@@ -14,7 +14,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AUDIENCE_PAGES, type AudienceSlug } from "@/data/audiencePages";
+import { AUDIENCE_PAGES, plansForTokens, TOKEN_PLANS_NOTE, type AudienceSlug } from "@/data/audiencePages";
+import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
 import { brandTitle } from "@/lib/seo/brandTitle";
 import { VideoCard } from "@/components/blog/VideoCard";
 import type { ImotaraVideoKey } from "@/data/imotaraVideos";
@@ -104,6 +105,11 @@ export default async function AudienceLandingPage({
   const { audience } = await params;
   const page = AUDIENCE_PAGES[audience as AudienceSlug];
   if (!page) notFound();
+
+  // #361 step 33: consumer tables show tokens once IMOTARA_TOKENS=on.
+  const swapped = tokensEnabled() ? plansForTokens(page.plans) : { rows: page.plans, consumer: false };
+  const plans = swapped.rows;
+  const tokensConsumer = swapped.consumer;
 
   const url = `${SITE_URL}/for/${page.slug}`;
 
@@ -212,7 +218,7 @@ export default async function AudienceLandingPage({
               are the least likely to go looking for it.
               So: stacked blocks on a phone, a real table from sm up. */}
           <ul className="mt-4 space-y-3 sm:hidden">
-            {page.plans.map((row) => (
+            {plans.map((row) => (
               <li key={row.name} className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                   <span className="text-sm font-semibold text-sky-300">{row.name}</span>
@@ -233,7 +239,7 @@ export default async function AudienceLandingPage({
                 </tr>
               </thead>
               <tbody>
-                {page.plans.map((row) => (
+                {plans.map((row) => (
                   <tr key={row.name} className="border-b border-white/8 align-top">
                     <th scope="row" className="py-3 pr-4 font-medium text-sky-300">{row.name}</th>
                     <td className="py-3 pr-4 leading-6 text-zinc-300">{row.who}</td>
@@ -243,9 +249,9 @@ export default async function AudienceLandingPage({
               </tbody>
             </table>
           </div>
-          <p className="mt-4 text-xs italic leading-5 text-zinc-400">{page.plansNote}</p>
-          <Link href="/upgrade" className="mt-3 inline-block text-xs font-medium text-sky-400 hover:text-sky-300">
-            See all plans and what is in each →
+          <p className="mt-4 text-xs italic leading-5 text-zinc-400">{tokensConsumer ? TOKEN_PLANS_NOTE : page.plansNote}</p>
+          <Link href={tokensConsumer ? "/tokens" : "/upgrade"} className="mt-3 inline-block text-xs font-medium text-sky-400 hover:text-sky-300">
+            {tokensConsumer ? "See token packs →" : "See all plans and what is in each →"}
           </Link>
         </section>
 

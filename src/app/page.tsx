@@ -5,6 +5,7 @@
 //    claim to be the homepage.
 import type { Metadata } from "next";
 import Home from "./HomeClient";
+import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
 
 const SITE = "https://www.imotara.com";
 
@@ -16,5 +17,6 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <Home />;
+  // #361 step 33: the "Is Imotara free?" answer follows the tokens switch.
+  return <Home tokensOn={tokensEnabled()} />;
 }

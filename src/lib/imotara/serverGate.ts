@@ -5,17 +5,14 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { getLicenseMode } from "@/lib/imotara/license";
-import { gate, type FeatureKey } from "@/lib/imotara/featureGates";
+import { gate, TOKEN_FREE_EXTRAS, type FeatureKey } from "@/lib/imotara/featureGates";
 import { resolveUserTier } from "@/lib/imotara/org";
 import { getSupabaseAdmin, getSupabaseUserServerClient } from "@/lib/supabaseServer";
 import { tokensEnabled, tokensMode } from "@/lib/imotara/tokensSwitch";
 import { tokensScreensForUserId } from "@/lib/imotara/tokensPreview";
 
-/** #361 step 19: free for everyone once the tokens switch is on (history, export, trends, search, voice
- *  settings, reply rhythm, letter and arc settings). */
-export const TOKEN_FREE_EXTRAS: ReadonlySet<string> = new Set([
-  "HISTORY_UNLIMITED", "HISTORY_DAYS_LIMIT", "TRENDS_INSIGHTS", "EXPORT_DATA", "TTS_ADVANCED", "SEARCH_MODE", "REPLY_CADENCE", "COMPANION_LETTER", "GROWTH_ARC",
-]);
+// #361 step 19: TOKEN_FREE_EXTRAS moved to featureGates.ts (client-safe) so the web pages use the same list.
+export { TOKEN_FREE_EXTRAS } from "@/lib/imotara/featureGates";
 import { TIER_RANK, isLicenseTier, normaliseTier, type LicenseTier } from "@/types/license";
 
 export type ServerGateResult =

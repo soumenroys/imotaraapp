@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
 import Link from "next/link";
 import MoodStartRow from "@/components/imotara/MoodStartRow";
 import FirstMessageBox from "@/components/imotara/FirstMessageBox";
@@ -51,7 +52,10 @@ const faqs = [
   },
   {
     q: "Is Imotara free?",
-    a: "Yes. Imotara is free to use and no subscription is required. A free account includes 20 cloud replies a day and your last 7 days of history; Imotara Plus adds unlimited replies and full history.",
+    a: tokensEnabled()
+      // #361 step 33 (owner OK 01 Jan): token answer once IMOTARA_TOKENS=on (Day 0 is a redeploy)
+      ? "Yes. Imotara is free to use and there is no subscription. You get free full replies every day and 60 welcome tokens with a new account; after that, simpler replies made on your phone stay free. History and insights are free for everyone. Token packs for more full replies start at ₹99 and never expire."
+      : "Yes. Imotara is free to use and no subscription is required. A free account includes 20 cloud replies a day and your last 7 days of history; Imotara Plus adds unlimited replies and full history.",
   },
   {
     q: "Is my emotional data private?",
@@ -128,7 +132,7 @@ export default function AiEmotionalSupportPage() {
               ["Available anytime", "No appointments, no waiting rooms. Open Imotara whenever you need a quiet space — day or night."],
               ["22 languages supported", "Imotara understands and responds in English, Hindi, Bengali, Tamil, Spanish, French, Arabic, Japanese, and 14 more languages."],
               ["Private by design", "No ads, nothing sold. Your history is kept on your device, cloud backup is off unless you switch it on, and you can delete it all anytime in Settings."],
-              ["Free to use, no ads", "Imotara is free to use with no subscription required. No ads, no data selling. Imotara Plus is optional."],
+              ["Free to use, no ads", (tokensEnabled() ? "Imotara is free to use with no subscription. No ads, no data selling. Token packs are optional." : "Imotara is free to use with no subscription required. No ads, no data selling. Imotara Plus is optional.")],
             ].map(([title, desc]) => (
               <li key={title as string} className="flex gap-3">
                 <span className="mt-0.5 text-sky-400">✦</span>

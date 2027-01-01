@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import useLicense from "@/hooks/useLicense";
 import packageJson from "../../../package.json";
 
 // ─── Reusable phone frame ─────────────────────────────────────────────────────
@@ -181,7 +182,7 @@ function BannerCompanion() {
   );
 }
 
-function BannerHistory() {
+function BannerHistory({ tokensOn = false }: { tokensOn?: boolean }) {
   const items = [
     { emoji: "😟", date: "Today", preview: "Stressed about the presentation…" },
     { emoji: "😊", date: "Yesterday", preview: "Had a really good day overall…" },
@@ -194,7 +195,7 @@ function BannerHistory() {
         <p className="text-xs font-semibold text-emerald-400 uppercase tracking-widest mb-2">History</p>
         <p className="text-zinc-200 text-sm leading-relaxed">Every conversation is saved and tagged with the emotion detected. Browse, search, and continue any past conversation.</p>
         <div className="mt-3 flex gap-3">
-          {[{ label: "Free", val: "7 days" }, { label: "Plus", val: "Unlimited" }].map(t => (
+          {(tokensOn ? [{ label: "Everyone", val: "Unlimited" }] : [{ label: "Free", val: "7 days" }, { label: "Plus", val: "Unlimited" }]).map(t => (
             <div key={t.label} className="text-center">
               <p className="text-xs font-bold text-zinc-200">{t.val}</p>
               <p className="text-[10px] text-zinc-500">{t.label}</p>
@@ -227,7 +228,7 @@ function BannerHistory() {
   );
 }
 
-function BannerTrends() {
+function BannerTrends({ tokensOn = false }: { tokensOn?: boolean }) {
   const emotions = [{ e: "Joy", v: 3, c: "bg-yellow-400" }, { e: "Hopeful", v: 5, c: "bg-emerald-400" }, { e: "Neutral", v: 9, c: "bg-zinc-400" }, { e: "Anxious", v: 6, c: "bg-blue-400" }, { e: "Stressed", v: 4, c: "bg-red-400" }];
   return (
     <div className="rounded-2xl overflow-hidden bg-gradient-to-br from-purple-900/30 to-indigo-900/30 border border-purple-500/20 p-6 flex gap-6 items-center">
@@ -260,7 +261,7 @@ function BannerTrends() {
           </svg>
           <div className="flex items-center justify-between mt-1 border-t border-zinc-800 pt-1.5">
             <span className="text-[8px] text-zinc-500">🔥 4 day streak</span>
-            <span className="text-[8px] text-indigo-400">★ Plus insight →</span>
+            <span className="text-[8px] text-indigo-400">{tokensOn ? "★ Insight →" : "★ Plus insight →"}</span>
           </div>
           <div className="mt-1.5 space-y-1">
             {emotions.slice(0,3).map(e => (
@@ -452,7 +453,28 @@ function BannerAdvanced() {
   );
 }
 
-function BannerPlans() {
+// #361 step 33 (owner OK 01 Jan, mock-up item 3): the chapter once IMOTARA_TOKENS=on.
+function BannerTokens() {
+  return (
+    <div className="rounded-2xl overflow-hidden bg-gradient-to-br from-violet-900/40 to-indigo-900/30 border border-violet-500/20 p-6">
+      <p className="text-xs font-semibold text-violet-400 uppercase tracking-widest mb-2">Tokens</p>
+      <p className="text-zinc-200 text-sm leading-relaxed">Free is genuinely free — free full replies every day, and history, export and insights for everyone. Token packs give you more full replies, voices, Stars questions and family calls. Organisations buy seats with shared tokens.</p>
+      <p className="text-zinc-500 text-[11px] mt-1">Prices shown in ₹ (India).</p>
+      <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
+        {[["Free","₹0","free replies every day + 60 welcome"],["Token packs","from ₹99","never expire"],["Organisations","seats","+ shared tokens"]].map(([t,p,f]) => (
+          <div key={t} className="rounded-lg bg-white/5 border border-white/8 px-2 py-1.5">
+            <p className="font-semibold text-zinc-200 text-[10px]">{t}</p>
+            <p className="text-indigo-300 text-[10px] font-bold">{p}</p>
+            <p className="text-zinc-500 text-[9px]">{f}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function BannerPlans({ tokensOn = false }: { tokensOn?: boolean }) {
+  if (tokensOn) return <BannerTokens />;
   return (
     <div className="rounded-2xl overflow-hidden bg-gradient-to-br from-violet-900/40 to-indigo-900/30 border border-violet-500/20 p-6 flex gap-6 items-center">
       <div className="flex-1 hidden sm:block">
@@ -2395,11 +2417,65 @@ function FeatureCard({ feature, index }: { feature: Feature; index: number }) {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
+// #361 step 33 (owner OK 01 Jan): with tokens on, the former Plus extras are free for everyone (plan
+// step 19). The chapter shows tokens, and "Plus required" badges / tier strips / upgrade steps go.
+const TOKEN_PLAN_CARDS: Feature[] = [
+  {
+    icon: "🆓",
+    title: "Free",
+    short: "Free full replies every day, 60 welcome tokens for a new account, unlimited on-device replies — and history, export and insights for everyone.",
+    long: "Everyone gets free full replies every day (they reset at midnight India time), and a new account gets 60 welcome tokens once. After your free replies, replies made on your device are free and unlimited, and crisis help is always free. History, search, export, trends and insights, voice settings, companion letters and the growth arc are free for everyone.",
+    steps: [
+      "No action needed — everything free is on from the start.",
+      "The quiet line under the chat box shows how many free replies are left today.",
+      "After your free replies, on-device replies take over, or a reply uses tokens if you have them.",
+    ],
+    tip: "The free replies reset at midnight India time (IST) — not 24 hours from first use.",
+  },
+  {
+    icon: "🪙",
+    title: "Token packs (₹99 / ₹249 / ₹599 / ₹1,799 in India)",
+    short: "100, 250, 600 or 1,800 tokens. Bought only when you choose; no subscription; tokens never expire.",
+    long: "Tokens pay for full replies after your free ones, story and yoga voices, Stars questions, readings for someone else, mindset insights and family calls. Free tokens are used first, then bought ones. Packs never renew and tokens never expire.",
+    steps: [
+      "Open ☰ → Tokens (or tap Buy in the line under the chat box).",
+      "Choose a pack. The exact price is shown before you pay.",
+      "Pay on the web, or through Google Play / the App Store in the app.",
+      "Tokens are added to your balance straight away; the Tokens page also lists what was used (never what was said).",
+    ],
+  },
+];
+
+const stripPlus = (x: string) => x
+  .replace(/Available with Imotara Plus\.\s*/g, "")
+  .replace(/\s*\((?:Imotara )?Plus\+?\)/g, "")
+  .replace(/\bPlus (?:subscribers|users) can\b/g, "You can");
+
+function featuresForTokens(id: string, list: Feature[]): Feature[] {
+  if (id === "plans") {
+    const rest = list.filter((f) => !/^(Free Plan|Imotara Plus|Token Packs)/.test(f.title));
+    return [...TOKEN_PLAN_CARDS, ...rest];
+  }
+  return list.map((f) => ({
+    ...f,
+    title: stripPlus(f.title),
+    short: stripPlus(f.short),
+    long: stripPlus(f.long),
+    steps: f.steps.filter((st) => !/Upgrade to Imotara Plus/.test(st)).map(stripPlus),
+    tip: f.tip ? stripPlus(f.tip) : f.tip,
+    badge: f.badge && /Plus/.test(f.badge) ? undefined : f.badge,
+    // a Plus-only or Free-limited feature is now for everyone; Enterprise-only features keep their strip
+    tiers: f.tiers && f.tiers.plus ? undefined : f.tiers,
+  }));
+}
+
 export default function TutorialPage() {
   const [activeTab, setActiveTab] = useState("start");
   const currentCat = CATEGORIES.find((c) => c.id === activeTab)!;
-  const features = FEATURES[activeTab] ?? [];
-  const totalFeatures = Object.values(FEATURES).reduce((sum, arr) => sum + arr.length, 0);
+  const tokensOn = useLicense().tokensExtras;
+  const features = tokensOn ? featuresForTokens(activeTab, FEATURES[activeTab] ?? []) : (FEATURES[activeTab] ?? []);
+  const countOf = (id: string) => (tokensOn ? featuresForTokens(id, FEATURES[id] ?? []) : (FEATURES[id] ?? [])).length;
+  const totalFeatures = Object.keys(FEATURES).reduce((sum, id) => sum + countOf(id), 0);
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 sm:py-14 sm:px-6">
@@ -2445,10 +2521,10 @@ export default function TutorialPage() {
                   : "bg-white/5 border-white/8 text-zinc-400 hover:bg-white/10 hover:text-zinc-200"
               }`}
             >
-              <span>{cat.icon}</span>
-              <span>{cat.label}</span>
+              <span>{tokensOn && cat.id === "plans" ? "🪙" : cat.icon}</span>
+              <span>{tokensOn && cat.id === "plans" ? "Tokens" : cat.label}</span>
               <span className="ml-1 text-[10px] opacity-60">
-                {FEATURES[cat.id]?.length ?? 0}
+                {countOf(cat.id)}
               </span>
             </button>
           ))}
@@ -2458,15 +2534,15 @@ export default function TutorialPage() {
       {/* Category banner illustration */}
       {BANNERS[activeTab] && (
         <div className="mb-6">
-          {BANNERS[activeTab]}
+          {tokensOn && activeTab === "plans" ? <BannerTokens /> : tokensOn && activeTab === "history" ? <BannerHistory tokensOn /> : tokensOn && activeTab === "trends" ? <BannerTrends tokensOn /> : BANNERS[activeTab]}
         </div>
       )}
 
       {/* Category header */}
       <div className="mb-4 flex items-center gap-3">
-        <span className="text-2xl">{currentCat.icon}</span>
+        <span className="text-2xl">{tokensOn && currentCat.id === "plans" ? "🪙" : currentCat.icon}</span>
         <div>
-          <h2 className="text-lg font-bold text-zinc-100">{currentCat.label}</h2>
+          <h2 className="text-lg font-bold text-zinc-100">{tokensOn && currentCat.id === "plans" ? "Tokens" : currentCat.label}</h2>
           <p className="text-xs text-zinc-500">{features.length} features — tap any card to expand full details</p>
         </div>
       </div>
@@ -2525,8 +2601,8 @@ export default function TutorialPage() {
           <Link href="/chat" className="rounded-xl bg-indigo-600 hover:bg-indigo-500 transition px-5 py-2.5 text-sm font-semibold text-white">
             Open chat →
           </Link>
-          <Link href="/upgrade" className="rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 transition px-5 py-2.5 text-sm font-semibold text-zinc-300">
-            View plans
+          <Link href={tokensOn ? "/tokens" : "/upgrade"} className="rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 transition px-5 py-2.5 text-sm font-semibold text-zinc-300">
+            {tokensOn ? "Tokens" : "View plans"}
           </Link>
           <Link href="/guide" className="rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 transition px-5 py-2.5 text-sm font-semibold text-zinc-300">
             Quick start guide

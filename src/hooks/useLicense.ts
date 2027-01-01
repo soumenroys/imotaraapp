@@ -25,6 +25,8 @@ export type LicenseStatus = {
     loading: boolean;
     /** source of the current value */
     source: "internal" | "supabase" | "error";
+    /** #361 step 33: the former Plus extras are free (the server says so in /api/license/status). */
+    tokensExtras: boolean;
 };
 
 /**
@@ -87,5 +89,6 @@ export default function useLicense(): LicenseStatus {
         expiresAt: (lic?.expiresAt ?? null) as string | null,
         loading: snap.loading,
         source: (lic?.source ?? (snap.error ? "error" : "internal")) as LicenseStatus["source"],
+        tokensExtras: snap.data?.tokensExtras === true,
     };
 }

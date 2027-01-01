@@ -131,7 +131,8 @@ describe("route wiring", () => {
   it("former Plus-only extras free with tokens", () => {
     const g = read("src/lib/imotara/serverGate.ts");
     expect(g).toContain("if (tokensEnabled() && TOKEN_FREE_EXTRAS.has(feature)) return { ok: true, tier, userId };");
-    for (const f of ["HISTORY_UNLIMITED", "TRENDS_INSIGHTS", "EXPORT_DATA", "TTS_ADVANCED", "SEARCH_MODE", "REPLY_CADENCE"]) expect(g).toContain(`"${f}"`);
+    const list = read("src/lib/imotara/featureGates.ts"); // the list lives here since step 33 (shared with the web pages)
+    for (const f of ["HISTORY_UNLIMITED", "TRENDS_INSIGHTS", "EXPORT_DATA", "TTS_ADVANCED", "SEARCH_MODE", "REPLY_CADENCE"]) expect(list).toContain(`"${f}"`);
     expect(read("src/app/api/history/route.ts")).toContain('if (getLicenseMode() === "enforce" && !tokensEnabled()) {');
   });
 });

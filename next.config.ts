@@ -232,6 +232,14 @@ const nextConfig: NextConfig = {
       // outlive any page we later build here.
       { source: "/open", destination: "/", permanent: false },
       { source: "/open/:path*", destination: "/:path*", permanent: false },
+
+      // #361 (plan 31 Dec: "/upgrade becomes /tokens, the old link redirects"): only while the tokens switch is
+      // "on" when this deploy was built (Day 0 = set the switch + redeploy). Temporary, so switching back off
+      // and redeploying brings /upgrade back at once — no browser keeps a cached 308. "#credits" links keep
+      // their fragment (the browser carries it across the redirect).
+      ...((process.env.IMOTARA_TOKENS ?? "").trim().toLowerCase() === "on"
+        ? [{ source: "/upgrade", destination: "/tokens", permanent: false }]
+        : []),
     ];
   },
 };

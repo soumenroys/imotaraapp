@@ -10,6 +10,7 @@ import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { supabaseUserServer } from "@/lib/supabase/userServer";
 import { PRODUCT_CATALOG, isValidProductId, type LicenseProductId } from "@/lib/imotara/grantLicense";
+import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
 
 function getRzpConfig() {
     return {
@@ -57,6 +58,11 @@ export async function POST(req: Request) {
         }
 
         const product = PRODUCT_CATALOG[productId as LicenseProductId];
+        // #361 (plan: Plus is no longer sold once tokens are on): an old open tab or an old app can still ask —
+        // refuse before any order exists, so nobody pays for a plan that is ending. Switch off ⇒ exactly as before.
+        if (tokensEnabled() && product.type === "subscription") {
+            return NextResponse.json({ ok: false, error: "Plus is no longer sold — Imotara uses tokens now.", code: "plus_not_sold" }, { status: 409 });
+        }
         const creds   = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
 
         const orderRes = await fetch("https://api.razorpay.com/v1/orders", {

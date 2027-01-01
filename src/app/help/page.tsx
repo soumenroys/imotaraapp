@@ -7,6 +7,7 @@
 import { useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import useLicense from "@/hooks/useLicense";
 
 type Turn = { role: "user" | "assistant"; content: string; sources?: string[] };
 
@@ -116,7 +117,22 @@ const CATEGORIES: Category[] = [
   },
 ];
 
+// #361 step 33 (owner OK 01 Jan): once tokens are on, the payments card is "Tokens & Payments".
+const TOKENS_CATEGORY_PATCH = {
+  title: "Tokens & Payments",
+  questions: [
+    "What is free, and what do tokens pay for?",
+    "How do I buy tokens?",
+    "I paid but nothing happened — what do I do?",
+    "I had Imotara Plus or old credits — what happens now?",
+  ],
+};
+
 export default function HelpPage() {
+  const tokensOn = useLicense().tokensExtras;
+  const categories = tokensOn
+    ? CATEGORIES.map((c) => (c.id === "plans-and-payments" ? { ...c, emoji: "🪙", ...TOKENS_CATEGORY_PATCH } : c))
+    : CATEGORIES;
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -195,7 +211,7 @@ export default function HelpPage() {
               Browse by topic
             </p>
             <ul>
-              {CATEGORIES.map((cat) => {
+              {categories.map((cat) => {
                 const open = openCategories.has(cat.id);
                 return (
                   <li key={cat.id} className="mb-0.5">

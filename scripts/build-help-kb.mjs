@@ -24,7 +24,20 @@ const docs = files.map((file) => {
   return { id: file.replace(/\.md$/, ""), title, content };
 });
 
+// #361 step 33 (owner OK 01 Jan): token versions of the docs that talk about plans live in
+// src/content/help/tokens/<same name>.md. docsTokens = every doc, with those swapped in; the help
+// chat uses it once IMOTARA_TOKENS=on (helpSearch.ts). No tokens/ file ⇒ the doc is the same in both.
+const tokDir = join(helpDir, "tokens");
+const tokFiles = new Set(readdirSync(tokDir).filter((f) => f.endsWith(".md")));
+for (const f of tokFiles) if (!files.includes(f)) { console.error(`tokens/${f} has no matching help doc`); process.exit(1); }
+const docsTokens = files.map((file) => {
+  if (!tokFiles.has(file)) return docs.find((d) => d.id === file.replace(/\.md$/, ""));
+  const content = readFileSync(join(tokDir, file), "utf8").trim();
+  const title = (content.split("\n")[0] ?? "").replace(/^#\s*/, "").trim() || file.replace(/\.md$/, "");
+  return { id: file.replace(/\.md$/, ""), title, content };
+});
+
 const out = join(helpDir, "helpKb.json");
-writeFileSync(out, JSON.stringify({ generatedAt: null, docs }, null, 1) + "\n");
+writeFileSync(out, JSON.stringify({ generatedAt: null, docs, docsTokens }, null, 1) + "\n");
 const totalKb = (docs.reduce((n, d) => n + d.content.length, 0) / 1024).toFixed(1);
 console.log(`helpKb.json written: ${docs.length} docs, ${totalKb} KB of content.`);

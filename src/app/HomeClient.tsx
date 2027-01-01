@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { isWithinLaunchOffer, getLaunchOfferEndsAt } from "@/lib/imotara/license";
 import { WhyDifferentBlock } from "@/components/imotara/WhyDifferent";
-import { HOME_FAQ_SCHEMA } from "@/lib/seo/homeFaqSchema";
+import { HOME_FAQ_SCHEMA, homeFaqSchema, FREE_ANSWER_PLUS, FREE_ANSWER_TOKENS } from "@/lib/seo/homeFaqSchema";
 import FirstMessageBox from "@/components/imotara/FirstMessageBox";
 import { useRouter } from "next/navigation";
 import { HOME_JUMP_TARGET, markHomeJumped, readHomeJump } from "@/lib/imotara/homeJump";
@@ -87,7 +87,7 @@ function IconChevron(props: React.SVGProps<SVGSVGElement>) {
   );
 }
 
-export default function Home() {
+export default function Home({ tokensOn = false }: { tokensOn?: boolean } = {}) {
   // Owner 18 Dec 2026: someone who has already talked to Imotara and opens imotara.com again goes straight
   // to the chat. First-timers and search engines keep this page. ⇒ lib/imotara/homeJump.ts
   const router = useRouter();
@@ -141,7 +141,7 @@ export default function Home() {
       <script
         type="application/ld+json"
         // eslint-disable-next-line react/no-danger
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(HOME_FAQ_SCHEMA) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(tokensOn ? homeFaqSchema(true) : HOME_FAQ_SCHEMA) }}
       />
       <div className="w-full space-y-14 sm:space-y-20">
         {/* Hero glass card */}
@@ -594,7 +594,7 @@ export default function Home() {
               },
               {
                 q: "Is Imotara free to use?",
-                a: "Yes. Imotara is free to use and no subscription is required. Free includes 20 full replies a day (simpler replies made on your phone after that) and your last 7 days of history; Imotara Plus adds unlimited replies, full history and deeper insights.",
+                a: tokensOn ? FREE_ANSWER_TOKENS : FREE_ANSWER_PLUS,
               },
               {
                 q: "Is my data private?",

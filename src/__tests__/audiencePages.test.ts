@@ -97,7 +97,8 @@ describe("pricing is defined once, and agrees with the systems of record", () =>
     });
 
     it("every page links onward to the full plan comparison", () => {
-        expect(read("src/app/for/[audience]/page.tsx")).toMatch(/href="\/upgrade"/);
+        // #361 step 33: with tokens on the consumer pages link to /tokens instead (owner OK 01 Jan).
+        expect(read("src/app/for/[audience]/page.tsx")).toContain('href={tokensConsumer ? "/tokens" : "/upgrade"}');
     });
 
     it("the cost is readable on a phone without scrolling sideways", () => {

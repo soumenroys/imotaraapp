@@ -149,7 +149,7 @@ function Avatar({ letter, paid, tag, size }: { letter: string; paid: boolean; ta
 // #354 account A — the card under the letter circle (signed in). Same rows as the app's account card.
 type HeaderUser = { email?: string | null; user_metadata?: Record<string, unknown> | null; app_metadata?: { provider?: unknown } | null };
 function AccountCard({ user, license, onClose, onSwitch, onSignOut, m }: {
-  user: HeaderUser; license: { loading: boolean; tier: string; expiresAt: string | null }; m: MenuUi;
+  user: HeaderUser; license: { loading: boolean; tier: string; expiresAt: string | null; tokensExtras?: boolean }; m: MenuUi;
   onClose: () => void; onSwitch: () => void; onSignOut: () => void;
 }) {
   return (
@@ -163,7 +163,7 @@ function AccountCard({ user, license, onClose, onSwitch, onSignOut, m }: {
         </div>
       </div>
       {!license.loading && (
-        <Link href={license.tier === "free" ? "/upgrade" : "/settings"} onClick={onClose}
+        <Link href={license.tier === "free" ? (license.tokensExtras ? "/tokens" : "/upgrade") : "/settings"} onClick={onClose}
           aria-label={`Your plan: ${prettyTier(license.tier)}`}
           className="mb-2 flex items-center gap-2 rounded-xl border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-700/60">
           <span className="text-zinc-500 dark:text-zinc-400">{m.plan}</span>
@@ -664,7 +664,7 @@ export default function SiteHeader() {
                   ))}
                   {/* #354 (as the app's ☰): the plan, signed in or not (owner 1 Oct: shown in BOTH states). */}
                   {mounted && !license.loading && (
-                    <Link href={license.tier === "free" ? "/upgrade" : "/settings"} onClick={close}
+                    <Link href={license.tier === "free" ? (license.tokensExtras ? "/tokens" : "/upgrade") : "/settings"} onClick={close}
                       className={`${MENU_ROW_CLASS} ${MENU_ROW_IDLE}`}>
                       <Sparkles aria-hidden className="h-4 w-4 shrink-0 opacity-80" />
                       <span>{m.plan}: {prettyTier(license.tier)}</span>

@@ -109,6 +109,9 @@ import { getVoiceFirstStrings, initialInputMode, INPUT_MODE_KEY, VOICE_READ_ALOU
 import { alreadySubscribed, pushPossible } from "@/lib/imotara/enableDailyCheckIn";
 import { existingGuestChatToken, signedInCookiePresent } from "@/lib/imotara/guestChatIdentity";
 import useLicense from "@/hooks/useLicense";
+import { useTokenStatus } from "@/hooks/useTokenStatus";
+import TokenChatLine from "@/components/imotara/TokenChatLine";
+import { openSignIn } from "@/lib/auth/signInOptions";
 import { adaptReflectionTone } from "@/lib/imotara/reflectionTone";
 import { getReflectionSeedCard } from "@/lib/imotara/reflectionSeedContract";
 import type { ReflectionSeed } from "@/lib/ai/response/responseBlueprint";
@@ -1121,6 +1124,8 @@ export default function ChatPage() {
   const [quotaCardShown, setQuotaCardShown] = useState(false);
   // #163: true while replies are simpler because today's free replies are used.
   const [quotaLimited, setQuotaLimited] = useState(false);
+  // #361 step 24: "Tomorrow is fine" on the tokens card hides its buttons (the card's words stay).
+  const [quotaDismissed, setQuotaDismissed] = useState<Set<string>>(() => new Set());
   // A: one quiet "on your phone" line under the reply after the visitor's 3rd
   // message — once per visitor (localStorage), dismissible. B: header "App" link.
   const [handoffMsgId, setHandoffMsgId] = useState<string | null>(null);
@@ -2091,6 +2096,10 @@ export default function ChatPage() {
     () => threads.find((t) => t.id === activeId) ?? null,
     [threads, activeId],
   );
+  // #361 step 24: tokens line under the box + the tokens version of the out-of-free card. Switch off ⇒
+  // enabled:false ⇒ nothing changes. Re-read after each new message (debounced inside the hook).
+  const tokenStatus = useTokenStatus(activeThread?.messages?.length ?? 0);
+  const tokensOn = tokenStatus?.enabled === true;
   // #344: the software line's language (the person's chosen one, else their writing's script) and rhythm.
   const softwareNoticeLang = useMemo(() => {
     if (statedLang && statedLang !== "auto") return statedLang;
@@ -5555,9 +5564,16 @@ export default function ChatPage() {
                 {quotaLimited && (
                   <div className="mx-auto mb-2 flex w-full max-w-3xl flex-wrap items-center gap-2 rounded-xl border border-violet-500/30 bg-violet-50/90 px-3 py-2 text-[12px] text-zinc-600 dark:bg-violet-500/10 dark:text-zinc-300">
                     <span>Simpler replies until your free replies reset</span>
-                    <a href="/upgrade#credits" className="font-semibold text-violet-600 hover:underline dark:text-violet-300">Top up</a>
-                    <span aria-hidden="true">·</span>
-                    <a href="/upgrade" className="font-semibold text-violet-600 hover:underline dark:text-violet-300">Get Plus</a>
+                    {tokensOn ? (
+                      /* #361 step 24: tokens, not Plus */
+                      <a href="/tokens" className="font-semibold text-violet-600 hover:underline dark:text-violet-300">Add tokens</a>
+                    ) : (
+                      <>
+                        <a href="/upgrade#credits" className="font-semibold text-violet-600 hover:underline dark:text-violet-300">Top up</a>
+                        <span aria-hidden="true">·</span>
+                        <a href="/upgrade" className="font-semibold text-violet-600 hover:underline dark:text-violet-300">Get Plus</a>
+                      </>
+                    )}
                   </div>
                 )}
 
@@ -5679,6 +5695,41 @@ export default function ChatPage() {
                   )
                   .map((m, mi, arr) => withSoftwareNotice(m.id, mi, arr, softwareNoticeLang, softwareNoticeLine, softwareNoticeMinor, m.isQuotaNotice ? (
                   <div key={m.id} className="flex justify-start animate-fade-in px-1">
+                    {tokensOn ? (
+                    /* #361 step 24 — mock-up screen 4: out of free replies AND tokens. */
+                    <div className="im-quota-card w-full max-w-[82%] rounded-2xl border border-violet-500/25 bg-zinc-100 dark:bg-[#1e1028] p-4 shadow-lg" data-testid="tokens-out-card">
+                      <p className="mb-1 text-[13px] font-semibold text-zinc-800 dark:text-zinc-100">
+                        Today&apos;s {tokenStatus?.dailyFreeReplies ?? tokenStatus?.prices?.freeRepliesPerDay ?? 6} free replies are used
+                      </p>
+                      <p className="mb-3 text-[12px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+                        You can keep talking: replies made on this device stay free. Cloud replies are free again after midnight.
+                      </p>
+                      {!quotaDismissed.has(m.id) && (
+                        <div className="flex flex-wrap gap-2">
+                          {tokenStatus?.signedIn && !tokenStatus?.guest ? (
+                            <a href="/tokens" className="inline-flex items-center rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-2 text-[12px] font-semibold text-white transition hover:opacity-90">
+                              Add tokens
+                            </a>
+                          ) : (
+                            <button type="button" onClick={() => openSignIn("/chat")} className="inline-flex items-center rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-2 text-[12px] font-semibold text-white transition hover:opacity-90">
+                              Sign in to get {tokenStatus?.prices?.welcomeTokens ?? 60} welcome tokens
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setQuotaDismissed((prev) => new Set(prev).add(m.id))}
+                            className="inline-flex items-center rounded-xl border border-violet-500/50 px-4 py-2 text-[12px] font-semibold text-zinc-800 transition hover:bg-violet-500/10 dark:text-zinc-100"
+                          >
+                            Tomorrow is fine
+                          </button>
+                        </div>
+                      )}
+                      <p className="mt-3 border-t border-dashed border-violet-500/25 pt-2 text-[11px] text-rose-600 dark:text-rose-300">
+                        💗 If you are in danger or thinking of ending your life, help is free, any time —{" "}
+                        <a href="https://findahelpline.com" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">see crisis lines</a>.
+                      </p>
+                    </div>
+                    ) : (
                     <div className="im-quota-card w-full max-w-[82%] rounded-2xl border border-violet-500/25 bg-zinc-100 dark:bg-[#1e1028] p-4 shadow-lg">
                       <div className="mb-2 flex items-center gap-2">
                         <span aria-hidden="true">✨</span>
@@ -5703,6 +5754,7 @@ export default function ChatPage() {
                         </a>
                       </div>
                     </div>
+                    )}
                   </div>
                   ) : (
                   <Bubble
@@ -6456,6 +6508,7 @@ export default function ChatPage() {
               </div>
               )}
             </div>
+            <TokenChatLine status={tokenStatus} />
             {/* Crisis note — and who is replying. 🔑 Owner, 30 Oct 2026: Imotara is
                 positioned as a "private companion" (the old wording is retired), so this
                 line is where a reader learns that no person writes the replies. */}

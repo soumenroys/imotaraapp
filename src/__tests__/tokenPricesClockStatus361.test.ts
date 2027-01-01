@@ -49,10 +49,12 @@ vi.mock("@/lib/supabaseServer", () => {
   Object.assign(q, { select: () => q, eq: () => q, gte: async () => ({ count: state.count, error: state.count === null ? { m: 1 } : null }), maybeSingle: async () => ({ data: null }) });
   return { getSupabaseAdmin: () => ({ from: () => q, rpc: async () => ({ data: state.balances, error: null }), auth: { getUser: async () => ({ data: { user: null } }) } }) };
 });
+const tier = { value: "free", expiresAt: null as string | null, ok: true };
+vi.mock("@/lib/imotara/org", () => ({ resolveUserTier: async () => tier.ok ? { ok: true, data: { effectiveTier: tier.value, expiresAt: tier.expiresAt, tokenBalance: 0 } } : { ok: false, error: "x" } }));
 import { GET } from "@/app/api/tokens/status/route";
 
 describe("GET /api/tokens/status", () => {
-  beforeEach(() => { vi.unstubAllEnvs(); Object.assign(state, { count: 2, balances: [{ kind: "gift", balance: 54 }], user: "u1", created: undefined }); });
+  beforeEach(() => { vi.unstubAllEnvs(); Object.assign(state, { count: 2, balances: [{ kind: "gift", balance: 54 }], user: "u1", created: undefined }); Object.assign(tier, { value: "free", expiresAt: null, ok: true }); });
   it("switch OFF (today): prices + packs + reset time only, no per-person reads", async () => {
     const j = await (await GET(new Request("http://x/api/tokens/status"))).json();
     expect(j).toMatchObject({ ok: true, enabled: false });
@@ -86,5 +88,34 @@ describe("GET /api/tokens/status", () => {
     state.user = null;
     const j = await (await GET(new Request("http://x/api/tokens/status"))).json();
     expect(j).toMatchObject({ signedIn: false, freeRepliesLeft: null, balances: null });
+  });
+  it("Plus before Day 30: no daily limit (unlimitedToday), never the free 6", async () => {
+    vi.stubEnv("IMOTARA_TOKENS", "on");
+    vi.stubEnv("IMOTARA_TOKENS_DAY0", "2099-01-01T00:00:00+05:30");
+    tier.value = "plus";
+    const j = await (await GET(new Request("http://x/api/tokens/status"))).json();
+    expect(j).toMatchObject({ paid: true, unlimitedToday: true, freeRepliesLeft: null, dailyFreeReplies: null, balances: { total: 54 } });
+  });
+  it("Plus from Day 30: 12 a day (2 used ⇒ 10 left)", async () => {
+    vi.stubEnv("IMOTARA_TOKENS", "on");
+    vi.stubEnv("IMOTARA_TOKENS_DAY0", "2026-01-01T00:00:00+05:30");
+    tier.value = "plus";
+    const j = await (await GET(new Request("http://x/api/tokens/status"))).json();
+    expect(j).toMatchObject({ paid: true, freeRepliesLeft: 10, dailyFreeReplies: 12 });
+  });
+  it("a free-tier trial (future expiry) counts as paid", async () => {
+    vi.stubEnv("IMOTARA_TOKENS", "on");
+    vi.stubEnv("IMOTARA_TOKENS_DAY0", "2026-01-01T00:00:00+05:30");
+    tier.expiresAt = "2099-01-01T00:00:00Z";
+    const j = await (await GET(new Request("http://x/api/tokens/status"))).json();
+    expect(j).toMatchObject({ paid: true, dailyFreeReplies: 12 });
+  });
+  it("a failed tier read ⇒ the free number (never promises more)", async () => {
+    vi.stubEnv("IMOTARA_TOKENS", "on");
+    vi.stubEnv("IMOTARA_TOKENS_DAY0", "2026-01-01T00:00:00+05:30");
+    state.created = "2026-06-01T00:00:00Z";
+    tier.ok = false;
+    const j = await (await GET(new Request("http://x/api/tokens/status"))).json();
+    expect(j).toMatchObject({ paid: false, dailyFreeReplies: 6 });
   });
 });

@@ -239,7 +239,7 @@ export async function POST(req: Request) {
         // payload without expiresDate) keeps the previous behaviour.
         const result = await grantLicense(
             userId, productId as LicenseProductId, admin, "apple",
-            verification.expiresAt,
+            verification.expiresAt, transactionId,
         );
         if (!result.ok) {
             await releasePayment(admin, transactionId);

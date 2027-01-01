@@ -1,35 +1,20 @@
 // GET /api/tokens/status
 // #361 Phase 2 step 14 (31 Dec 2026): the ONE status answer every device asks (web, phone, tablet, TV):
-//   { ok, enabled, prices, packs, resetsAt, signedIn, freeRepliesLeft, dailyFreeReplies, balances }
+//   { ok, enabled, prices, packs, resetsAt, signedIn, paid, unlimitedToday?, freeRepliesLeft, dailyFreeReplies, balances }
 // - enabled:false (switch off, today) ⇒ prices/packs/resetsAt only; no per-person reads at all.
 // - A read that fails ⇒ that field is null ("we don't know"), never a made-up 0.
 // Auth: Bearer (apps) or the web session cookie, as /api/license/status.
 
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
-import { supabaseUserServer } from "@/lib/supabase/userServer";
+import { requestUser } from "@/lib/imotara/requestUser";
 import { readTokenPrices, TOKEN_PACKS } from "@/lib/imotara/tokenPrices";
 import { istDayStart, nextIstMidnight } from "@/lib/imotara/tokenClock";
 import { convertOldCredits, tokenBalances } from "@/lib/imotara/tokenLedger";
 import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
-import { freeLimitFor, tokensDay0 } from "@/lib/imotara/freeAllowance";
+import { freeLimitFor, paidDailyFreeLimit, tokensDay0 } from "@/lib/imotara/freeAllowance";
+import { resolveUserTier } from "@/lib/imotara/org";
 import { giveWelcomeIfDue } from "@/lib/imotara/welcomeTokens";
-import type { User } from "@supabase/supabase-js";
-
-async function resolveUser(req: Request): Promise<User | null> {
-  try {
-    const bearer = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim();
-    if (bearer) {
-      const { data } = await getSupabaseAdmin().auth.getUser(bearer);
-      if (data?.user?.id) return data.user;
-    }
-    const supabase = await supabaseUserServer();
-    const { data } = await supabase.auth.getUser();
-    return data?.user?.id ? data.user : null;
-  } catch {
-    return null;
-  }
-}
 
 export async function GET(req: Request) {
   const admin = getSupabaseAdmin();
@@ -45,7 +30,7 @@ export async function GET(req: Request) {
   };
   if (!enabled) return send(base);
 
-  const user = await resolveUser(req);
+  const user = await requestUser(req);
   const userId = user?.id ?? null;
   if (!user || !userId) return send({ ...base, signedIn: false, freeRepliesLeft: null, balances: null });
 
@@ -55,8 +40,22 @@ export async function GET(req: Request) {
   // #361 step 17: any old credits still on the account become tokens, 1 for 1 (the Day 0 bulk run does
   // everyone; this catches credits bought later on an old app). A failure only means "next time".
   await convertOldCredits(admin, userId);
-  // The person's own daily number: 6 from Day 0, 20 for older accounts until Day 30.
-  const dailyLimit = freeLimitFor({
+  // #361 step 24: Plus, paid organisations and trials have their OWN daily number — 12 from Day 30
+  // (paidDailyFreeLimit), no daily limit before that (unlimitedToday). Same test as the chat route:
+  // a tier that is not "free", or a future expiry (trial). A failed tier read ⇒ treated as free (the
+  // smaller number — the screen never promises more than the chat gives).
+  let paid = false;
+  try {
+    const r = await resolveUserTier(userId);
+    if (r.ok) paid = r.data.effectiveTier !== "free" || (!!r.data.expiresAt && new Date(r.data.expiresAt) > now);
+  } catch { paid = false; }
+  const paidLimit = paid ? await paidDailyFreeLimit(admin as never, now) : null;
+  if (paid && paidLimit === null) {
+    const balances = await tokenBalances(admin, userId);
+    return send({ ...base, signedIn: true, paid: true, unlimitedToday: true, freeRepliesLeft: null, dailyFreeReplies: null, balances });
+  }
+  // The person's own daily number: 6 from Day 0, 20 for older accounts until Day 30; paid ⇒ 12.
+  const dailyLimit = paidLimit ?? freeLimitFor({
     createdAt: user.created_at ? new Date(user.created_at) : null,
     now,
     newLimit: prices.freeRepliesPerDay,
@@ -76,5 +75,5 @@ export async function GET(req: Request) {
     freeRepliesLeft = null;
   }
   const balances = await tokenBalances(admin, userId);
-  return send({ ...base, signedIn: true, freeRepliesLeft, dailyFreeReplies: dailyLimit, balances });
+  return send({ ...base, signedIn: true, paid, freeRepliesLeft, dailyFreeReplies: dailyLimit, balances });
 }

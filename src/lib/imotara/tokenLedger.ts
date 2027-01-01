@@ -7,6 +7,7 @@
 // ⛔ Every helper returns null on ANY failure (function missing, network, bad answer) — the caller
 //    decides what that means; nothing here throws or guesses.
 
+import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const TOKEN_KINDS = ["free", "gift", "bought", "converted", "organisation", "family"] as const;
@@ -27,6 +28,19 @@ const cleanRef = (r: unknown): string | null => {
   const s = String(r).trim();
   return s.length >= 1 && s.length <= 200 ? s : null;
 };
+
+/**
+ * #361 step 24: a store payment id as the ledger keeps it. Play purchase tokens can be longer than the
+ * ledger's 200-character ref, so a long id is kept as "h:" + its SHA-256 — the SAME function is used when
+ * the pack is granted (grantLicense) and when the payment is refunded (refundTokens), so both find the
+ * same lines. Short ids (Apple transaction ids, Razorpay/Stripe ids) are kept as they are.
+ */
+export function ledgerPaymentRef(r: unknown): string | null {
+  if (r == null) return null;
+  const s = String(r).trim();
+  if (!s || s.length > 4096) return null;
+  return s.length <= 200 ? s : "h:" + createHash("sha256").update(s).digest("hex");
+}
 
 async function call<T extends string>(db: SupabaseClient, fn: string, args: Record<string, unknown>, ok: readonly T[]): Promise<T | null> {
   try {
@@ -64,7 +78,7 @@ export async function refundTokens(
   db: SupabaseClient,
   a: { userId: string; paymentRef: string; reason?: string },
 ): Promise<RefundOutcome | null> {
-  const ref = cleanRef(a.paymentRef);
+  const ref = ledgerPaymentRef(a.paymentRef);
   const reason = a.reason ?? "refund";
   if (!ref || !REASON.test(reason)) return null;
   return call(db, "imotara_token_refund", { p_user: a.userId, p_payment_ref: ref, p_reason: reason }, ["refunded", "already", "not_found"] as const);

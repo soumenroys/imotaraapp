@@ -40,6 +40,10 @@ const PRODUCT_DESCRIPTIONS: Record<string, string> = {
   tokens_250:    "Imotara Token Pack · 250 tokens",
   tokens_600:    "Imotara Token Pack · 600 tokens",
   tokens_1800:   "Imotara Token Pack · 1,800 tokens",
+  tokens_v2_100:  "Imotara Tokens · 100 tokens",
+  tokens_v2_250:  "Imotara Tokens · 250 tokens",
+  tokens_v2_600:  "Imotara Tokens · 600 tokens",
+  tokens_v2_1800: "Imotara Tokens · 1,800 tokens",
 };
 
 export function getProductDescription(productId: string): string {

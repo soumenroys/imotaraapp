@@ -61,6 +61,14 @@ export const PRODUCT_CATALOG = {
     tokens_250:    { type: "token_pack",   tokens: 250,  paise: 9_900   },
     tokens_600:    { type: "token_pack",   tokens: 600,  paise: 19_900  },
     tokens_1800:   { type: "token_pack",   tokens: 1800, paise: 49_900  },
+
+    // 🪙 #361 (settled plan): the packs on sale from Day 0 — tokens go into the token ledger
+    // (grantLicense, tokens switch on), keyed by the payment id so a refund finds them.
+    // The four old ids above go off sale on Day 0 but stay here for in-flight purchases.
+    tokens_v2_100:  { type: "token_pack",  tokens: 100,  paise: 9_900   },
+    tokens_v2_250:  { type: "token_pack",  tokens: 250,  paise: 24_900  },
+    tokens_v2_600:  { type: "token_pack",  tokens: 600,  paise: 59_900  },
+    tokens_v2_1800: { type: "token_pack",  tokens: 1800, paise: 179_900 },
 } as const satisfies Record<string, ProductDef>;
 
 export type LicenseProductId = keyof typeof PRODUCT_CATALOG;

@@ -43,6 +43,11 @@ const AGREED_PAISE = {
     tokens_250:    9_900,
     tokens_600:    19_900,
     tokens_1800:   49_900,
+    // #361 Day-0 packs (owner-approved plan v2, 31 Dec 2026): ₹99 / ₹249 / ₹599 / ₹1,799.
+    tokens_v2_100:  9_900,
+    tokens_v2_250:  24_900,
+    tokens_v2_600:  59_900,
+    tokens_v2_1800: 179_900,
 } as const;
 
 describe("which pair /upgrade actually sells", () => {

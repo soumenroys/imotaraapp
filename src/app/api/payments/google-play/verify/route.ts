@@ -127,6 +127,7 @@ export async function POST(req: NextRequest) {
   const result = await grantLicense(
     userId, productId as LicenseProductId, admin, "google_play",
     isSubscription ? verification.expiresAt : null,
+    purchaseToken,
   );
   if (!result.ok) {
     await releasePayment(admin, purchaseToken);

@@ -150,7 +150,7 @@ export async function POST(req: NextRequest) {
         });
         if (piClaim === "taken") break;
         if (piClaim === "error") return NextResponse.json({ received: false }, { status: 503 });
-        const result = await grantLicense(userId, productId as LicenseProductId, admin, "stripe");
+        const result = await grantLicense(userId, productId as LicenseProductId, admin, "stripe", null, pi.id);
         if (!result.ok) { await releasePayment(admin, pi.id); return NextResponse.json({ received: false }, { status: 503 }); }
         if (result.ok) {
           void createInvoice(admin, {

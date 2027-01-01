@@ -2,6 +2,8 @@
 // LIC-5: product catalog + license grant helper.
 // Called by webhook (server-trust) and verify-payment (user-initiated confirm).
 
+import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
+import { grantTokens, ledgerPaymentRef, tokenBalances } from "@/lib/imotara/tokenLedger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 // ── Product catalog ────────────────────────────────────────────────────────────
@@ -56,10 +58,26 @@ export async function grantLicense(
      * the user already holds; see the RPC. Omit it for gateway payments.
      */
     storeExpiresAt?: string | null,
+    /**
+     * #361: the store's payment id (the one claimPayment recorded). With the tokens switch on, a token
+     * pack goes into the token ledger as BOUGHT tokens with this ref, so a later refund of this payment
+     * finds exactly these tokens (paymentRefund.ts). Without it, or with the switch off: old credits.
+     */
+    paymentRef?: string | null,
 ): Promise<GrantResult> {
     try {
         const product = PRODUCT_CATALOG[productId];
         const isSubscription = product.type === "subscription";
+
+        if (!isSubscription && tokensEnabled() && ledgerPaymentRef(paymentRef)) {
+            const granted = await grantTokens(admin, {
+                userId, amount: product.tokens, kind: "bought", reason: "pack", ref: ledgerPaymentRef(paymentRef),
+                meta: { productId, source },
+            });
+            if (!granted) throw new Error("token grant failed");
+            const bal = await tokenBalances(admin, userId);
+            return { ok: true, tier: "free", tokenBalance: bal?.total ?? 0, expiresAt: null };
+        }
 
         const { data, error } = await admin.rpc("grant_license_atomic", {
             p_user_id: userId,

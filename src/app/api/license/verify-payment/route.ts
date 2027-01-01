@@ -174,7 +174,7 @@ export async function POST(req: Request) {
         }
 
 
-        const result = await grantLicense(userId, productId, admin, "razorpay");
+        const result = await grantLicense(userId, productId, admin, "razorpay", null, paymentId);
 
         if (!result.ok) {
             // Nothing was granted ⇒ give the claim back, or the paid retry would be told "already done".

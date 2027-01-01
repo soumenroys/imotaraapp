@@ -202,7 +202,7 @@ export async function POST(req: Request) {
                 }
 
                 try {
-                    const result = await grantLicense(userId, productId, getSupabaseAdmin(), "razorpay");
+                    const result = await grantLicense(userId, productId, getSupabaseAdmin(), "razorpay", null, paymentRef);
                     if (!result.ok) {
                         await releasePayment(getSupabaseAdmin(), paymentRef);
                         return NextResponse.json({ ok: false, error: "grant failed" }, { status: 503 });

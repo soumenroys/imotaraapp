@@ -89,7 +89,7 @@ export async function settleRepeatedPack(
     return NextResponse.json({ ok: true, message: "already_processed" });
   }
 
-  const result = await grantLicense(userId, productId, admin, "google_play", null);
+  const result = await grantLicense(userId, productId, admin, "google_play", null, purchaseToken);
   if (!result.ok) {
     await admin.from("payment_licenses").update({ tier: "pending" }).eq("payment_id", purchaseToken);
     return NextResponse.json({ ok: false, error: result.error }, { status: 500 });

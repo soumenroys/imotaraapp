@@ -2,6 +2,7 @@ import Link from "next/link";
 import PageShell from "@/components/imotara/PageShell";
 import { brandTitle } from "@/lib/seo/brandTitle";
 import { doctorsEnabled } from "@/lib/connect/doctors";
+import { tokensLegalOn, tokensLegalDate } from "@/lib/imotara/tokensLegal";
 
 export const metadata = {
   alternates: { canonical: "https://www.imotara.com/terms" },
@@ -143,6 +144,25 @@ export default function TermsPage() {
         </p>
       </section>
 
+      {/* 5b) Tokens and payments — #361 step 26 (owner OK 01 Jan 2027). Shown only while tokens are on. */}
+      {tokensLegalOn() && (
+        <section id="tokens" className="mt-6 imotara-glass-soft rounded-2xl p-6 shadow-md backdrop-blur-md">
+          <h2 className="text-xl font-medium text-zinc-50">5b) Tokens and payments</h2>
+          <p className="mt-3 text-sm leading-7 text-zinc-300"><strong className="font-medium text-zinc-100">Imotara is free to use.</strong> There is always a free way to talk: replies made on your own device and crisis help never cost anything.</p>
+          <p className="mt-3 text-sm leading-7 text-zinc-300"><strong className="font-medium text-zinc-100">Tokens.</strong> Some features that run on our servers use tokens: for example a chat reply after your free replies for the day, a stars question, a mindset insight, a natural voice for stories or guided yoga, and family calls. The price in tokens is shown on the button before you use a feature. For chat, the line under the message box shows how many free replies you have left and what a reply uses after that.</p>
+          <p className="mt-3 text-sm leading-7 text-zinc-300"><strong className="font-medium text-zinc-100">Free tokens.</strong> You get a number of free replies every day, shown in the app. A signed-in account gets welcome tokens once. We may change these free amounts, and we will say so in the app first.</p>
+          <p className="mt-3 text-sm leading-7 text-zinc-300"><strong className="font-medium text-zinc-100">Tokens don&apos;t expire.</strong> Free tokens are used before the ones you bought.</p>
+          <p className="mt-3 text-sm leading-7 text-zinc-300"><strong className="font-medium text-zinc-100">Tokens are not money.</strong> They can&apos;t be exchanged for cash, sold, or moved to another account, except when you add them to a family balance you belong to. They earn no interest.</p>
+          <p className="mt-3 text-sm leading-7 text-zinc-300"><strong className="font-medium text-zinc-100">Buying tokens.</strong> On imotara.com you pay in Indian rupees through our payment provider. In the iPhone, iPad and Android apps you pay Apple or Google, and their terms also apply. Refunds follow our{" "}<Link href="/refunds" className="underline underline-offset-4">Refund &amp; Cancellation Policy</Link>.</p>
+          <p className="mt-3 text-sm leading-7 text-zinc-300"><strong className="font-medium text-zinc-100">Under 18.</strong> If you are under 18, a parent or guardian must agree before you buy. On the website you confirm this with a tick before paying. In the apps, the store&apos;s family controls apply.</p>
+          <p className="mt-3 text-sm leading-7 text-zinc-300"><strong className="font-medium text-zinc-100">Price changes.</strong> We may change the token price of a feature or the price of a pack. A change applies only to what you use or buy afterwards. Tokens you already have keep their number.</p>
+          <p className="mt-3 text-sm leading-7 text-zinc-300"><strong className="font-medium text-zinc-100">Family balance.</strong> Tokens added to a family balance are for calls within that family. If the family link is removed, the bought tokens still unspent go back to the person who bought them.</p>
+          <p className="mt-3 text-sm leading-7 text-zinc-300"><strong className="font-medium text-zinc-100">Organisations.</strong> Tokens given by an organisation belong to that organisation&apos;s pool. When you leave the organisation, you can no longer use them.</p>
+          <p className="mt-3 text-sm leading-7 text-zinc-300"><strong className="font-medium text-zinc-100">Deleting your account.</strong> Unspent tokens are lost when you delete your account. Before deleting, we show how many you will lose. If you bought a pack in the last 3 days and haven&apos;t used it, ask for a refund first.</p>
+          <p className="mt-3 text-sm leading-7 text-zinc-300"><strong className="font-medium text-zinc-100">Misuse.</strong> We may remove tokens that were obtained by fraud, or through a payment that was later reversed or charged back.</p>
+        </section>
+      )}
+
       {/* 6) Disclaimers */}
       <section className="mt-6 imotara-glass-soft rounded-2xl p-6 shadow-md backdrop-blur-md">
         <h2 className="text-xl font-medium text-zinc-50">6) Disclaimers</h2>
@@ -228,7 +248,7 @@ export default function TermsPage() {
           continued use means you accept the updated terms.
         </p>
         <p className="mt-2 text-xs text-zinc-400">
-          Effective date: Oct 13, 2026 • Last updated: {doctorsEnabled() ? "Dec 24, 2026" : "Oct 13, 2026"}
+          Effective date: Oct 13, 2026 • Last updated: {tokensLegalOn() ? tokensLegalDate() : doctorsEnabled() ? "Dec 24, 2026" : "Oct 13, 2026"}
         </p>
       </section>
 

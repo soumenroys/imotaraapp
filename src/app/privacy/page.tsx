@@ -6,6 +6,7 @@ import {
 import PrivacyActionsPanel from "@/components/imotara/PrivacyActionsPanel";
 import packageJson from "../../../package.json";
 import { brandTitle } from "@/lib/seo/brandTitle";
+import { tokensLegalOn, tokensLegalDate } from "@/lib/imotara/tokensLegal";
 
 export const metadata = {
   alternates: { canonical: "https://www.imotara.com/privacy" },
@@ -203,6 +204,18 @@ export default function PrivacyPage() {
                   identifiers for tracking purposes.
                 </p>
               </div>
+              {/* #361 step 26 (owner OK 01 Jan 2027): token + payment records. Shown only while tokens are on. */}
+              {tokensLegalOn() && (
+                <div>
+                  <p className="text-sm font-semibold text-zinc-100">Token and payment records</p>
+                  <p className="mt-1 text-sm leading-7 text-zinc-300">
+                    If tokens are in use on your account, we keep a record of your balance and of each addition or use: the kind
+                    of feature (for example &ldquo;chat reply&rdquo; or &ldquo;story voice&rdquo;), the number of tokens and the time. These records never
+                    contain what you said or what Imotara replied. When you buy, we keep the payment reference, the amount and the
+                    invoice. The payment provider, Apple or Google handles the payment itself.
+                  </p>
+                </div>
+              )}
 
               {/* ⚠️ This paragraph is the disclosure for src/lib/analytics/usageGeo.ts.
                   It is deliberately specific about what is NOT collected, because
@@ -415,6 +428,14 @@ export default function PrivacyPage() {
               see Your Rights &amp; Controls below. That removal is immediate and
               permanent.
             </p>
+            {tokensLegalOn() && (
+              <p className="mt-3 text-sm leading-7 text-zinc-300">
+                Payment and token records are the one exception to deletion. The law requires us to keep accounting records for
+                8 years, so when an account is deleted or removed for inactivity, these records are kept for 8 years, separated
+                from your name and email. We also keep a one-way code made from your sign-in (it can&apos;t be turned back into your
+                email). Its only use is to make sure the welcome tokens are given once per person. It is kept for the same 8 years.
+              </p>
+            )}
           </section>
 
           {/* Your rights + actions */}
@@ -576,7 +597,7 @@ export default function PrivacyPage() {
               here and, when appropriate, notify you in-app or via email.
             </p>
             <p className="mt-2 text-xs text-zinc-400">
-              Effective date: Nov 1, 2025 • Last updated: Dec 31, 2026
+              Effective date: Nov 1, 2025 • Last updated: {tokensLegalOn() ? tokensLegalDate() : "Dec 31, 2026"}
             </p>
           </section>
 

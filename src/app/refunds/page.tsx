@@ -2,6 +2,7 @@ import Link from "next/link";
 import PageShell from "@/components/imotara/PageShell";
 import { BUSINESS } from "@/lib/imotara/businessIdentity";
 import { brandTitle } from "@/lib/seo/brandTitle";
+import { tokensLegalOn, tokensLegalDate } from "@/lib/imotara/tokensLegal";
 
 export const metadata = {
   alternates: { canonical: "https://www.imotara.com/refunds" },
@@ -29,6 +30,8 @@ function Section({
 }
 
 export default function RefundsPage() {
+  // #361 step 26 (owner OK 01 Jan 2027): token wording shows only while tokens are on.
+  const tokensOn = tokensLegalOn();
   return (
     <PageShell aria-labelledby="refunds-title">
       {/* Hero */}
@@ -90,21 +93,43 @@ export default function RefundsPage() {
           in a form we can reverse. Check the receipt emailed to you if you
           aren&rsquo;t sure which one charged you.
         </p>
+        {tokensOn && (
+          <p>
+            When Apple or Google refunds a token pack, the tokens from that pack are taken back from your balance. If
+            some are already used, your balance will not go below zero.
+          </p>
+        )}
       </Section>
 
       {/* Cancellation */}
       <Section title="2) Cancelling">
-        <p>
-          <strong className="text-zinc-100">On the web, there is nothing to
-          cancel.</strong> Web purchases are one-time payments that unlock Imotara
-          Plus for a fixed number of days. Nothing renews automatically and no
-          card is stored or charged again. When the period ends, your account
-          simply returns to the free tier &mdash; your history and settings stay put.
-        </p>
-        <p>
-          <strong className="text-zinc-100">In the apps, subscriptions renew
-          automatically</strong> until you cancel them:
-        </p>
+        {tokensOn ? (
+          <>
+            <p>
+              <strong className="text-zinc-100">On the web, there is nothing to cancel.</strong> Token packs are one-time
+              payments. Nothing renews and no card is stored or charged again.
+            </p>
+            <p>
+              <strong className="text-zinc-100">In the apps, token packs are also one-time purchases.</strong> If you still
+              have an older Imotara Plus subscription from the App Store or Google Play, it renews until you cancel it, as
+              follows:
+            </p>
+          </>
+        ) : (
+          <>
+            <p>
+              <strong className="text-zinc-100">On the web, there is nothing to
+              cancel.</strong> Web purchases are one-time payments that unlock Imotara
+              Plus for a fixed number of days. Nothing renews automatically and no
+              card is stored or charged again. When the period ends, your account
+              simply returns to the free tier &mdash; your history and settings stay put.
+            </p>
+            <p>
+              <strong className="text-zinc-100">In the apps, subscriptions renew
+              automatically</strong> until you cancel them:
+            </p>
+          </>
+        )}
         <ul className="list-disc space-y-2 pl-6">
           <li>
             <strong className="text-zinc-200">iPhone / iPad:</strong> Settings &rarr;
@@ -134,6 +159,24 @@ export default function RefundsPage() {
           For anything you bought directly from us on the web:
         </p>
         <ul className="list-disc space-y-2 pl-6">
+          {tokensOn ? (
+          <>
+            <li>
+              <strong className="text-zinc-200">Token packs</strong> &mdash; full refund within{" "}
+              <strong className="text-zinc-100">3 days</strong> of paying, as long as none of that pack&rsquo;s tokens
+              have been used. Once tokens are used they can&rsquo;t be returned.
+            </li>
+            <li>
+              <strong className="text-zinc-200">Plus plans bought before tokens began</strong> &mdash; full refund if you
+              ask within <strong className="text-zinc-100">3 days</strong> of paying.
+            </li>
+            <li>
+              <strong className="text-zinc-200">Old credits</strong> that became tokens (1 credit = 1 token) &mdash; if you
+              don&rsquo;t want them as tokens, you can ask for a refund of the unused credits you paid for.
+            </li>
+          </>
+          ) : (
+          <>
           <li>
             <strong className="text-zinc-200">Plus plans</strong> &mdash; full refund
             if you ask within <strong className="text-zinc-100">3 days</strong> of
@@ -145,12 +188,20 @@ export default function RefundsPage() {
             of the tokens have been spent. Once tokens are used they are consumed
             and cannot be returned.
           </li>
+          </>
+          )}
           <li>
             <strong className="text-zinc-200">Duplicate or failed payments</strong>{" "}
             &mdash; refunded in full whenever you notice, with no time limit. If
             money left your account and no plan was unlocked, that is our
             problem to fix.
           </li>
+          {tokensOn && (
+            <li>
+              <strong className="text-zinc-200">Family balances in rupees</strong> from before tokens &mdash; these are
+              used first on family calls, and whatever is left stays refundable on request.
+            </li>
+          )}
           <li>
             <strong className="text-zinc-200">Wallet balances for Connect</strong>{" "}
             follow their own rules &mdash; see the{" "}
@@ -173,6 +224,7 @@ export default function RefundsPage() {
 
       <Section title="4) What we can&rsquo;t refund">
         <ul className="list-disc space-y-2 pl-6">
+          {tokensOn && <li>Free, daily, welcome and gift tokens. They were never paid for, so they have no cash value.</li>}
           <li>Tokens that have already been spent.</li>
           <li>
             Connect sessions that have already taken place, once the companion
@@ -268,7 +320,7 @@ export default function RefundsPage() {
           own country where that law applies.
         </p>
         <p className="text-xs text-zinc-400">
-          Effective date: Sep 18, 2026 &bull; Last updated: Sep 18, 2026
+          Effective date: Sep 18, 2026 &bull; Last updated: {tokensOn ? tokensLegalDate() : "Sep 18, 2026"}
         </p>
       </Section>
     </PageShell>

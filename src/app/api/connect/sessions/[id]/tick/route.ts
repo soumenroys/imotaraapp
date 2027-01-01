@@ -14,6 +14,8 @@ import { endCallRoomForSession } from "@/lib/connect/callRoom";
 import { sendCompletionEmails } from "@/lib/connect/completionEmails";
 import { splitForSession, creditStepFor, getSessionPriceTerms } from "@/lib/connect/money";
 import { companionState } from "@/lib/connect/companionPresence";
+import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
+import { extraPrice, canPay, chargeExtra } from "@/lib/imotara/tokenCharge";
 
 export async function POST(
   req: NextRequest,
@@ -185,11 +187,53 @@ export async function POST(
 
   // Deduct 1 minute
   const newMinutesUsed   = curMinutes + 1;
-  const translatingNow   = session.translation_enabled === true;
-  const newTranslated    = curTranslated + (translatingNow ? 1 : 0);
+  let translatingNow     = session.translation_enabled === true;
+
+  // #361 step 20 (tokens switch on): translation mode costs 1 token a minute instead of the extra 0.1 bought
+  // minute, and a session with a FREE companion costs 1 token every 2 minutes. Both are checked before the
+  // minute is billed and taken once after it was recorded (ref per minute ⇒ never twice). Companion minutes
+  // themselves stay in rupees. Short of tokens: translation switches off (the session goes on); a free
+  // session's minute is not billed (the page is told; messages pause until tokens are added).
+  const tokensOn = tokensEnabled();
+  let tokenCharges: { extra: "translationPerMinute" | "connectFreeCompanionPer2Min"; ref: string; price: number }[] = [];
+  let translationStopped = false;
+  if (tokensOn) {
+    if (ratePerMin === 0 && newMinutesUsed % 2 === 0) {
+      const price = await extraPrice(supabase as never, "connectFreeCompanionPer2Min");
+      if (price > 0) {
+        if ((await canPay(supabase as never, user.id, price)) === false) {
+          return NextResponse.json({ ok: false, status: "active", error: "needs_tokens", code: "needs_tokens", need: price, remaining_minutes: balanceBefore }, { status: 402 });
+        }
+        tokenCharges.push({ extra: "connectFreeCompanionPer2Min", ref: `connect_free:${sessionId}:${newMinutesUsed / 2}`, price });
+      }
+    }
+    if (translatingNow) {
+      const price = await extraPrice(supabase as never, "translationPerMinute");
+      const already = tokenCharges.reduce((n, c) => n + c.price, 0);
+      if (price > 0 && (await canPay(supabase as never, user.id, price + already)) === false) {
+        translatingNow = false;
+        translationStopped = true;
+        await supabase.from("connect_sessions").update({ translation_enabled: false }).eq("id", sessionId).eq("status", "active");
+      } else if (price > 0) {
+        tokenCharges.push({ extra: "translationPerMinute", ref: `connect_tr:${sessionId}:${newMinutesUsed}`, price });
+      }
+    }
+  }
+  const chargeTokenMinutes = async () => {
+    for (const c of tokenCharges) {
+      const o = await chargeExtra(supabase as never, { userId: user.id, ...c });
+      if (o !== "spent" && o !== "already") console.warn(`[tick] ${c.extra} not charged (${o ?? "ledger unavailable"}) session:`, sessionId);
+    }
+    tokenCharges = [];
+  };
+
+  // Tokens on ⇒ translated minutes are paid in tokens, so the rupee side never counts them (no 1.1 factor
+  // anywhere — every completion path reads translated_minutes).
+  const rupeeTranslating = translatingNow && !tokensOn;
+  const newTranslated    = curTranslated + (rupeeTranslating ? 1 : 0);
   // Never consume more bought minutes than are left: the last, partly-covered
   // minute shrinks the translation part first (money.ts), never goes negative.
-  const stepCredit       = Math.min(creditStepFor(terms, ratePerMin, translatingNow), balanceBefore);
+  const stepCredit       = Math.min(creditStepFor(terms, ratePerMin, rupeeTranslating), balanceBefore);
   const newCredit        = +(curCredit + stepCredit).toFixed(2);
   const remaining        = +(balanceBefore - stepCredit).toFixed(2);
 
@@ -233,6 +277,7 @@ export async function POST(
     }
 
     if (completedRows && completedRows.length > 0) {
+      await chargeTokenMinutes();
       after(() => endCallRoomForSession(supabase, sessionId, true)); // #281
       await creditConsultant(supabase, session.consultant_id, split.consultantCredited, sessionId);
       after(async () => { try { await sendCompletionEmails(supabase, {
@@ -280,7 +325,8 @@ export async function POST(
     return NextResponse.json({ ok: true, status: "active", remaining_minutes: remaining });
   }
 
-  return NextResponse.json({ ok: true, status: "active", remaining_minutes: remaining });
+  await chargeTokenMinutes();
+  return NextResponse.json({ ok: true, status: "active", remaining_minutes: remaining, ...(translationStopped ? { translation_off: "needs_tokens" } : {}) });
 }
 
 async function fetchConsultantRate(

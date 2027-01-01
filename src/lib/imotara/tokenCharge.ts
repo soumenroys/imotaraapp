@@ -13,12 +13,24 @@ import { readTokenPrices, DEFAULT_TOKEN_PRICES, type TokenPrices } from "@/lib/i
 import { spendTokens, tokenBalances, type SpendOutcome } from "@/lib/imotara/tokenLedger";
 import { PERSONAL_KINDS } from "@/lib/imotara/voiceCharge";
 
-export type PaidExtra = "starsQuestion" | "starsOtherReading" | "mindsetInsight";
+export type PaidExtra =
+  | "starsQuestion" | "starsOtherReading" | "mindsetInsight"
+  // #361 step 20: Connect — notes 25 per 30 min, translation mode 1 a minute, a free companion 1 per 2 min.
+  | "connectNotesPer30Min" | "translationPerMinute" | "connectFreeCompanionPer2Min";
 const REASON: Record<PaidExtra, string> = {
   starsQuestion: "stars_question",
   starsOtherReading: "stars_reading",
   mindsetInsight: "mindset_insight",
+  connectNotesPer30Min: "connect_notes",
+  translationPerMinute: "connect_translation",
+  connectFreeCompanionPer2Min: "connect_free_companion",
 };
+
+/** Session notes: the price per started 30 minutes (a session shorter than 30 minutes = one block). */
+export function notesTokensFor(minutes: number, per30: number): number {
+  const m = Number.isFinite(minutes) && minutes > 0 ? minutes : 1;
+  return Math.ceil(m / 30) * per30;
+}
 
 let memo: { at: number; prices: TokenPrices } | null = null;
 export async function extraPrice(db: SupabaseClient, extra: PaidExtra, nowMs: number = Date.now()): Promise<number> {

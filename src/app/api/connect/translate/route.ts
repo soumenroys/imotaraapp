@@ -10,6 +10,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getConnectUser } from "@/lib/connect/auth";
 import { translateText, detectScript } from "@/lib/connect/translate";
 import { withinPersonDailyCap } from "@/lib/imotara/dailyCaps";
+import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
+import { getSupabaseAdmin } from "@/lib/supabaseServer";
 
 // Per-user rate limit: max 60 translation requests per 60-second window.
 const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
@@ -41,6 +43,24 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json().catch(() => null);
+  // #361 step 20 (plan B5): tap-to-translate is free, but only inside a live session the caller is part of.
+  // Tokens on ⇒ enforced (the web page sends sessionId; phones from 1.8.2). Switch off ⇒ as before.
+  if (tokensEnabled()) {
+    const sid = typeof body?.sessionId === "string" ? body.sessionId : "";
+    if (!/^[0-9a-f-]{36}$/i.test(sid)) {
+      return NextResponse.json({ ok: false, error: "Translation is available inside a session" }, { status: 403 });
+    }
+    const admin = getSupabaseAdmin();
+    const { data: s } = await admin.from("connect_sessions").select("user_id, consultant_id, status").eq("id", sid).maybeSingle();
+    let member = !!s && s.user_id === user.id;
+    if (s && !member) {
+      const { data: c } = await admin.from("connect_consultants").select("user_id").eq("id", s.consultant_id).maybeSingle();
+      member = c?.user_id === user.id;
+    }
+    if (!s || !member || s.status !== "active") {
+      return NextResponse.json({ ok: false, error: "Translation is available inside a session" }, { status: 403 });
+    }
+  }
   const text: string       = typeof body?.text === "string" ? body.text.trim() : "";
   const targetLang: string = typeof body?.targetLang === "string" ? body.targetLang.trim() : "";
   const rawSource: string  = typeof body?.sourceLang === "string" ? body.sourceLang.trim() : "auto";

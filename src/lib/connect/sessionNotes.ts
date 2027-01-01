@@ -11,6 +11,8 @@
 
 import type { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { languageLabel } from "@/lib/connect/languages";
+import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
+import { extraPrice, canPay, chargeExtra, notesTokensFor } from "@/lib/imotara/tokenCharge";
 import {
   normalizeNotesPricing,
   notesAgreed,
@@ -213,7 +215,7 @@ export async function finishSessionNotes(supabase: SupabaseAdmin, sessionId: str
   try {
     const { data: s } = await supabase
       .from("connect_sessions")
-      .select("id, user_id, consultant_id, status, rate_per_min, currency_code, user_lang, consultant_lang, notes_user_ok, notes_companion_ok, notes_status, notes_speech_seconds")
+      .select("id, user_id, consultant_id, status, rate_per_min, currency_code, user_lang, consultant_lang, notes_user_ok, notes_companion_ok, notes_status, notes_speech_seconds, minutes_used")
       .eq("id", sessionId)
       .maybeSingle();
     if (!s || s.status !== "completed" || !notesAgreed(s)) return { status: "off", charge: 0 };
@@ -233,6 +235,20 @@ export async function finishSessionNotes(supabase: SupabaseAdmin, sessionId: str
       return { status: "empty", charge: 0 };
     }
 
+    // #361 step 20: tokens on ⇒ notes cost 25 tokens per started 30 minutes, for every session (any companion,
+    // any currency); the rupee balance is left untouched. Checked BEFORE the notes are written (short ⇒ no
+    // notes, nothing charged), taken once AFTER they were saved.
+    const tokensOn = tokensEnabled();
+    let notesTokens = 0;
+    if (tokensOn) {
+      notesTokens = notesTokensFor(Number(s.minutes_used) || 0, await extraPrice(supabase as never, "connectNotesPer30Min"));
+      if (notesTokens > 0 && (await canPay(supabase as never, s.user_id, notesTokens)) === false) {
+        console.warn("[connect/notes] not enough tokens for the notes — none written. session:", sessionId);
+        await supabase.from("connect_sessions").update({ notes_status: "failed", notes_charge: 0 }).eq("id", sessionId);
+        return { status: "failed", charge: 0 };
+      }
+    }
+
     const userLang = (s.user_lang as string | null) || null;
     const companionLang = (s.consultant_lang as string | null) || null;
     const text = transcriptForPrompt(lines);
@@ -249,10 +265,14 @@ export async function finishSessionNotes(supabase: SupabaseAdmin, sessionId: str
     const { pricing, usdToInr } = await getNotesPricing(supabase);
     const speechSec = Number(s.notes_speech_seconds) || 0;
     const costUsd = notesCostUsd(pricing, speechSec, result.inputTokens, result.outputTokens);
-    const wantInr = (s.currency_code ?? "INR") === "INR" ? (notesChargeInr(pricing, costUsd, usdToInr) ?? 0) : 0;
-    const { data: bal } = await supabase.rpc("get_session_balance", { p_user_id: s.user_id, p_consultant_id: s.consultant_id });
+    // Tokens on ⇒ nothing in rupees (credit 0); off ⇒ exactly as before.
+    const wantInr = !tokensOn && (s.currency_code ?? "INR") === "INR" ? (notesChargeInr(pricing, costUsd, usdToInr) ?? 0) : 0;
     const rate = Number(s.rate_per_min) || 0;
-    const credit = notesCreditFor(wantInr, rate, Number(bal ?? 0));
+    let credit = 0;
+    if (!tokensOn) {
+      const { data: bal } = await supabase.rpc("get_session_balance", { p_user_id: s.user_id, p_consultant_id: s.consultant_id });
+      credit = notesCreditFor(wantInr, rate, Number(bal ?? 0));
+    }
     const charged = +(credit * rate).toFixed(2);
 
     const { error: insErr } = await supabase.from("connect_session_summaries").upsert({
@@ -271,6 +291,11 @@ export async function finishSessionNotes(supabase: SupabaseAdmin, sessionId: str
       console.error("[connect/notes] summary save failed:", insErr.message);
       await supabase.from("connect_sessions").update({ notes_status: "failed", notes_charge: 0 }).eq("id", sessionId);
       return { status: "failed", charge: 0 };
+    }
+
+    if (tokensOn && notesTokens > 0) {
+      const o = await chargeExtra(supabase as never, { userId: s.user_id, extra: "connectNotesPer30Min", ref: `connect_notes:${sessionId}`, price: notesTokens });
+      if (o !== "spent" && o !== "already") console.warn(`[connect/notes] notes not charged (${o ?? "ledger unavailable"}) — notes kept. session:`, sessionId);
     }
 
     await supabase

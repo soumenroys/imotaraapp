@@ -21,6 +21,8 @@ import { finishSessionNotes, getNotesPricing } from "@/lib/connect/sessionNotes"
 import { notesAgreed, notesEstimateInr } from "@/lib/connect/notesPricing";
 import { sendSessionConfirmedEmail } from "@/lib/connect/mailer";
 import { startState, formatWhen, START_EARLY_MIN } from "@/lib/connect/scheduled";
+import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
+import { extraPrice, canPay } from "@/lib/imotara/tokenCharge";
 
 /** A safe IANA time-zone name from the request, or null. */
 function cleanTz(raw: unknown): string | null {
@@ -157,6 +159,19 @@ async function readNotesState(
     .eq("id", id)
     .maybeSingle();
   if (error || !data) return off;
+  // #361 step 20: tokens on ⇒ notes for EVERY session at 25 tokens per 30 minutes (any currency, any companion).
+  if (tokensEnabled()) {
+    return {
+      notes_available: true,
+      notes_user_ok: data.notes_user_ok === true,
+      notes_companion_ok: data.notes_companion_ok === true,
+      notes_on: notesAgreed(data),
+      notes_status: data.notes_status ?? "off",
+      notes_charge: null,
+      notes_estimate_30min: null,
+      notes_tokens_30min: await extraPrice(supabase as never, "connectNotesPer30Min"),
+    };
+  }
   // Charged in ₹ only (the dollar rate is kept for ₹); other currencies: not offered yet.
   if ((currency ?? "INR") !== "INR") return off;
   const { pricing, usdToInr } = await getNotesPricing(supabase);
@@ -194,8 +209,15 @@ async function handleSetNotes(userId: string, sessionId: string, body: { on?: un
   if (s.status !== "pending" && s.status !== "active") {
     return NextResponse.json({ ok: false, error: "Session has ended" }, { status: 409 });
   }
-  if ((s.currency_code ?? "INR") !== "INR") {
+  if (!tokensEnabled() && (s.currency_code ?? "INR") !== "INR") {
     return NextResponse.json({ ok: false, error: "Session notes are not available for this session yet" }, { status: 409 });
+  }
+  // #361 step 20: tokens on ⇒ the person turning notes on must hold at least one 30-minute block (25).
+  if (tokensEnabled() && isUser && body.on === true) {
+    const need = await extraPrice(supabase as never, "connectNotesPer30Min");
+    if (need > 0 && (await canPay(supabase as never, userId, need)) === false) {
+      return NextResponse.json({ ok: false, error: "needs_tokens", code: "needs_tokens", need }, { status: 402 });
+    }
   }
   const col = isUser ? "notes_user_ok" : "notes_companion_ok";
   const { data: rows, error } = await supabase
@@ -296,6 +318,13 @@ async function handleToggleTranslation(callerId: string, sessionId: string, body
       { ok: false, error: "Only the client can turn translation on, because it uses their minutes." },
       { status: 403 }
     );
+  }
+  // #361 step 20: tokens on ⇒ translation costs 1 token a minute (tick route); turning it on needs 1 minute's worth.
+  if (enabled && tokensEnabled()) {
+    const need = await extraPrice(supabase as never, "translationPerMinute");
+    if (need > 0 && (await canPay(supabase as never, callerId, need)) === false) {
+      return NextResponse.json({ ok: false, error: "needs_tokens", code: "needs_tokens", need }, { status: 402 });
+    }
   }
 
   // Atomic guard: only succeeds if translation_enabled is still what we just read — the

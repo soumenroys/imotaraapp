@@ -354,7 +354,7 @@ export default function SessionChatPage() {
             fetch("/api/connect/translate", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ text: msg.content, targetLang: lang, sourceLang: getSenderLang(msg.sender_id) }),
+              body: JSON.stringify({ text: msg.content, targetLang: lang, sourceLang: getSenderLang(msg.sender_id), sessionId }),
               credentials: "include",
             }).then((r) => r.json()).then((d) => {
               if (d.ok && d.translatedText && d.translatedText.trim() !== msg.content.trim()) {
@@ -701,7 +701,7 @@ export default function SessionChatPage() {
       const res = await fetch("/api/connect/translate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, targetLang: lang, sourceLang: getSenderLang(senderId) }),
+        body: JSON.stringify({ text, targetLang: lang, sourceLang: getSenderLang(senderId), sessionId }),
         credentials: "include",
       });
       const d = await res.json();

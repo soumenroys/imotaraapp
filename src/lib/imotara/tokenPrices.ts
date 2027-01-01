@@ -34,6 +34,8 @@ export const DEFAULT_TOKEN_PRICES = {
   familyChatPerMinute: 1,
   familyAudioPerMinute: 2,
   familyVideoPerMinute: 3,
+  /** #361 step 22 (plan J14): tokens added to an organisation's pool per seat each month (roll-over). */
+  orgTokensPerSeatMonth: 500,
 } as const;
 
 export type TokenPriceKey = keyof typeof DEFAULT_TOKEN_PRICES;

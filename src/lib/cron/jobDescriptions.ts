@@ -23,6 +23,8 @@ export const CRON_DESCRIPTIONS: Record<string, string> = {
     "Sends the one next-day check-in email to signed-in people who asked for it, never after a crisis card or to anyone under 18; does nothing unless IMOTARA_CHECKIN_EMAIL is on.",
   "/api/push/cron":
     "Sends a gentle re-engagement nudge to people who have been inactive — and only to them.",
+  "/api/cron/org-tokens":
+    "Adds each active organisation's monthly pool tokens (per seat, pro-rata for seats added mid-month, unused tokens roll over); does nothing unless the tokens switch is on.",
   "/api/cron/exchange-rates":
     "Fetches USD-base exchange rates into app_settings, so prices shown abroad are not months old.",
   "/api/cron/store-renewals":

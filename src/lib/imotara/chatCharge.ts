@@ -3,6 +3,9 @@
 // #361 Phase 3 step 18 (1 Jan 2027): chat replies past the free ones cost tokens — charged once per
 // message, only AFTER the reply arrives (docs/sql/tokens_p3_chat_charge.sql).
 //
+// #361 step 22: for an organisation seat holder the charge uses personal free/gift/converted tokens, then
+// the organisation pool, then their own bought tokens (docs/sql/tokens_p3_org_pool.sql — same functions).
+//
 // Used ONLY with the tokens switch on. Switch off ⇒ the Phase 1 claim (claimReply.ts) runs as before.
 // Either helper answering null (function missing, network) ⇒ the caller falls back to the Phase 1
 // claim — the same fail-open the reply path has always had.

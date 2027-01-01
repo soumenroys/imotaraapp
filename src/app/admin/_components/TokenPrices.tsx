@@ -10,7 +10,7 @@ import { Card, Chip } from "@/app/admin/_components/ui";
 type Key =
   | "freeRepliesPerDay" | "paidFreeRepliesPerDay" | "welcomeTokens" | "chatReply" | "starsQuestion" | "mindsetInsight" | "starsOtherReading"
   | "storyVoice" | "yogaVoice" | "connectNotesPer30Min" | "translationPerMinute" | "connectFreeCompanionPer2Min"
-  | "familyChatPerMinute" | "familyAudioPerMinute" | "familyVideoPerMinute";
+  | "familyChatPerMinute" | "familyAudioPerMinute" | "familyVideoPerMinute" | "orgTokensPerSeatMonth";
 type Prices = Record<Key, number>;
 type Pack = { id: string; tokens: number; inr: number };
 
@@ -35,6 +35,9 @@ export const GROUPS: { title: string; rows: { label: string; keys: Key[] }[] }[]
     { label: "Translation per min", keys: ["translationPerMinute"] },
     { label: "Free-companion per 2 min", keys: ["connectFreeCompanionPer2Min"] },
     { label: "Family chat / audio / video per min", keys: ["familyChatPerMinute", "familyAudioPerMinute", "familyVideoPerMinute"] },
+  ] },
+  { title: "🏢 Organisations", rows: [
+    { label: "Pool tokens per seat a month", keys: ["orgTokensPerSeatMonth"] },
   ] },
 ];
 

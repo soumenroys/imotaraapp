@@ -12,6 +12,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { acsEnv, createIdentity, createRoom, deleteRoom, addToRoom, removeFromRoom, revokeTokens, type AcsEnv } from "@/lib/connect/acs";
 import { currentConsultant } from "@/lib/connect/currentConsultant";
+import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
+import { chargeFamilyTokens, familyTokenBalance, familyMinutesLeftAll, familyMinutesView } from "@/lib/connect/familyTokens";
 import { pushTokensOf } from "@/lib/connect/pushTokens";
 import {
   linkState, familyBillableSeconds, familySecondsCovered, FAMILY_RING_SECONDS, FAMILY_MAX_TICK_SECONDS,
@@ -36,11 +38,20 @@ export interface FamilyCall {
   call_identity_caller: string | null;
   call_identity_callee: string | null;
   end_reason: string | null;
+  // #361 step 21: set only on a call started in token mode (null/absent = rupee-only call).
+  rate_tokens_min?: number | null;
+  token_seconds?: number;
+  charged_tokens?: number;
 }
 
 export const CALL_COLS =
   "id, link_id, caller_id, callee_id, mode, rate_paise_min, status, started_at, ended_at, last_billed_at, " +
   "billed_seconds, charged_paise, created_at, call_room_id, call_identity_caller, call_identity_callee, end_reason";
+
+/** The call columns to read: the token columns only while the tokens switch is on (docs/sql/tokens_p3_family.sql). */
+export function callCols(): string {
+  return tokensEnabled() ? CALL_COLS + ", rate_tokens_min, token_seconds, charged_tokens" : CALL_COLS;
+}
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -72,7 +83,7 @@ export async function balanceOf(db: SupabaseClient, linkId: string): Promise<num
 /** A call this user is part of (caller or callee), with a ringing call past its time marked missed. */
 export async function loadCall(db: SupabaseClient, callId: string, userId: string): Promise<FamilyCall | null> {
   if (!UUID_RE.test(callId)) return null;
-  const { data } = await db.from("connect_family_calls").select(CALL_COLS).eq("id", callId).maybeSingle();
+  const { data } = await db.from("connect_family_calls").select(callCols()).eq("id", callId).maybeSingle();
   const call = data as unknown as FamilyCall | null;
   if (!call || (call.caller_id !== userId && call.callee_id !== userId)) return null;
   return expireIfUnanswered(db, call);
@@ -103,7 +114,7 @@ export async function expireIfUnanswered(db: SupabaseClient, call: FamilyCall): 
  */
 export async function billFamilyCall(
   db: SupabaseClient, call: FamilyCall, opts: { final?: boolean } = {},
-): Promise<{ billed: number; balanceOut: boolean; stale: boolean; balance: number | null }> {
+): Promise<{ billed: number; balanceOut: boolean; stale: boolean; balance: number | null; tokensLeft?: number | null }> {
   if (call.status !== "active") return { billed: 0, balanceOut: false, stale: false, balance: null };
   const now = Date.now();
   const bill = familyBillableSeconds(call.last_billed_at, call.started_at, now);
@@ -122,6 +133,18 @@ export async function billFamilyCall(
   if (!won?.length) return { billed: 0, balanceOut: false, stale: false, balance: null };
 
   const claimedAt = new Date(now).toISOString();
+  if (call.rate_tokens_min) {
+    // #361 step 21: token-mode call — old rupees first, then the link's tokens, in ONE database step
+    // that bills only what the balance still covers (so no second "fit" charge is needed).
+    const t = await chargeFamilyTokens(db, call.id, Math.min(seconds, 600));
+    if (!t) {
+      console.error("[familyCalls] token charge failed, call:", call.id);
+      await db.from("connect_family_calls").update({ last_billed_at: call.last_billed_at ?? null })
+        .eq("id", call.id).eq("last_billed_at", claimedAt);
+      return { billed: 0, balanceOut: false, stale, balance: null };
+    }
+    return { billed: t.chargedPaise, balanceOut: !t.ok, stale, balance: t.balancePaise, tokensLeft: t.tokensLeft };
+  }
   const { data, error } = await db.rpc("connect_family_charge", { p_call_id: call.id, p_seconds: Math.min(seconds, 600) });
   if (error) {
     console.error("[familyCalls] charge failed:", error.message, "call:", call.id);
@@ -155,7 +178,7 @@ export async function endFamilyCall(
 ): Promise<void> {
   if (call.status === "active" && !opts.skipBill) {
     // Re-read: a tick may have billed since this copy was loaded.
-    const { data } = await db.from("connect_family_calls").select(CALL_COLS).eq("id", call.id).maybeSingle();
+    const { data } = await db.from("connect_family_calls").select(callCols()).eq("id", call.id).maybeSingle();
     const fresh = (data as unknown as FamilyCall | null) ?? call;
     await billFamilyCall(db, fresh, { final: true });
   }
@@ -294,4 +317,22 @@ export async function notifyFamilyRequest(
   } catch (e) {
     console.error("[family/request] notify failed:", e instanceof Error ? e.message : e);
   }
+}
+
+/**
+ * #361 step 21: "≈ N minutes" for a call and whether to warn (2 minutes or fewer). Rupees first,
+ * then the link's tokens. Pass balances already read to save a lookup. null = tokens off or the
+ * call has no token rate (a rupee-only call keeps today's screen).
+ */
+export async function callMinutesLeft(
+  db: SupabaseClient, call: FamilyCall, known: { balancePaise?: number | null; tokens?: number | null } = {},
+): Promise<{ minutesLeft: number; warn: boolean; tokens: number; rateTokensMin: number } | null> {
+  if (!tokensEnabled() || !call.rate_tokens_min) return null;
+  const [paise, tokens] = await Promise.all([
+    known.balancePaise != null ? known.balancePaise : balanceOf(db, call.link_id),
+    known.tokens != null ? known.tokens : familyTokenBalance(db, call.link_id),
+  ]);
+  if (tokens == null) return null;
+  const view = familyMinutesView(familyMinutesLeftAll(paise, call.rate_paise_min, tokens, call.rate_tokens_min));
+  return { ...view, tokens, rateTokensMin: call.rate_tokens_min };
 }

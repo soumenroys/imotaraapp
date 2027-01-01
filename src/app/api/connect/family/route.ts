@@ -12,7 +12,9 @@ export const maxDuration = 30;
 
 import { NextRequest, NextResponse, after } from "next/server";
 import { syncFamilySeats } from "@/lib/connect/familySeats";
-import { CALL_COLS, endFamilyCall, notifyFamilyRequest, type FamilyCall } from "@/lib/connect/familyCalls";
+import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
+import { returnFamilyTokens, familyTokenBalance, familyTokenRate } from "@/lib/connect/familyTokens";
+import { callCols, endFamilyCall, notifyFamilyRequest, type FamilyCall } from "@/lib/connect/familyCalls";
 import { connectAgeOf, UNDER_13_MESSAGE } from "@/lib/connect/ageGate";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
@@ -88,6 +90,14 @@ export async function GET(req: NextRequest) {
       const { data } = await db.from("connect_family_wallet").select("link_id, balance_paise").in("link_id", linkIds);
       for (const r of data ?? []) balances.set(r.link_id as string, Number(r.balance_paise) || 0);
     }
+    // #361 step 21: each link's token balance (only while tokens are on).
+    const tokenBal = new Map<string, number>();
+    if (tokensEnabled() && linkIds.length) {
+      await Promise.all(linkIds.map(async (id) => {
+        const n = await familyTokenBalance(db, id);
+        if (n != null) tokenBal.set(id, n);
+      }));
+    }
 
     const out = links.map((l) => {
       const iAmElder = l.elder_id === user.id;
@@ -101,6 +111,7 @@ export async function GET(req: NextRequest) {
         state: linkState(l, rel?.status ?? null, elderStatus.get(l.elder_id) ?? null),
         familySchedule: l.family_availability_windows ?? null,
         balancePaise: balances.get(l.id) ?? 0,
+        ...(tokenBal.has(l.id) && { tokens: tokenBal.get(l.id) }),
         prices: effectiveFamilyPrices(prices, l.family_prices),
         createdAt: l.created_at,
       };
@@ -113,6 +124,12 @@ export async function GET(req: NextRequest) {
       ok: true,
       code,
       prices,
+      // #361 step 21: tokens a minute per kind of call, so the page can say "≈ N minutes".
+      ...(tokensEnabled() && {
+        tokenRates: {
+          chat: await familyTokenRate(db, "chat"), audio: await familyTokenRate(db, "audio"), video: await familyTokenRate(db, "video"),
+        },
+      }),
       canAddFamily: me?.status === "pending" || me?.status === "approved",
       myElderStatus: elderStatus.get(user.id) ?? null,
       links: out,
@@ -240,9 +257,15 @@ export async function POST(req: NextRequest) {
           .eq("id", linkId);
         if (error) throw new Error(error.message);
         // A call still open on this link ends now, charging only what was used (review 24 Dec).
-        const { data: open } = await db.from("connect_family_calls").select(CALL_COLS)
+        const { data: open } = await db.from("connect_family_calls").select(callCols())
           .eq("link_id", linkId).in("status", ["ringing", "active"]);
         for (const c of (open ?? []) as unknown as FamilyCall[]) await endFamilyCall(db, c, user.id, "link_not_live");
+        // #361 step 21 (plan J13): the link's unused TOKENS go back to each buyer's own balance now
+        // (after the call above was billed). Safe to repeat; a failure is logged, the link stays removed.
+        if (tokensEnabled()) {
+          const moved = await returnFamilyTokens(db, linkId);
+          if (moved == null) console.error("[family/remove] token return failed, link:", linkId);
+        }
         // #332 F8 (owner 26 Dec: "Admin decides each time"): what is left of the shared balance is NOT refunded
         // automatically — it stays on the link, and the admin Refunds tool lists removed links that still hold
         // money so the owner decides each one (GET /api/admin/connect/purchase-refund?pending=1).

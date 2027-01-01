@@ -31,7 +31,7 @@ import { splitForSession, getSessionPriceTerms } from "@/lib/connect/money";
 import { markCronFired } from "@/lib/cron/heartbeat";
 import { sendCompletionEmails } from "@/lib/connect/completionEmails";
 import { expireScheduledBookings, notifyExpiredBookings, noTickDeadline } from "@/lib/connect/scheduled";
-import { CALL_COLS as FAMILY_CALL_COLS, expireIfUnanswered, type FamilyCall } from "@/lib/connect/familyCalls";
+import { callCols as familyCallCols, expireIfUnanswered, type FamilyCall } from "@/lib/connect/familyCalls";
 
 const CRON_SECRET = process.env.CRON_SECRET ?? "";
 
@@ -320,7 +320,7 @@ export async function GET(req: NextRequest) {
   let familyEnded = 0;
   {
     const { data: fam, error: famErr } = await supabase
-      .from("connect_family_calls").select(FAMILY_CALL_COLS)
+      .from("connect_family_calls").select(familyCallCols())
       .in("status", ["ringing", "active"]).limit(200);
     if (!famErr) {
       for (const c of (fam ?? []) as unknown as FamilyCall[]) {

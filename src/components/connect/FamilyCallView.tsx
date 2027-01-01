@@ -50,10 +50,18 @@ export function familyMinutesLeft(balancePaise: number, ratePaiseMin: number): n
 }
 /** Warn when the shared balance covers fewer minutes than this. */
 export const LOW_BALANCE_MINUTES = 3;
-export function lowBalanceText(minutes: number, canAddMoney: boolean): string {
+export function lowBalanceText(minutes: number, canAddMoney: boolean, tokens = false): string {
   const left = minutes <= 0 ? "less than a minute" : minutes === 1 ? "about 1 minute" : `about ${minutes} minutes`;
-  return `The shared balance has ${left} left. The call ends when it runs out` +
-    (canAddMoney ? " — you can add money on the Family tab." : " — your family member can add money.");
+  const what = tokens ? "tokens" : "money";
+  return `The ${tokens ? "family" : "shared"} balance has ${left} left. The call ends when it runs out` +
+    (canAddMoney ? ` — you can add ${what} on the Family tab.` : ` — your family member can add ${what}.`);
+}
+/** #361 step 21: a token-mode call — the server says "≈ N minutes" and when to warn (2 minutes or fewer). */
+export interface TokenMinutes { minutesLeft: number; warn: boolean; rateTokensMin?: number }
+export function tokenMinutesFrom(d: unknown): TokenMinutes | null {
+  const o = d as { minutesLeft?: unknown; warn?: unknown; rateTokensMin?: unknown } | null;
+  if (!o || typeof o.minutesLeft !== "number" || typeof o.warn !== "boolean") return null;
+  return { minutesLeft: o.minutesLeft, warn: o.warn, ...(typeof o.rateTokensMin === "number" && { rateTokensMin: o.rateTokensMin }) };
 }
 
 type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
@@ -78,6 +86,7 @@ export default function FamilyCallView({ id, apiFetch = plainFetch, onBack, onCa
   const [call, setCall] = useState<CallInfo | null>(null);
   const [other, setOther] = useState("");
   const [balance, setBalance] = useState<number | null>(null);
+  const [tokenMin, setTokenMin] = useState<TokenMinutes | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -93,6 +102,8 @@ export default function FamilyCallView({ id, apiFetch = plainFetch, onBack, onCa
     const d = await r.json().catch(() => null);
     if (!d?.ok) { setError(d?.error ?? "This conversation could not be opened."); return; }
     setCall(d.call); setOther(d.otherName); setBalance(d.balancePaise);
+    const tm = tokenMinutesFrom(d);
+    if (tm) setTokenMin(tm);
   }, [id, apiFetch]);
 
   // State every 4 s (ringing → active → ended), clock every second.
@@ -162,6 +173,8 @@ export default function FamilyCallView({ id, apiFetch = plainFetch, onBack, onCa
       const d = await apiFetch(`/api/connect/family/calls/${id}/tick`, { method: "POST", credentials: "include" })
         .then((r) => r.json()).catch(() => null);
       if (d?.balancePaise != null) setBalance(d.balancePaise);
+      const tm = tokenMinutesFrom(d);
+      if (tm) setTokenMin((old) => ({ ...tm, rateTokensMin: old?.rateTokensMin }));
       if (d?.status && d.status !== "active") void load();
     };
     const t = setInterval(tick, 60_000);
@@ -243,17 +256,25 @@ export default function FamilyCallView({ id, apiFetch = plainFetch, onBack, onCa
           <h1 className="text-xl font-semibold">{other}</h1>
         </div>
         <p className="text-xs text-zinc-400">
-          {rupees(call.ratePaiseMin)}/min{balance != null && <> · balance {rupees(balance)}</>}
+          {tokenMin
+            ? <>{tokenMin.rateTokensMin != null && <>{tokenMin.rateTokensMin} {tokenMin.rateTokensMin === 1 ? "token" : "tokens"} a minute · </>}≈ {tokenMin.minutesLeft} min left</>
+            : <>{rupees(call.ratePaiseMin)}/min{balance != null && <> · balance {rupees(balance)}</>}</>}
           {active && <> · {mmss}</>}
         </p>
       </header>
 
       {error && <p className="mb-3 text-xs text-rose-400">{error}</p>}
-      {active && balance != null && familyMinutesLeft(balance, call.ratePaiseMin) < LOW_BALANCE_MINUTES && (
-        <p role="status" className="mb-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-center text-xs text-amber-100">
-          {lowBalanceText(familyMinutesLeft(balance, call.ratePaiseMin), canAddMoney)}
-        </p>
-      )}
+      {active && (tokenMin
+        ? tokenMin.warn && (
+          <p role="status" className="mb-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-center text-xs text-amber-100">
+            {lowBalanceText(tokenMin.minutesLeft, canAddMoney, true)}
+          </p>
+        )
+        : balance != null && familyMinutesLeft(balance, call.ratePaiseMin) < LOW_BALANCE_MINUTES && (
+          <p role="status" className="mb-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-center text-xs text-amber-100">
+            {lowBalanceText(familyMinutesLeft(balance, call.ratePaiseMin), canAddMoney)}
+          </p>
+        ))}
 
       {call.status === "ringing" && (
         <div className="imotara-glass-card space-y-4 rounded-2xl p-8 text-center">

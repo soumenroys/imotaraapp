@@ -8,7 +8,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
 import { currentConsultant } from "@/lib/connect/currentConsultant";
-import { loadCall, balanceOf, endFamilyCall, liveLinkFor } from "@/lib/connect/familyCalls";
+import { loadCall, balanceOf, endFamilyCall, liveLinkFor, callMinutesLeft } from "@/lib/connect/familyCalls";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -26,6 +26,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const meta = (au?.user?.user_metadata ?? {}) as Record<string, unknown>;
     otherName = String(meta.full_name ?? meta.name ?? "").trim().slice(0, 80) || "Your family member";
   }
+  const paise = await balanceOf(db, call.link_id);
+  const m = await callMinutesLeft(db, call, { balancePaise: paise });
   return NextResponse.json({
     ok: true,
     call: {
@@ -34,7 +36,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       billedSeconds: call.billed_seconds, chargedPaise: call.charged_paise, endReason: call.end_reason,
     },
     otherName,
-    balancePaise: await balanceOf(db, call.link_id),
+    balancePaise: paise,
+    // #361 step 21: token-mode calls also say "≈ N minutes" and when to warn.
+    ...(m && { minutesLeft: m.minutesLeft, warn: m.warn, tokens: m.tokens, rateTokensMin: m.rateTokensMin }),
   });
 }
 
@@ -61,7 +65,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       await endFamilyCall(db, call, null, "link_not_live");
       return NextResponse.json({ ok: false, error: "This family connection is not active now." }, { status: 409 });
     }
-    if ((await balanceOf(db, call.link_id)) < call.rate_paise_min) {
+    if (call.rate_tokens_min) {
+      // #361 step 21: token-mode call — rupees first, then the link's tokens.
+      const m = await callMinutesLeft(db, call);
+      if (!m || m.minutesLeft < 1) {
+        await endFamilyCall(db, call, null, "balance");
+        return NextResponse.json({ ok: false, error: "The family balance is too low for one minute. Please add tokens first.", needTokens: true, code: "needs_tokens" }, { status: 402 });
+      }
+    } else if ((await balanceOf(db, call.link_id)) < call.rate_paise_min) {
       await endFamilyCall(db, call, null, "balance");
       return NextResponse.json({ ok: false, error: "The shared balance is too low for one minute. Please add money first.", needMoney: true }, { status: 402 });
     }

@@ -7,7 +7,7 @@ export const maxDuration = 30;
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { getConnectUser } from "@/lib/connect/auth";
-import { loadCall, billFamilyCall, endFamilyCall, balanceOf, liveLinkFor } from "@/lib/connect/familyCalls";
+import { loadCall, billFamilyCall, endFamilyCall, balanceOf, liveLinkFor, callMinutesLeft } from "@/lib/connect/familyCalls";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -31,5 +31,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     await endFamilyCall(db, call, null, r.balanceOut ? "balance" : "left", { skipBill: true });
     return NextResponse.json({ ok: true, status: "ended", reason: r.balanceOut ? "balance" : "left" });
   }
-  return NextResponse.json({ ok: true, status: "active", balancePaise: r.balance ?? (await balanceOf(db, call.link_id)) });
+  const balancePaise = r.balance ?? (await balanceOf(db, call.link_id));
+  // #361 step 21: token-mode calls say "≈ N minutes" and warn 2 minutes before the end.
+  const m = await callMinutesLeft(db, call, { balancePaise, tokens: r.tokensLeft ?? null });
+  return NextResponse.json({
+    ok: true, status: "active", balancePaise,
+    ...(m && { minutesLeft: m.minutesLeft, warn: m.warn, tokens: m.tokens }),
+  });
 }

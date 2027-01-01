@@ -7,7 +7,8 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseServer";
 import { requestUser } from "@/lib/imotara/requestUser";
-import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
+import { tokensEnabled, tokensMode } from "@/lib/imotara/tokensSwitch";
+import { tokensScreensFor } from "@/lib/imotara/tokensPreview";
 
 export type TokenHistoryLine = { at: string; delta: number; kind: string; reason: string; pack: string | null };
 
@@ -18,8 +19,10 @@ function send(body: Record<string, unknown>, status = 200) {
 }
 
 export async function GET(req: Request) {
-  if (!tokensEnabled()) return send({ ok: true, enabled: false, lines: [] });
+  if (!tokensEnabled() && tokensMode() !== "internal") return send({ ok: true, enabled: false, lines: [] });
   const user = await requestUser(req);
+  // #361 step 30: IMOTARA_TOKENS=internal ⇒ only our internal accounts get lines (tokensPreview.ts).
+  if (!tokensEnabled() && !tokensScreensFor(user)) return send({ ok: true, enabled: false, lines: [] });
   if (!user?.id) return send({ ok: false, error: "sign_in" }, 401);
 
   const raw = Number(new URL(req.url).searchParams.get("limit") ?? 50);

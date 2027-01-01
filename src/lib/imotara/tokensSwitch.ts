@@ -5,3 +5,11 @@
 export function tokensEnabled(): boolean {
   return (process.env.IMOTARA_TOKENS ?? "").trim().toLowerCase() === "on";
 }
+
+/** #361 step 30: "on" = everyone · "internal" = token screens for our internal accounts only
+ *  (tokensPreview.ts) while tokensEnabled() stays false · anything else = off. */
+export type TokensMode = "off" | "internal" | "on";
+export function tokensMode(): TokensMode {
+  const v = (process.env.IMOTARA_TOKENS ?? "").trim().toLowerCase();
+  return v === "on" ? "on" : v === "internal" ? "internal" : "off";
+}

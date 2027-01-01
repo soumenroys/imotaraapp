@@ -11,7 +11,8 @@ import { requestUser } from "@/lib/imotara/requestUser";
 import { readTokenPrices, TOKEN_PACKS } from "@/lib/imotara/tokenPrices";
 import { istDayStart, nextIstMidnight } from "@/lib/imotara/tokenClock";
 import { convertOldCredits, tokenBalances } from "@/lib/imotara/tokenLedger";
-import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
+import { tokensEnabled, tokensMode } from "@/lib/imotara/tokensSwitch";
+import { tokensScreensFor } from "@/lib/imotara/tokensPreview";
 import { freeLimitFor, paidDailyFreeLimit, tokensDay0 } from "@/lib/imotara/freeAllowance";
 import { resolveUserTier } from "@/lib/imotara/org";
 import { giveWelcomeIfDue } from "@/lib/imotara/welcomeTokens";
@@ -19,7 +20,10 @@ import { giveWelcomeIfDue } from "@/lib/imotara/welcomeTokens";
 export async function GET(req: Request) {
   const admin = getSupabaseAdmin();
   const now = new Date();
-  const enabled = tokensEnabled();
+  // #361 step 30: IMOTARA_TOKENS=internal ⇒ enabled only for our internal accounts (tokensPreview.ts);
+  // the account is read first only in that mode. Everyone else: exactly the switch.
+  const early = !tokensEnabled() && tokensMode() === "internal" ? await requestUser(req) : undefined;
+  const enabled = tokensEnabled() || (early !== undefined && tokensScreensFor(early));
   const prices = await readTokenPrices(admin);
   const base = { ok: true, enabled, prices, packs: TOKEN_PACKS, resetsAt: nextIstMidnight(now).toISOString() };
 
@@ -30,7 +34,7 @@ export async function GET(req: Request) {
   };
   if (!enabled) return send(base);
 
-  const user = await requestUser(req);
+  const user = early !== undefined ? early : await requestUser(req);
   const userId = user?.id ?? null;
   if (!user || !userId) return send({ ...base, signedIn: false, freeRepliesLeft: null, balances: null });
 

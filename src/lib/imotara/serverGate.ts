@@ -8,7 +8,8 @@ import { getLicenseMode } from "@/lib/imotara/license";
 import { gate, type FeatureKey } from "@/lib/imotara/featureGates";
 import { resolveUserTier } from "@/lib/imotara/org";
 import { getSupabaseAdmin, getSupabaseUserServerClient } from "@/lib/supabaseServer";
-import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
+import { tokensEnabled, tokensMode } from "@/lib/imotara/tokensSwitch";
+import { tokensScreensForUserId } from "@/lib/imotara/tokensPreview";
 
 /** #361 step 19: free for everyone once the tokens switch is on (history, export, trends, search, voice
  *  settings, reply rhythm, letter and arc settings). */
@@ -95,6 +96,10 @@ export async function requireFeature(
 
   // #361 step 19 (plan B2, owner 31 Dec): with tokens, the former Plus-only extras are free for everyone.
   if (tokensEnabled() && TOKEN_FREE_EXTRAS.has(feature)) return { ok: true, tier, userId };
+  // #361 step 30: IMOTARA_TOKENS=internal ⇒ the same for our internal accounts only (the apps open these
+  // screens for them, so the server must agree). Reads the account only in that mode; errors ⇒ not internal.
+  if (TOKEN_FREE_EXTRAS.has(feature) && tokensMode() === "internal"
+      && await tokensScreensForUserId(getSupabaseAdmin() as never, userId)) return { ok: true, tier, userId };
 
   // 🔴 NEVER ENFORCE ON A TIER WE FAILED TO LOOK UP.
   //

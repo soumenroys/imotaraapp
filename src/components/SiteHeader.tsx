@@ -302,12 +302,13 @@ export default function SiteHeader() {
   // #361 step 24: the Tokens row follows the tokens switch the same way.
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/tokens/on")
+    // #361 step 30: signed in ⇒ ?me=1, so our internal accounts see the row early (IMOTARA_TOKENS=internal).
+    fetch(user?.id ? "/api/tokens/on?me=1" : "/api/tokens/on", { credentials: "same-origin" })
       .then((r) => (r.ok ? r.json() : { on: false }))
       .then((j) => { if (!cancelled) setShowTokens(j?.on === true); })
       .catch(() => { if (!cancelled) setShowTokens(false); });
     return () => { cancelled = true; };
-  }, []);
+  }, [user?.id]);
 
   // Org-dashboard nav entry — only shown to signed-in org members/admins.
   useEffect(() => {

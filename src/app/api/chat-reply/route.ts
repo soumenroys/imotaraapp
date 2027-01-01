@@ -79,6 +79,7 @@ import { resolveUserTier } from "@/lib/imotara/org";
 import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
 import { dailyFreeLimit, freeDayStart } from "@/lib/imotara/freeAllowance";
 import { giveWelcomeIfDue } from "@/lib/imotara/welcomeTokens";
+import { chargeReply, chatReplyPrice, claimReplyTokens, type TokenClaimOutcome } from "@/lib/imotara/chatCharge";
 
 /** #228: run work after the response is sent; outside a request scope (tests) just start it. Never throws. */
 function scheduleAfterReply(work: () => Promise<unknown>): void {
@@ -813,6 +814,8 @@ export async function POST(req: Request) {
     const claimMessageId = cleanMessageId((body as { messageId?: unknown } | null)?.messageId);
     // True once this reply's usage row is written (by the claim, or the old insert below).
     let usageRecorded = false;
+    // #361 step 18: set when this reply is paid in tokens — charged only AFTER the reply arrived (below).
+    let pendingCharge: { price: number } | null = null;
     // Analytics only — NEVER the prompt (analyticsEmotionIsPromptBlind.test.ts).
     const analyticsEmotionLabel = deriveAnalyticsEmotion(lastUserMsg);
     // The usage row exactly as it was always written — used when no claim recorded it.
@@ -891,14 +894,44 @@ export async function POST(req: Request) {
           platform: resolvePlatform(req),
           emotion: analyticsEmotionLabel, // the same analytics label the usage row always stored
         };
+        // #361 Phase 3 step 18: with the tokens switch on, past the free replies a reply costs the price
+        // list's chat price (6), taken only after the reply arrives (lib/imotara/chatCharge.ts). Price set
+        // to 0 on the admin screen ⇒ chat has no daily cap. A failed token claim (null) ⇒ the Phase 1
+        // claim below, as before. Switch off ⇒ none of this runs (not even the price read).
+        const tokensOn = tokensEnabled();
+        const chatPrice = tokensOn ? await chatReplyPrice(quotaAdmin as never) : 0;
+        const useTokenClaim = tokensOn && chatPrice > 0;
+        if (tokensOn && chatPrice <= 0) claimArgs.freeLimit = null;
         let claimOutcome: ClaimOutcome | null = null;
-        if (mustAwaitClaim(freeLimit, usageCount)) {
-          claimOutcome = await claimReply(quotaAdmin as never, claimArgs);
+        let tokenOutcome: TokenClaimOutcome | null = null;
+        if (mustAwaitClaim(claimArgs.freeLimit, usageCount)) {
+          if (useTokenClaim) tokenOutcome = await claimReplyTokens(quotaAdmin as never, { ...claimArgs, price: chatPrice });
+          if (tokenOutcome === null) claimOutcome = await claimReply(quotaAdmin as never, claimArgs);
         } else {
           usageRecorded = true; // the background claim records it (or the old insert, if the claim fails)
-          void claimReply(quotaAdmin as never, claimArgs).then((o) => {
+          const background: Promise<unknown> = useTokenClaim
+            ? claimReplyTokens(quotaAdmin as never, { ...claimArgs, price: chatPrice })
+            : claimReply(quotaAdmin as never, claimArgs);
+          void background.then((o) => {
             if (o === null) insertLegacyUsageEvent();
           });
+        }
+        if (tokenOutcome !== null) {
+          // recorded by the claim (free / uncapped / already), or by the charge after the reply (needs_tokens)
+          usageRecorded = true;
+          if (tokenOutcome === "needs_tokens") pendingCharge = { price: chatPrice };
+          if (tokenOutcome === "limit") {
+            if (process.env.NODE_ENV !== "test") {
+              console.warn(`[/api/chat-reply] quota_exceeded — free replies used and not enough tokens (limit=${dailyLimit}, price=${chatPrice})`);
+            }
+            // The SAME answer as before, so old app versions keep working (they read meta.from).
+            const quotaRes = NextResponse.json(
+              { text: "", meta: { from: "quota_exceeded", reason: "daily_limit", used: usageCount, limit: dailyLimit } },
+              { status: 200 },
+            );
+            quotaRes.headers.set("Cache-Control", "no-store");
+            return quotaRes;
+          }
         }
         if (claimOutcome !== null) {
           usageRecorded = true;
@@ -4190,6 +4223,28 @@ export async function POST(req: Request) {
     // Skips formatImotaraReply post-processing — the rich system prompt handles
     // humanization directly. All script-safety rules are in the system prompt.
     const requestUrl = new URL(req.url);
+    // #361 step 18: take the tokens for a paid reply — only once a real reply was made, after it is sent.
+    // Never takes the reply back: a failed or 'insufficient' charge is only logged.
+    // `replyText` resolves with the reply as sent ("" = no real reply ⇒ nothing charged).
+    const chargeAfterReply = (replyText: Promise<string>) => {
+      if (!pendingCharge || !authedUserId) return;
+      const price = pendingCharge.price;
+      pendingCharge = null;
+      scheduleAfterReply(async () => {
+        // ⏱️ a stream cut off before its end must not keep this waiting: give up after 2 min (not charged).
+        const text = await Promise.race([replyText, new Promise<string>((r) => setTimeout(() => r(""), 120_000))]);
+        if (!text.trim()) return;
+        const o = await chargeReply(getSupabaseAdmin() as never, {
+          userId: authedUserId,
+          messageId: claimMessageId,
+          mode: "reply",
+          price,
+          platform: resolvePlatform(req),
+          emotion: analyticsEmotionLabel,
+        });
+        if (o !== "spent" && o !== "already") console.warn(`[/api/chat-reply] reply not charged (${o ?? "failed"})`);
+      });
+    };
     /**
      * 🔴 CLOSURE TURNS DO NOT STREAM.
      *
@@ -4228,6 +4283,9 @@ export async function POST(req: Request) {
           await saveReplyUsage(getSupabaseAdmin() as unknown as VarietyDb, authedUserId, varietyRecord, text, undefined, replyEnding);
         });
       }
+      // #361 step 18: registered BEFORE the stream, charged after it ends with a real reply.
+      let resolveChargeText: (t: string) => void = () => {};
+      if (pendingCharge) chargeAfterReply(new Promise<string>((r) => { resolveChargeText = r; }));
       const readable = new ReadableStream({
         async start(controller) {
           // 🔑 First, before any words: the country hint. Clients that do not know this
@@ -4302,6 +4360,7 @@ export async function POST(req: Request) {
           controller.enqueue(encoder.encode("data: [DONE]\n\n"));
           controller.close();
           if (varietyOn) resolveStreamedReply(finalStreamed);
+          resolveChargeText(finalStreamed);
         },
       });
 
@@ -4414,6 +4473,8 @@ export async function POST(req: Request) {
       const savedText = finalText;
       scheduleAfterReply(() => saveReplyUsage(getSupabaseAdmin() as unknown as VarietyDb, authedUserId, varietyRecord, savedText, undefined, replyEnding));
     }
+
+    chargeAfterReply(Promise.resolve(finalText));
 
     // Normal successful path (same response shape)
     return NextResponse.json(

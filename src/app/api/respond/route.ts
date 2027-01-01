@@ -1,8 +1,9 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { sharedUnitsToday, FREE_DAILY_MESSAGES } from "@/lib/astro/sharedQuota";
 import { claimReply, cleanMessageId, NO_IDENTITY_DAILY_PER_ADDRESS, DAY_SECONDS } from "@/lib/imotara/claimReply";
 import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
 import { dailyFreeLimit, freeDayStart } from "@/lib/imotara/freeAllowance";
+import { chargeReply, chatReplyPrice, claimReplyTokens } from "@/lib/imotara/chatCharge";
 import { recordUsageGeo } from "@/lib/analytics/usageGeo";
 import { createHash } from "crypto";
 import { runImotara } from "@/lib/ai/orchestrator/runImotara";
@@ -1058,6 +1059,8 @@ export async function POST(req: Request) {
 
   // #361 Phase 1 step 6: a crisis message (the same check as the crisis card) is never stopped at the
   // limit and never costs a credit.
+  // #361 step 18: set when this fallback reply is paid in tokens — charged after the reply is made.
+  let pendingCharge: { price: number; messageId: string | null } | null = null;
   if (quotaUserId && !isCrisisTier2(message)) {
     try {
       const { getSupabaseAdmin } = await import("@/lib/supabaseServer");
@@ -1087,7 +1090,33 @@ export async function POST(req: Request) {
         // #361 Phase 1 step 5: past the limit, ONE locked claim with the message's ID — a message
         // /api/chat-reply already charged ('already') is never charged again here, and two at once
         // can't spend one credit. A failed claim (null) ⇒ the old code below, unchanged.
-        const claimOutcome = (count ?? 0) >= dailyLimit
+        // #361 Phase 3 step 18: tokens switch on ⇒ past the free replies the fallback reply is paid in tokens
+        // too, with the SAME message id — a message /api/chat-reply already charged is 'already' here.
+        // Price 0 on the admin screen ⇒ no cap. A failed token claim (null) ⇒ the Phase 1 claim below.
+        const msgId = cleanMessageId((body as { messageId?: unknown } | null)?.messageId);
+        const chatPrice = tokensEnabled() ? await chatReplyPrice(quotaAdmin as never) : 0;
+        const tokenOutcome = tokensEnabled() && (count ?? 0) >= dailyLimit
+          ? (chatPrice > 0
+              ? await claimReplyTokens(quotaAdmin as never, {
+                  userId: quotaUserId,
+                  messageId: msgId,
+                  mode: "fallback",
+                  freeLimit: dailyLimit,
+                  sinceIso: todayStart.toISOString(),
+                  price: chatPrice,
+                })
+              : "uncapped")
+          : null;
+        if (tokenOutcome === "limit") {
+          const r = NextResponse.json(
+            { message: "", meta: { from: "quota_exceeded", reason: "daily_limit", limit: dailyLimit } },
+            { status: 200 },
+          );
+          r.headers.set("Cache-Control", "no-store");
+          return r;
+        }
+        if (tokenOutcome === "needs_tokens") pendingCharge = { price: chatPrice, messageId: msgId };
+        const claimOutcome = tokenOutcome === null && (count ?? 0) >= dailyLimit
           ? await claimReply(quotaAdmin as never, {
               userId: quotaUserId,
               messageId: cleanMessageId((body as { messageId?: unknown } | null)?.messageId),
@@ -1104,7 +1133,7 @@ export async function POST(req: Request) {
           r.headers.set("Cache-Control", "no-store");
           return r;
         }
-        if (claimOutcome === null && (count ?? 0) >= dailyLimit) {
+        if (tokenOutcome === null && claimOutcome === null && (count ?? 0) >= dailyLimit) {
           const tokenBalance = licRow?.token_balance ?? 0;
           if (tokenBalance > 0) {
             await quotaAdmin
@@ -1992,6 +2021,19 @@ export async function POST(req: Request) {
         }
       }
     }
+  }
+
+  // #361 step 18: a paid fallback reply is charged only now that a real reply was made (after it is sent).
+  const paidReplyText = String((result as { message?: unknown })?.message ?? (result as { replyText?: unknown })?.replyText ?? "").trim();
+  if (pendingCharge && quotaUserId && paidReplyText) {
+    const charge = pendingCharge;
+    const chargeUser = quotaUserId;
+    const run = async () => {
+      const { getSupabaseAdmin } = await import("@/lib/supabaseServer");
+      const o = await chargeReply(getSupabaseAdmin() as never, { userId: chargeUser, messageId: charge.messageId, mode: "fallback", price: charge.price });
+      if (o !== "spent" && o !== "already") console.warn(`[/api/respond] reply not charged (${o ?? "failed"})`);
+    };
+    try { after(run); } catch { void run(); }
   }
 
   const buildSha =

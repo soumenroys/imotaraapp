@@ -94,7 +94,10 @@ describe("wiring", () => {
   const web = read("src/lib/imotara/respondRemote.ts");
   it("chat-reply claims in 'reply' mode, waits near the limit, and keeps the old path if the claim fails", () => {
     expect(chat).toMatch(/mode: "reply"/);
-    expect(chat).toMatch(/if \(mustAwaitClaim\(freeLimit, usageCount\)\) \{\s+claimOutcome = await claimReply\(/);
+    // #361 step 18: with the tokens switch on the token claim goes first; null ⇒ this same Phase 1 claim.
+    expect(chat).toMatch(/if \(mustAwaitClaim\(claimArgs\.freeLimit, usageCount\)\) \{\s+if \(useTokenClaim\) tokenOutcome = await claimReplyTokens\([^\n]*\n\s+if \(tokenOutcome === null\) claimOutcome = await claimReply\(/);
+    expect(chat).toMatch(/const useTokenClaim = tokensOn && chatPrice > 0;/);
+    expect(chat).toMatch(/const chatPrice = tokensOn \? await chatReplyPrice\(/);
     expect(chat).toMatch(/if \(o === null\) insertLegacyUsageEvent\(\);/);
     expect(chat).toMatch(/\} else if \(!usageRecorded && isFree && !trialActive && !isCrisisAdjacent && usageCount >= dailyLimit\) \{/);
     expect(chat).toMatch(/if \(authedUserId && !usageRecorded\) insertLegacyUsageEvent\(\);/);
@@ -105,7 +108,8 @@ describe("wiring", () => {
   it("respond claims in 'fallback' mode past the limit and keeps its old answer shape", () => {
     expect(respond).toMatch(/mode: "fallback"/);
     expect(respond).toMatch(/\{ message: "", meta: \{ from: "quota_exceeded", reason: "daily_limit", limit: dailyLimit \} \}/);
-    expect(respond).toMatch(/if \(claimOutcome === null && \(count \?\? 0\) >= dailyLimit\) \{/);
+    expect(respond).toMatch(/if \(tokenOutcome === null && claimOutcome === null && \(count \?\? 0\) >= dailyLimit\) \{/);
+    expect(respond).toMatch(/const claimOutcome = tokenOutcome === null && \(count \?\? 0\) >= dailyLimit/);
   });
   it("the website sends ONE id to both chat-reply and the respond fallback", () => {
     expect(web).toMatch(/const messageId = newMessageId\(\);/);

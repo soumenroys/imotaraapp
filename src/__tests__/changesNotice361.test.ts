@@ -1,6 +1,6 @@
 // #361 step 32 (owner 01 Jan 2027): the "What's changing" notice — dates, groups, 22 languages, wording.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   buildNotice, fill, isOldApp, localResetTime, noticeDate, noticeDates, noticeGroups, noticeLive, sampleDates,
@@ -152,10 +152,24 @@ describe("the ☰ row", () => {
   it("row only during the notice window, first in Help & safety", async () => {
     const { buildMoreSections } = await import("@/components/SiteHeader");
     const off = buildMoreSections({ orgHref: null, shareLabel: "Share" });
-    expect(JSON.stringify(off)).not.toContain("/whats-changing");
+    expect(JSON.stringify(off)).not.toContain("/whats-new");
     const on = buildMoreSections({ orgHref: null, shareLabel: "Share", notice: true, lang: "bn" });
     const help = on[1].items[0] as { href: string; label: string };
-    expect(help.href).toBe("/whats-changing");
-    expect(help.label).toBe("কী বদলাচ্ছে");
+    expect(help.href).toBe("/whats-new");
+    expect(help.label).toBe("নতুন কী");
+  });
+});
+
+describe("renamed 'What's new at Imotara' (owner 01 Jan 2027)", () => {
+  it("title and ☰ row say What's new in English; no language keeps the old 'changing' title", () => {
+    const en = JSON.parse(readFileSync(join(__dirname, "..", "lib", "lang", "pageText", "notice", "en.json"), "utf8"));
+    expect(en.title).toBe("What's new at Imotara");
+    expect(en.menu).toBe("What's new");
+  });
+  it("the page lives at /whats-new and the old address forwards", () => {
+    const cfg = readFileSync(join(__dirname, "..", "..", "next.config.ts"), "utf8");
+    expect(cfg).toContain('{ source: "/whats-changing", destination: "/whats-new", permanent: true }');
+    expect(existsSync(join(__dirname, "..", "app", "whats-new", "page.tsx"))).toBe(true);
+    expect(existsSync(join(__dirname, "..", "app", "whats-changing"))).toBe(false);
   });
 });

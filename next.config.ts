@@ -233,6 +233,10 @@ const nextConfig: NextConfig = {
       { source: "/open", destination: "/", permanent: false },
       { source: "/open/:path*", destination: "/:path*", permanent: false },
 
+      // #361 step 32 (owner 01 Jan 2027): the notice was renamed "What's new at Imotara" — the old address
+      // (in any link already shared, or an older app) keeps working.
+      { source: "/whats-changing", destination: "/whats-new", permanent: true },
+
       // #361 (plan 31 Dec: "/upgrade becomes /tokens, the old link redirects"): only while the tokens switch is
       // "on" when this deploy was built (Day 0 = set the switch + redeploy). Temporary, so switching back off
       // and redeploying brings /upgrade back at once — no browser keeps a cached 308. "#credits" links keep

@@ -73,7 +73,7 @@ export function buildMoreSections(opts: { orgHref: string | null; shareLabel: st
       heading: m.helpSafety,
       items: [
         // #361 step 32: "What's changing" — only during the 30-day notice window (until Day 30).
-        ...(opts.notice ? [{ href: "/whats-changing", label: noticeMenuLabel(opts.lang ?? "en"), icon: Megaphone }] : []),
+        ...(opts.notice ? [{ href: "/whats-new", label: noticeMenuLabel(opts.lang ?? "en"), icon: Megaphone }] : []),
         { href: "/help", label: m.help, icon: CircleHelp },
         { href: "/tutorial", label: m.tutorial, icon: BookOpen },
         // #344 ③ (WA ESHB 2225): the crisis protocol must be reachable inside the app and on the website.

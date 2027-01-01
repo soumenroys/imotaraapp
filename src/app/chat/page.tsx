@@ -5599,7 +5599,7 @@ export default function ChatPage() {
                   </div>
                 )}
 
-                {/* #361 step 32 — card A: "What's changing" (30-day notice). Once; gone after "Got it". */}
+                {/* #361 step 32 — card A: "What's new at Imotara" (30-day notice; renamed from "What's changing", owner 01 Jan). Once; gone after "Got it". */}
                 {showChangesCard && changesNotice && (
                   <div dir={["ar", "he", "ur"].includes(changesNotice.lang) ? "rtl" : "ltr"} className="mx-auto mb-2 w-full max-w-3xl rounded-2xl border border-violet-500/30 bg-violet-50/90 px-4 py-3 text-sm text-zinc-700 dark:bg-violet-500/10 dark:text-zinc-200" data-testid="changes-notice-card">
                     <p className="font-semibold text-zinc-900 dark:text-white">{changesNotice.card.title}</p>
@@ -5607,7 +5607,7 @@ export default function ChatPage() {
                     <p className="mt-1">{changesNotice.card.free}</p>
                     {changesNotice.card.mine ? <p className="mt-2 rounded-xl bg-violet-100/80 px-3 py-2 dark:bg-violet-500/15">{changesNotice.card.mine}</p> : null}
                     <div className="mt-2 flex flex-wrap gap-2">
-                      <a href="/whats-changing" onClick={dismissChanges} className="rounded-lg bg-violet-600 px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-violet-500">{changesNotice.card.see}</a>
+                      <a href="/whats-new" onClick={dismissChanges} className="rounded-lg bg-violet-600 px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-violet-500">{changesNotice.card.see}</a>
                       <button type="button" onClick={dismissChanges} className="rounded-lg border border-violet-500/50 px-3 py-1.5 text-[13px] font-semibold">{changesNotice.card.got}</button>
                     </div>
                   </div>

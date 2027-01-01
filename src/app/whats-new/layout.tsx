@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { brandTitle } from "@/lib/seo/brandTitle";
 
 export const metadata: Metadata = {
-  title: brandTitle("What's changing — Imotara"),
+  title: brandTitle("What's new at Imotara"),
   robots: { index: false, follow: false },
 };
 

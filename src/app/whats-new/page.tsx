@@ -1,6 +1,6 @@
 "use client";
 
-// src/app/whats-changing/page.tsx — #361 step 32 (owner 01 Jan 2027): the full "What's changing" notice,
+// src/app/whats-new/page.tsx — #361 step 32 (owner 01 Jan 2027): the full "What's changing" notice,
 // 30 days before Day 0. The same text the apps and TV show (built once on the server, /api/notice/changes),
 // in the one Imotara language, with only the visitor's own lines. Opening it counts as "seen" for the
 // chat card. Outside the notice window there is nothing to show ⇒ back to the chat.
@@ -37,7 +37,7 @@ export default function WhatsChangingPage() {
   const rtl = ["ar", "he", "ur"].includes(n.lang);
 
   return (
-    <main dir={rtl ? "rtl" : "ltr"} lang={n.lang} className="mx-auto w-full max-w-2xl px-4 py-10 text-zinc-800 dark:text-zinc-100 sm:px-6" data-testid="whats-changing">
+    <main dir={rtl ? "rtl" : "ltr"} lang={n.lang} className="mx-auto w-full max-w-2xl px-4 py-10 text-zinc-800 dark:text-zinc-100 sm:px-6" data-testid="whats-new">
       <Link href="/chat" className="text-xs text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300">{rtl ? "→" : "←"} Imotara</Link>
       <h1 className="mt-6 text-2xl font-bold">{n.page.title}</h1>
       <p className="mt-5">{n.page.hello}</p>

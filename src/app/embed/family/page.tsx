@@ -7,6 +7,9 @@
 // Events to the app: "ready", "register" (open the app's own registration).
 // ?pay=0 (the iPhone app, owner 24 Dec): no "Add money" — the shared balance is
 // added from Android or the website; calls and chat still use it.
+// ?store=1 (#361 step 28, app 1.8.2+): tokens on ⇒ "Add tokens" asks the app for its OWN store sheet —
+// {type:"addTokens", linkId} — and waits for {type:"tokens-result"}; the app's store check puts the pack in
+// this link's balance (server-side). iPhone can add tokens this way too. Never a web payment in the app.
 import { Suspense, useCallback, useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import FamilyTab, { type FamilyOrder, type PaidOrder } from "@/components/connect/FamilyTab";
@@ -22,12 +25,15 @@ function EmbeddedFamily() {
   const params = useSearchParams();
   const canAddMoney = params.get("pay") !== "0";
   const onTv = params.get("tv") === "1"; // the TV app (owner 24 Dec): ring advice
+  const storeTokens = params.get("store") === "1";
   const { hasToken, apiFetch, onAppMessage } = useAppToken();
   const pending = useRef<{ resolve(p: PaidOrder): void; reject(e: Error): void } | null>(null);
+  const tokensPending = useRef<(() => void) | null>(null);
 
   useEffect(() => { tellApp({ type: "ready" }); }, []);
 
   useEffect(() => onAppMessage((m) => {
+    if (m.type === "tokens-result") { const done = tokensPending.current; tokensPending.current = null; done?.(); return; }
     if (m.type !== "pay-result" || !pending.current) return;
     const p = pending.current; pending.current = null;
     const paid = m.paid as PaidOrder | undefined;
@@ -41,6 +47,12 @@ function EmbeddedFamily() {
     tellApp({ type: "pay", order: { key: order.razorpay_key_id, orderId: order.razorpay_order_id, amountPaise: order.amount_paise }, description });
   }), []);
 
+  const addTokensInApp = useCallback((linkId: string) => new Promise<void>((resolve) => {
+    tokensPending.current?.();
+    tokensPending.current = resolve;
+    tellApp({ type: "addTokens", linkId });
+  }), []);
+
   if (!hasToken) return <p className="px-6 py-16 text-center text-sm text-zinc-400">Opening Family…</p>;
   return (
     <main className="mx-auto w-full max-w-2xl px-4 py-4 text-zinc-50">
@@ -48,6 +60,7 @@ function EmbeddedFamily() {
         callsOn={callsEnabled()}
         apiFetch={apiFetch}
         payInApp={payInApp}
+        addTokensInApp={storeTokens ? addTokensInApp : undefined}
         canAddMoney={canAddMoney}
         onTv={onTv}
         onOpenCall={(id) => window.location.assign(`/embed/family/call/${id}${canAddMoney ? "" : "?pay=0"}`)}

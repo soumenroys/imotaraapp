@@ -234,7 +234,7 @@ export default function StoryReader({ story: s, same, chunk, base = "/stories", 
         {tokensOn && voice.short && (
           <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-400" data-testid="story-voice-short">
             {tokT.storyVoiceShort}{" "}
-            <a href="/tokens" className="font-semibold underline">{tokT.buy}</a>
+            <a href="/tokens" onClick={(e) => { if (inApp()) { e.preventDefault(); askApp({ type: "upgrade", to: "credits" }); } }} className="font-semibold underline">{tokT.buy}</a>
           </p>
         )}
 

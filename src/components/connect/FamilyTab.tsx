@@ -133,7 +133,7 @@ async function post(doFetch: Fetcher, body: Record<string, unknown>) {
   return (await res.json().catch(() => null)) as { ok?: boolean; error?: string; code?: string } | null;
 }
 
-export default function FamilyTab({ callsOn = false, apiFetch, onOpenCall, payInApp, onRegister, canAddMoney = true, onTv = false }: {
+export default function FamilyTab({ callsOn = false, apiFetch, onOpenCall, payInApp, addTokensInApp, onRegister, canAddMoney = true, onTv = false }: {
   callsOn?: boolean;
   // ── Inside the phone app (embedded page) only; the website leaves these out ──
   /** A fetch that carries the app's sign-in token. */
@@ -142,6 +142,9 @@ export default function FamilyTab({ callsOn = false, apiFetch, onOpenCall, payIn
   onOpenCall?: (callId: string) => void;
   /** Pay with the phone's own payment sheet instead of the web checkout. */
   payInApp?: (order: FamilyOrder, description: string) => Promise<PaidOrder>;
+  /** #361 step 28 (owner pick F-A): the app's OWN store sheet (Google Play / App Store) for a token pack
+   *  into this link's balance. Given ⇒ "Add tokens" opens it (iPhone too) and never a web payment. */
+  addTokensInApp?: (linkId: string) => Promise<void>;
   /** Open the app's own Connect registration (default: the website's page). */
   onRegister?: () => void;
   /** False in the iPhone app (owner 24 Dec): no "Add money" there — the balance is
@@ -229,6 +232,8 @@ export default function FamilyTab({ callsOn = false, apiFetch, onOpenCall, payIn
     if (!d?.ok) {
       // #309: where this screen cannot take money (iPhone app), say who can — no store
       // rules are touched by naming the family, unlike pointing to another payment page.
+      const tokenLink = l.tokens !== undefined && !!data?.tokenRates;
+      if (d?.needMoney && tokenLink && addTokensInApp) { void addTokensInApp(l.id).then(() => load()); return; }
       setError(d?.needMoney && !canAddMoney
         ? "The shared balance is too low for one minute. Ask your family member to add money to your shared balance."
         : (d?.error ?? "Could not start. Please try again."));
@@ -563,8 +568,11 @@ export default function FamilyTab({ callsOn = false, apiFetch, onOpenCall, payIn
               )}
 
               <div className="flex flex-wrap gap-3 pt-1 text-xs">
-                {l.state === "live" && canAddMoney && topUpFor !== l.id && (
-                  <button onClick={() => { setTopUpFor(l.id); setTopUpAmount("200"); }} className="font-medium text-emerald-300 hover:text-emerald-200">{l.tokens !== undefined && data.tokenRates ? "Add tokens" : "Add money"}</button>
+                {l.state === "live" && (canAddMoney || (!!addTokensInApp && l.tokens !== undefined && !!data.tokenRates)) && topUpFor !== l.id && (
+                  <button data-testid="family-add" onClick={() => {
+                    if (addTokensInApp && l.tokens !== undefined && data.tokenRates) { void addTokensInApp(l.id).then(() => load()); return; }
+                    setTopUpFor(l.id); setTopUpAmount("200");
+                  }} className="font-medium text-emerald-300 hover:text-emerald-200">{l.tokens !== undefined && data.tokenRates ? "Add tokens" : "Add money"}</button>
                 )}
                 {l.myRole === "relative" && editing !== l.id && (
                   <button onClick={() => startEdit(l)} className="text-violet-300 hover:text-violet-200">Change my time for them</button>

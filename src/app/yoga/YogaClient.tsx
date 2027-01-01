@@ -503,7 +503,7 @@ function Player({ ids, onDone }: { ids: string[]; onDone: () => void }) {
       </div>
       {tokensOn && voiceShort && voiceOn && (
         <p className="mt-2 text-center text-xs text-zinc-500" data-testid="yoga-voice-short">
-          {tokT.yogaVoiceShort} <a href="/tokens" className="font-semibold underline">{tokT.buy}</a>
+          {tokT.yogaVoiceShort} <a href="/tokens" onClick={(e) => { if (inApp()) { e.preventDefault(); askApp({ type: "upgrade", to: "credits" }); } }} className="font-semibold underline">{tokT.buy}</a>
         </p>
       )}
       <button type="button" onClick={() => { genRef.current++; stopAudio(); onDone(); }} className={`${tv ? "mt-3 py-2.5" : "mt-6 py-3"} w-full rounded-2xl bg-rose-500 font-semibold text-white`}>■ {u.stop}</button>

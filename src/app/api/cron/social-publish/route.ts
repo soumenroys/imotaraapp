@@ -26,6 +26,7 @@ import { publishToX, uploadXMedia } from "@/lib/social/adapters/x";
 import { postToLinkedIn } from "@/lib/social/linkedinPost";
 import { renderPostPictureBytes, type PictureSource } from "@/lib/social/renderPicture";
 import { publicOrigin, videoUrlFor } from "@/lib/social/cardUrl";
+import { isReadyVideoPath, readyVideoUrl } from "@/lib/social/readyVideo";
 import { instagramCardPlan } from "@/lib/social/instagramCardPlan";
 import { platformSpec } from "@/lib/social/platforms";
 import { mediaPlan } from "@/lib/social/mediaPlan";
@@ -153,7 +154,7 @@ export async function GET(req: NextRequest) {
 
   const { data: due, error } = await db
     .from("social_posts")
-    .select("id, platform, language, subject, body, slides, media_kind, visual_recipe, attempts, scheduled_for, topic_pool, illustration")
+    .select("id, platform, language, subject, body, slides, media_kind, media_path, visual_recipe, attempts, scheduled_for, topic_pool, illustration")
     .eq("status", "approved")
     // ⚠️ `scheduled_for` null means "as soon as it is approved" ⇒ the schema.
     .or(`scheduled_for.is.null,scheduled_for.lte.${now.toISOString()}`)
@@ -348,7 +349,27 @@ export async function GET(req: NextRequest) {
      * and reachable ⇒ /api/social/video/[id], written at approval.
      */
     if (post.media_kind === "short_video" || post.media_kind === "animated_gif") {
-      const videoUrl = videoUrlFor(post.id as string, publicOrigin());
+      /**
+       * 🔑 A READY-MADE VIDEO (a finished file, owner 02 Jan 2027) is handed
+       * over as a short-lived signed storage link ⇒ readyVideo.ts. Every other
+       * video keeps our own route, exactly as before.
+       */
+      let videoUrl = videoUrlFor(post.id as string, publicOrigin());
+      if (isReadyVideoPath(post.media_path as string | null)) {
+        const ready = await readyVideoUrl(db, post.media_path as string);
+        if (!ready.ok) {
+          await db.from("social_posts").update(release(post, ready.why)).eq("id", post.id);
+          outcomes.push({
+            id: post.id as string,
+            platform,
+            language: post.language as string,
+            result: "failed",
+            detail: `The ready-made video has no link, so nothing was posted: ${ready.why}`,
+          });
+          continue;
+        }
+        videoUrl = ready.url;
+      }
       const reachable = await cardReaches(videoUrl, /^video\/|^image\/gif/);
       if (!reachable.ok) {
         await db

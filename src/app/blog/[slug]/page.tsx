@@ -57,6 +57,8 @@ const SITE_URL = (
  * the static list but whose data has gone missing — a different failure.
  */
 export const dynamicParams = false;
+// "Videos on this topic" under a post shows each new video from its public time ⇒ isPublicVideo.
+export const revalidate = 3600;
 
 export function generateStaticParams() {
   return getAllPosts().map((p) => ({ slug: p.slug }));

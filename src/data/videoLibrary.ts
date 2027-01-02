@@ -16,7 +16,8 @@
 //
 // ➕ Adding a video: save the thumbnail as public/blog/videos/lib/<youtubeId>.jpg (960×540 for a wide
 // video, 360×640 for an upright short), then add  v(youtubeId, slug, category, title, description,
-// uploadDate, seconds, "wide" | "tall")  to VIDEO_LIBRARY. Nothing else to change.
+// uploadDate, seconds, "wide" | "tall")  to ALL_VIDEOS. Nothing else to change. A future uploadDate is
+// fine: the video stays hidden until that moment (isPublicVideo).
 
 export type VideoCategoryKey =
   | "start-here"
@@ -89,7 +90,12 @@ function v(
   return { youtubeId, slug, category, title, description, uploadDate, seconds, shape };
 }
 
-export const VIDEO_LIBRARY: LibraryVideo[] = [
+/**
+ * EVERY video, including ones scheduled for later. ⚠️ Pages never read this directly: they use
+ * publicVideos() and the helpers below, which hide a video until its uploadDate has passed. Only
+ * generateStaticParams and the tests read ALL_VIDEOS.
+ */
+export const ALL_VIDEOS: LibraryVideo[] = [
   v("frE-6Sd0d1Q", "imotara-a-mental-wellness-companion-for-overthinking-and-stress", "start-here", "Imotara: a mental wellness companion for overthinking and stress (full overview)",
     "Everything Imotara does in one walk-through: talk or type in 22 languages, stories, calm spaces, letters, mood timeline, safety and privacy, on the web, phones, tablets and TV.",
     "2026-12-22T21:13:06+05:30", 747, "wide"),
@@ -252,6 +258,86 @@ export const VIDEO_LIBRARY: LibraryVideo[] = [
   v("hecqQvtY7HM", "no-names-shared-without-your-say", "privacy", "No names shared without your say",
     "Nobody sees your words, not even your name, unless you choose to share. The choice is yours.",
     "2026-10-29T18:30:39+05:30", 17, "tall"),
+  // ── 2027 series (owner 02 Jan 2027): scheduled one a day, 3–28 Jan, 8 PM IST. Each one shows on the
+  //    blog only from its public time (isPublicVideo), so nothing here appears before YouTube makes it public.
+  v("oxpQtarlx2o", "step-out-of-the-scroll-a-calmer-way-to-feel-better", "digital-addiction", "Step out of the scroll: a calmer way to feel better, then put the phone down",
+    "Instead of another hour of scrolling, say how you feel, try a minute of breathing, a story or a little yoga, then put the phone down. No feed, no likes, no ads.",
+    "2027-01-03T20:00:00+05:30", 252, "wide"),
+  v("mu_0CnAHU2I", "put-the-phone-down-feel-better-in-a-minute", "digital-addiction", "Put the phone down: feel better in a minute",
+    "Scrolling to feel better rarely works. A calm minute in Imotara, then the phone goes down.",
+    "2027-01-04T20:00:00+05:30", 62, "tall"),
+  v("0XD_2EPkOe8", "say-how-you-really-feel-get-a-calm-reply", "start-here", "Say how you really feel, get a calm reply",
+    "Open Imotara and type how you feel, in your own words and your own language. A calm reply, with no judging and no rush.",
+    "2027-01-05T20:00:00+05:30", 53, "tall"),
+  v("M22yPWXl2j0", "just-talk-hands-free-in-22-languages", "start-here", "Just talk: hands-free, in 22 languages",
+    "Tap the mic and just talk, in any of 22 languages. Imotara listens and answers out loud, so you never have to type.",
+    "2027-01-06T20:00:00+05:30", 52, "tall"),
+  v("YJavMicAqg0", "free-astrology-western-vedic-kp-birth-chart-short", "astrology", "Free astrology for everyone: Western, Vedic and KP birth chart",
+    "Your birth chart in Western, Vedic and KP astrology, free inside Imotara, in 22 languages. For reflection, never predictions.",
+    "2027-01-07T20:00:00+05:30", 53, "tall"),
+  v("7sp3wirvmvo", "free-yoga-and-mudras-chosen-by-how-you-feel", "calm-breathing-yoga", "Free yoga and mudras, chosen by how you feel",
+    "Tell Imotara what is bothering you and pick a gentle yoga pose or mudra, with a calm voice counting for you.",
+    "2027-01-08T20:00:00+05:30", 54, "tall"),
+  v("fQq5ckXgG-c", "pranayama-with-a-voice-that-counts-for-you", "calm-breathing-yoga", "Pranayama with a voice that counts for you",
+    "Breathing practice with a voice that counts each breath in, hold and out, so you can close your eyes and follow.",
+    "2027-01-09T20:00:00+05:30", 53, "tall"),
+  v("QB-sNIgDluo", "stories-chosen-by-how-you-feel-aesop-rumi-zhuangzi", "stories-letters-reflection", "Stories chosen by how you feel: Aesop, Rumi, Zhuangzi and more",
+    "Pick how you feel and read, or listen to, a short story from a tradition somewhere in the world. Free, in 22 languages.",
+    "2027-01-10T20:00:00+05:30", 54, "tall"),
+  v("JK1T3QEdH64", "one-minute-of-breathing-box-4-7-8-and-simple", "calm-breathing-yoga", "One minute of breathing: box, 4-7-8 and simple",
+    "Three breathing patterns with a calm circle to follow. One minute is enough to start.",
+    "2027-01-11T20:00:00+05:30", 50, "tall"),
+  v("P7tKBlxoEGM", "write-the-letter-youll-never-send", "stories-letters-reflection", "Write the letter you'll never send",
+    "Say what you never could, in a letter that is never sent. Or write to your future self and read it later.",
+    "2027-01-12T20:00:00+05:30", 53, "tall"),
+  v("o5ddZq_6vGo", "a-ten-second-check-in-and-your-mood-over-time", "stories-letters-reflection", "A ten-second check-in and your mood over time",
+    "Tap how you feel in ten seconds, add a daily reflection if you like, and see how your week really went on your mood timeline.",
+    "2027-01-13T20:00:00+05:30", 49, "tall"),
+  v("9ED-XZzHNh0", "family-calls-talk-to-your-parents-and-grandparents", "family", "Family calls: talk to your parents and grandparents, any time",
+    "Chat, audio or video calls with your family inside Imotara Connect, so parents and grandparents living alone are a tap away.",
+    "2027-01-14T20:00:00+05:30", 57, "tall"),
+  v("f1S0Cl60lMc", "imotara-on-your-tv-and-tablet-talk-from-the-sofa", "start-here", "Imotara on your TV and tablet: talk from the sofa",
+    "Get Imotara on Android TV or Google TV, press the mic on the remote and just talk. The same companion on your tablet too.",
+    "2027-01-15T20:00:00+05:30", 53, "tall"),
+  v("UNAlh_QJtZA", "every-feature-in-22-languages-short", "start-here", "Every feature, in 22 languages",
+    "Chat, voice, stories, yoga, breathing, letters and more, in 22 languages from around the world.",
+    "2027-01-16T20:00:00+05:30", 57, "tall"),
+  v("NxT4Lwj2qSk", "how-to-talk-to-imotara-chat-step-by-step", "start-here", "How to talk to Imotara: chat, step by step",
+    "A walk-through of the chat: open Imotara, say how you feel in your own words and language, and read a calm reply. No account needed to start.",
+    "2027-01-17T20:00:00+05:30", 153, "wide"),
+  v("tR25Y45hH0M", "just-talk-hands-free-voice-conversation-walkthrough", "start-here", "Just talk: hands-free voice conversation in 22 languages",
+    "A walk-through of talking out loud with Imotara: tap once, speak in your language, hear the reply, and keep going hands-free.",
+    "2027-01-18T20:00:00+05:30", 116, "wide"),
+  v("XmcZREijyl4", "free-astrology-and-birth-chart-your-stars-walkthrough", "astrology", "Free astrology and birth chart: Western, Vedic and KP (Your stars walk-through)",
+    "A walk-through of Your stars: enter your birth details and read your chart in Western, Vedic or KP astrology, gently explained. For reflection, never predictions.",
+    "2027-01-19T20:00:00+05:30", 140, "wide"),
+  v("qsdUo07EwCs", "free-yoga-and-mudras-for-stress-and-sleep-walkthrough", "calm-breathing-yoga", "Free yoga and mudras for stress and sleep, with a guiding voice",
+    "A walk-through of Imotara's yoga: choose what is bothering you, then follow a gentle pose or mudra with a voice that counts. Go at your own pace.",
+    "2027-01-20T20:00:00+05:30", 126, "wide"),
+  v("0-3IbFWyfmI", "pranayama-with-a-counting-voice-guided-breathing", "calm-breathing-yoga", "Pranayama with a counting voice: guided breathing",
+    "A walk-through of guided pranayama in Imotara, with a voice that counts each breath so you only have to follow.",
+    "2027-01-21T20:00:00+05:30", 113, "wide"),
+  v("xVa7m2J91dI", "stories-from-every-corner-of-the-world-walkthrough", "stories-letters-reflection", "Stories from every corner of the world, chosen by how you feel",
+    "A walk-through of Imotara's stories: pick a feeling, then read or listen to a short story from a tradition around the world, in your language.",
+    "2027-01-22T20:00:00+05:30", 134, "wide"),
+  v("5NPqaZKR_Lo", "three-breathing-patterns-box-4-7-8-and-simple", "calm-breathing-yoga", "Three breathing patterns: box, 4-7-8 and simple",
+    "A walk-through of the breathing space: box breathing, 4-7-8 and a simple pattern, each with a circle to follow.",
+    "2027-01-23T20:00:00+05:30", 107, "wide"),
+  v("fXrlkN02zfU", "the-unsent-letter-and-a-letter-to-your-future-self", "stories-letters-reflection", "The unsent letter and a letter to your future self",
+    "A walk-through of letters in Imotara: write what you never said to someone, or a letter to open later yourself.",
+    "2027-01-24T20:00:00+05:30", 108, "wide"),
+  v("1yfNA_cj9js", "mood-check-in-daily-reflection-and-your-mood-timeline", "stories-letters-reflection", "Mood check-in, daily reflection and your mood timeline",
+    "A walk-through of the ten-second mood check-in, the daily reflection and the timeline that shows how your days have really gone.",
+    "2027-01-25T20:00:00+05:30", 130, "wide"),
+  v("6XDcoE-Z5TI", "family-calls-with-parents-and-grandparents-walkthrough", "family", "Family calls with parents and grandparents: chat, audio and video",
+    "A walk-through of family calls in Imotara Connect: invite family, then chat, call or video call parents and grandparents, with one shared balance.",
+    "2027-01-26T20:00:00+05:30", 118, "wide"),
+  v("37dGKy-AgZI", "imotara-on-android-tv-google-tv-and-tablets-walkthrough", "start-here", "Imotara on Android TV, Google TV and tablets",
+    "A walk-through of Imotara on the big screen: install it from Google Play on Android TV or Google TV, and talk using the remote's mic.",
+    "2027-01-27T20:00:00+05:30", 104, "wide"),
+  v("1cuOlJZkKe4", "one-companion-22-languages-every-feature-walkthrough", "start-here", "One companion, 22 languages: every feature in your language",
+    "A walk-through of Imotara in 22 languages: the chat, voice, stories, yoga, breathing, letters and mood timeline, all in the language you think in.",
+    "2027-01-28T20:00:00+05:30", 100, "wide"),
 ];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -272,26 +358,41 @@ export function videoLength(x: LibraryVideo): string {
   return `${Math.floor(x.seconds / 60)}:${String(x.seconds % 60).padStart(2, "0")}`;
 }
 
+/**
+ * 🔑 A video shows on the blog only once it is public on YouTube (owner 02 Jan 2027: the new series is
+ * added ahead, one a day). Pages using this list export `revalidate`, so a video appears on its own
+ * within minutes of its time, with no new deploy.
+ */
+export function isPublicVideo(x: LibraryVideo, now: number = Date.now()): boolean {
+  return Date.parse(x.uploadDate) <= now;
+}
+
+export function publicVideos(now: number = Date.now()): LibraryVideo[] {
+  return ALL_VIDEOS.filter((x) => isPublicVideo(x, now));
+}
+
 /** Newest first. */
-export function videosIn(k: VideoCategoryKey): LibraryVideo[] {
-  return VIDEO_LIBRARY.filter((x) => x.category === k).sort((a, b) => b.uploadDate.localeCompare(a.uploadDate));
+export function videosIn(k: VideoCategoryKey, now: number = Date.now()): LibraryVideo[] {
+  return publicVideos(now).filter((x) => x.category === k).sort((a, b) => b.uploadDate.localeCompare(a.uploadDate));
 }
 
-export function newestVideos(n: number): LibraryVideo[] {
-  return [...VIDEO_LIBRARY].sort((a, b) => b.uploadDate.localeCompare(a.uploadDate)).slice(0, n);
+export function newestVideos(n: number, now: number = Date.now()): LibraryVideo[] {
+  return publicVideos(now).sort((a, b) => b.uploadDate.localeCompare(a.uploadDate)).slice(0, n);
 }
 
-/** Only categories that have at least one video. */
-export function activeCategories(): VideoCategory[] {
-  return VIDEO_CATEGORIES.filter((c) => VIDEO_LIBRARY.some((x) => x.category === c.key));
+/** Only categories that have at least one public video. */
+export function activeCategories(now: number = Date.now()): VideoCategory[] {
+  const live = publicVideos(now);
+  return VIDEO_CATEGORIES.filter((c) => live.some((x) => x.category === c.key));
 }
 
 export function categoryByKey(k: string): VideoCategory | undefined {
   return VIDEO_CATEGORIES.find((c) => c.key === k);
 }
 
-export function videoBySlug(slug: string): LibraryVideo | undefined {
-  return VIDEO_LIBRARY.find((x) => x.slug === slug);
+/** A PUBLIC video by slug; a scheduled one is not found yet. */
+export function videoBySlug(slug: string, now: number = Date.now()): LibraryVideo | undefined {
+  return publicVideos(now).find((x) => x.slug === slug);
 }
 
 // ─── Blog posts ⇄ video categories ────────────────────────────────────────────

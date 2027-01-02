@@ -24,10 +24,14 @@ describe("sitemap dates are real", () => {
         const a = sitemap();
         vi.setSystemTime(new Date("2026-12-06T09:00:00Z"));
         const b = sitemap();
-        expect(b.length).toBe(a.length);
+        // ⚠️ b may have MORE entries: a video joins the sitemap at its public time (02 Jan 2027,
+        // isPublicVideo). What must never happen is an entry that exists in both changing its date.
+        expect(b.length).toBeGreaterThanOrEqual(a.length);
         const dates = (m: ReturnType<typeof sitemap>) =>
             m.map((e) => `${e.url} ${e.lastModified ? new Date(e.lastModified).toISOString() : "-"}`);
-        expect(dates(b)).toEqual(dates(a));
+        const inA = new Set(a.map((e) => e.url));
+        expect(dates(b.filter((e) => inA.has(e.url)))).toEqual(dates(a));
+        for (const e of b) if (!inA.has(e.url)) expect(e.url, e.url).toMatch(/\/blog\/videos\//);
     });
 
     it("only blog posts carry a date", () => {

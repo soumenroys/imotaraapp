@@ -5,6 +5,9 @@ import BlogListClient from "@/components/blog/BlogListClient";
 import { BlogVideosStrip } from "@/components/blog/BlogVideosStrip";
 import { OG_IMAGE } from "@/lib/seo/ogImage";
 
+// The 🎬 Videos strip shows each new video from its public time ⇒ isPublicVideo (videoLibrary.ts).
+export const revalidate = 3600;
+
 export const metadata: Metadata = {
   alternates: { canonical: "https://www.imotara.com/blog" },
   title: "Blog",

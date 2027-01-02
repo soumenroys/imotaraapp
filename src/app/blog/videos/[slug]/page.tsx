@@ -14,7 +14,8 @@ import { getAllPosts } from "@/lib/blog";
 import { VideoLibraryGrid } from "@/components/blog/VideoLibraryGrid";
 import { IMOTARA_VIDEOS, formatChapterTime, youtubeWatchUrl } from "@/data/imotaraVideos";
 import {
-  VIDEO_LIBRARY,
+  ALL_VIDEOS,
+  VIDEO_CATEGORIES,
   activeCategories,
   categoryByKey,
   categoryPath,
@@ -34,11 +35,14 @@ const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.imotara.com")
 
 // A slug outside the list is a real 404 (see src/app/blog/[slug]/page.tsx for why).
 export const dynamicParams = false;
+// A scheduled video (and a topic whose first video is scheduled) is a 404 until its time, then appears
+// within 15 minutes with no deploy ⇒ isPublicVideo in videoLibrary.ts.
+export const revalidate = 900;
 
 export function generateStaticParams() {
   return [
-    ...activeCategories().map((c) => ({ slug: c.key })),
-    ...VIDEO_LIBRARY.map((x) => ({ slug: x.slug })),
+    ...VIDEO_CATEGORIES.filter((c) => ALL_VIDEOS.some((x) => x.category === c.key)).map((c) => ({ slug: c.key })),
+    ...ALL_VIDEOS.map((x) => ({ slug: x.slug })),
   ];
 }
 

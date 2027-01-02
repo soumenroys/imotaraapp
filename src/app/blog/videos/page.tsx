@@ -6,8 +6,8 @@ import { OG_IMAGE } from "@/lib/seo/ogImage";
 import { brandTitle } from "@/lib/seo/brandTitle";
 import { VideoLibraryGrid } from "@/components/blog/VideoLibraryGrid";
 import {
-  VIDEO_LIBRARY,
   activeCategories,
+  publicVideos,
   categoryPath,
   videoListJsonLd,
   videosIn,
@@ -16,6 +16,8 @@ import {
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.imotara.com").replace(/\/+$/, "");
 /** How many videos each category shows here before "See all". */
 const PER_CATEGORY = 8;
+// New videos are added ahead and appear at their public time ⇒ isPublicVideo.
+export const revalidate = 900;
 
 const DESCRIPTION =
   "Every Imotara video in one place, by topic: how to start, overthinking at night, loneliness, finding your words, breathing and yoga, free astrology, family and elders, work, and privacy.";
@@ -46,7 +48,7 @@ export default function VideosHubPage() {
           🎬 Imotara videos
         </h1>
         <p className="mt-3 max-w-2xl text-sm leading-7 text-zinc-400">
-          {VIDEO_LIBRARY.length} videos, sorted by topic, with more added as they come out. Each one opens a short page with what the
+          {publicVideos().length} videos, sorted by topic, with more added as they come out. Each one opens a short page with what the
           video shows and a link to watch it on YouTube.
         </p>
         <div className="mt-5 flex flex-wrap gap-2">

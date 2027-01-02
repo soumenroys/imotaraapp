@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getAllPosts } from "@/lib/blog";
 import { IMOTARA_VIDEOS } from "@/data/imotaraVideos";
-import { VIDEO_LIBRARY, activeCategories, categoryPath, videoPath, videoThumb } from "@/data/videoLibrary";
+import { publicVideos, activeCategories, categoryPath, videoPath, videoThumb } from "@/data/videoLibrary";
 
 function durationSeconds(iso: string): number {
   const m = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(iso);
@@ -25,6 +25,9 @@ const base = (() => {
 // had all just changed. A date that changes on every deploy is a date crawlers learn to ignore —
 // including for the pages that really did change. Giving no date is honest and allowed; a wrong
 // one is not. ⇒ pinned by src/__tests__/sitemapDatesAreReal.test.ts
+// A scheduled video joins the sitemap at its public time ⇒ isPublicVideo (videoLibrary.ts).
+export const revalidate = 900;
+
 export default function sitemap(): MetadataRoute.Sitemap {
   const posts = getAllPosts();
 
@@ -111,7 +114,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const videoEntries: MetadataRoute.Sitemap = [
     { url: `${base}/blog/videos`, changeFrequency: "weekly", priority: 0.85 },
     ...activeCategories().map((c) => ({ url: `${base}${categoryPath(c.key)}`, changeFrequency: "weekly" as const, priority: 0.8 })),
-    ...VIDEO_LIBRARY.map((x) => ({
+    ...publicVideos().map((x) => ({
       url: `${base}${videoPath(x)}`,
       changeFrequency: "monthly" as const,
       priority: 0.7,

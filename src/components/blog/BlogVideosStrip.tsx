@@ -4,8 +4,8 @@
 import Link from "next/link";
 import { VideoLibraryCard } from "@/components/blog/VideoLibraryGrid";
 import {
-  VIDEO_LIBRARY,
   activeCategories,
+  publicVideos,
   categoryByKey,
   categoryPath,
   newestVideos,
@@ -21,7 +21,7 @@ export function BlogVideosStrip() {
         <h2 id="blog-videos" className="text-base font-bold uppercase tracking-[0.15em] text-zinc-200">🎬 Videos</h2>
         <div className="h-[2px] flex-1 bg-gradient-to-r from-indigo-500/30 to-transparent" />
         <Link href="/blog/videos" className="text-sm font-medium text-indigo-400 hover:text-indigo-300">
-          All {VIDEO_LIBRARY.length} videos →
+          All {publicVideos().length} videos →
         </Link>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">

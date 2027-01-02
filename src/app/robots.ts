@@ -29,6 +29,7 @@ export default function robots(): MetadataRoute.Robots {
           "/mood-tracker-app",
           "/ai-mental-wellness",
           "/upgrade",
+          "/tokens", // #379: the public price page once tokens are on (noindex while off)
         ],
         disallow: [
           "/api/",

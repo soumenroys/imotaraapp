@@ -83,5 +83,20 @@
   "storyVoiceShort": "Not enough tokens for the natural voice — your device's voice is reading instead.",
   "guidedVoice": "Guided voice · {n} tokens",
   "yogaVoiceShort": "Not enough tokens for the guided voice — your device's voice is guiding instead.",
-  "menuTokens": "Tokens"
+  "menuTokens": "Tokens",
+  "packGets": "What each pack gets you",
+  "packReplies": "about {n} replies",
+  "packStars": "or {n} Stars questions",
+  "packVideo": "or {n} min of family video call",
+  "packMix": "Mix them as you like. Each line shows one pack spent on one thing.",
+  "payNotes": "Session notes (Connect) · {n} per 30 min",
+  "payTranslate": "Live translation in a call · {n} a minute",
+  "connectRupees": "Counsellors and doctors on Connect are paid in ₹, not tokens.",
+  "freeTitle": "Always free",
+  "free1": "{f} full replies every day, and {w} welcome tokens for a new account",
+  "free2": "Replies made on your device, as many as you like",
+  "free3": "Crisis help, at any time",
+  "free4": "Reading stories and yoga steps, and breathing exercises",
+  "free5": "Your own chart's readings",
+  "free6": "History, export, trends and insights"
 }

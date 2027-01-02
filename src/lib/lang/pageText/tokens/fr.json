@@ -83,5 +83,20 @@
   "storyVoiceShort": "Pas assez de jetons pour la voix naturelle — la voix de votre appareil lit à la place.",
   "guidedVoice": "Voix guidée · {n} jetons",
   "yogaVoiceShort": "Pas assez de jetons pour la voix guidée — la voix de votre appareil vous guide à la place.",
-  "menuTokens": "Jetons"
+  "menuTokens": "Jetons",
+  "packGets": "Ce que chaque pack vous apporte",
+  "packReplies": "environ {n} réponses",
+  "packStars": "ou {n} questions aux étoiles",
+  "packVideo": "ou {n} min d'appel vidéo en famille",
+  "packMix": "Combinez comme vous voulez. Chaque ligne montre un pack entier dépensé pour une seule chose.",
+  "payNotes": "Notes de séance (Connect) · {n} par 30 min",
+  "payTranslate": "Traduction en direct pendant un appel · {n} par minute",
+  "connectRupees": "Les conseillers et médecins de Connect sont payés en ₹, pas en jetons.",
+  "freeTitle": "Toujours gratuit",
+  "free1": "{f} réponses complètes chaque jour, et {w} jetons de bienvenue pour un nouveau compte",
+  "free2": "Réponses créées sur votre appareil, autant que vous voulez",
+  "free3": "Aide en cas de crise, à toute heure",
+  "free4": "Lire les histoires et les étapes de yoga, exercices de respiration",
+  "free5": "Les lectures de votre propre thème",
+  "free6": "Historique, export, tendances et éclairages"
 }

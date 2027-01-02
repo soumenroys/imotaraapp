@@ -102,7 +102,10 @@ export default function TokensPage() {
 
   const packs = status?.packs ?? [];
   const pack = packs.find((p) => p.id === chosen) ?? packs[1] ?? packs[0];
-  const chatReply = status?.prices?.chatReply ?? 6;
+  // A price of 0 (admin) must never divide by zero ⇒ at least 1.
+  const chatReply = Math.max(1, status?.prices?.chatReply ?? 6);
+  const starsQuestion = Math.max(1, status?.prices?.starsQuestion ?? 18);
+  const videoMinute = Math.max(1, status?.prices?.familyVideoPerMinute ?? 3);
   const total = status?.balances?.total ?? null;
 
   async function buy() {
@@ -181,6 +184,7 @@ export default function TokensPage() {
 
           {/* Packs */}
           <section className="mt-4" aria-label={t.packsLabel}>
+            <h2 className="mb-2 text-sm font-semibold text-zinc-300">{t.packGets}</h2>
             <div className="grid grid-cols-2 gap-3" role="radiogroup">
               {packs.map((p) => {
                 const paise = paiseOf(p);
@@ -198,10 +202,17 @@ export default function TokensPage() {
                     <span className="block text-xl font-bold">{num(p.tokens)}</span>
                     <span className="block text-sm text-zinc-300">{packPrice(paise)}</span>
                     {guide && <span className="block text-[11px] text-zinc-500">{guide}</span>}
+                    {/* #379 (owner 02 Jan 2027, pick "Open /tokens to all"): what the pack gets you, from the live prices. */}
+                    <span className="mt-1.5 block text-[11px] leading-snug text-zinc-400" data-testid="pack-gets">
+                      {fmt(t.packReplies, { n: num(Math.floor(p.tokens / chatReply)) })}
+                      <br />{fmt(t.packStars, { n: num(Math.floor(p.tokens / starsQuestion)) })}
+                      <br />{fmt(t.packVideo, { n: num(Math.floor(p.tokens / videoMinute)) })}
+                    </span>
                   </button>
                 );
               })}
             </div>
+            <p className="mt-2 text-[11px] text-zinc-500">{t.packMix}</p>
 
             {minor && (
               <label className="mt-3 flex items-start gap-2 text-sm text-zinc-300">
@@ -255,10 +266,25 @@ export default function TokensPage() {
               <li>{fmt(t.payMindset, { n: status?.prices?.mindsetInsight ?? 18 })}</li>
               <li>{fmt(t.payVoice, { s: status?.prices?.storyVoice ?? 8, y: status?.prices?.yogaVoice ?? 5 })}</li>
               <li>{fmt(t.payFamily, { c: status?.prices?.familyChatPerMinute ?? 1, a: status?.prices?.familyAudioPerMinute ?? 2, v: status?.prices?.familyVideoPerMinute ?? 3 })}</li>
+              {/* #379: the last two costs the page did not show yet. */}
+              <li>{fmt(t.payNotes, { n: status?.prices?.connectNotesPer30Min ?? 25 })}</li>
+              <li>{fmt(t.payTranslate, { n: status?.prices?.translationPerMinute ?? 1 })}</li>
             </ul>
-            <p className="mt-3 text-zinc-400">
-              {t.alwaysFree}
-            </p>
+            <p className="mt-2 text-xs text-zinc-500">{t.connectRupees}</p>
+          </section>
+
+          {/* #379: what stays free, as a list anyone can read before signing in. */}
+          <section id="always-free" className="mt-4 rounded-2xl border border-white/10 bg-zinc-900/40 p-5 text-sm text-zinc-300">
+            <h2 className="font-semibold text-zinc-100">{t.freeTitle}</h2>
+            <p className="mt-1 text-zinc-400">{t.alwaysFree}</p>
+            <ul className="mt-2 list-disc space-y-1 ps-5">
+              <li>{fmt(t.free1, { f: status?.prices?.freeRepliesPerDay ?? 6, w: status?.prices?.welcomeTokens ?? 60 })}</li>
+              <li>{t.free2}</li>
+              <li>{t.free3}</li>
+              <li>{t.free4}</li>
+              <li>{t.free5}</li>
+              <li>{t.free6}</li>
+            </ul>
           </section>
         </>
       )}

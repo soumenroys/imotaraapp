@@ -83,5 +83,20 @@
   "storyVoiceShort": "Tokens insuficientes para a voz natural — a voz do seu aparelho está lendo no lugar.",
   "guidedVoice": "Voz guiada · {n} tokens",
   "yogaVoiceShort": "Tokens insuficientes para a voz guiada — a voz do seu aparelho está guiando no lugar.",
-  "menuTokens": "Tokens"
+  "menuTokens": "Tokens",
+  "packGets": "O que cada pacote te dá",
+  "packReplies": "cerca de {n} respostas",
+  "packStars": "ou {n} perguntas às estrelas",
+  "packVideo": "ou {n} min de videochamada em família",
+  "packMix": "Combine como quiser. Cada linha mostra um pacote inteiro gasto numa só coisa.",
+  "payNotes": "Notas da sessão (Connect) · {n} a cada 30 min",
+  "payTranslate": "Tradução ao vivo numa chamada · {n} por minuto",
+  "connectRupees": "Conselheiros e médicos do Connect são pagos em ₹, não em tokens.",
+  "freeTitle": "Sempre grátis",
+  "free1": "{f} respostas completas todos os dias e {w} tokens de boas-vindas para uma conta nova",
+  "free2": "Respostas feitas no seu aparelho, quantas quiser",
+  "free3": "Ajuda em crise, a qualquer hora",
+  "free4": "Ler histórias e passos de ioga, e exercícios de respiração",
+  "free5": "As leituras do seu próprio mapa",
+  "free6": "Histórico, exportação, tendências e percepções"
 }

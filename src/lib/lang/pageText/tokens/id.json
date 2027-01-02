@@ -83,5 +83,20 @@
   "storyVoiceShort": "Token tidak cukup untuk suara alami — suara perangkatmu yang membacakan.",
   "guidedVoice": "Suara pemandu · {n} token",
   "yogaVoiceShort": "Token tidak cukup untuk suara pemandu — suara perangkatmu yang memandu.",
-  "menuTokens": "Token"
+  "menuTokens": "Token",
+  "packGets": "Apa yang didapat dari tiap paket",
+  "packReplies": "sekitar {n} balasan",
+  "packStars": "atau {n} pertanyaan bintang",
+  "packVideo": "atau {n} menit panggilan video keluarga",
+  "packMix": "Gabungkan sesukamu. Tiap baris menunjukkan satu paket penuh untuk satu hal saja.",
+  "payNotes": "Catatan sesi (Connect) · {n} per 30 menit",
+  "payTranslate": "Terjemahan langsung dalam panggilan · {n} per menit",
+  "connectRupees": "Konselor dan dokter di Connect dibayar dalam ₹, bukan token.",
+  "freeTitle": "Selalu gratis",
+  "free1": "{f} balasan lengkap setiap hari, dan {w} token sambutan untuk akun baru",
+  "free2": "Balasan yang dibuat di perangkatmu, sebanyak yang kamu mau",
+  "free3": "Bantuan saat krisis, kapan saja",
+  "free4": "Membaca cerita dan langkah yoga, serta latihan napas",
+  "free5": "Bacaan dari petamu sendiri",
+  "free6": "Riwayat, ekspor, tren, dan wawasan"
 }

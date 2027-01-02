@@ -12,6 +12,7 @@ import { LANG_FAQ_CODES } from "@/data/faqLang";
 import { COMPARE_SLUGS } from "@/data/comparePages";
 import { ANSWER_SLUGS } from "@/data/answerPages";
 import { LANG_ANSWER_PAGES } from "@/data/answerPagesLang";
+import { tokensEnabled } from "@/lib/imotara/tokensSwitch";
 
 const base = (() => {
   const explicit = (process.env.NEXT_PUBLIC_SITE_URL || "").trim();
@@ -170,7 +171,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     // ⚠️ These two the guard found, not a human: /upgrade is explicitly
     // ALLOWED in robots.txt — we were inviting crawlers to a page we had not
     // listed and had not given a title. /updates is the mailing-list page.
-    { url: `${base}/upgrade`,           changeFrequency: "monthly", priority: 0.7 },
+    // #379: with tokens on, /upgrade redirects to /tokens (next.config.ts) ⇒ list the page people land on.
+    { url: tokensEnabled() ? `${base}/tokens` : `${base}/upgrade`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${base}/updates`,           changeFrequency: "monthly", priority: 0.5 },
 
     // ── LLM / SEO landing pages ──────────────────────────────────────────────

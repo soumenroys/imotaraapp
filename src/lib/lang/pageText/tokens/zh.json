@@ -83,5 +83,20 @@
   "storyVoiceShort": "代币不足，无法使用自然声音——改由你设备的声音朗读。",
   "guidedVoice": "引导声音 · {n} 个代币",
   "yogaVoiceShort": "代币不足，无法使用引导声音——改由你设备的声音引导。",
-  "menuTokens": "代币"
+  "menuTokens": "代币",
+  "packGets": "每个套餐能用来做什么",
+  "packReplies": "约 {n} 条回复",
+  "packStars": "或 {n} 个星象提问",
+  "packVideo": "或 {n} 分钟家人视频通话",
+  "packMix": "可以随意组合使用。每一行表示整个套餐只用在一件事上时能用多少。",
+  "payNotes": "会谈笔记（Connect）· 每 30 分钟 {n}",
+  "payTranslate": "通话中的实时翻译 · 每分钟 {n}",
+  "connectRupees": "Connect 上的咨询师和医生以 ₹ 付费，不用代币。",
+  "freeTitle": "始终免费",
+  "free1": "每天 {f} 条完整回复，新账户另送 {w} 个欢迎代币",
+  "free2": "在设备上生成的回复，不限次数",
+  "free3": "危机求助，随时可用",
+  "free4": "阅读故事和瑜伽步骤，以及呼吸练习",
+  "free5": "你自己星盘的解读",
+  "free6": "历史记录、导出、趋势和洞察"
 }

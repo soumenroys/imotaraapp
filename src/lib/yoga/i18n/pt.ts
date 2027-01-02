@@ -29,6 +29,7 @@ export const pt: YogaLang = {
     teacherLine: "Para um problema de saúde sério, é sempre melhor praticar com um professor de yoga qualificado. Para falar com um, escreva para {email}",
     back: "Voltar",
     under13: "As práticas de yoga daqui são para maiores de 13 anos. Pratique com um adulto e um professor.",
+    teenNote: "Para menores de 18 anos, aqui aparecem só práticas suaves.",
     healthNote: "Se você tem algum problema de saúde, pergunte ao seu médico ou a um professor de yoga certificado quais práticas são adequadas para você. Aqui há apenas práticas suaves.",
     startAll: "Começar as {n} · com guia de voz",
     showMore: "Ver mais",

@@ -13,6 +13,7 @@ export const id: YogaLang = {
     teacherLine: "Untuk masalah kesehatan yang serius, selalu lebih baik berlatih dengan guru yoga yang terlatih. Untuk menghubungi guru, kirim email ke {email}",
     back: "Kembali",
     under13: "Latihan yoga di sini untuk usia 13 tahun ke atas. Berlatihlah bersama orang dewasa dan seorang guru.",
+    teenNote: "Untuk usia di bawah 18 tahun, di sini hanya ditampilkan latihan yang lembut.",
     healthNote: "Kalau kamu punya kondisi kesehatan, tanyakan dokter atau guru yoga bersertifikat latihan mana yang cocok untukmu. Di sini hanya ada yang lembut.",
     startAll: "Mulai semua {n} · dipandu suara", showMore: "Tampilkan lebih banyak",
     hiddenNote: "Latihan yang tidak cocok dengan jawaban keamananmu disembunyikan.",

@@ -13,6 +13,8 @@ export interface YogaUi {
   changeSafety: string; stopLine: string;
   /** owner 28 Dec: serious problem → trained teacher; "{email}" = social@ (becomes a mail link) */
   teacherLine: string; back: string; under13: string; healthNote: string;
+  /** owner 02 Jan 2027: someone who said 13–17 sees only the gentle set */
+  teenNote: string;
   /** "{n}" = how many */
   startAll: string; showMore: string; hiddenNote: string;
   safetyTitle: string; safetyIntro: string; continue: string; noneOfThese: string;
@@ -55,6 +57,7 @@ const enUi: YogaUi = {
   teacherLine: "For a serious health problem, it is always better to practise with a trained yoga teacher. To reach one, write to {email}",
   back: "Back",
   under13: "Yoga practices here are for ages 13 and up. Please practise with a grown-up and a teacher.",
+  teenNote: "Only gentle practices are shown here for under-18s.",
   healthNote: "For a health condition, please ask your doctor or a certified yoga teacher which practices are right for you. Here are only gentle ones.",
   startAll: "Start all {n} · voice guided", showMore: "Show more",
   hiddenNote: "Practices that don't suit your safety answers are hidden.",

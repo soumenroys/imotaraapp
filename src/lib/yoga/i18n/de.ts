@@ -13,6 +13,7 @@ export const de: YogaLang = {
     teacherLine: "Bei einem ernsten gesundheitlichen Problem ist es immer besser, mit einer ausgebildeten Yogalehrerin oder einem ausgebildeten Yogalehrer zu üben. Für einen Kontakt schreib an {email}",
     back: "Zurück",
     under13: "Die Yogaübungen hier sind ab 13 Jahren. Bitte übe gemeinsam mit einem Erwachsenen und einer Lehrkraft.",
+    teenNote: "Für unter 18-Jährige werden hier nur sanfte Übungen gezeigt.",
     healthNote: "Bei einer Erkrankung frag bitte deinen Arzt oder eine zertifizierte Yogalehrkraft, welche Übungen für dich passen. Hier siehst du nur sanfte.",
     startAll: "Alle {n} starten · mit Sprachanleitung", showMore: "Mehr anzeigen",
     hiddenNote: "Übungen, die nicht zu deinen Sicherheitsangaben passen, sind ausgeblendet.",

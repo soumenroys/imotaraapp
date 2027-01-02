@@ -52,7 +52,7 @@ export type YogaPractice = {
   notFor: string[];
   /** Hidden when any of these is ticked */
   avoid: SafetyFlag[];
-  /** Under 18: only practices marked teenOk are shown */
+  /** Under 18: only practices marked teenOk are shown — the gentle set only (owner 02 Jan 2027, study §7: no beginner poses, no fast breathing, no breath holds) */
   teenOk: boolean;
 };
 
@@ -87,7 +87,7 @@ const POSTURES: YogaPractice[] = [
       { say: "Come down slowly and stand still.", hold: 3 },
     ],
     notFor: ["Vertigo or often dizzy", "Knee or ankle injury", "Poor balance — practise near a wall"],
-    avoid: ["vertigo", "knee"], teenOk: true,
+    avoid: ["vertigo", "knee"], teenOk: false,
   },
   {
     id: "pada-hastasana", kind: "posture", level: "beginner", name: "Pada Hastasana", deva: "पादहस्तासन", common: "Hands to feet", minutes: 1,
@@ -99,7 +99,7 @@ const POSTURES: YogaPractice[] = [
       { say: "Breathe in and roll up slowly, head last.", hold: 3 },
     ],
     notFor: ["Slipped disc or bad back pain", "High blood pressure or heart condition", "Glaucoma", "Vertigo", "Pregnancy", "Recent surgery", "Hernia"],
-    avoid: ["back", "heart", "eye", "vertigo", "pregnancy", "surgery", "hernia"], teenOk: true,
+    avoid: ["back", "heart", "eye", "vertigo", "pregnancy", "surgery", "hernia"], teenOk: false,
   },
   {
     id: "ardha-chakrasana", kind: "posture", level: "beginner", name: "Ardha Chakrasana", deva: "अर्धचक्रासन", common: "Half wheel (standing back bend)", minutes: 1,
@@ -111,7 +111,7 @@ const POSTURES: YogaPractice[] = [
       { say: "Breathe out and come back up to standing.", hold: 3 },
     ],
     notFor: ["Vertigo or dizziness", "High blood pressure", "Neck or back injury", "Recent abdominal surgery", "Pregnancy"],
-    avoid: ["vertigo", "heart", "back", "surgery", "pregnancy"], teenOk: true,
+    avoid: ["vertigo", "heart", "back", "surgery", "pregnancy"], teenOk: false,
   },
   {
     id: "trikonasana", kind: "posture", level: "beginner", name: "Trikonasana", deva: "त्रिकोणासन", common: "Triangle pose", minutes: 2,
@@ -124,7 +124,7 @@ const POSTURES: YogaPractice[] = [
       { say: "Breathe in, come up and lower your arms.", hold: 3 },
     ],
     notFor: ["Vertigo or low blood pressure", "Neck problem — look down instead", "Back pain flare-up", "Recent surgery"],
-    avoid: ["vertigo", "back", "surgery"], teenOk: true,
+    avoid: ["vertigo", "back", "surgery"], teenOk: false,
   },
   {
     id: "utkatasana", kind: "posture", level: "beginner", name: "Utkatasana", deva: "उत्कटासन", common: "Chair pose", minutes: 1,
@@ -136,7 +136,7 @@ const POSTURES: YogaPractice[] = [
       { say: "Straighten your legs and lower your arms. Rest.", hold: 3 },
     ],
     notFor: ["Knee or hip problem", "High blood pressure — keep it short"],
-    avoid: ["knee"], teenOk: true,
+    avoid: ["knee"], teenOk: false,
   },
   {
     id: "virabhadrasana", kind: "posture", level: "beginner", name: "Virabhadrasana", deva: "वीरभद्रासन", common: "Warrior pose", minutes: 2,
@@ -148,7 +148,7 @@ const POSTURES: YogaPractice[] = [
       { say: "Straighten, lower your arms and step your feet together.", hold: 3 },
     ],
     notFor: ["Knee or hip problem", "Bad back pain", "High blood pressure — keep your arms low"],
-    avoid: ["knee", "back"], teenOk: true,
+    avoid: ["knee", "back"], teenOk: false,
   },
   {
     id: "malasana", kind: "posture", level: "beginner", name: "Malasana", deva: "मालासन", common: "Garland squat", minutes: 1,
@@ -160,7 +160,7 @@ const POSTURES: YogaPractice[] = [
       { say: "Place your hands on the floor and come up slowly.", hold: 3 },
     ],
     notFor: ["Knee or hip problem", "Late pregnancy"],
-    avoid: ["knee", "pregnancy"], teenOk: true,
+    avoid: ["knee", "pregnancy"], teenOk: false,
   },
   {
     id: "sukhasana", kind: "posture", level: "gentle", name: "Sukhasana", deva: "सुखासन", common: "Easy sitting pose", minutes: 2,
@@ -208,7 +208,7 @@ const POSTURES: YogaPractice[] = [
       { say: "Release and shake out your arms.", hold: 2 },
     ],
     notFor: ["Shoulder injury"],
-    avoid: ["surgery"], teenOk: true,
+    avoid: ["surgery"], teenOk: false,
   },
   {
     id: "ardha-ustrasana", kind: "posture", level: "beginner", name: "Ardha Ustrasana", deva: "अर्ध उष्ट्रासन", common: "Half camel", minutes: 1,
@@ -219,7 +219,7 @@ const POSTURES: YogaPractice[] = [
       { say: "Breathe out and come back up slowly. Sit on your heels.", hold: 4 },
     ],
     notFor: ["Neck or back injury", "High blood pressure", "Vertigo", "Hernia", "Recent abdominal surgery", "Pregnancy", "Knee problem"],
-    avoid: ["back", "heart", "vertigo", "hernia", "surgery", "pregnancy", "knee"], teenOk: true,
+    avoid: ["back", "heart", "vertigo", "hernia", "surgery", "pregnancy", "knee"], teenOk: false,
   },
   {
     id: "shashankasana", kind: "posture", level: "gentle", name: "Shashankasana", deva: "शशांकासन", common: "Hare pose (child's pose)", minutes: 1,
@@ -244,7 +244,7 @@ const POSTURES: YogaPractice[] = [
       { say: "Lower your arms, one at a time.", hold: 2 },
     ],
     notFor: ["Shoulder or neck injury", "Knee problem"],
-    avoid: ["knee", "surgery"], teenOk: true,
+    avoid: ["knee", "surgery"], teenOk: false,
   },
   {
     id: "vakrasana", kind: "posture", level: "beginner", name: "Vakrasana", deva: "वक्रासन", common: "Seated twist", minutes: 1,
@@ -256,7 +256,7 @@ const POSTURES: YogaPractice[] = [
       { say: "Come back and stretch both legs out.", hold: 2 },
     ],
     notFor: ["Slipped disc or bad back pain", "Pregnancy", "Recent abdominal surgery", "Hernia"],
-    avoid: ["back", "pregnancy", "surgery", "hernia"], teenOk: true,
+    avoid: ["back", "pregnancy", "surgery", "hernia"], teenOk: false,
   },
   {
     id: "paschimottanasana", kind: "posture", level: "beginner", name: "Paschimottanasana", deva: "पश्चिमोत्तानासन", common: "Seated forward bend", minutes: 1,
@@ -268,7 +268,7 @@ const POSTURES: YogaPractice[] = [
       { say: "Breathe in and roll up slowly.", hold: 3 },
     ],
     notFor: ["Slipped disc or sciatica", "Pregnancy", "Hernia", "Asthma attack", "Recent abdominal surgery", "Glaucoma", "High blood pressure or heart condition"],
-    avoid: ["back", "pregnancy", "hernia", "surgery", "eye", "heart"], teenOk: true,
+    avoid: ["back", "pregnancy", "hernia", "surgery", "eye", "heart"], teenOk: false,
   },
   {
     id: "marjariasana", kind: "posture", level: "gentle", name: "Marjariasana", deva: "मार्जरीआसन", common: "Cat–cow", minutes: 2,
@@ -317,7 +317,7 @@ const POSTURES: YogaPractice[] = [
       { say: "Breathe out and come down slowly. Rest your cheek on your hands.", hold: 5 },
     ],
     notFor: ["Pregnancy", "Hernia", "Recent abdominal surgery", "Back pain flare-up"],
-    avoid: ["pregnancy", "hernia", "surgery", "back"], teenOk: true,
+    avoid: ["pregnancy", "hernia", "surgery", "back"], teenOk: false,
   },
   {
     id: "shalabhasana", kind: "posture", level: "beginner", name: "Ardha Shalabhasana", deva: "अर्धशलभासन", common: "Half locust", minutes: 1,
@@ -329,7 +329,7 @@ const POSTURES: YogaPractice[] = [
       { say: "Lower it and rest.", hold: 4 },
     ],
     notFor: ["High blood pressure or heart condition", "Pregnancy", "Hernia", "Back pain flare-up", "Recent surgery"],
-    avoid: ["heart", "pregnancy", "hernia", "back", "surgery"], teenOk: true,
+    avoid: ["heart", "pregnancy", "hernia", "back", "surgery"], teenOk: false,
   },
   {
     id: "setu-bandhasana", kind: "posture", level: "beginner", name: "Setu Bandhasana", deva: "सेतुबंधासन", common: "Bridge pose", minutes: 1,
@@ -340,7 +340,7 @@ const POSTURES: YogaPractice[] = [
       { say: "Breathe out and lower your back down slowly.", hold: 5 },
     ],
     notFor: ["Neck problem", "Back pain flare-up", "Late pregnancy", "Recent abdominal surgery", "Hernia or stomach ulcer"],
-    avoid: ["back", "pregnancy", "surgery", "hernia"], teenOk: true,
+    avoid: ["back", "pregnancy", "surgery", "hernia"], teenOk: false,
   },
   {
     id: "pavanamuktasana", kind: "posture", level: "gentle", name: "Pavanamuktasana", deva: "पवनमुक्तासन", common: "Knee to chest", minutes: 1,
@@ -376,7 +376,7 @@ const POSTURES: YogaPractice[] = [
       { say: "Bend your knees, roll to one side and sit up slowly.", hold: 3 },
     ],
     notFor: ["Glaucoma or eye condition", "Uncontrolled high blood pressure", "During your period", "Late pregnancy", "Hernia", "Recent surgery"],
-    avoid: ["eye", "heart", "period", "pregnancy", "hernia", "surgery"], teenOk: true,
+    avoid: ["eye", "heart", "period", "pregnancy", "hernia", "surgery"], teenOk: false,
   },
   {
     id: "shavasana", kind: "posture", level: "gentle", name: "Shavasana", deva: "शवासन", common: "Total rest", minutes: 5,
@@ -451,7 +451,7 @@ const BREATHS: YogaPractice[] = [
       { say: "Breathe in and out through your nose with a soft ocean sound." },
     ],
     rounds: { count: 8, inhale: 5, exhale: 6, inCue: "In", outCue: "Out" },
-    notFor: ["Low blood pressure — keep it gentle", "Feeling dizzy — stop"], avoid: ["vertigo"], teenOk: true,
+    notFor: ["Low blood pressure — keep it gentle", "Feeling dizzy — stop"], avoid: ["vertigo"], teenOk: false,
   },
   {
     id: "shitali", kind: "breath", level: "gentle", name: "Shitali", deva: "शीतली", common: "Cooling breath", minutes: 2,
@@ -482,7 +482,7 @@ const BREATHS: YogaPractice[] = [
       { say: "Breathe in through the left nostril. Close it with your ring finger, open the right, and breathe out." },
     ],
     rounds: { count: 8, inhale: 4, exhale: 6, inCue: "In through the left", outCue: "Out through the right" },
-    notFor: ["Blocked nose", "Low blood pressure"], avoid: [], teenOk: true,
+    notFor: ["Blocked nose", "Low blood pressure"], avoid: [], teenOk: false,
   },
   {
     id: "kapalabhati", kind: "breath", level: "beginner", name: "Kapalabhati", deva: "कपालभाति", common: "Skull-shining breath", minutes: 2,

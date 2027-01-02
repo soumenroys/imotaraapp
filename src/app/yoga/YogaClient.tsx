@@ -109,9 +109,11 @@ export default function YogaClient() {
   useEffect(() => {
     const id = window.setTimeout(() => {
       setSafety(readSafety());
-      const age = getImotaraProfile()?.user?.ageRange;
-      setMinor(age === "13_17" || age === "under_13");
-      setUnder13(age === "under_13");
+      // The website keeps the age in the profile; the phone/TV app passes its own Settings age as ?age=
+      // (owner 02 Jan 2027). Either one saying under 18 is enough — a link can only make it stricter.
+      const ages = [getImotaraProfile()?.user?.ageRange, new URLSearchParams(window.location.search).get("age")];
+      setMinor(ages.some((a) => a === "13_17" || a === "under_13"));
+      setUnder13(ages.some((a) => a === "under_13"));
     }, 0);
     return () => window.clearTimeout(id);
   }, []);
@@ -209,6 +211,7 @@ export default function YogaClient() {
             {!tv && <LanguageButton />}
           </div>
           <p className="mb-4 text-sm text-zinc-500">{u.intro}</p>
+          {minor && <p className="mb-4 rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-900 dark:bg-white/5 dark:text-emerald-200">{u.teenNote}</p>}
           <h2 className="mb-2 font-semibold text-zinc-900 dark:text-zinc-50">{u.whatsBothering}</h2>
           <div className="flex flex-wrap gap-2">
             {PROBLEMS.map((pr) => (
@@ -289,6 +292,7 @@ export default function YogaClient() {
           <h1 className="mb-3 text-lg font-bold text-zinc-900 dark:text-zinc-50">{kindPlural(L, view.kind)}</h1>
           <div className="space-y-2.5">{browse(view.kind, safety.answers, opts).map((p) => <Card key={p.id} p={p} onOpen={() => go({ v: "detail", id: p.id })} />)}</div>
           <p className="mt-3 text-xs text-zinc-500">{u.hiddenNote}</p>
+          {minor && <p className="mt-1 text-xs text-zinc-500">{u.teenNote}</p>}
         </>
       )}
 

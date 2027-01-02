@@ -31,6 +31,16 @@ It is designed for people worldwide, in 22 languages — including many that wel
 - Voice input in the app and on the website (in browsers that support it); it can also read replies aloud
 - Without a connection the app can still give simpler replies on the phone; full replies need the internet
 - Conversation search, bookmarks, and weekly emotion trends
+- Stories: a library of 849 old stories from every region of the world (Upanishads, Jatakas, Aesop, Zhuangzi, Rumi, folk tales of Africa and the Americas), chosen by feeling or by region, to read or listen to in 22 languages; free to read
+- Yoga & mudras: resting postures, ten breathing practices (pranayama) and mudras with pictures, plain steps and a calm guiding voice, with safety questions first; a "Can't sleep" set for nights
+- Breathing exercise: Box breathing, 4-7-8 or a simple longer out-breath, with a soft circle and an optional bell, rain or ocean sound
+- 70 reflection and grounding exercises, offered in the chat only when they fit what the person is going through
+- Your stars: a birth chart drawn the Western, Vedic and KP way side by side, a daily reading, and questions typed or spoken, with every step of the calculation shown; for reflection only
+- Letters: an unsent letter to someone (Imotara imagines a gentle reply), and a letter to your future self, sealed until the day you choose
+- "How I feel" check-in, a daily reflection prompt, and an Emotion History that shows how the week actually went
+- Hands-free voice conversation in 22 languages; it also follows Banglish and Hinglish, and keeps the person's tui/tumi/apni or tu/tum/aap
+- Family calls through Imotara Connect: a son, daughter or grandchild links with a parent or grandparent by a short code, then chats, talks or video-calls, paid by the minute from one shared balance
+- An app for Android TV and Google TV: talk using the remote's microphone; Yoga, Your stars and Stories have their own tabs
 
 ## How is Imotara different from a general chatbot?
 
@@ -102,6 +112,26 @@ Deciding whether Imotara is the right thing at all — each page includes who it
 - https://www.imotara.com/compare/free-vs-paid-mental-health-apps
 - https://www.imotara.com/compare/how-to-choose-a-mental-health-app
 - https://www.imotara.com/compare/mental-health-apps-in-indian-languages
+
+Feature guides, one per feature (each also in Hindi, Bengali, Spanish and Arabic; the page lists them):
+
+- https://www.imotara.com/blog/stories-chosen-by-how-you-feel
+- https://www.imotara.com/blog/stories-from-every-corner-of-the-world
+- https://www.imotara.com/blog/read-or-listen-to-stories-in-your-language
+- https://www.imotara.com/blog/gentle-yoga-wind-down-for-sleepless-nights
+- https://www.imotara.com/blog/pranayama-with-a-voice-that-counts
+- https://www.imotara.com/blog/vedic-western-kp-three-ways-to-read-one-chart
+- https://www.imotara.com/blog/ask-your-stars-out-loud-and-see-the-calculation
+- https://www.imotara.com/blog/the-unsent-letter-say-what-you-never-could
+- https://www.imotara.com/blog/a-letter-to-your-future-self
+- https://www.imotara.com/blog/three-breathing-patterns-box-4-7-8-simple
+- https://www.imotara.com/blog/70-reflection-and-grounding-exercises
+- https://www.imotara.com/blog/a-hands-free-conversation-in-22-languages
+- https://www.imotara.com/blog/a-companion-that-talks-the-way-you-talk
+- https://www.imotara.com/blog/how-your-week-really-went-mood-timeline
+- https://www.imotara.com/blog/a-ten-second-check-in-and-a-daily-reflection
+- https://www.imotara.com/blog/family-calls-with-parents-and-grandparents
+- https://www.imotara.com/blog/imotara-on-your-tv-talk-from-the-sofa
 
 Written for particular people: https://www.imotara.com/for — seniors, parents, young people, young adults, adults, schools, NGOs, hospitals, care homes, everyone.
 

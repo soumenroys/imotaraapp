@@ -74,6 +74,20 @@ export default function sitemap(): MetadataRoute.Sitemap {
     lastModified: new Date(post.date),
     changeFrequency: "monthly",
     priority: post.featured ? 0.85 : 0.75,
+    // A post's own cover picture (image sitemap).
+    ...(post.coverImage?.startsWith("/") ? { images: [`${base}${post.coverImage}`] } : {}),
+    // The same article in other languages (hreflang in the sitemap too).
+    ...(post.translationGroup
+      ? {
+          alternates: {
+            languages: Object.fromEntries(
+              posts
+                .filter((p) => p.translationGroup === post.translationGroup)
+                .map((p) => [p.languageCode ?? "en", `${base}/blog/${p.slug}`]),
+            ),
+          },
+        }
+      : {}),
     // #313: posts about a long video also list it in the video sitemap.
     ...(post.video
       ? {

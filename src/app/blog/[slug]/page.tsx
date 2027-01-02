@@ -144,6 +144,8 @@ export async function generateMetadata({
     siblings.map((p) => [p.languageCode ?? "en", `${SITE_URL}/blog/${p.slug}`]),
   );
 
+  const cover = absoluteCover(meta.coverImage);
+
   return {
     title,
     description,
@@ -159,6 +161,8 @@ export async function generateMetadata({
     },
     openGraph: {
             ...OG_IMAGE,
+      // A post with its own cover shares that cover (the feature posts' covers are 1280×720).
+      ...(cover ? { images: [{ url: cover, alt: title }] } : {}),
       title: `${title} · Imotara Blog`,
       description,
       type: "article",
@@ -170,8 +174,15 @@ export async function generateMetadata({
       card: "summary_large_image",
       title: `${title} · Imotara Blog`,
       description,
+      ...(cover ? { images: [cover] } : {}),
     },
   };
+}
+
+/** A post's cover as an absolute URL (crawlers need absolute), or undefined. */
+function absoluteCover(src: string | undefined): string | undefined {
+  if (!src) return undefined;
+  return src.startsWith("/") ? `${SITE_URL}${src}` : src.startsWith("https://") ? src : undefined;
 }
 
 // ─── Category badge ───────────────────────────────────────────────────────────
@@ -257,7 +268,7 @@ function ArticleJsonLd({
     dateModified: meta.date,
     inLanguage: showEnglish ? "en" : (meta.languageCode ?? "en"),
     url: `${siteUrl}/blog/${meta.slug}`,
-    image: `${siteUrl}/og-image.png`,
+    image: absoluteCover(meta.coverImage) ?? `${siteUrl}/og-image.png`,
     author: {
       "@type": "Person",
       name: meta.author.name,

@@ -168,7 +168,23 @@ export default function BlogListClient({
   categories: BlogCategory[];
 }) {
   const featured = posts.filter((p) => p.featured);
-  const rest = posts.filter((p) => !p.featured);
+  // The same article in several languages shows as ONE card (the English one,
+  // or the first if there is no English one) with chips for the others.
+  const groups = new Map<string, BlogPost[]>();
+  for (const p of posts) {
+    if (!p.translationGroup) continue;
+    groups.set(p.translationGroup, [...(groups.get(p.translationGroup) ?? []), p]);
+  }
+  function groupLead(g: BlogPost[]) {
+    return g.find((p) => !p.languageCode || p.languageCode === "en") ?? g[0];
+  }
+  function otherLanguages(post: BlogPost) {
+    const g = post.translationGroup ? groups.get(post.translationGroup) : undefined;
+    return g ? g.filter((p) => p.slug !== post.slug) : [];
+  }
+  const rest = posts.filter(
+    (p) => !p.featured && (!p.translationGroup || groupLead(groups.get(p.translationGroup)!) === p),
+  );
 
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [recent, setRecent] = useState<RecentComment[]>([]);
@@ -177,12 +193,15 @@ export default function BlogListClient({
 
   useEffect(() => {
     if (posts.length === 0) return;
-    const slugList = posts.map((p) => p.slug).join(",");
+    // The API counts at most 50 slugs per request, so ask in groups of 50.
     // A failed count leaves the badges at their "Comment" call to action.
-    fetch(`/api/blog/comments?slugs=${slugList}`)
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((d) => setCounts(d.counts ?? {}))
-      .catch(() => {});
+    const slugs = posts.map((p) => p.slug);
+    for (let i = 0; i < slugs.length; i += 50) {
+      fetch(`/api/blog/comments?slugs=${slugs.slice(i, i + 50).join(",")}`)
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+        .then((d) => setCounts((prev) => ({ ...prev, ...(d.counts ?? {}) })))
+        .catch(() => {});
+    }
 
     fetch("/api/blog/comments?recent=8")
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
@@ -346,8 +365,24 @@ export default function BlogListClient({
                       <p className="mt-1 text-xs leading-5 text-zinc-400 sm:text-sm">
                         {post.descriptionEn ?? post.description}
                       </p>
-                      <div className="mt-2 flex items-center gap-3">
+                      <div className="mt-2 flex flex-wrap items-center gap-3">
                         <p className="text-[11px] text-zinc-500">{formatDate(post.date)}</p>
+                        {otherLanguages(post).length > 0 && (
+                          <span className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-[11px] text-zinc-500">Also in:</span>
+                            {otherLanguages(post).map((o) => (
+                              <Link
+                                key={o.slug}
+                                href={`/blog/${o.slug}`}
+                                lang={o.languageCode}
+                                className="pointer-events-auto relative z-20 rounded-full border border-amber-500/20 bg-amber-500/8 px-2.5 py-0.5 text-[10px] text-amber-300 transition hover:bg-amber-500/15"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                {o.language ?? o.languageCode}
+                              </Link>
+                            ))}
+                          </span>
+                        )}
                         {multi && (
                           <Link
                             href={`/blog/${post.slug}?en=1`}

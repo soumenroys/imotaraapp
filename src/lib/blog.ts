@@ -22,6 +22,9 @@ export interface BlogPost {
   languageCode?: string;       // BCP-47 code e.g. "es", "hi" — omit or "en" for English
   titleEn?: string;            // English title shown when ?en=1 (SEO + header)
   descriptionEn?: string;      // English description shown when ?en=1
+  /** Posts that are the same article in different languages share this key.
+   *  The list shows the English one with chips for the others. */
+  translationGroup?: string;
   /** #313: the post is about one of the long YouTube videos ⇒ card + VideoObject + video sitemap. */
   video?: ImotaraVideoKey;
   /** #313.3: an older post on a related topic points to one of the videos (one line after the body). */
@@ -81,6 +84,9 @@ import * as StarsHi from "@/content/blog/muft-kundli-vedic-western-kp";
 import * as StarsBn from "@/content/blog/binamulye-kundli-vedic-western-kp";
 import * as StarsEs from "@/content/blog/carta-astral-gratis-occidental-vedica-kp";
 import * as StarsAr from "@/content/blog/kharitat-milad-majaniya-gharbi-vedi-kp";
+// 02 Jan 2027 (owner): 17 feature topics × en/hi/bn/es/ar (Stories, Yoga, Your stars, Letters, Breathing,
+// Voice, Mood timeline, Family calls, TV) — content/blog/features/
+import { FEATURE_POST_MODULES } from "@/content/blog/features";
 
 const ALL_MODULES: BlogPostModule[] = [
   WhatIsImotara as BlogPostModule,
@@ -113,6 +119,7 @@ const ALL_MODULES: BlogPostModule[] = [
   StarsBn as BlogPostModule,
   StarsEs as BlogPostModule,
   StarsAr as BlogPostModule,
+  ...FEATURE_POST_MODULES,
 ];
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────

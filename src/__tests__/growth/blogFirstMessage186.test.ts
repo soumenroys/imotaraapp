@@ -19,7 +19,8 @@ describe("#186 the blog box speaks the post's language", () => {
     if (l !== "en") expect(c.heading).not.toBe(BLOG_CHAT_CTA.en.heading);
   });
   it("covers every post language inside the 22; it/ko/tr fall back to English", () => {
-    const posts = fs.readdirSync(path.join(process.cwd(), "src/content/blog"))
+    // .tsx posts only — the features/ folder (02 Jan 2027) holds en/hi/bn/es/ar, all inside the 22.
+    const posts = fs.readdirSync(path.join(process.cwd(), "src/content/blog")).filter((f) => f.endsWith(".tsx"))
       .map((f) => (read(`src/content/blog/${f}`).match(/languageCode: *"([a-z]+)"/) ?? [])[1]).filter(Boolean) as string[];
     const outside22 = new Set(["it", "ko", "tr"]);
     for (const l of posts) {

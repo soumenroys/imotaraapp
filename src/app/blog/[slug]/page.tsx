@@ -133,14 +133,29 @@ export async function generateMetadata({
     meta.languageCode && meta.languageCode !== "en" && meta.titleEn,
   );
 
+  // A post in a translationGroup has real pages in every language, so
+  // hreflang lists those pages, and its ?en=1 view points at the real English
+  // page (the same text) as canonical.
+  const siblings = meta.translationGroup
+    ? getAllPosts().filter((p) => p.translationGroup === meta.translationGroup)
+    : [];
+  const englishSibling = siblings.find((p) => !p.languageCode || p.languageCode === "en");
+  const groupLanguages = Object.fromEntries(
+    siblings.map((p) => [p.languageCode ?? "en", `${SITE_URL}/blog/${p.slug}`]),
+  );
+
   return {
     title,
     description,
     alternates: {
-      canonical: showEnglish ? `${base}?en=1` : base,
-      ...(hasEnglishVariant
-        ? { languages: { [meta.languageCode as string]: base, en: `${base}?en=1` } }
-        : {}),
+      canonical: showEnglish
+        ? englishSibling ? `${SITE_URL}/blog/${englishSibling.slug}` : `${base}?en=1`
+        : base,
+      ...(siblings.length > 1
+        ? { languages: groupLanguages }
+        : hasEnglishVariant
+          ? { languages: { [meta.languageCode as string]: base, en: `${base}?en=1` } }
+          : {}),
     },
     openGraph: {
             ...OG_IMAGE,

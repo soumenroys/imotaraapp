@@ -176,14 +176,14 @@ function AccountCard({ user, license, onClose, onSwitch, onSignOut, m }: {
         </Link>
       )}
       <Link href="/settings" onClick={onClose} className={`${MENU_ROW_CLASS} ${MENU_ROW_IDLE}`}>
-        <SettingsIcon aria-hidden className="h-4 w-4 shrink-0 opacity-80" /><span>{m.settings}</span>
+        <MenuIcon icon={SettingsIcon} t={TONE.slate} /><span>{m.settings}</span>
       </Link>
       <button type="button" onClick={() => { onClose(); onSwitch(); }} className={`${MENU_ROW_CLASS} ${MENU_ROW_IDLE}`}>
-        <ArrowLeftRight aria-hidden className="h-4 w-4 shrink-0 opacity-80" /><span>{m.switchAccount}</span>
+        <MenuIcon icon={ArrowLeftRight} t={TONE.indigo} /><span>{m.switchAccount}</span>
       </button>
       <button type="button" onClick={() => { onClose(); onSignOut(); }}
         className={`${MENU_ROW_CLASS} text-[#f87171] hover:bg-red-50 dark:hover:bg-white/5`}>
-        <LogOut aria-hidden className="h-4 w-4 shrink-0" /><span>{m.signOut}</span>
+        <MenuIcon icon={LogOut} t={TONE.red} /><span>{m.signOut}</span>
       </button>
     </div>
   );
@@ -193,7 +193,51 @@ const isOn = (pathname: string, href: string) =>
   href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 
 const MENU_ROW_CLASS = "flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-start text-sm transition-colors";
-const MENU_ROW_ACTIVE = "bg-zinc-900/10 font-semibold text-zinc-900 dark:bg-white/10 dark:text-zinc-50";
+const MENU_ROW_ACTIVE = "bg-violet-100 font-semibold text-zinc-900 dark:bg-violet-500/25 dark:text-zinc-50";
+
+// Owner 02 Jan 2027, pick "B: soft tiles + icon chips": every ☰ item has its own colour —
+// a soft tinted tile (Explore) or a small tinted icon square (rows). Text stays zinc, so it
+// reads the same in light and dark; the selected item adds a strong border / violet row.
+type Tone = { tile: string; tileOn: string; chip: string };
+const tone = (tile: string, tileOn: string, chip: string): Tone => ({ tile, tileOn, chip });
+const TONE = {
+  violet: tone("border-violet-300/70 bg-violet-50 hover:bg-violet-100 dark:border-violet-400/25 dark:bg-violet-500/10 dark:hover:bg-violet-500/20", "border-violet-500 bg-violet-100 dark:border-violet-400 dark:bg-violet-500/25", "bg-violet-500/15 text-violet-600 dark:bg-violet-400/20 dark:text-violet-300"),
+  amber: tone("border-amber-300/70 bg-amber-50 hover:bg-amber-100 dark:border-amber-400/25 dark:bg-amber-500/10 dark:hover:bg-amber-500/20", "border-amber-500 bg-amber-100 dark:border-amber-400 dark:bg-amber-500/25", "bg-amber-500/15 text-amber-600 dark:bg-amber-400/20 dark:text-amber-300"),
+  emerald: tone("border-emerald-300/70 bg-emerald-50 hover:bg-emerald-100 dark:border-emerald-400/25 dark:bg-emerald-500/10 dark:hover:bg-emerald-500/20", "border-emerald-500 bg-emerald-100 dark:border-emerald-400 dark:bg-emerald-500/25", "bg-emerald-500/15 text-emerald-600 dark:bg-emerald-400/20 dark:text-emerald-300"),
+  rose: tone("border-rose-300/70 bg-rose-50 hover:bg-rose-100 dark:border-rose-400/25 dark:bg-rose-500/10 dark:hover:bg-rose-500/20", "border-rose-500 bg-rose-100 dark:border-rose-400 dark:bg-rose-500/25", "bg-rose-500/15 text-rose-600 dark:bg-rose-400/20 dark:text-rose-300"),
+  sky: tone("border-sky-300/70 bg-sky-50 hover:bg-sky-100 dark:border-sky-400/25 dark:bg-sky-500/10 dark:hover:bg-sky-500/20", "border-sky-500 bg-sky-100 dark:border-sky-400 dark:bg-sky-500/25", "bg-sky-500/15 text-sky-600 dark:bg-sky-400/20 dark:text-sky-300"),
+  teal: tone("border-teal-300/70 bg-teal-50 hover:bg-teal-100 dark:border-teal-400/25 dark:bg-teal-500/10 dark:hover:bg-teal-500/20", "border-teal-500 bg-teal-100 dark:border-teal-400 dark:bg-teal-500/25", "bg-teal-500/15 text-teal-600 dark:bg-teal-400/20 dark:text-teal-300"),
+  indigo: tone("", "", "bg-indigo-500/15 text-indigo-600 dark:bg-indigo-400/20 dark:text-indigo-300"),
+  orange: tone("", "", "bg-orange-500/15 text-orange-600 dark:bg-orange-400/20 dark:text-orange-300"),
+  green: tone("", "", "bg-green-500/15 text-green-600 dark:bg-green-400/20 dark:text-green-300"),
+  blue: tone("", "", "bg-blue-500/15 text-blue-600 dark:bg-blue-400/20 dark:text-blue-300"),
+  yellow: tone("", "", "bg-yellow-500/20 text-yellow-700 dark:bg-yellow-400/20 dark:text-yellow-300"),
+  cyan: tone("", "", "bg-cyan-500/15 text-cyan-600 dark:bg-cyan-400/20 dark:text-cyan-300"),
+  red: tone("", "", "bg-red-500/15 text-red-600 dark:bg-red-400/20 dark:text-red-300"),
+  fuchsia: tone("", "", "bg-fuchsia-500/15 text-fuchsia-600 dark:bg-fuchsia-400/20 dark:text-fuchsia-300"),
+  pink: tone("", "", "bg-pink-500/15 text-pink-600 dark:bg-pink-400/20 dark:text-pink-300"),
+  purple: tone("", "", "bg-purple-500/15 text-purple-600 dark:bg-purple-400/20 dark:text-purple-300"),
+  slate: tone("border-zinc-200 hover:bg-zinc-100 dark:border-zinc-700/60 dark:hover:bg-white/5", "border-violet-500 bg-violet-100 dark:border-violet-400 dark:bg-violet-500/25", "bg-slate-500/15 text-slate-600 dark:bg-slate-400/20 dark:text-slate-300"),
+} as const;
+const TONE_BY_HREF: Record<string, Tone> = {
+  "/chat": TONE.violet, "/stars": TONE.amber, "/yoga": TONE.emerald, "/stories": TONE.rose,
+  "/chat?breathe=1": TONE.sky, "/connect": TONE.teal,
+  "/": TONE.indigo, "/feel": TONE.orange, "/grow": TONE.green, "/history": TONE.blue,
+  "/tokens": TONE.yellow, "/settings": TONE.slate, "/whats-new": TONE.fuchsia,
+  "/help": TONE.cyan, "/tutorial": TONE.indigo, "/crisis-protocol": TONE.red,
+  "/connect/register": TONE.teal, "/about": TONE.sky, "/blog": TONE.purple,
+  "/careers": TONE.amber, "/privacy": TONE.emerald, "/terms": TONE.slate,
+};
+const toneFor = (href: string): Tone => TONE_BY_HREF[href] ?? TONE.slate;
+
+/** A row's coloured icon: a small tinted square (same size in every row). */
+function MenuIcon({ icon: Icon, t }: { icon: LucideIcon; t: Tone }) {
+  return (
+    <span aria-hidden className={`inline-flex shrink-0 rounded-lg p-[3px] ${t.chip}`}>
+      <Icon className="h-4 w-4" />
+    </span>
+  );
+}
 const MENU_ROW_IDLE = "text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-white/5";
 const MENU_ROW_FAINT = "text-xs text-zinc-400 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-white/5";
 
@@ -425,8 +469,9 @@ export default function SiteHeader() {
     return (
       <Link key={key} href={href} onClick={close} aria-current={active ? "page" : undefined}
         className={`${MENU_ROW_CLASS} ${active ? MENU_ROW_ACTIVE : faint ? MENU_ROW_FAINT : MENU_ROW_IDLE}`}>
-        <Icon aria-hidden className={faint ? "h-3.5 w-3.5 shrink-0" : "h-4 w-4 shrink-0 opacity-80"} />
+        {faint ? <Icon aria-hidden className="h-3.5 w-3.5 shrink-0" /> : <MenuIcon icon={Icon} t={toneFor(href)} />}
         <span>{label}</span>
+        {active && <span aria-hidden className="ms-auto h-4 w-1 shrink-0 rounded-full bg-violet-500 dark:bg-violet-400" />}
       </Link>
     );
   };
@@ -449,10 +494,12 @@ export default function SiteHeader() {
                   if (l.key === "breathing" && pathname === "/chat") { e.preventDefault(); window.dispatchEvent(new Event("imotara:open-breathing")); }
                   close();
                 }}
-                className={`flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-xl border px-1 py-2 text-center text-[11.5px] leading-tight transition-colors ${active
-                  ? "border-violet-400/60 bg-violet-500/15 font-semibold text-zinc-900 dark:text-zinc-50"
-                  : "border-zinc-200 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700/60 dark:text-zinc-200 dark:hover:bg-white/5"}`}>
-                <l.icon aria-hidden className="h-5 w-5 opacity-90" />
+                className={`flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-center text-[11.5px] leading-tight transition-colors ${active
+                  ? `border-2 font-semibold text-zinc-900 dark:text-zinc-50 ${toneFor(l.href).tileOn}`
+                  : `border text-zinc-700 dark:text-zinc-200 ${toneFor(l.href).tile}`}`}>
+                <span aria-hidden className={`inline-flex rounded-lg p-1 ${toneFor(l.href).chip}`}>
+                  <l.icon className="h-5 w-5" />
+                </span>
                 <span>{m[l.key]}</span>
               </Link>
             );
@@ -471,7 +518,7 @@ export default function SiteHeader() {
                 <button key={`share-${iIdx}`} type="button"
                   onClick={() => { close(); void shareFromMenu(); }}
                   className={`${MENU_ROW_CLASS} ${MENU_ROW_IDLE}`}>
-                  <item.icon aria-hidden className="h-4 w-4 shrink-0 opacity-80" />
+                  <MenuIcon icon={item.icon} t={TONE.pink} />
                   <span>{item.label}</span>
                 </button>
               ) : menuRow(`${sIdx}-${iIdx}-${item.href}`, item.href, item.label, item.icon, item.faint),
@@ -646,7 +693,7 @@ export default function SiteHeader() {
                         aria-label={m.signOut}
                         className={`${MENU_ROW_CLASS} ${MENU_ROW_IDLE}`}
                       >
-                        <LogOut aria-hidden className="h-4 w-4 shrink-0 opacity-80" />
+                        <MenuIcon icon={LogOut} t={TONE.slate} />
                         <span>{m.signOut}</span>
                       </button>
                     </>
@@ -658,7 +705,7 @@ export default function SiteHeader() {
                       aria-label={m.signIn}
                       className={`${MENU_ROW_CLASS} font-medium text-indigo-600 hover:bg-indigo-50 disabled:opacity-60 dark:text-indigo-300 dark:hover:bg-white/5`}
                     >
-                      <LogIn aria-hidden className="h-4 w-4 shrink-0" />
+                      <MenuIcon icon={LogIn} t={TONE.indigo} />
                       <span>{signingIn ? m.signingIn : m.signIn}</span>
                     </button>
                   ))}
@@ -666,14 +713,14 @@ export default function SiteHeader() {
                   {mounted && !license.loading && (
                     <Link href={license.tier === "free" ? (license.tokensExtras ? "/tokens" : "/upgrade") : "/settings"} onClick={close}
                       className={`${MENU_ROW_CLASS} ${MENU_ROW_IDLE}`}>
-                      <Sparkles aria-hidden className="h-4 w-4 shrink-0 opacity-80" />
+                      <MenuIcon icon={Sparkles} t={TONE.amber} />
                       <span>{m.plan}: {prettyTier(license.tier)}</span>
                       {license.tier === "free" && <span className="ms-auto text-xs font-medium text-indigo-600 dark:text-indigo-300">{m.upgrade} ›</span>}
                     </Link>
                   )}
                   <button type="button" onClick={() => { close(); setSearchOpen(true); }}
                     className={`sm:hidden ${MENU_ROW_CLASS} ${MENU_ROW_IDLE}`}>
-                    <Search aria-hidden className="h-4 w-4 shrink-0 opacity-80" /><span>{m.search}</span>
+                    <MenuIcon icon={Search} t={TONE.slate} /><span>{m.search}</span>
                   </button>
                   {divider}
                   {renderMenu()}

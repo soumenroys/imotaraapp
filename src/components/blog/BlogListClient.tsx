@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import BlogHero from "@/components/blog/BlogHero";
 import type { BlogPost, BlogCategory } from "@/lib/blog";
@@ -163,9 +163,12 @@ function QuickCommentForm({ posts }: { posts: BlogPost[] }) {
 export default function BlogListClient({
   posts,
   categories,
+  videos,
 }: {
   posts: BlogPost[];
   categories: BlogCategory[];
+  /** 02 Jan 2027 (owner): the 🎬 Videos strip, rendered on the server (page.tsx). */
+  videos?: ReactNode;
 }) {
   const featured = posts.filter((p) => p.featured);
   // The same article in several languages shows as ONE card (the English one,
@@ -246,6 +249,8 @@ export default function BlogListClient({
           </div>
         )}
       </section>
+
+      {videos}
 
       {/* ── Featured posts ─────────────────────────────────────────────── */}
       {featured.length > 0 && (

@@ -2,6 +2,7 @@
 import type { Metadata } from "next";
 import { getAllPosts, getAllCategories } from "@/lib/blog";
 import BlogListClient from "@/components/blog/BlogListClient";
+import { BlogVideosStrip } from "@/components/blog/BlogVideosStrip";
 import { OG_IMAGE } from "@/lib/seo/ogImage";
 
 export const metadata: Metadata = {
@@ -26,7 +27,7 @@ export default function BlogListPage() {
       className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6"
       aria-labelledby="blog-title"
     >
-      <BlogListClient posts={posts} categories={categories} />
+      <BlogListClient posts={posts} categories={categories} videos={<BlogVideosStrip />} />
     </main>
   );
 }

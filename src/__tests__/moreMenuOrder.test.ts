@@ -14,7 +14,7 @@ describe("☰ menu order (#363 design A)", () => {
     expect(labels(s)).toEqual([
       { heading: "Your space", items: ["Home", "How I feel", "Daily reflection", "History", "Settings"] },
       { heading: "Help & safety", items: ["Help", "Tutorial", "Crisis & safety protocol"] }, // #344 ③ (28 Dec)
-      { heading: "More", items: ["Share Imotara", "Join as Wellness Companion", "About", "Blog", "Careers"] },
+      { heading: "More", items: ["Share Imotara", "Join as Wellness Companion", "About", "Blog", "Videos", "Careers"] },
       { heading: null, items: ["Privacy", "Terms", "Admin"] },
     ]);
     for (const i of s.flatMap((sec) => sec.items)) expect(i.icon).toBeTruthy();
@@ -29,7 +29,7 @@ describe("☰ menu order (#363 design A)", () => {
     const hrefs = buildMoreSections({ orgHref: null, shareLabel: "x" })
       .flatMap((sec) => sec.items)
       .flatMap((i) => ("href" in i ? [i.href] : []));
-    for (const h of ["/", "/history", "/feel", "/grow", "/connect/register", "/settings", "/tutorial", "/help", "/crisis-protocol", "/blog", "/about", "/careers", "/privacy", "/terms", "/admin"]) {
+    for (const h of ["/", "/history", "/feel", "/grow", "/connect/register", "/settings", "/tutorial", "/help", "/crisis-protocol", "/blog", "/blog/videos", "/about", "/careers", "/privacy", "/terms", "/admin"]) {
       expect(hrefs).toContain(h);
     }
   });

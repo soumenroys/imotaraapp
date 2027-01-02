@@ -1,6 +1,8 @@
 // src/app/blog/[slug]/page.tsx
 import { IMOTARA_VIDEOS, videoObjectJsonLd } from "@/data/imotaraVideos";
 import { VideoCard, VideoLink } from "@/components/blog/VideoCard";
+import { PostTopicVideos } from "@/components/blog/BlogVideosStrip";
+import { videoCategoryForPost } from "@/data/videoLibrary";
 import Link from "next/link";
 import FirstMessageBox from "@/components/imotara/FirstMessageBox";
 import { blogChatCta } from "@/lib/blog/blogChatCta";
@@ -433,6 +435,12 @@ export default async function BlogPostPage({
         {meta.relatedVideo && (
           <VideoLink video={meta.relatedVideo}>There is a video on this topic.</VideoLink>
         )}
+
+        {/* 02 Jan 2027 (owner): the videos on this post's topic, from the blog's Videos section */}
+        {(() => {
+          const vc = videoCategoryForPost(meta);
+          return vc ? <PostTopicVideos category={vc} skipYoutubeId={meta.video ? IMOTARA_VIDEOS[meta.video].youtubeId : undefined} /> : null;
+        })()}
 
         {/* #186 (30 Nov 2026): one way into the chat, in the language the post is read in ⇒ lib/blog/blogChatCta.ts */}
         {(() => {

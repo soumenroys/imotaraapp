@@ -39,7 +39,8 @@ describe("sitemap dates are real", () => {
     });
 
     it("blog posts still carry one (the real post date)", () => {
-        const posts = sitemap().filter((e) => /\/blog\/[^/]+$/.test(e.url));
+        // /blog/videos is the Videos hub (02 Jan 2027), not a post — it carries no date, like every other page.
+        const posts = sitemap().filter((e) => /\/blog\/[^/]+$/.test(e.url) && !e.url.endsWith("/blog/videos"));
         expect(posts.length).toBeGreaterThan(0);
         for (const e of posts) expect(e.lastModified).toBeDefined();
     });

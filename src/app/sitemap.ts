@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getAllPosts } from "@/lib/blog";
 import { IMOTARA_VIDEOS } from "@/data/imotaraVideos";
+import { VIDEO_LIBRARY, activeCategories, categoryPath, videoPath, videoThumb } from "@/data/videoLibrary";
 
 function durationSeconds(iso: string): number {
   const m = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(iso);
@@ -105,6 +106,28 @@ export default function sitemap(): MetadataRoute.Sitemap {
       : {}),
   }));
 
+  // 02 Jan 2027 (owner): the blog's Videos section — hub, one page per topic, one page per video.
+  // Each video page lists its video in the video sitemap (our own thumbnail; the player is YouTube's).
+  const videoEntries: MetadataRoute.Sitemap = [
+    { url: `${base}/blog/videos`, changeFrequency: "weekly", priority: 0.85 },
+    ...activeCategories().map((c) => ({ url: `${base}${categoryPath(c.key)}`, changeFrequency: "weekly" as const, priority: 0.8 })),
+    ...VIDEO_LIBRARY.map((x) => ({
+      url: `${base}${videoPath(x)}`,
+      changeFrequency: "monthly" as const,
+      priority: 0.7,
+      videos: [
+        {
+          title: x.title,
+          thumbnail_loc: `${base}${videoThumb(x)}`,
+          description: x.description,
+          player_loc: `https://www.youtube.com/embed/${x.youtubeId}`,
+          duration: x.seconds,
+          publication_date: x.uploadDate,
+        },
+      ],
+    })),
+  ];
+
   return [
     // ── Core marketing / SEO pages ──────────────────────────────────────────
     { url: `${base}/`,        changeFrequency: "weekly",  priority: 1.0 },
@@ -184,6 +207,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     // ── Blog hub + all individual posts ─────────────────────────────────────
     { url: `${base}/blog`, changeFrequency: "weekly", priority: 0.95 },
     ...blogPostEntries,
+    ...videoEntries,
 
     // ── Private / app-shell pages intentionally excluded:
     //    /chat /history /profile /settings /feel /grow /reflect /connect /admin

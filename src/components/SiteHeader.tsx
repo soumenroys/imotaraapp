@@ -22,7 +22,7 @@ import { tokensMenuLabel } from "@/lib/imotara/tokenMenuLabel";
 import { noticeMenuLabel } from "@/lib/imotara/noticeMenuLabel";
 import {
   BookOpen, Briefcase, Building2, CircleHelp, FileText, LifeBuoy, HandHeart, History as HistoryIcon, House, Info, Lock,
-  ArrowLeftRight, LogIn, LogOut, Menu, Search, MessageCircle, Newspaper, Settings as SettingsIcon, Share2, Shield, Smile, Sparkles, Sprout, Users, X, Flower2, BookHeart, Wind, Coins, Megaphone,
+  ArrowLeftRight, LogIn, LogOut, Menu, Search, MessageCircle, Newspaper, Clapperboard, Settings as SettingsIcon, Share2, Shield, Smile, Sparkles, Sprout, Users, X, Flower2, BookHeart, Wind, Coins, Megaphone,
   type LucideIcon,
 } from "lucide-react";
 
@@ -88,6 +88,8 @@ export function buildMoreSections(opts: { orgHref: string | null; shareLabel: st
         { href: "/connect/register", label: m.join, icon: HandHeart },
         { href: "/about", label: m.about, icon: Info },
         { href: "/blog", label: m.blog, icon: Newspaper },
+        // 02 Jan 2027 (owner): every Imotara video, by topic (src/data/videoLibrary.ts)
+        { href: "/blog/videos", label: m.videos, icon: Clapperboard },
         { href: "/careers", label: m.careers, icon: Briefcase },
       ],
     },
@@ -225,7 +227,7 @@ const TONE_BY_HREF: Record<string, Tone> = {
   "/": TONE.indigo, "/feel": TONE.orange, "/grow": TONE.green, "/history": TONE.blue,
   "/tokens": TONE.yellow, "/settings": TONE.slate, "/whats-new": TONE.fuchsia,
   "/help": TONE.cyan, "/tutorial": TONE.indigo, "/crisis-protocol": TONE.red,
-  "/connect/register": TONE.teal, "/about": TONE.sky, "/blog": TONE.purple,
+  "/connect/register": TONE.teal, "/about": TONE.sky, "/blog": TONE.purple, "/blog/videos": TONE.rose,
   "/careers": TONE.amber, "/privacy": TONE.emerald, "/terms": TONE.slate,
 };
 const toneFor = (href: string): Tone => TONE_BY_HREF[href] ?? TONE.slate;
